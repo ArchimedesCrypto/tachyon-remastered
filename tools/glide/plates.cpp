@@ -45,6 +45,7 @@ unsigned aliases = 0;
 unsigned size = 0;
 bool loaded = false;
 bool active = false;
+unsigned settling = 0;
 GLint previous = 0;
 bool bound = false;
 TTextureStruct* changed = nullptr;
@@ -198,12 +199,18 @@ void present() {
             GlideMsg("Art: missing or invalid pack, using original images\n");
         }
         GlideMsg("Art: %u plate(s) ready\n", size);
+        // A session may start with the study explicitly disabled.
+        if (size) settling = 3;
     }
     const bool next = size != 0 && GetFileAttributesA("LabArt.disabled") == INVALID_FILE_ATTRIBUTES;
     if (next != active) {
         active = next;
+        settling = 3;
         GlideMsg("Art: %s\n", active ? "on" : "off");
     }
+    // The setting changes at the end of a draw, before SwapBuffers. Wait
+    // for a full subsequent frame to pass the swap before reporting it.
+    if (settling && !--settling) GlideMsg("Art ready: %s\n", active ? "on" : "off");
 }
 
 void release() {
@@ -211,6 +218,7 @@ void release() {
     clear();
     loaded = false;
     active = false;
+    settling = 0;
 }
 
 static Plate* lookup(const materials::Key& key, int depth, bool blend) {
