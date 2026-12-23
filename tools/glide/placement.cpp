@@ -6,6 +6,7 @@
 #include "airframe.h"
 #include "placement.h"
 #include "canopy.h"
+#include "worlds.h"
 #include "GlOgl.h"
 #include <GL/glext.h>
 #include "GLRender.h"
@@ -319,6 +320,7 @@ void present() {
 
 void release() {
     canopy::release();
+    worlds::release();
     filePanels = previews = 0;
     livePalette = seen = observed = 0;
     nextMaterial = 0;
