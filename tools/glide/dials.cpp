@@ -8,6 +8,7 @@
 #include "instruments.h"
 #include "airframe.h"
 #include "dials.h"
+#include "lettering.h"
 
 namespace dials {
 namespace {
@@ -349,12 +350,16 @@ void reading(const Panel& p) {
 }
 } // namespace
 
-bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c, long count) {
+bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
+          const TTextureStruct* uv, long count) {
     using namespace instruments;
     if (!plates::enabled() || !airframe::available() || !v || !c ||
         Glide.WindowWidth != 640 || Glide.WindowHeight != 480 ||
         Glide.State.OriginInformation != GR_ORIGIN_UPPER_LEFT ||
-        count < 2 || count > 20 || count % 2) return false;
+        count < 2 || count % 2) return false;
+    if (key.height == 16 && (seen & (1u << Backing)))
+        return lettering::draw(key,v,c,uv,count);
+    if (count > 20) return false;
     const Sheet id = sheet(key);
     if (id == None) return false;
     Panel p[10];
@@ -388,6 +393,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
 }
 
 void present() {
+    lettering::present();
     using namespace instruments;
     if (seen && (++frames == 1 || frames % 240 == 0))
         GlideMsg("Dials: displays=%u sight=%u shields=%u frames=%u/%u rims=%u inserts=%u pane=%u tint=%u meters=%u\n",
@@ -397,6 +403,7 @@ void present() {
 }
 
 void release() {
+    lettering::release();
     frames = seen = 0;
     for (auto& n : calls) n = 0;
 }

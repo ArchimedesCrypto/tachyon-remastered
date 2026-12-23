@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tools.glide import build, extension, sources
+from tools.glide import build, extension, sources, typeface
 
 
 def library():
@@ -16,6 +16,23 @@ def library():
     data[128:134] = b"PE\0\0\x4c\x01"
     pack_into("<HH", data, 150, 0x2000, 0x10B)
     return bytes(data)
+
+
+class FlightFontTests(unittest.TestCase):
+    @unittest.skipUnless((typeface.CACHE / typeface.FACE.name).is_file(), "Font cache not populated")
+    def test_type_mask_has_padding_at_all_supported_cells(self):
+        data = typeface.FACE.read(typeface.CACHE, False)
+        mask, bounds = typeface.rasterize(data)
+        self.assertEqual((mask.size, mask.mode, len(bounds)), ((1024, 512), "L", 128))
+        for n, box in enumerate(bounds):
+            if not 33 <= n <= 126:
+                self.assertEqual(box, (0, 0, 0, 0))
+            else:
+                self.assertTrue(2 <= box[0] < box[2] <= 62)
+                self.assertTrue(2 <= box[1] < box[3] <= 62)
+        self.assertLess(bounds[ord("A")][1], typeface.BASELINE)
+        self.assertGreater(bounds[ord("g")][3], typeface.BASELINE)
+        self.assertNotEqual(bounds[ord("1")], bounds[ord("8")])
 
 
 def archive(extra=None, link=False):

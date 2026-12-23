@@ -4,9 +4,10 @@ The Steam game has a 3dfx mode. That mode expects a Glide 2 graphics library. Th
 
 ## Build on Windows
 
-Use Python 3.10+, Visual Studio Build Tools with x86 C++ and the Windows SDK. The commands run from the project root. The first command can fetch missing public source files over HTTPS. The other two work offline once the cache exists.
+Use Python 3.10+, Pillow for the font mask, Visual Studio Build Tools with x86 C++ and the Windows SDK. The commands run from the project root. The first two commands can fetch missing dependencies over HTTPS. The remaining commands work offline once the cache exists. The [viewer environment](play.md#first-time-setup-on-a-fresh-checkout) already includes Pillow.
 
 ```powershell
+python -m pip install "Pillow>=11.3,<14"
 python -m tools.glide build --fetch
 python -m tools.glide check
 python -m tools.glide build
@@ -18,6 +19,7 @@ The [input list](../tools/glide/sources.py) pins all three revisions, byte count
 
 - [OpenGLide, revision ad9a3dd](https://github.com/voyageur/openglide/tree/ad9a3ddbf17b42e73fa7fbae09bceef1ebddcd92) includes its [GNU Lesser General Public License 2.1](https://github.com/voyageur/openglide/blob/ad9a3ddbf17b42e73fa7fbae09bceef1ebddcd92/LICENSE). Keep the original notices and corresponding source available for any planned distribution. Revisit distribution terms before packaging.
 - The Khronos Group publishes [GL/glext.h](https://github.com/KhronosGroup/OpenGL-Registry/blob/6af574a14089ccfee87efe230ebcdd8742859813/api/GL/glext.h) and [KHR/khrplatform.h](https://github.com/KhronosGroup/EGL-Registry/blob/aa39a34729e6d20b0b982e279c351976a5c91075/api/KHR/khrplatform.h) with permissive notices in each file. The verified downloads retain both.
+- [Barlow Semi Condensed SemiBold](https://github.com/google/fonts/tree/a04e6ec99c9aed70c07bcefd8ef4de8b17673cdc/ofl/barlowsemicondensed) is copyright 2017 The Barlow Project Authors and available under the [SIL Open Font License 1.1](https://raw.githubusercontent.com/google/fonts/a04e6ec99c9aed70c07bcefd8ef4de8b17673cdc/ofl/barlowsemicondensed/OFL.txt). [The font builder](../tools/glide/typeface.py) checks both the TTF and the license with separate size and digest pins. It generates a single-channel mask at build time, appends the attribution and terms to the local license file and leaves system fonts alone.
 - Local testing uses the original game in a [disposable environment](compatibility-lab.md). The repository contains the build recipe. Keep all dependency sources, binaries and game inputs outside Git. The build never looks up a Steam directory, changes a Windows display or starts the game.
 
 ## Separate input and display

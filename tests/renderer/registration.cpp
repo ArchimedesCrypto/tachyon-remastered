@@ -7,6 +7,7 @@
 #include "depth_grid.h"
 #include "drive.h"
 #include "instruments.h"
+#include "glyphs.h"
 
 using namespace registration;
 
@@ -321,7 +322,46 @@ void instrumentsInFlight() {
         assert(meter(bar) < 0);
 }
 
+void flightLetters() {
+    using namespace lettering;
+    for (const Page& p : pages) {
+        assert(p.at(0) == 0 && p.at(-1) == 0 && p.at(128) == 0);
+        for (int i = 0; i < 8 && p.chars[i]; ++i) {
+            assert(p.columns[i] && p.columns[i] < p.width);
+            assert(!i || p.columns[i] > p.columns[i-1]);
+            assert(p.at(p.columns[i]) == p.chars[i]);
+            assert(p.chars[i] >= 33 && p.chars[i] <= 126);
+        }
+        assert(page({p.tag,0,p.width,16,2}) == &p);
+        assert(!page({p.tag,1,p.width,16,2}));
+        assert(!page({p.tag,0,p.width,32,2}));
+    }
+    const Page* digits = page({0x9dde73d0c421b51cULL,0,64,16,2});
+    assert(digits && digits->at(1) == '0' && digits->at(29) == '4');
+    assert(digits->at(50) == '7' && !digits->at(51));
+    assert(digits->validBox({426,362,6,14}) && !digits->validBox({426,363,6,14}));
+    assert(!digits->validBox({426,362,7,14}) && !digits->validBox({226,362,6,14}));
+    struct Tri { double ax,ay,az,bx,by,bz,cx,cy,cz; };
+    struct Tex { double as,at,aoow,bs,bt,boow,cs,ct,coow; };
+    struct Color { double ar,ag,ab,aa,br,bg,bb,ba,cr,cg,cb,ca; };
+    Tri v[] = {{426,362,0,432,362,0,426,376,0},{432,362,0,432,376,0,426,376,0}};
+    Tex uv[] = {{1,4,64,7,4,64,1,60,64},{7,4,64,7,60,64,1,60,64}};
+    Color a{.5,.25,0,1,.5,.25,0,1,.5,.25,0,1};
+    Color c[] = {a,a};
+    Glyph g{};
+    assert(g.read(*digits,v,c,uv) && g.code == '0');
+    uv[0].aoow = 0;
+    assert(!g.read(*digits,v,c,uv));
+    uv[0].aoow = 64;
+    uv[1].cs = 7;
+    assert(!g.read(*digits,v,c,uv));
+    uv[1].cs = 1;
+    uv[1].ct = NAN;
+    assert(!g.read(*digits,v,c,uv));
+}
+
 int main() {
+    flightLetters();
     instrumentsInFlight();
     depthLimits();
     Frame pose = {};

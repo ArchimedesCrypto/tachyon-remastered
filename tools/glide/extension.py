@@ -11,6 +11,9 @@ SOURCES = (
     "instruments.h",
     "dials.h",
     "dials.cpp",
+    "glyphs.h",
+    "lettering.h",
+    "lettering.cpp",
     "plates.h",
     "plates.cpp",
     "registration.h",
@@ -118,7 +121,7 @@ def integrate(directory):
     if (OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && Glide.State.DepthBufferWritting &&
         OpenGL.SrcBlend == GL_SRC_ALPHA && OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA &&
-        dials::draw(materials::selected(), OGLRender.TVertex, OGLRender.TColor,
+        dials::draw(materials::selected(), OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture,
                     OGLRender.NumberOfTriangles))
     {
         OGLRender.NumberOfTriangles = 0;

@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+// A high resolution type mask with placements, values and timing from the live HUD.
+#include <cmath>
+#include "GlOgl.h"
+#include <GL/glext.h>
+#include "GLRender.h"
+#include "glyphs.h"
+#include "lettering.h"
+
+namespace lettering {
+namespace {
+#include "face.inc"
+GLuint face = 0;
+bool tried = false;
+unsigned drawn = 0, original = 0, frames = 0, uses = 0;
+using instruments::Paint;
+
+bool available() {
+    if (tried) return face != 0;
+    tried = true;
+    glGenTextures(1,&face);
+    if (!face) return false;
+    glPushAttrib(GL_TEXTURE_BIT);
+    glPushClientAttrib(GL_CLIENT_PIXEL_STORE_BIT);
+    glBindTexture(GL_TEXTURE_2D,face);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_GENERATE_MIPMAP,GL_TRUE);
+    glPixelStorei(GL_UNPACK_ALIGNMENT,1);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH,0);
+    glPixelStorei(GL_UNPACK_SKIP_ROWS,0);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS,0);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_ALPHA8,1024,512,0,GL_ALPHA,GL_UNSIGNED_BYTE,alpha);
+    GLint width = 0, mip = 0;
+    glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&width);
+    glGetTexLevelParameteriv(GL_TEXTURE_2D,1,GL_TEXTURE_WIDTH,&mip);
+    if (mip == 512) glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
+    glPopClientAttrib();
+    glPopAttrib();
+    if (width != 1024) {
+        glDeleteTextures(1,&face);
+        face = 0;
+    }
+    GlideMsg("Type: Barlow Semi Condensed width=%d mip=%d\n",width,mip);
+    return face != 0;
+}
+
+Paint light(Paint p) {
+    // Cool captions replace the purple neutral label. Retain the hue and the
+    // intensity differences of alerts, team colors, inactive items and timers.
+    if (p.same(.235,0,.314)) return {.31,.435,.455};
+    if (p.r < .04 && p.g > .06 && p.b < .01) return {.39*p.g,1.24*p.g,.83*p.g};
+    if (p.r > .20 && p.g < .01 && p.b < .01) return {p.r,.21*p.r,.13*p.r};
+    if (p.same(.384,.384,.498)) return {.439,.47,.495};
+    return p;
+}
+
+void point(double x, double y, double s, double t) {
+    glTexCoord2d(s/1024,t/512);
+    glVertex2d(x,y);
+}
+
+void letter(const Glyph& glyph, Style style, bool shadow) {
+    const auto& box = glyph.field.box;
+    const unsigned id = static_cast<unsigned char>(glyph.code);
+    const unsigned char* m = metrics[id];
+    const double cap = box.height*(style == Speed ? .67 : .63);
+    const double sy = cap/36.0;
+    const double inkWidth = m[2]-m[0];
+    double sx = sy;
+    const double room = box.width-.65;
+    if (inkWidth*sx > room) sx = room/inkWidth;
+    const double left = box.left+(box.width-inkWidth*sx)*.5+(shadow ? .31 : 0);
+    const double base = box.top+box.height*.81+(shadow ? .69 : 0);
+    const double x0 = left-sx, x1 = left+sx*(inkWidth+1);
+    const double y0 = base+sy*(m[1]-48), y1 = base+sy*(m[3]-46);
+    const double s0 = 64*(id%16)+m[0]-1, t0 = 64*(id/16)+m[1]-1;
+    const double s1 = 64*(id%16)+m[2]+1, t1 = 64*(id/16)+m[3]+1;
+    const Paint p = light(glyph.field.signal);
+    if (shadow) glColor4d(0,.004,.008,.94);
+    else glColor4d(p.r,p.g,p.b,1);
+    point(x0,y0,s0,t0); point(x1,y0,s1,t0);
+    point(x1,y1,s1,t1); point(x0,y1,s0,t1);
+}
+} // namespace
+
+bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
+          const TTextureStruct* uv, long count) {
+    const Page* p = page(key);
+    if (!p || !v || !c || !uv || count < 2 || count > 384 || count % 2) return false;
+    Glyph run[192];
+    uses += unsigned(count/2);
+    for (int i = 0; i < count/2; ++i) {
+        if (!run[i].read(*p,v+2*i,c+2*i,uv+2*i)) {
+            original += unsigned(count/2);
+            return false;
+        }
+    }
+    if (!available()) return false;
+    glPushAttrib(GL_ALL_ATTRIB_BITS);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_DEPTH_TEST);
+    glDepthMask(GL_FALSE);
+    glDisable(GL_ALPHA_TEST);
+    glDisable(GL_FOG);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_COLOR_SUM);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+    glEnable(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D,face);
+    glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
+    glBegin(GL_QUADS);
+    for (int pass = 0; pass < 2; ++pass)
+        for (int i = 0; i < count/2; ++i) letter(run[i],p->style,pass == 0);
+    glEnd();
+    glPopAttrib();
+    drawn += unsigned(count/2);
+    return true;
+}
+
+void present() {
+    if (uses && (++frames == 1 || frames % 240 == 0))
+        GlideMsg("Type: displays=%u cells=%u fallback=%u last=%u\n",frames,drawn,original,uses);
+    uses = 0;
+}
+
+void release() {
+    if (face) glDeleteTextures(1,&face);
+    face = 0;
+    tried = false;
+    frames = drawn = original = uses = 0;
+}
+} // namespace lettering

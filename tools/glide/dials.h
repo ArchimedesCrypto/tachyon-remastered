@@ -2,10 +2,12 @@
 #pragma once
 struct TVertexStruct;
 struct TColorStruct;
+struct TTextureStruct;
 namespace materials { struct Key; }
 
 namespace dials {
-bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c, long count);
+bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
+          const TTextureStruct* uv, long count);
 void present();
 void release();
 }
