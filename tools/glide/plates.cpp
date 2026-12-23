@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// A narrow interface-image path. Leave the game-selected surface bound on every failed match.
+// Independently authored interface and opaque materials. Leave unmatched drawing alone.
 #include <cmath>
 #include <stdint.h>
 #include <stdio.h>
@@ -22,8 +22,15 @@ struct Record {
     uint16_t w, h, width, height;
     uint32_t crc;
 };
+struct Binding {
+    uint32_t id;
+    uint64_t tag;
+    uint32_t palette;
+    uint16_t w, h;
+};
 #pragma pack(pop)
 static_assert(sizeof(Record) == 40, "plate profile mismatch");
+static_assert(sizeof(Binding) == 20, "surface binding mismatch");
 
 struct Plate {
     Record spec;
@@ -32,6 +39,8 @@ struct Plate {
 };
 
 Plate items[32] = {};
+Binding extra[256] = {};
+unsigned aliases = 0;
 unsigned size = 0;
 bool loaded = false;
 bool active = false;
@@ -60,7 +69,8 @@ bool valid(const Record& r) {
     } else if (!r.w || !r.h || r.x < 0 || r.y < 0 || r.x + r.w > 640 || r.y + r.h > 480)
         return false;
     for (unsigned i = 0; i < size; ++i)
-        if (r.id == items[i].spec.id || r.tag == items[i].spec.tag) return false;
+        if (r.id == items[i].spec.id ||
+            (r.tag == items[i].spec.tag && r.palette == items[i].spec.palette)) return false;
     return true;
 }
 
@@ -104,7 +114,7 @@ bool read(FILE* input) {
     if (length < 8 || length > 32 * 1024 * 1024 || fseek(input, 0, SEEK_SET) != 0) return false;
     char magic[4];
     uint32_t count = 0;
-    if (fread(magic, 4, 1, input) != 1 || memcmp(magic, "PLT2", 4) ||
+    if (fread(magic, 4, 1, input) != 1 || (memcmp(magic, "PLT2", 4) && memcmp(magic, "PLT3", 4)) ||
         fread(&count, 4, 1, input) != 1 || count == 0 || count > 32) return false;
     std::vector<unsigned char> pixels;
     for (unsigned i = 0; i < count; ++i) {
@@ -120,12 +130,29 @@ bool read(FILE* input) {
         if (name) items[size++] = {r, name, false};
         else GlideMsg("Art: could not upload plate %u\n", r.id);
     }
+    if (magic[3] == '3') {
+        uint32_t n = 0;
+        if (fread(&n,4,1,input)!=1 || n>256 || fread(extra,sizeof(Binding),n,input)!=n) return false;
+        for (uint32_t i = 0; i < n; ++i) {
+            const Binding& b = extra[i];
+            if (!b.id || !b.tag || !b.palette || !b.w || !b.h || b.w>256 || b.h>256) return false;
+            for (unsigned j = 0; j < size; ++j) {
+                const Record& r = items[j].spec;
+                if ((b.id == r.id && r.flags != 1) || (b.tag == r.tag && b.palette == r.palette))
+                    return false;
+            }
+            for (unsigned j = 0; j < i; ++j)
+                if (b.tag == extra[j].tag && b.palette == extra[j].palette) return false;
+        }
+        aliases = n;
+    }
     return ftell(input) == length;
 }
 
 void clear() {
     for (unsigned i = 0; i < size; ++i) glDeleteTextures(1, &items[i].texture);
     size = 0;
+    aliases = 0;
 }
 
 // Both triangles must tile the full expected rectangle at flat interface depth.
@@ -197,11 +224,22 @@ void begin(const materials::Key& key, const TVertexStruct* tri, TTextureStruct* 
            long count, int depth, bool write, bool blend) {
     if (!active || count < 1 || !write || !tri || !uv ||
         Glide.WindowWidth != 640 || Glide.WindowHeight != 480 || bound) return;
+    unsigned alias = 0;
+    if (!blend && key.format == 5) {
+        for (unsigned j = 0; j < aliases; ++j) {
+            const Binding& b = extra[j];
+            if (b.tag == key.tag && b.palette == key.palette && b.w == key.width && b.h == key.height) {
+                alias = b.id;
+                break;
+            }
+        }
+    }
     for (unsigned i = 0; i < size; ++i) {
         Plate& plate = items[i];
         const Record& r = plate.spec;
-        if (r.tag != key.tag || r.palette != key.palette || key.width != r.originalW ||
-            key.height != r.originalH || key.format != r.format || depth != r.depth ||
+        const bool primary = r.tag == key.tag && r.palette == key.palette &&
+            key.width == r.originalW && key.height == r.originalH;
+        if ((!primary && alias != r.id) || key.format != r.format || depth != r.depth ||
             blend != (r.flags == 3)) continue;
         if (r.flags == 1) {
             for (long j = 0; j < count; ++j) {

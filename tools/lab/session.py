@@ -226,7 +226,7 @@ class Desktop:
         )
         cfg = video_settings(hardware, resolution, glide, uhd)
         driver = renderer.load_build() if glide else None
-        images = plates.pack(plates.STUDIES[study]) if study else None
+        images = plates.pack(plates.study(study)) if study else None
         root = locate(game)
         report = scan(root)
         _, tables, baseline = check_plan()

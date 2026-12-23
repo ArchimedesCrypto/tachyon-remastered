@@ -71,3 +71,11 @@ The optional `python -m tools.lab --session art4k compare kite original enabled`
 ## Three exterior surfaces
 
 Use `--glide --study panels` instead of `--glide --study kite`. The first option stages the same equipment image plus three independent opaque finishes. Continue through Launch, wait for the objectives and press F2. Use Home and Delete to orbit, Page Up to approach and Insert to back out. Pause freezes the view for an off/on comparison in this environment. The profile recognizes three measured material tags and one palette. It retains the original projected geometry, UVs, depth test, color modulation and distance selection. It never selects an instance by name. See [the limitations](../plan/surface-trials.md).
+
+## Seven exterior finishes
+
+Run `python -m tools.studio finishes r02` to generate the second study under the private studio directory. The [recipe](../tools/studio/enamel.py) uses lower highlight levels, three painted maps and four new surface types. `r01` still builds the original three. The checked-in maps under `assets/studies/surfaces` are the inputs for the flight lab.
+
+Use `start --glide --uhd --study enamel` to test the second version. Omit `--uhd` for the 640 × 480 control. The [binding table](../art/surface-bindings.csv) gives each measured texture identifier, source dimensions and the palettes on which it has been seen. Each row binds an entire surface. A palette match alone does nothing. PLT3 adds a bounded list of alternate material keys for a checked map so multiple panels can share the same upload. The seven finishes cover only the mapped opaque surfaces. The equipment image is the same optional Kite 07 used in the single-plate trial.
+
+Inspect the log with `art status`. A ready image may have no matching draw in the current scene. The first use of each texture is logged once per context. Toggle `art off` before comparing with the original. No changes to flight controls, weapons, collision, AI or sound are part of this profile.

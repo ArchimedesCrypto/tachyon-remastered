@@ -21,6 +21,11 @@ def show(spec, token, folder, stats):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, prog="python -m tools.studio")
     actions = parser.add_subparsers(dest="action", required=True)
+    surfaces = actions.add_parser(
+        "finishes", help="Rebuild a flight-study paint set from scratch in Blender"
+    )
+    surfaces.add_argument("revision", choices=("r01", "r02"))
+    surfaces.add_argument("--blender", type=Path)
     for operation, help_text in [
         ("check", "Check the two bundled GLBs"),
         ("build", "Create a new validated candidate without changing the selected revision"),
@@ -53,6 +58,21 @@ def main(argv=None):
             sub.add_argument("--device", choices=("CPU", "CUDA", "OPTIX"), default="CPU")
     args = parser.parse_args(argv)
     try:
+        if args.action == "finishes":
+            from tools.glide.plates import FINISHES
+
+            out = ROOT / ".local" / "studio" / "surfaces" / args.revision / stamp()
+            out.mkdir(parents=True, exist_ok=False)
+            old = args.revision == "r01"
+            blender("surfaces.py" if old else "enamel.py", [out], out / "render.log", path=args.blender)
+            names = ("ceramic", "lagoon", "copper") if old else FINISHES
+            for name in names:
+                check(
+                    png_size((out / (name + ".png")).read_bytes(), 1024) == FINISHES[name],
+                    name + " size changed",
+                )
+            print(out)
+            return 0
         spec = specification(args.study)
         if args.action == "check":
             show(spec, BUNDLED, *audited(spec, BUNDLED))

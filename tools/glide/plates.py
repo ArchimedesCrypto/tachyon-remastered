@@ -1,8 +1,10 @@
 """Encode only the project's independently rendered equipment studies for a local lab."""
 
+import csv
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
+import re
 import struct
 import zlib
 
@@ -11,6 +13,7 @@ from tools.studio.contract import check, png_size
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
 HEADER = struct.Struct("<4sI")
 ENTRY = struct.Struct("<IQIHHBBBBhhHHHHI")
+ALIAS = struct.Struct("<IQIHH")
 MAX_PIXELS = 4_194_304
 MAX_FILE = 32 * 1024 * 1024
 
@@ -27,6 +30,7 @@ class Plate:
     path: str
     moves: bool = False
     surface: bool = False
+    aliases: tuple[tuple[int, int, int, int], ...] = ()
 
 
 KITE = Plate(
@@ -60,7 +64,74 @@ PANELS = (
     panel(12, 0x6B2D59C002CDDCB9, "ceramic", (256, 128), (1024, 512)),
     panel(13, 0xEB6837404713FDAA, "copper", (64, 32), (1024, 512)),
 )
-STUDIES = {"kite": (KITE,), "panels": (KITE, *PANELS)}
+STUDIES = {"kite": (KITE,), "panels": (KITE, *PANELS), "enamel": (KITE,)}
+FINISHES = {
+    "lagoon": (512, 1024),
+    "ceramic": (1024, 512),
+    "copper": (1024, 512),
+    "ivory": (512, 512),
+    "rail": (512, 512),
+    "ink": (512, 512),
+    "glass": (512, 512),
+}
+
+
+def bindings(path):
+    table = {name: [] for name in FINISHES}
+    seen = set()
+    with path.open("r", encoding="ascii", newline="") as inp:
+        rows = csv.DictReader(inp)
+        check(
+            rows.fieldnames == ["finish", "material", "width", "height", "palettes"],
+            "Unknown surface table",
+        )
+        for row in rows:
+            check(
+                None not in row and None not in row.values() and row["finish"] in table,
+                "Invalid surface record",
+            )
+            check(re.fullmatch("[0-9a-f]{16}", row["material"]), "Invalid tag")
+            tag = int(row["material"], 16)
+            width, height = int(row["width"]), int(row["height"])
+            check(
+                all(n in (1, 2, 4, 8, 16, 32, 64, 128, 256) for n in (width, height)),
+                "Invalid surface size",
+            )
+            for code in row["palettes"].split(","):
+                check(re.fullmatch("[0-9a-f]{8}", code), "Invalid palette")
+                palette = int(code, 16)
+                check(tag and palette and (tag, palette) not in seen, "Empty or repeated binding")
+                seen.add((tag, palette))
+                table[row["finish"]].append((tag, palette, width, height))
+    records = []
+    for slot, (name, keys) in enumerate(table.items(), 21):
+        if not keys:
+            continue
+        tag, palette, width, height = keys[0]
+        records.append(
+            Plate(
+                slot,
+                tag,
+                palette,
+                (width, height),
+                5,
+                (0, 0, 0, 0),
+                FINISHES[name],
+                f"studies/surfaces/r02/{name}.png",
+                surface=True,
+                aliases=tuple(keys[1:]),
+            )
+        )
+    check(records, "Empty surface binding set")
+    return tuple(records)
+
+
+def study(name):
+    check(name in STUDIES, "Unknown visual study")
+    result = STUDIES[name]
+    if name == "enamel":
+        result += bindings(ASSETS.parent / "art/surface-bindings.csv")
+    return result
 
 
 def rgba(path, size):
@@ -80,11 +151,25 @@ def pack(plates):
     check(1 <= len(plates) <= 32, "Expected 1 to 32 plates")
     ids = set()
     matches = set()
-    data = bytearray(HEADER.pack(b"PLT2", len(plates)))
+    aliases = []
+    magic = b"PLT3" if any(p.aliases for p in plates) else b"PLT2"
+    data = bytearray(HEADER.pack(magic, len(plates)))
     for plate in plates:
-        check(plate.slot not in ids and plate.tag not in matches, "Duplicate plate")
+        check(plate.slot not in ids and (plate.tag, plate.palette) not in matches, "Duplicate plate")
         ids.add(plate.slot)
-        matches.add(plate.tag)
+        matches.add((plate.tag, plate.palette))
+        for tag, palette, w, h in plate.aliases:
+            check(
+                plate.surface
+                and tag
+                and palette
+                and 0 < w <= 256
+                and 0 < h <= 256
+                and (tag, palette) not in matches,
+                "Invalid surface alias",
+            )
+            matches.add((tag, palette))
+            aliases.append(ALIAS.pack(plate.slot, tag, palette, w, h))
         width, height = plate.size
         check(
             0 < width <= 4096 and 0 < height <= 4096 and width * height <= MAX_PIXELS,
@@ -121,4 +206,11 @@ def pack(plates):
             )
         )
         data.extend(pixels)
+    if aliases:
+        check(
+            len(aliases) <= 256 and len(data) + 4 + ALIAS.size * len(aliases) <= MAX_FILE,
+            "Too many bindings",
+        )
+        data.extend(struct.pack("<I", len(aliases)))
+        data.extend(b"".join(aliases))
     return bytes(data)
