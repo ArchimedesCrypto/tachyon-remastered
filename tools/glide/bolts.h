@@ -12,7 +12,7 @@ using registration::Vec;
 using light::Interval;
 
 enum Pass { Other, Trail, Tip, Halo };
-enum Family { Cyan, Amber, Crimson, Families };
+enum Family { Cyan, Amber, Crimson, Violet, Families };
 struct Signature {
     uint64_t trail,tip,halo;
     double shortLimit,longLimit,tipMin,tipMax,haloMin,haloMax;
@@ -26,7 +26,9 @@ constexpr Signature profile[Families]={
     {0x460faf3cf5f0d328ULL,0x52bcfd7583570ed3ULL,0x84ada619823f4336ULL,
      20.2,22.5,.72,1.05,3.15,3.78,.79f},
     {0x4ac49bf857ec9e2aULL,0x33d9417bd43256c3ULL,0x100f7c0df4ef58d0ULL,
-     24.4,27.1,1.25,1.67,3.8,4.5,1.07f}
+     24.4,27.1,1.25,1.67,3.8,4.5,1.07f},
+    {0xbab8fe10306b3027ULL,0xf160c2ba6b0f14abULL,0xaa83f805ac70c281ULL,
+     20.2,22.5,.72,1.05,3.15,3.78,.92f}
 };
 struct Effect { Pass pass=Other; Family family=Cyan; };
 inline Effect identify(const materials::Key& key, long count) {

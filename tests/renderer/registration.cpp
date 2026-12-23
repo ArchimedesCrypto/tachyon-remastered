@@ -613,7 +613,7 @@ void pulses() {
     assert(bolts::identify({beam.tag,0,16,16,5},24).pass==bolts::Other);
     assert(bolts::identify({0x3bfda4cd1bde431bULL,beam.palette,16,16,5},2).pass==bolts::Tip);
     assert(bolts::identify({0x034753143388b413ULL,beam.palette,16,16,5},2).pass==bolts::Halo);
-    for (auto family : {bolts::Cyan,bolts::Amber,bolts::Crimson}) {
+    for (auto family : {bolts::Cyan,bolts::Amber,bolts::Crimson,bolts::Violet}) {
         const auto& f=bolts::profile[family];
         for (auto pass : {bolts::Trail,bolts::Tip,bolts::Halo}) {
             const auto tag=pass==bolts::Trail ? f.trail : pass==bolts::Tip ? f.tip : f.halo;
@@ -671,25 +671,25 @@ void pulses() {
         // could simply move a sample along the valid segment at 90 degrees.
         triangles[4].ay+=140;
         assert(!s.fit(triangles,24));
-        for (auto family : {bolts::Amber,bolts::Crimson}) {
-            const bool gold=family==bolts::Amber;
-            const double len=gold ? 21.42 : 25.7;
+        for (auto family : {bolts::Amber,bolts::Crimson,bolts::Violet}) {
+            const bool small=family!=bolts::Crimson;
+            const double len=small ? 21.42 : 25.7;
             for (int j=0;j<24;++j) {
                 const double theta=j*.5235987755983;
-                const Vec off=(right*std::cos(theta)+up*std::sin(theta))*(gold?.2:.32);
+                const Vec off=(right*std::cos(theta)+up*std::sin(theta))*(small?.2:.32);
                 const Vec p=bolts::project(center+off-dir*(len*.5));
                 const Vec q=bolts::project(center+off);
                 const Vec r=bolts::project(center+off+dir*(len*.5));
                 triangles[j]={p.x,p.y,p.z,q.x,q.y,q.z,r.x,r.y,r.z};
             }
             assert(s.fit(triangles,24,family));
-            assert(!s.fit(triangles,24,gold?bolts::Crimson:bolts::Amber));
+            assert(!s.fit(triangles,24,small?bolts::Crimson:bolts::Amber));
             const auto p=bolts::camera(s.first.x,s.first.y,s.first.z);
             const auto q=bolts::camera(s.last.x,s.last.y,s.last.z);
             assert(std::fabs((p-q).length()-len)<1.e-6);
             assert(((p+q)*.5-center).length()<1.e-6);
             for (auto pass : {bolts::Tip,bolts::Halo}) {
-                const double side=pass==bolts::Tip ? (gold?.622:1.04) : (gold?2.447:2.92);
+                const double side=pass==bolts::Tip ? (small?.622:1.04) : (small?2.447:2.92);
                 const auto l=bolts::project(center);
                 const auto m=bolts::project(center+right*side);
                 const auto n=bolts::project(center+up*side);
@@ -697,7 +697,7 @@ void pulses() {
                 const Triangle pair[]={{l.x,l.y,l.z,m.x,m.y,m.z,n.x,n.y,n.z},
                                        {n.x,n.y,n.z,m.x,m.y,m.z,o.x,o.y,o.z}};
                 assert(bolts::flare(pass,pair,2,family));
-                assert(!bolts::flare(pass,pair,2,gold?bolts::Crimson:bolts::Amber));
+                assert(!bolts::flare(pass,pair,2,small?bolts::Crimson:bolts::Amber));
             }
         }
     }

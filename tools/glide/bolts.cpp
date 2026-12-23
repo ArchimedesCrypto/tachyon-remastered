@@ -27,17 +27,23 @@ varying vec2 pixel;
 varying vec4 chart;
 uniform vec3 startPoint, endPoint;
 uniform vec4 pulse; // effect, width multiplier, light gain, minimum radius
-uniform vec3 family;
+uniform vec4 family;
 void main() {
     float q=startPoint.z;
     vec3 light;
-    // Keep the three colours legible in a crossfire. Each pulse's longitudinal
+    // Keep the colours legible in a crossfire. Each pulse's longitudinal
     // pattern is symmetric because its principal axis has no preferred sign.
     bool gold=family.y>.5;
     bool red=family.z>.5;
+    bool violet=family.w>.5;
     vec3 hot=red ? vec3(1.40,.86,.70) : gold ? vec3(1.28,1.17,.76) : vec3(1.1,1.18,1.2);
     vec3 energy=red ? vec3(1.0,.084,.035) : gold ? vec3(1.0,.65,.02) : vec3(.018,.74,1.0);
     vec3 fringe=red ? vec3(.71,.02,.092) : gold ? vec3(.73,.195,.009) : vec3(.075,.21,.68);
+    if (violet) {
+        hot=vec3(1.15,.99,1.36);
+        energy=vec3(.67,.26,1.0);
+        fringe=vec3(.35,.1,.78);
+    }
     if (pulse.x<1.5) {
         vec2 path=endPoint.xy-startPoint.xy;
         float len2=dot(path,path);
@@ -55,7 +61,7 @@ void main() {
         float spine=exp(-12.7*a2);
         float field=exp(-2.90*a2);
         float glow=exp(-.56*a2);
-        float spacing=red ? 4.0 : gold ? 10.0 : 7.0;
+        float spacing=red ? 4.0 : gold ? 10.0 : violet ? 5.0 : 7.0;
         float coil=.76+.24*cos(6.2831853*spacing*t);
         vec3 core=hot*spine;
         vec3 sheath=energy*field;
@@ -147,7 +153,7 @@ bool render(Effect shot,const light::Bounds& b,const TVertexStruct* v,const TTex
     api.use(program);
     set(endpoint0,line.first);
     set(endpoint1,line.last);
-    api.setVector(spectrum,float(family==Cyan),float(family==Amber),float(family==Crimson));
+    api.setColor(spectrum,float(family==Cyan),float(family==Amber),float(family==Crimson),float(family==Violet));
     api.setColor(settings,float(pass),f.radius,float(b.r.midpoint()),float(minimum));
     if (pass==Trail) {
         glBegin(GL_QUADS);

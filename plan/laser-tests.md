@@ -16,3 +16,9 @@ The material survey found three additive passes per complete shot, all with dept
 - `python -m unittest tests.test_renderer` checks 36 synthetic orientations, invalid depths, degenerate caps, an outlier and the separate material identities.
 
 Cropped or ambiguous beams can keep the original appearance. Remaining checks include the muzzle alignment of the new ship, direct impacts, shield feedback, multiple pilots, zoom, varied ship loadouts and busy scenes. The earlier [paid training](sol-training.md) used another renderer. Its hit statistics cannot establish parity for the laser study.
+
+## Mixed laser banks
+
+In `kite-b`, set the primary to linked Glint and the secondary to Flare. During Security Breach, stop in Europa with the engines idle. After 2.7 seconds of settling, hold Space for 0.13 seconds and pause. The resulting survey contained **three cyan pulses and one violet pulse**, each with a long group of 24 triangles, a tilted cap and a camera-facing halo. The earlier test with just the Flare as primary and Sunspot as secondary showed one violet pulse **and a separate missile and trail**. The physical projectile is a different draw from its trail. The HUD's secondary selection matters even when testing the primary trigger.
+
+At 2160p the violet trail occupied a distinct draw with an observed length of 21.421 camera units. Its cap and glow dimensions agree with the smaller amber family. The renderer distinguishes the two by material identity, gives each its own colour and preserves the game's linked fire, aiming and ammunition. The synthetic checks sweep 36 angles for all four families, including cap tilt, halo extent and cases where the dimensions belong to a different weapon. Live verification for each new colour is separate.
