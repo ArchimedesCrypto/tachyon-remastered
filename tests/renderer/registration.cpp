@@ -141,6 +141,42 @@ void formationDepth() {
     assert(!view.backlight(jet,4,distant,c));
     assert(!view.backlight({jet.tag,agt,64,32,5},2,distant,c));
     assert(c.fit(pose));
+    // A well resolved second ship must pass its own orientation and scale
+    // checks. A hybrid with one misplaced feature must leave the original.
+    auto trailing=triangle(-.43);
+    trailing.palette=agt;
+    const Vec offset={-7.,4.,-112.};
+    for (Region* mark : {&trailing.nose,&trailing.drive,&trailing.pod})
+        *mark=sample(mark->estimate()+offset);
+    trailing.envelope={};
+    for (unsigned i=0;i<400;++i) {
+        trailing.envelope.add(272,205,1./165);
+        trailing.envelope.add(337,249,1./179);
+    }
+    view={};
+    view.remember(trailing.batches,trailing.envelope.q1);
+    c.backgroundQ=view.nearest;
+    Frame other{};
+    assert(c.fit(pose) && view.solve(c,trailing,other));
+    assert(other.origin.z<pose.origin.z-95 && other.forward.x*pose.forward.x<0);
+    assert((drive::socket(pose,1)-drive::socket(other,1)).length()>90);
+    auto partial=trailing;
+    --partial.batches;
+    assert(!view.solve(c,partial,other));
+    partial=trailing;
+    partial.pod=c.pod;
+    assert(!view.solve(c,partial,other));
+    partial=trailing;
+    partial.envelope.edge=true;
+    assert(!view.solve(c,partial,other));
+    partial=trailing;
+    partial.palette=1;
+    assert(!view.solve(c,partial,other));
+    partial=trailing;
+    partial.nose.batches=2;
+    assert(!view.solve(c,partial,other));
+    view.remember(1,distant.q1);
+    assert(!view.solve(c,trailing,other));
 }
 
 void exhaust(const Frame& pose) {

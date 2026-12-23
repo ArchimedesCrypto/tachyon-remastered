@@ -80,6 +80,19 @@ struct Traffic {
         return ahead && mapped ? Foreground : Ambiguous;
     }
 
+    // A full second model needs its own landmark fit at the measured
+    // camera depth. Do not borrow scale, direction or a missing surface
+    // from the ship in front of it.
+    bool solve(const registration::Candidate& c, const registration::Candidate& other,
+               registration::Frame& pose) const {
+        if (!distant || distant!=other.batches || !separate(c) || !apart(other) ||
+            other.envelope.edge || other.envelope.q1!=nearest ||
+            !other.nose.complete() || !other.drive.complete() || !other.pod.complete() ||
+            !other.fit(pose)) return false;
+        return pose.origin.z<=-110 && pose.origin.z>=-300 && pose.error<.05 &&
+               other.envelope.q1<c.envelope.q0;
+    }
+
     bool separate(const registration::Candidate& c) const {
         return !distant || (c.batches && c.palette==0x4d118319 && !c.envelope.invalid &&
                 c.envelope.q0>=front && nearest>0 && nearest<=rear);

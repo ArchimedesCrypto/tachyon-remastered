@@ -22,7 +22,12 @@
 namespace placement {
 namespace {
 using namespace registration;
-Candidate candidate;
+Candidate candidate, wing;
+bool wingOriginal=false;
+unsigned wingChecked=0, wingRestored=0, wingDrawn=0, doubleDrawn=0;
+unsigned interruptedPairs=0, sampledPairs=0;
+Frame wingPose{};
+unsigned wingPalette=0, wingSeen=0;
 formation::Traffic traffic;
 unsigned kept=0, split=0, grouped=0, uncertain=0, paired=0, tailLights=0, swaps=0;
 unsigned sablePatches=0;
@@ -135,6 +140,30 @@ void add(Region& region, const TVertexStruct* v, long count) {
     }
 }
 
+// The second layer is optional. All or none of a fully detailed second
+// ship must be present before it can be replaced. A clipped effect, low
+// detail material or unsupported state keeps its original appearance.
+void keepDistant() {
+    if (wing.batches) {
+        scene::restore(true);
+        wing={};
+        ++wingRestored;
+    }
+    wingOriginal=true;
+}
+
+void distantSurface(const materials::Key& key, const TVertexStruct* v, long count) {
+    if (wingOriginal || !staged || !candidate.batches || formation::lowerDetail(key) ||
+        !scene::begin(!wing.batches,true)) {
+        keepDistant();
+        return;
+    }
+    wing.palette=key.palette;
+    ++wing.batches;
+    add(wing.envelope,v,count);
+    if (auto* region=wing.region(key.tag)) add(*region,v,count);
+}
+
 // Background structures and near particles may occur between the main and forward
 // surfaces. All of them still draw on the live scene, never into the hull layer.
 bool intervening(const materials::Key& k, const TVertexStruct* v, long count) {
@@ -150,6 +179,7 @@ bool intervening(const materials::Key& k, const TVertexStruct* v, long count) {
         Region span;
         add(span,v,count);
         if (traffic.backlight(k,count,span,candidate)) {
+            keepDistant();
             ++tailLights;
             return true;
         }
@@ -240,6 +270,17 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
         ++effects;
         return;
     }
+    if (traffic.distant && staged && !eligible && v && count>0 && count<=128 &&
+        interruptedPairs<48 && !candidate.nose.batches &&
+        GetFileAttributesA("LabSurvey.enabled")!=INVALID_FILE_ATTRIBUTES) {
+        Region span;
+        add(span,v,count);
+        ++interruptedPairs;
+        GlideMsg("Pair gap: frame=%u next=%016llx n=%ld q=%.5f..%.5f invalid=%d "
+                 "write=%d blend=%x/%x local=%u distant=%u\n",frameNumber,nextMaterial,count,
+                 span.q0,span.q1,int(span.invalid),int(Glide.State.DepthBufferWritting),
+                 OpenGL.SrcBlend,OpenGL.DstBlend,candidate.batches,traffic.distant);
+    }
     if (!eligible || !v || count < 1 || Glide.WindowWidth != 640 ||
         Glide.WindowHeight != 480 || Glide.State.OriginInformation != GR_ORIGIN_UPPER_LEFT) {
         flush();
@@ -257,7 +298,7 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
     }
     const bool known = second ? patch && !(sablePatches & patch) : plates::mapped(key);
     // A distant or medium-detail Orion may be drawn before and between
-    // the foreground surfaces. Keep it in the normal opaque depth pass.
+    // the foreground surfaces. Keep their depth tests independent.
     if (mode()==Kite && plates::enabled() && !filePanels && !bars && !second &&
         traffic.possible(key)) {
         Region span;
@@ -267,10 +308,16 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
         if (staged && (move || route==formation::Distant) && !scene::opaqueDepth())
             route=formation::Ambiguous;
         if (move && route!=formation::Ambiguous) {
-            // All material already on the layer is distant. Finish its
-            // ordered lights against the unchanged original before reuse.
-            scene::restore();
-            aperture::finish();
+            // The first surfaces belonged to the more distant ship. Retain
+            // a separate original when both have enough detail for a fit.
+            if (route==formation::MoveAndStage && !wingOriginal && !wing.batches &&
+                !guardedMotes && !guardedFlat && scene::moveDistant()) {
+                wing=candidate;
+            } else {
+                scene::restore();
+                aperture::finish();
+                keepDistant();
+            }
             kept+=candidate.batches;
             ++swaps;
             candidate={};
@@ -280,6 +327,7 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
             if (route==formation::MoveAndKeep) route=formation::Distant;
         }
         if (route==formation::Distant) {
+            distantSurface(key,v,count);
             ++kept;
             return;
         }
@@ -313,18 +361,19 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
 
 void end() { if (staged) scene::end(); }
 
-bool effect(const materials::Key& key, const TVertexStruct* v, const TColorStruct* color, long count) {
-    if (!livePalette || !v || !color) return false;
-    const bool chase=(live.support & registration::Chase)!=0;
-    const auto pass = drive::identify(key, livePalette, count, chase);
-    if (!pass || (seen & pass)) return false;
+static bool engineEffect(const Frame& pose, unsigned palette, unsigned& used,
+                         const materials::Key& key, const TVertexStruct* v, const TColorStruct* color, long count) {
+    if (!palette || !v || !color) return false;
+    const bool chase=(pose.support & registration::Chase)!=0;
+    const auto pass = drive::identify(key, palette, count, chase);
+    if (!pass || (used & pass)) return false;
     drive::Sample s;
     for (long i = 0; i < count; ++i) {
         const auto& t = v[i];
         const auto& c = color[i];
-        if (!s.add(live, t.ax, t.ay, t.az, c.ar, c.ag, c.ab, c.aa) ||
-            !s.add(live, t.bx, t.by, t.bz, c.br, c.bg, c.bb, c.ba) ||
-            !s.add(live, t.cx, t.cy, t.cz, c.cr, c.cg, c.cb, c.ca)) return false;
+        if (!s.add(pose, t.ax, t.ay, t.az, c.ar, c.ag, c.ab, c.aa) ||
+            !s.add(pose, t.bx, t.by, t.bz, c.br, c.bg, c.bb, c.ba) ||
+            !s.add(pose, t.cx, t.cy, t.cz, c.cr, c.cg, c.cb, c.ca)) return false;
     }
     if (OpenGL.SrcBlend != GL_SRC_ALPHA || OpenGL.DstBlend != GL_ONE)
         return false;
@@ -336,9 +385,14 @@ bool effect(const materials::Key& key, const TVertexStruct* v, const TColorStruc
             frameNumber, unsigned(pass), OpenGL.SrcBlend, OpenGL.DstBlend,
             s.closest, s.farthest, s.start, s.end, s.radius, mean.x, mean.y, mean.z, s.alpha/s.points);
     }
-    if (!s.belongs(pass,chase,live.hull==Hull::Sable)) return false;
-    seen |= pass;
-    return drive::draw(live, pass, s.power());
+    if (!s.belongs(pass,chase,pose.hull==Hull::Sable)) return false;
+    used |= pass;
+    return drive::draw(pose, pass, s.power());
+}
+
+bool effect(const materials::Key& key, const TVertexStruct* v, const TColorStruct* color, long count) {
+    return engineEffect(live,livePalette,seen,key,v,color,count) ||
+           engineEffect(wingPose,wingPalette,wingSeen,key,v,color,count);
 }
 
 bool glazingPass(const TVertexStruct* v, const TColorStruct* color, long count) {
@@ -362,7 +416,13 @@ bool glazingPass(const TVertexStruct* v, const TColorStruct* color, long count) 
 
 void flush() {
     canopy::flush();
-    if (!candidate.batches) return;
+    if (!candidate.batches) {
+        if (wing.batches) {
+            keepDistant();
+            aperture::finish();
+        }
+        return;
+    }
     end();
     ++clusters;
     if (candidate.batches > largest) largest = candidate.batches;
@@ -398,6 +458,24 @@ void flush() {
         if (result.error > worst) worst = result.error;
         if (mode() == Marker) marker(result, false);
     }
+    if (wing.batches) {
+        Frame other{};
+        ++wingChecked;
+        const bool solved=fit && pairedView && traffic.solve(candidate,wing,other);
+        if (sampledPairs<48 && GetFileAttributesA("LabSurvey.enabled")!=INVALID_FILE_ATTRIBUTES) {
+            ++sampledPairs;
+            GlideMsg("Pair pose: frame=%u front=%d other=%d at=%.2f,%.2f "
+                     "groups=%u,%u support=%u,%u,%u edge=%d\n",frameNumber,int(fit),int(solved),
+                     -result.origin.z,-other.origin.z,candidate.batches,wing.batches,
+                     wing.nose.batches,wing.drive.batches,wing.pod.batches,int(wing.envelope.edge));
+        }
+        if (solved && background.behind(wing.envelope) && airframe::draw(other,background,true)) {
+            wingPose=other;
+            wingPalette=wing.palette;
+            wing={};
+            ++wingDrawn;
+        } else keepDistant();
+    }
     if (staged) {
         if (fit && mode() == Solid) {
             marker(result, true);
@@ -405,6 +483,7 @@ void flush() {
         } else if (fit && mode() == Kite && airframe::draw(result, background)) {
             live = result;
             if (pairedView) ++paired;
+            if (wingPalette) ++doubleDrawn;
             if (live.support&Handoff) ++handoffs;
             if (candidate.palette==sable::passage) {
                 ++transits;
@@ -444,7 +523,7 @@ void flush() {
     // actually reached the back buffer, including on a failed fit.
     aperture::finish();
     staged = false;
-    rejected = true; // at most one complete, opaque group per display frame
+    rejected = true; // at most one verified pair per display frame
     candidate = {};
     sablePatches = 0;
     guardedMotes=guardedFlat=0;
@@ -484,6 +563,11 @@ void present() {
             GlideMsg("Contacts: through=%u farFirst=%u distantGlows=%u\n",frameNumber,swaps,tailLights);
             swaps=tailLights=0;
         }
+        if (wingChecked || wingRestored || wingDrawn || doubleDrawn) {
+            GlideMsg("Wing: through=%u fitsTried=%u original=%u distant=%u both=%u\n",
+                     frameNumber,wingChecked,wingRestored,wingDrawn,doubleDrawn);
+            wingChecked=wingRestored=wingDrawn=doubleDrawn=0;
+        }
         if (fullShots || middleShots || farShots) {
             GlideMsg("Cinema: through=%u full=%u middle=%u far=%u\n",
                 frameNumber,fullShots,middleShots,farShots);
@@ -514,6 +598,9 @@ void present() {
     }
     rejected = false;
     traffic={};
+    wing={};
+    wingPalette=wingSeen=0;
+    wingOriginal=false;
     bars=false;
     sky={};
     filePanels = 0;
@@ -545,6 +632,11 @@ void release() {
     restored = replaced = interleaved = effects = 0;
     staged = rejected = false;
     traffic={};
+    wing={};
+    wingPalette=wingSeen=0;
+    wingOriginal=false;
+    wingChecked=wingRestored=wingDrawn=doubleDrawn=0;
+    interruptedPairs=sampledPairs=0;
     kept=split=grouped=uncertain=paired=tailLights=swaps=0;
     frameNumber = appeared = accepted = clusters = largest = fitted = 0;
     candidate = {};
