@@ -9,7 +9,7 @@ import bmesh
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tools.studio import kite
+from tools.studio import kite, relay
 from tools.studio.finishes import finishes
 
 
@@ -171,7 +171,7 @@ def main(design_path, directory, mode="create"):
         if (folder / target).exists():
             raise FileExistsError(folder / target)
     if mode == "create":
-        build = {"kite": kite.build}
+        build = {"kite": kite.build, "relay": relay.build}
         make_source(design, build[design["id"]])
         bpy.context.preferences.filepaths.save_version = 0
         result = bpy.ops.wm.save_as_mainfile(filepath=str(folder / "source.blend"), compress=True)

@@ -93,7 +93,7 @@ class Kit:
 
     def lathe(self, finish, center, axis, profile, count=32, bevel=0, loop=True, squash=1):
         """Turn a sequence of (axial distance, radius) pairs into a solid or a sleeve."""
-        n = count if self.fine else max(6, min(12, count // 3))
+        n = count if self.fine else max(6, min(24, count // 3))
         angles = [tau * (i + 0.5) / n for i in range(n)]
         self.loft(
             finish,
