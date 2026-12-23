@@ -15,3 +15,9 @@ These new files were present before launch in the same directory as `space.exe` 
 Two additional experiments put one synthetic [PFF3 entry](https://github.com/Novahq-net/NovaResearch/blob/6413caa5def19c0885e38f77d28454348ab54e69/Shared/PFF%20File%20Format.md) in a separate `ARTTEST.MIX` in the lab. Runs `addon-mix` and `wire-mix` retained the original loadout and shipyard respectively. The scan found the file, followed by a search for `*.asi`. An open associated with enumeration provides no evidence of asset loading. No supported art pack interface was established. Do not ship a MIX or assume that any loose file overrides a packed entry.
 
 **Decision remains investigate.** This evidence concerns direct launch of this edition under Wine. It cannot determine universal precedence, all possible screens or native Windows launcher behavior. These runs used only original marker bytes, left the installation untouched and were discarded. Private captures remain under the session names in `.local/lab/`. No 3D hull or simulation data was changed.
+
+## Read-only layout check
+
+The [layout planner](../tools/lab/layout.py) describes which bytes a virtual read would need for each of the five slots. It inserts one generated image before the directory and supplies 16 bytes of corrected metadata for the table location, entry location, length and CRC. Every other range refers to its original file offset. There is no archive writer. On the installed reference, planning adds 4,841 bytes for a 256 × 256 plate or 2,481 bytes for the smaller shield plate.
+
+[Synthetic tests](../tests/test_layout.py) check variable read lengths, partial headers, table entries, end of file, unchanged neighbors, footer preservation and malformed input. Planning reads directory data and the image dimension header only. This check does not establish that the game can display the projected plate.
