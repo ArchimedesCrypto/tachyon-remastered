@@ -28,7 +28,7 @@ class OrbitalTests(TestCase):
                 self.assertNotIn(slot, seen)
                 seen.add(slot)
                 signatures.add(checksum)
-        self.assertEqual(seen, set(range(1, 13)))
+        self.assertEqual(seen, set(range(1, 16)))
         self.assertEqual(worlds.MAPS[8], ("earth", 4096, 2048))
         self.assertEqual(worlds.MAPS[7], ("luna", 2048, 1024))
 
@@ -61,14 +61,12 @@ class AtmosphereTests(TestCase):
         np.testing.assert_allclose(samples, field(u + 1, v - 2, 11, 9, 700), atol=1e-6)
 
     def test_rebuilds_are_deterministic_and_have_correct_aspect(self):
-        from tools.studio.atmosphere import build
+        from tools.studio.atmosphere import SKIES, build
 
-        for name in ("night", "violet", "veil", "ash", "giant", "ocean", "luna", "earth", "cobalt"):
+        for name in (*SKIES, "ash", "giant", "ocean", "luna", "earth"):
             with self.subTest(name=name):
                 surface = build(name, 256)
-                self.assertEqual(
-                    surface.size, (256, 256 if name in {"night", "violet", "veil", "cobalt"} else 128)
-                )
+                self.assertEqual(surface.size, (256, 256 if name in SKIES else 128))
                 self.assertEqual(surface.mode, "RGB")
                 self.assertEqual(surface.tobytes(), build(name, 256).tobytes())
                 self.assertTrue(all(hi - lo > 60 for lo, hi in surface.getextrema()))

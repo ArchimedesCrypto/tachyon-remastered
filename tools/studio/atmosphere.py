@@ -345,6 +345,10 @@ def coordinates(n, square=False):
     return np.meshgrid(u, v)
 
 
+FRINGE = ("spire", "coronet", "furnace")
+SKIES = ("night", "violet", "veil", "cobalt", *FRINGE)
+
+
 def build(name, n):
     makers = {"giant": giant, "ocean": ocean}
     if name == "earth":
@@ -353,9 +357,13 @@ def build(name, n):
         makers["earth"] = earth
     if n not in (256, 512, 1024, 2048, 4096):
         raise ValueError("Select a power-of-two map size between 256 and 4096")
-    sky = name in {"night", "violet", "veil", "cobalt"}
+    sky = name in SKIES
     u, v = coordinates(n, sky)
-    if sky:
+    if name in FRINGE:
+        from tools.studio.fringe import sky as fringe_sky
+
+        out = fringe_sky(u, v, name)
+    elif sky:
         out = vault(u, v, name)
     else:
         out = cratered(u, v, name) if name in ROCKS else makers[name](u, v)
@@ -366,9 +374,7 @@ def build(name, n):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "name", choices=["giant", "ocean", "earth", "night", "violet", "veil", "cobalt", *ROCKS]
-    )
+    parser.add_argument("name", choices=["giant", "ocean", "earth", *SKIES, *ROCKS])
     parser.add_argument("output", type=Path)
     parser.add_argument("--width", type=int, default=2048)
     args = parser.parse_args()

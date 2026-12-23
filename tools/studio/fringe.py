@@ -1,0 +1,90 @@
+"""Three original sky fields for the first Fringe flight.
+
+All coordinates are angular chart positions. Warp the density before sampling
+fine filaments, then attenuate the glow behind the foreground dust.
+"""
+
+import numpy as np
+
+from .atmosphere import ease, fBm, paint, rgb, starlight
+
+SEEDS = {"spire": 9146, "coronet": 2626, "furnace": 7289}
+
+
+def mist(u, v, seed):
+    a = fBm(u, v, 4, 4, seed, 6, 0.57)
+    b = fBm(u, v, 5, 4, seed + 1, 6, 0.56)
+    x = u + 0.037 * a
+    y = v + 0.037 * b
+    eddy = fBm(x, y, 9, 11, seed + 3, 7, 0.62)
+    hair = fBm(x + 0.012 * eddy, y - 0.008 * a, 31, 27, seed + 6, 6, 0.62)
+    grit = fBm(u + 0.003 * eddy, v - 0.003 * hair, 114, 93, seed + 9, 4, 0.71)
+    mass = 0.34 + 0.75 * ease(-1.04, 1.15, eddy + 0.44 * hair + 0.19 * grit)
+    fibres = np.exp(-np.abs(hair + 0.15 * grit) * 7.0)
+    lanes = ease(0.32, 0.96, 0.76 * b - 0.48 * eddy + 0.23 * hair + 0.08 * grit)
+    return x - 0.5, y - 0.5, a, b, mass, fibres, lanes
+
+
+def glow(d, width):
+    return np.exp(-((d / width) ** 2))
+
+
+def spire(x, y, a, b, mass, fibres):
+    # Pale ribbons cross a dark wine-coloured bank above the Alpha berths.
+    across = x + 0.54 * y + 0.10 * np.sin(8.1 * y + 0.11 * a)
+    wake = glow(across - 0.02, 0.23) * glow(y, 0.39)
+    stream = across - 0.079 * b - 0.016 * fibres
+    band = glow(stream - 0.06, 0.054) + 0.7 * glow(stream + 0.036, 0.023)
+    edge = glow(stream - 0.057, 0.0055) + 0.5 * glow(stream + 0.047, 0.006)
+    violet = paint((17, 17, 51), (80, 27, 83), ease(-0.72, 0.54, a + 1.1 * y))
+    radiance = wake * mass * (0.72 + 0.19 * fibres)
+    light = radiance[..., None] * violet
+    light += (radiance * (0.76 * band + 0.42 * edge))[..., None] * rgb((41, 57, 97))
+    return light
+
+
+def coronet(x, y, a, b, mass, fibres):
+    # A broken rose-coloured shell, cut by blue reflection filaments.
+    p = 0.77 * x + 0.56 * y
+    q = 0.87 * y - 0.63 * x
+    radius = np.sqrt(p * p + (1.14 * q) ** 2)
+    rim = 0.239 + 0.013 * a - 0.012 * b
+    span = glow(radius - rim, 0.108)
+    crest = glow(radius - rim, 0.035) + 0.40 * glow(radius - rim + 0.024, 0.008)
+    shock = glow(radius - rim - 0.068 - 0.011 * b, 0.013)
+    wedge = ease(-0.39, 0.026, p - 0.36 * q - 0.085 * a)
+    thermal = glow(p + 0.009, 0.19) * glow(q - 0.215, 0.145)
+    cool = paint((42, 27, 84), (47, 90, 153), ease(-0.85, 0.95, b + 2.1 * p))
+    cloud = (0.53 + 0.39 * wedge) * mass
+    light = (span * cloud * (0.91 + 0.26 * fibres))[..., None] * cool
+    light += (cloud * (0.55 * crest + 0.23 * shock))[..., None] * rgb((173, 63, 62))
+    light += (thermal * (0.48 * span + 0.60 * crest) * mass)[..., None] * rgb((129, 84, 42))
+    return light
+
+
+def furnace(x, y, a, b, mass, fibres):
+    # Orange dust curtains seen through a broad, cooler foreground veil.
+    p = 0.81 * x - 0.58 * y
+    q = 0.58 * x + 0.81 * y
+    spine = q - 0.078 * np.cos(9.4 * p) - 0.043 * a
+    trail = glow(spine, 0.158) * glow(p + 0.05, 0.39)
+    hot = glow(p - 0.068, 0.184) * glow(spine, 0.073)
+    fold = glow(spine - 0.14 + 0.062 * p, 0.032) + 0.48 * glow(spine + 0.16, 0.016)
+    edge = glow(spine - 0.129 + 0.052 * p, 0.004)
+    dust = paint((65, 17, 18), (150, 81, 29), ease(-0.76, 0.87, a + 0.47 * b))
+    light = (trail * mass * (0.93 + 0.31 * fibres))[..., None] * dust
+    light += (hot * mass * (0.6 + 0.53 * fibres))[..., None] * rgb((119, 103, 57))
+    light += ((0.59 * fold + 0.39 * edge) * mass * glow(p, 0.29))[..., None] * rgb((44, 78, 134))
+    return light
+
+
+def sky(u, v, variant):
+    seed = SEEDS[variant]
+    x, y, a, b, mass, fibres, lanes = mist(u, v, seed)
+    emission = {"spire": spire, "coronet": coronet, "furnace": furnace}[variant]
+    light = emission(x, y, a, b, mass, fibres)
+    light *= (1.0 - 0.93 * lanes)[..., None]
+    # Hold enough headroom for overlaid target text and landing lights.
+    light = 186.0 * np.tanh(light / 186.0)
+    light += (0.54 + 0.48 * mass)[..., None] * rgb((2.5, 3.5, 8.6))
+    return starlight(light, np.random.default_rng(seed))

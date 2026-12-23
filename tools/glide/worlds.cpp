@@ -23,7 +23,7 @@ struct Map {
 };
 Map maps[] = {{0,0}, {4096,2048}, {512,256}, {1024,512}, {1024,512}, {1024,512},
               {4096,2048}, {2048,1024}, {4096,2048}, {2048,2048}, {2048,2048}, {2048,2048},
-              {2048,2048}};
+              {2048,2048}, {2048,2048}, {2048,2048}, {2048,2048}};
 static_assert(sizeof(maps)/sizeof(*maps)==orbit::Count,"surface index mismatch");
 GLuint globeProgram = 0, grids[3] = {};
 GLuint vaultProgram = 0;
@@ -215,7 +215,7 @@ bool sky(Kind kind, const TVertexStruct* v, const TTextureStruct* uv, long count
     glBindTexture(GL_TEXTURE_2D,map);
     api.use(vaultProgram);
     api.setInt(vaultMap,0);
-    api.setFloat(vaultRepeat,kind==orbit::Belt ? 1.f : 2.f);
+    api.setFloat(vaultRepeat,kind==orbit::Belt || kind>=orbit::Spire ? 1.f : 2.f);
     glBegin(GL_TRIANGLES);
     for (long i=0;i<count;++i) {
         const auto& t=uv[i];
