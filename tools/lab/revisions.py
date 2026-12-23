@@ -4,7 +4,7 @@ from hashlib import sha256
 from io import BytesIO
 from tarfile import TarFile, TarInfo
 
-from tools.glide import build, cabin, model, plates, worlds
+from tools.glide import build, cabin, model, plates, rooms, worlds
 
 
 def artwork(viewer):
@@ -15,6 +15,8 @@ def artwork(viewer):
     yield "LabSable.pack", model.pack("sable")[1]
     yield "LabCabin.pack", cabin.pack()
     yield "LabSableCabin.pack", cabin.pack(cabin.SABLE)
+    for index in rooms.ROOMS:
+        yield f"LabRoom{index}.pack", rooms.pack(index)
     for index, (name, _, _) in worlds.MAPS.items():
         yield f"LabWorld{index}.pack", worlds.pack(index, worlds.ROOT / (name + ".png"))
 
@@ -26,13 +28,16 @@ FILES = (
     "LabSable.pack",
     "LabCabin.pack",
     "LabSableCabin.pack",
+    *(f"LabRoom{i}.pack" for i in rooms.ROOMS),
     *(f"LabWorld{i}.pack" for i in worlds.MAPS),
 )
 # Reserve 32 MiB per hull, plus space for the driver, cabin, paint and tar headers. Every
-# world has a known uncompressed RGB size. A fixed 160 MiB transfer limit
+# room and world has a known uncompressed RGB size. A fixed 160 MiB transfer limit
 # stopped a clean refresh once the Earth, Moon and cobalt sky were added.
 MAX_COMPONENT = 32 * 1024 * 1024
-MAX_ARCHIVE = 4 * MAX_COMPONENT + sum(worlds.HEADER.size + 3 * w * h for _, w, h in worlds.MAPS.values())
+MAX_ARCHIVE = 4 * MAX_COMPONENT + sum(
+    worlds.HEADER.size + 3 * w * h for _, w, h in (*worlds.MAPS.values(), *rooms.ROOMS.values())
+)
 
 
 def bundle(records):

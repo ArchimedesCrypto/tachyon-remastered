@@ -12,7 +12,7 @@ from time import monotonic, sleep
 from tachyon.inventory import locate, scan
 from tachyon.tracker import check_installation, check_plan, ROOT
 from tools.glide import build as renderer
-from tools.glide import cabin, model, plates, worlds
+from tools.glide import cabin, model, plates, rooms, worlds
 from . import draw_formats, revisions
 
 IMAGE = "tachyon-lab:wine32"
@@ -343,6 +343,10 @@ class Desktop:
                     if courier:
                         self.run("sh", "-ec", "set -C; cat > LabSableCabin.pack", input_data=courier)
                     if mesh:
+                        for index, material in rooms.available():
+                            self.run(
+                                "sh", "-ec", f"set -C; cat > LabRoom{index}.pack", input_data=material
+                            )
                         for index, material in worlds.available():
                             self.run(
                                 "sh", "-ec", f"set -C; cat > LabWorld{index}.pack", input_data=material
