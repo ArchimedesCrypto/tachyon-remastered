@@ -51,6 +51,11 @@ int main() {
         assert((pose.world(0,0,8.2) - c.nose.estimate()).length() < 1e-8);
     }
     Candidate c = triangle(0);
+    c.backgroundQ = 1.0/120;
+    assert(c.fit(pose));
+    c.backgroundQ = 1.0/60;
+    assert(!c.fit(pose));
+    c = triangle(0);
     c.drive.batches = 2;
     assert(c.fit(pose));
     ++c.drive.batches;

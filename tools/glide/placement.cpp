@@ -116,19 +116,23 @@ bool intervening(const materials::Key& k, const TVertexStruct* v, long count) {
         k.format == 5 && k.width == 8 && k.height == 32 && !write;
     const bool point = k.tag == 0xb1b0fc5c182a03a6ULL && !k.palette &&
         k.format == 11 && k.width == 16 && k.height == 16 && write;
-    const bool background = k.palette == 0xf30cbfaf && k.format == 5 && !write &&
-        k.width == 128 && k.height == 64 &&
-        (k.tag == 0xa79e39f26b52cfb2ULL || k.tag == 0xeb594bdca6a14d2eULL);
-    const bool structure = !k.palette && k.format == 11 && write && k.width == 128 &&
-        k.height == 256 && k.tag == 0xca3747489ab2480bULL;
-    if (!(streak || point || background || structure)) return false;
+    if (k.palette == candidate.palette || !k.tag) return false;
+    double closest = 0;
     for (long i = 0; i < count; ++i) {
         for (float z : {v[i].az, v[i].bz, v[i].cz}) {
-            if (!(z > 0 && z < 1)) return false;
-            if ((streak || point) ? z <= candidate.envelope.q1 : z >= candidate.envelope.q0)
-                return false;
+            if (!(z > 0 && std::isfinite(z))) return false;
+            if (streak || point) {
+                // Near-clipped flight particles can reach the near plane.
+                if (z <= candidate.envelope.q1) return false;
+            } else {
+                if (z >= candidate.envelope.q0) return false;
+                if (z > closest) closest = z;
+            }
         }
     }
+    // Keep all intervening effects on the original target. Check their depth again
+    // against the complete group, including all surfaces submitted after this gap.
+    if (closest > candidate.backgroundQ) candidate.backgroundQ = closest;
     return true;
 }
 } // namespace
@@ -147,7 +151,8 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
         flush();
         return;
     }
-    if (key.format != 5 || (key.palette != 0x4d118319 && key.palette != 0x031d2a4e)) {
+    if (key.format != 5 || (key.palette != 0x4d118319 && key.palette != 0x031d2a4e &&
+                             key.palette != 0xa6e066fb)) {
         if (candidate.batches) ++interleaved;
         return;
     }

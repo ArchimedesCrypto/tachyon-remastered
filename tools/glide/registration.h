@@ -64,6 +64,7 @@ struct Candidate {
     Region nose, drive, pod, envelope;
     unsigned batches = 0;
     uint32_t palette = 0;
+    double backgroundQ = 0;
 
     Region* region(uint64_t tag) {
         switch (tag) {
@@ -100,6 +101,7 @@ struct Candidate {
         const double d = -out.origin.z;
         // Longest complete-view extremum in the calibration sample was 13.60 units.
         if (!(d > 16 && 1/envelope.q0 < d + 15 && 1/envelope.q1 > d - 15)) return false;
+        if (backgroundQ >= envelope.q0 || backgroundQ * (d + 12) >= 1.0) return false;
         const double x = centerX + out.origin.x*focal/d, y = centerY - out.origin.y*focal/d;
         const double radius = 15*focal/(d-15);
         return envelope.x0 > x-radius && envelope.x1 < x+radius &&

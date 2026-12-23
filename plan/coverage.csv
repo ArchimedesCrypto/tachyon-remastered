@@ -6,7 +6,7 @@ Continuous placement during launch and sector handoff,E02,pending,
 Cockpit and HUD on/off with zoom and slide,E05,pending,
 Original and replacement side by side in depth,E02,pending,
 Two craft of the same type with separate transforms,E02,pending,
-Unfinished replacement falls back to stock,E03,pending,
+Unfinished replacement falls back to stock,E03,passed,plan/placement.md (kite-bad in hangar and flight) and plan/plate-tests.md (plate-bad)
 Reversible equipment image at two resolutions and corrupt image fallback,E03,passed,plan/plate-tests.md (plate-a plate-b plate-bad)
 Switch exterior finishes in the Sol hangar and on the moving hull at two resolutions,E03,passed,plan/surface-trials.md (finish-a finish-b)
 Weapon origins and impact timing,E12,pending,

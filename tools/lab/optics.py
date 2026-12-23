@@ -9,7 +9,7 @@ from .session import require
 from .survey import parse
 
 LANDMARKS = ("7e477c88ce53bda3", "b7777635340881c3", "eb6837404713fdaa")
-PALETTES = {"4d118319", "031d2a4e"}
+PALETTES = {"4d118319", "031d2a4e", "a6e066fb"}
 LIMITS = dict(zip(LANDMARKS, (1, 2, 1)))
 
 
