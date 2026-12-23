@@ -43,6 +43,12 @@ bool collecting = false;
 Group groups[768];
 unsigned used = 0;
 unsigned panels = 0;
+struct Cell {
+    uint64_t tag;
+    int u, v;
+};
+Cell cells[192];
+unsigned letters = 0;
 bool overflow = false;
 
 bool same(const Key& a, const Key& b) {
@@ -92,7 +98,8 @@ void select(unsigned texture) {
     current = it == identifiers.end() ? Key{} : it->second;
 }
 
-void batch(const TVertexStruct* triangles, const TColorStruct* colors, long count, bool textured, int depthMode,
+void batch(const TVertexStruct* triangles, const TColorStruct* colors, const TTextureStruct* uv,
+           long count, bool textured, int depthMode,
            bool depthWrite, bool blended) {
     if (!collecting || !triangles || count < 1) return;
     const Key key = textured ? current : Key{};
@@ -111,6 +118,30 @@ void batch(const TVertexStruct* triangles, const TColorStruct* colors, long coun
     }
     Group& g = groups[i];
     ++g.batches;
+    // For a requested layout survey log one example per visible type cell.
+    // Do not retain atlas pixels or reproduce a string of text.
+    if (colors && uv && depthWrite && blended && depthMode == 2 && key.format == 2 &&
+        !key.palette && (key.height == 16 || key.height == 32) && count % 2 == 0) {
+        for (long j = 0; j < count && letters < 192; j+=2) {
+            instruments::Panel p;
+            if (!p.read(triangles+j,colors+j) || p.box.width > 32 || p.box.height > 32) continue;
+            const auto& t = uv[j];
+            if (!(t.aoow > 0) || t.aoow != t.boow || t.aoow != t.coow) continue;
+            const double sx = key.width/t.aoow, sy = key.height/t.aoow;
+            const double x = sx*std::fmin(t.as,std::fmin(t.bs,t.cs));
+            const double y = sy*std::fmin(t.at,std::fmin(t.bt,t.ct));
+            if (!(x >= 0 && x < key.width && y >= 0 && y < key.height)) continue;
+            const int u = int(x+.01), v = int(y+.01);
+            bool seen = false;
+            for (unsigned m = 0; m < letters; ++m)
+                if (cells[m].tag == key.tag && cells[m].u == u && cells[m].v == v) seen = true;
+            if (seen) continue;
+            cells[letters++] = {key.tag,u,v};
+            GlideMsg("Cell: %016llx %ux%u %.2f,%.2f at=%d,%d %dx%d tone=%.3f,%.3f,%.3f\n",
+                     key.tag,key.width,key.height,x,y,p.box.left,p.box.top,p.box.width,p.box.height,
+                     p.signal.r,p.signal.g,p.signal.b);
+        }
+    }
     const auto sheet = instruments::sheet(key);
     if (colors && sheet && depthWrite && blended && depthMode == 2 && count % 2 == 0) {
         for (long j = 0; j < count && panels < 96; j += 2) {
@@ -155,6 +186,7 @@ void present() {
         DeleteFileA("LabSurvey.request")) {
         used = 0;
         panels = 0;
+        letters = 0;
         overflow = false;
         collecting = true;
     }

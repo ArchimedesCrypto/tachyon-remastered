@@ -96,8 +96,11 @@ def unpack(data, directory):
 
 
 def prepare(directory, fetch):
+    from .typeface import embed
+
     cache = ROOT / "sources" / REVISION
     unpack(ARCHIVE.read(cache, fetch), directory)
+    embed(directory, fetch)
     for source in HEADERS:
         data = source.read(cache, fetch)
         path = directory / source.name

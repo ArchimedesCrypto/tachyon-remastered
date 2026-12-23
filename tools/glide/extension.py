@@ -28,7 +28,7 @@ SOURCES = (
     "airframe.h",
     "shading.h",
 )
-INPUTS = ("presentation.h", "extension.py", *SOURCES)
+INPUTS = ("presentation.h", "extension.py", "typeface.py", *SOURCES)
 
 
 def revision():
@@ -110,7 +110,7 @@ def integrate(directory):
                 substitute(
                     head,
                     anchor,
-                    """materials::batch(OGLRender.TVertex, OGLRender.TColor, OGLRender.NumberOfTriangles,
+                    """materials::batch(OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture, OGLRender.NumberOfTriangles,
         OpenGL.Texture, Glide.State.DepthBufferMode, Glide.State.DepthBufferWritting, OpenGL.Blend);
     placement::batch(materials::selected(), OGLRender.TVertex, OGLRender.NumberOfTriangles,
         OpenGL.Texture && !use_two_tex && Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
