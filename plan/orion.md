@@ -31,5 +31,6 @@ Use `python -m tachyon find E06` for the current assignments. A name is a lead u
 | Revision | Scope | Evidence or decision | Active artist hours |
 | --- | --- | --- | ---: |
 | Research | Candidate list | [E01 measurements](../docs/baseline.md). Awaiting live identification. | — |
+| Concept 01 | 2D visual study | [Concept image](../docs/concepts/orion-concept-01.png) and [generation notes](../docs/concepts/orion-concept-01-prompt.md). No production model, artist sign-off or flight test yet. | — |
 
 The exterior, cockpit and flight results have separate fields in the fleet register. A passing export or a nice still image cannot close a flight test.
