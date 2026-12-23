@@ -2,6 +2,9 @@
 #pragma once
 struct TVertexStruct;
 namespace materials {
+struct Key;
+const Key& selected();
+void release();
 void upload(unsigned texture, unsigned width, unsigned height, int format,
             unsigned palette, const unsigned char* pixels, unsigned available);
 void select(unsigned texture);

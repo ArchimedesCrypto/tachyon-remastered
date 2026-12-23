@@ -42,3 +42,28 @@ To check which materials are used together, add `--survey` to `start --glide`. U
 The [renderer extension](../tools/glide/materials.cpp) calculates a non-cryptographic 64-bit FNV-1a tag when the main texture level enters the cache. It combines that tag with dimensions, format, the renderer's palette tag, depth mode, depth writes and blend flag. The report aggregates all triangle batches for that key into counts, a screen rectangle and a range of projected depth values. A zero key can mean an untextured or unavailable material. The report contains no pixel samples, vertex lists, UV layouts, program addresses or game files. An identifier can collide, and many objects can use the same material. Do not use this key as an object ID.
 
 The [Glide 2.4 reference](https://www.bitsavers.org/components/3dfx/Glide_Reference_Manual_2.4_199707.pdf) and OpenGLide's [draw entry points](https://github.com/voyageur/openglide/blob/ad9a3ddbf17b42e73fa7fbae09bceef1ebddcd92/grguDraw.cpp) describe a triangle path with screen coordinates. The survey reads OpenGLide's own [prepared drawing batches](https://github.com/voyageur/openglide/blob/ad9a3ddbf17b42e73fa7fbae09bceef1ebddcd92/GLRender.cpp). The interface provides no explicit game object, part identifier, camera transform or instance list. Texture and depth information alone cannot prove full geometry replacement.
+
+## Try the equipment image
+
+Use a fresh [lab](compatibility-lab.md) with Pillow available to the host Python. The offline controls still work without Pillow. This example uses the original Kite study, independently designed for the project. Rebuild after changing the renderer source.
+
+```powershell
+python -m tools.glide build
+python -m tools.lab --session art4k start --glide --uhd --study kite
+python -m tools.lab --session art4k launch
+```
+
+Follow [the opening sequence](compatibility-lab.md#repeat-the-opening) with `art4k` as the session. Stop at Configure Ship before the final Launch click. Wait for the image and check the log. The display updates on a frame boundary. `art status` distinguishes the request from the last acknowledged state.
+
+```powershell
+python -m tools.lab --session art4k art status
+python -m tools.lab --session art4k snap enabled
+python -m tools.lab --session art4k art off
+python -m tools.lab --session art4k snap original
+python -m tools.lab --session art4k art on
+python -m tools.lab --session art4k stop
+```
+
+The optional `python -m tools.lab --session art4k compare kite original enabled` uses Pillow and NumPy to count changed pixels inside and outside the registered rectangle. It works after stopping the session. It returns success only for a nonempty change inside and no change outside. Compare several captures when the equipment screen is animated. The [recorded results](../plan/plate-tests.md#live-equipment-image) include both controls and limitations.
+
+[PLT1](../tools/glide/plates.py) holds up to 32 small project images. Each record declares its material key, format, rectangle, depth and blending conditions, size and CRC-32, followed by top-down RGBA pixels. The [renderer](../tools/glide/plates.cpp) checks the file and dimensions before allocation. An invalid file falls back to the stock path. A bad pixel checksum skips that entry. Only the verified flat pair of triangles can use the new texture. Renderer coordinates and texture binding are restored immediately after that batch. Removing the study flag on a fresh launch returns to the original images. No frame survey is required.

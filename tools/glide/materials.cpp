@@ -7,15 +7,10 @@
 #include "GlOgl.h"
 #include "GLRender.h"
 #include "materials.h"
+#include "plates.h"
 
 namespace materials {
 namespace {
-struct Key {
-    uint64_t tag;
-    unsigned palette, width, height;
-    int format;
-};
-
 struct Group {
     Key key;
     int depth;
@@ -73,7 +68,7 @@ void finish() {
 
 void upload(unsigned texture, unsigned width, unsigned height, int format,
             unsigned palette, const unsigned char* pixels, unsigned available) {
-    if (!enabled()) return;
+    if (!enabled() && !plates::requested()) return;
     identifiers.erase(texture);
     if (!pixels || !width || !height || width > 256 || height > 256 ||
         format < 0 || format > 15 || identifiers.size() >= 16384) return;
@@ -89,7 +84,7 @@ void upload(unsigned texture, unsigned width, unsigned height, int format,
 }
 
 void select(unsigned texture) {
-    if (!enabled()) return;
+    if (!enabled() && !plates::requested()) return;
     const auto it = identifiers.find(texture);
     current = it == identifiers.end() ? Key{} : it->second;
 }
@@ -122,7 +117,17 @@ void batch(const TVertexStruct* triangles, long count, bool textured, int depthM
     }
 }
 
+const Key& selected() { return current; }
+
+void release() {
+    plates::release();
+    identifiers.clear();
+    current = {};
+    collecting = false;
+}
+
 void present() {
+    plates::present();
     if (!enabled()) return;
     if (collecting) {
         finish();

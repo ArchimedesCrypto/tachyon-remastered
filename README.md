@@ -6,7 +6,7 @@ A 4K visual add-on project for an installed copy of *Tachyon: The Fringe*. The o
 
 [GitHub roadmap](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/1) · [All issue links](plan/issues.md) · [Live flight test](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/3) · [Orion design review](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/20)
 
-**Current milestone** · [Control runs](plan/sol-control.md) confirmed the opening Orion in the hangar, cockpit and external camera under Wine. [Two further launches](plan/glide-control.md) reached 2160p with the original 4:3 framing after a steering fix. [E02](docs/flight-test.md) is testing whether the game can display a removable replacement in motion.
+**Current milestone** · [Control flights](plan/glide-control.md) reached 2160p under Wine with the original 4:3 framing. A [reversible equipment image](plan/plate-tests.md#live-equipment-image) now displays a new Blender design in the running game. The in-flight hull is still original. [E02](docs/flight-test.md) tracks the 3D replacement test.
 
 ## Project map
 

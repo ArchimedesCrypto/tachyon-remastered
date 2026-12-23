@@ -5,7 +5,8 @@ from pathlib import Path
 import shutil
 
 HERE = Path(__file__).resolve().parent
-INPUTS = ("presentation.h", "materials.h", "materials.cpp", "extension.py")
+SOURCES = ("materials.h", "materials.cpp", "plates.h", "plates.cpp")
+INPUTS = ("presentation.h", "extension.py", *SOURCES)
 
 
 def revision():
@@ -40,9 +41,9 @@ def integrate(directory):
     source = substitute(source, anchor, anchor + "\n    presentation::close();")
     path.write_text(source, encoding="latin1", newline="\n")
 
-    for name in ("materials.h", "materials.cpp"):
+    for name in SOURCES:
         shutil.copyfile(HERE / name, directory / name)
-    for name in ("PGTexture.cpp", "GLRender.cpp", "grguBuffer.cpp"):
+    for name in ("PGTexture.cpp", "GLRender.cpp", "grguBuffer.cpp", "grguSstGlide.cpp"):
         path = directory / name
         source = '#include "materials.h"\n' + path.read_text("latin1")
         if name == "PGTexture.cpp":
@@ -69,6 +70,7 @@ def integrate(directory):
                 "materials::select(texNum);\n    return use_two_textures;",
             )
         elif name == "GLRender.cpp":
+            source = '#include "plates.h"\n' + source
             anchor = "if ( OpenGL.Blend )\n    {"
             # Only the batch submission, before drawing triangles. Lines and points pass through.
             head, sep, tail = source.partition("void RenderAddTriangle(")
@@ -80,6 +82,10 @@ def integrate(directory):
                     anchor,
                     """materials::batch(OGLRender.TVertex, OGLRender.NumberOfTriangles,
         OpenGL.Texture, Glide.State.DepthBufferMode, Glide.State.DepthBufferWritting, OpenGL.Blend);
+    if (OpenGL.Texture && !use_two_tex)
+        plates::begin(materials::selected(), OGLRender.TVertex, OGLRender.TTexture,
+            OGLRender.NumberOfTriangles, Glide.State.DepthBufferMode,
+            Glide.State.DepthBufferWritting, OpenGL.Blend);
 
     """
                     + anchor,
@@ -87,6 +93,11 @@ def integrate(directory):
                 + sep
                 + tail
             )
+            anchor = "    OGLRender.NumberOfTriangles = 0;\n}"
+            source = substitute(source, anchor, "    plates::end();\n" + anchor)
+        elif name == "grguSstGlide.cpp":
+            anchor = "    FinaliseOpenGLWindow( );"
+            source = substitute(source, anchor, "    materials::release();\n" + anchor)
         else:
             source = substitute(
                 source, "    SwapBuffers( );", "    materials::present();\n    SwapBuffers( );"

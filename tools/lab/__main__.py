@@ -4,9 +4,11 @@ import argparse
 from pathlib import Path
 import subprocess
 import sys
+from tools.glide.plates import STUDIES
 from .session import Desktop
 from .markers import PLATES, stage_plate
 from .survey import survey
+from .compare import compare
 
 
 def main(argv=None):
@@ -15,6 +17,9 @@ def main(argv=None):
     actions = parser.add_subparsers(dest="action", required=True)
     start = actions.add_parser("start", help="Create an offline desktop with a fresh profile")
     start.add_argument("--game", type=Path)
+    start.add_argument(
+        "--study", choices=sorted(STUDIES), help="Stage original visual studies for Glide"
+    )
     start.add_argument(
         "--survey", action="store_true", help="Allow single-frame material summaries in Glide"
     )
@@ -28,6 +33,14 @@ def main(argv=None):
     actions.add_parser("launch", help="Start space.exe in this desktop")
     marker = actions.add_parser("plate", help="Stage one original PCX marker before launch")
     marker.add_argument("slot", choices=sorted(PLATES))
+    artwork = actions.add_parser("art", help="Request or inspect the reversible visual study")
+    artwork.add_argument("state", choices=("on", "off", "status"))
+    check = actions.add_parser(
+        "compare", help="Count pixel differences for one pair of private captures"
+    )
+    check.add_argument("study", choices=sorted(STUDIES))
+    check.add_argument("before")
+    check.add_argument("after")
     actions.add_parser("info", help="Display windows, graphics module events and test save sizes")
     actions.add_parser("stop", help="Close this disposable desktop and discard its test progress")
     shot = actions.add_parser("snap", help="Save a private PNG of the isolated virtual display")
@@ -45,6 +58,10 @@ def main(argv=None):
     key.add_argument("--hold", type=int, default=120, help="Time held in milliseconds (10-3000)")
     args = parser.parse_args(argv)
     try:
+        if args.action == "compare":
+            changed, other = compare(args.session, args.before, args.after, args.study)
+            print(f"Changed pixels inside study: {changed:,}. Outside: {other:,}.")
+            return 0 if changed and not other else 1
         desk = Desktop(args.session)
         if args.action == "start":
             desk.start(
@@ -54,6 +71,7 @@ def main(argv=None):
                 glide=args.glide,
                 uhd=args.uhd,
                 survey=args.survey,
+                study=args.study,
             )
             return 0
         desk.connect()
@@ -61,6 +79,8 @@ def main(argv=None):
             desk.launch()
         elif args.action == "plate":
             stage_plate(desk, args.slot)
+        elif args.action == "art":
+            print(desk.artwork(args.state))
         elif args.action == "info":
             print(desk.run("xwininfo", "-root", "-tree").strip())
             print(

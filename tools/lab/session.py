@@ -11,6 +11,7 @@ from time import monotonic, sleep
 from tachyon.inventory import locate, scan
 from tachyon.tracker import check_installation, check_plan, ROOT
 from tools.glide import build as renderer
+from tools.glide import plates
 
 IMAGE = "tachyon-lab:wine32"
 DESKTOP = "/home/pilot"
@@ -216,10 +217,16 @@ class Desktop:
         require(self.id, "Connect to the test desktop first")
         return call([*self.docker, "exec", "-i", self.id, *args], **kwargs)
 
-    def start(self, game=None, hardware=True, resolution=0, *, glide=False, uhd=False, survey=False):
+    def start(
+        self, game=None, hardware=True, resolution=0, *, glide=False, uhd=False, survey=False, study=None
+    ):
         require(not survey or glide, "A frame survey requires --glide")
+        require(
+            study is None or (glide and study in plates.STUDIES), "Choose a known study with --glide"
+        )
         cfg = video_settings(hardware, resolution, glide, uhd)
         driver = renderer.load_build() if glide else None
+        images = plates.pack(plates.STUDIES[study]) if study else None
         root = locate(game)
         report = scan(root)
         _, tables, baseline = check_plan()
@@ -237,6 +244,10 @@ class Desktop:
             self.run("sh", "-c", "printf 'pcm.!default { type null }\\n' > .asoundrc")
             self.run("sh", "-ec", "set -C; cat > Tachyon.cfg", input_data=cfg)
             if driver:
+                if images:
+                    self.run(
+                        "sh", "-ec", "set -C; cat > LabArt.pack; : > LabArt.enabled", input_data=images
+                    )
                 if survey:
                     self.run("sh", "-ec", "set -C; : > LabSurvey.enabled")
                 self.run("sh", "-ec", "set -C; cat > Glide2x.dll", input_data=driver[renderer.DRIVER])
@@ -309,6 +320,24 @@ class Desktop:
         raise RuntimeError(
             "Glide did not report an active renderer and expected window. Check lab info."
         )
+
+    def artwork(self, state):
+        require(state in ("on", "off", "status"), "Choose on, off or status")
+        return self.run(
+            "sh",
+            "-ec",
+            """
+            test -f LabArt.enabled || { echo 'Start with --glide --study first' >&2; exit 1; }
+            case "$1" in
+                off) : > LabArt.disabled ;;
+                on) if test -f LabArt.disabled; then unlink LabArt.disabled; fi ;;
+            esac
+            if test -f LabArt.disabled; then echo 'Requested off'; else echo 'Requested on'; fi
+            if test -f OpenGLid.log; then grep '^Art:' OpenGLid.log | tail -10; fi
+            """,
+            "art",
+            state,
+        ).strip()
 
     def mouse(self, x, y, click):
         require(0 <= x < WIDTH and 0 <= y < HEIGHT, "Pick a point on the test display")
