@@ -78,25 +78,85 @@ constexpr RegionKey alpha[] = {
 };
 static_assert(sizeof(alpha)/sizeof(*alpha)==Count,"missing Alpha region");
 
+// Europa has its own wall sequence, mirrored menu and five shorter display loops.
+constexpr RegionKey europa[] = {
+    // Wall1
+    {{0,0,256,256},256,256,1,{0xa2fd822480a593d9ULL}},
+    // Wall2
+    {{256,0,256,256},256,256,1,{0x1fde9324464dca33ULL}},
+    // Wall3
+    {{512,0,128,256},128,256,1,{0xccf9722aae3c0a8bULL}},
+    // Wall4
+    {{0,256,256,224},256,256,1,{0x57dfe0c7946fcd23ULL}},
+    // Wall5
+    {{256,256,256,224},256,256,1,{0x2fe3227d44afc05aULL}},
+    // Wall6
+    {{512,256,128,224},128,256,1,{0xc42aab36f9e832a9ULL}},
+    // Hangar
+    {{118,121,200,103},256,128,8,{0xd2b653c25e1b674dULL,0x6488cf0d7edc6ccfULL,0xaea353452c16feb7ULL,0x16d2a364fe9a3d87ULL,
+      0xdee9e877d2af3000ULL,0x91c874543c93055cULL,0x423de86c36c3b0c8ULL,0x812c0aafed940c22ULL}},
+    // Transit
+    {{39,156,119,147},128,256,8,{0xd9aaed5b853a152fULL,0x5c2849da10658e9fULL,0xdf862297357190d5ULL,0x04e4b6b560659057ULL,
+      0x79637f8c4351416bULL,0x1e738667fe7abaa8ULL,0xff5ef96a9598d198ULL,0x3b6a28cf22f31aacULL}},
+    // File
+    {{164,326,106,116},128,128,8,{0xc954f8082b4c611cULL,0x5cd365c9af31c810ULL,0xaea6b947488d0767ULL,0xad7b77493686a0cbULL,
+      0x5a7d03517bf34891ULL,0x82bb692326235365ULL,0xd95ca18404f21e4dULL,0x90712084e04f37c3ULL}},
+    // Options
+    {{385,31,50,54},64,64,8,{0xf4d2c2d1cbead91cULL,0x88c362a6fb602aa0ULL,0x394bb8196bbfdd89ULL,0x085debeb93bc6d76ULL,
+      0x87079308f7e70d4dULL,0x53cb496eba402fb7ULL,0x945644519a6370d8ULL,0xc2fee8a1ceafb2c7ULL}},
+    // News
+    {{262,19,60,63},64,64,8,{0x3ff5d7543e5fb656ULL,0xb640da39fbd9a564ULL,0xe7a8e28d92b35248ULL,0x03f35ad65e64711aULL,
+      0xda7f2cbe0fea0bbdULL,0x9eab1f0a1931655bULL,0x87aa35672b597c65ULL,0x3c8415c33cf0bd89ULL}},
+    // Chart
+    {{222,209,96,72},128,128,8,{0x58145224923f53c3ULL,0xb4534a10c482f414ULL,0x36e1dfdd5eeba077ULL,0xdf5edfb3b855d2b8ULL,
+      0x8c71e26b4bcd09b4ULL,0x18c543a9da86c51eULL,0xc9db8a1a4fd74442ULL,0x88400ff2094c39b7ULL}},
+    // Board
+    {{353,285,91,85},128,128,8,{0xdfc01679e1b077f5ULL,0x80e1f57dc977a723ULL,0xc6b6f2888e91dad1ULL,0xe79bf49d72743e46ULL,
+      0x47332c0bafd939feULL,0x44dbe81edc3e2fe0ULL,0x4a166ac8d59a7ddcULL,0xa9352313b97f924dULL}},
+    // Signal
+    {{338,29,38,44},64,64,7,{0xb6ce6beb522ae0e9ULL,0x9e8825e79e42a85cULL,0x84c9d868f7053fc7ULL,0xc8f311f40dda0f0fULL,
+      0xe5a94fefe2d976acULL,0xbf15bae63753a797ULL,0x399fcd25ec1aa97dULL}},
+    // Scope
+    {{370,161,30,44},32,64,7,{0xea7d76f446f19050ULL,0xf1045671b1671a83ULL,0x86744b99a54f067dULL,0x2825405217957a7dULL,
+      0x796b4198dc018d0cULL,0x1f62e452b6f335fdULL,0xc98c2c3aace6f36eULL}},
+    // Station
+    {{541,149,27,39},32,64,7,{0xff8c9fc0b64cac64ULL,0x6b64ce1e4c5720fbULL,0xe631f6876e345b33ULL,0x01db224c8bf863a2ULL,
+      0x2b9ca436c674dfa0ULL,0xda2dabb22701d37fULL,0x4f4c92684e6c5cebULL}},
+    // Fuel
+    {{347,201,34,42},64,64,3,{0x264bdd6b108dd032ULL,0x52f2c001d004db97ULL,0x9813f7d209dc7e6eULL}},
+    // Link
+    {{425,205,38,55},64,64,4,{0x3531f3c378729f63ULL,0xa87fef5be805a2e4ULL,0xd8e944516bfe89bbULL,0xe761ad62a5299005ULL}},
+};
+static_assert(sizeof(europa)/sizeof(*europa)==Lamp,"missing Europa region");
+
 struct Frame {
     unsigned next=0, seen=0;
-    bool active=false;
+    bool active=false, sol=false;
+
+    const RegionKey* table() const { return sol ? europa : alpha; }
+    Region end() const { return sol ? Lamp : Count; }
+    // Both directories have the same seven rows and 159 units of type.
+    // Shift only the validation bounds. The glyphs draw at game coordinates.
+    instruments::Offset directory() const {
+        return sol ? instruments::Offset{461,-300} : instruments::Offset{};
+    }
 
     // Leave five original tiles visible until the identity of the sixth is confirmed.
     // A different sheet, wrong order or incomplete frame cannot enable any of the overlays.
     bool background(const materials::Key& key, const Rect& box) {
         if (active) return false;
-        if (alpha[Wall1].resolve(key,box)==0) next=1;
-        else if (next && next<=Wall6 && alpha[next].resolve(key,box)==0) ++next;
+        if (alpha[Wall1].resolve(key,box)==0) { sol=false; next=1; }
+        else if (europa[Wall1].resolve(key,box)==0) { sol=true; next=1; }
+        else if (next && next<=Wall6 && table()[next].resolve(key,box)==0) ++next;
         else next=0;
         return next==Hangar;
     }
 
     Region identify(const materials::Key& key, const Rect& box, int& phase) {
         if (!active) return Count;
-        for (unsigned i=Hangar;i<Count;++i) {
+        for (unsigned i=Hangar;i<end();++i) {
             if (seen&(1u<<i)) continue;
-            int p=alpha[i].resolve(key,box);
+            int p=table()[i].resolve(key,box);
             if (p>=0) {
                 phase=p;
                 seen|=1u<<i;
@@ -107,7 +167,7 @@ struct Frame {
     }
 
     bool complete() const {
-        return active && seen==((1u<<Count)-(1u<<Hangar));
+        return active && seen==((1u<<end())-(1u<<Hangar));
     }
 };
 } // namespace deck

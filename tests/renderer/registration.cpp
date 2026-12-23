@@ -622,6 +622,13 @@ void flightLetters() {
     const Page* hangar=stationPage({0x94858a8e6eccbb0eULL,0,128,32,2});
     assert(hangar && g.read(*hangar,rect,ink,atlas) && g.code=='H');
     assert(!g.read(*hangar,rect,c,atlas));
+    Tri europa[]={{618,90,0,630,90,0,618,106,0},{630,90,0,630,106,0,618,106,0}};
+    deck::Frame room;
+    assert(!g.read(*hangar,europa,ink,atlas,room.directory()));
+    room.sol=true;
+    assert(g.read(*hangar,europa,ink,atlas,room.directory()));
+    assert(g.code=='H' && g.field.box.at(618,90,12,16));
+    assert(!g.read(*hangar,rect,ink,atlas,room.directory()));
     atlas[1].bt=62;
     assert(!g.read(*hangar,rect,ink,atlas));
 }
@@ -1764,6 +1771,50 @@ void alphaDeck() {
     assert(!frame.complete() && frame.identify(key(door),door.rect,phase)==deck::Count);
 }
 
+void europaDeck() {
+    const auto key=[](const deck::RegionKey& r, unsigned phase=0) {
+        return materials::Key{r.tag[phase],0,r.width,r.height,11};
+    };
+    for (unsigned wrong=0;wrong<deck::Hangar;++wrong) {
+        // One foreign tile, even the first tile, cannot assemble a room.
+        deck::Frame mixed;
+        for (unsigned i=0;i<deck::Hangar;++i) {
+            const auto& r=i==wrong ? deck::alpha[i] : deck::europa[i];
+            assert(!mixed.background(key(r),r.rect));
+        }
+    }
+    deck::Frame frame;
+    int phase=-1;
+    for (unsigned i=0;i<deck::Hangar;++i) {
+        const auto& r=deck::europa[i];
+        assert(frame.background(key(r),r.rect)==(i==deck::Wall6));
+    }
+    assert(frame.sol && !frame.complete());
+    frame.active=true;
+    constexpr unsigned phases[]={8,8,8,8,8,8,8,7,7,7,3,4};
+    for (unsigned i=deck::Hangar;i<frame.end();++i) {
+        const auto& r=deck::europa[i];
+        const auto& other=deck::alpha[i];
+        assert(frame.identify(key(other),other.rect,phase)==deck::Count);
+        assert(r.phases==phases[i-deck::Hangar]);
+        for (unsigned p=0;p<r.phases;++p) {
+            auto candidate=frame;
+            auto moved=r.rect;
+            ++moved.top;
+            assert(candidate.identify(key(r,p),moved,phase)==deck::Count);
+            assert(candidate.identify(key(r,p),r.rect,phase)==i && phase==int(p));
+            assert(candidate.identify(key(r,p),r.rect,phase)==deck::Count);
+        }
+        assert(!frame.complete());
+        assert(frame.identify(key(r),r.rect,phase)==i && phase==0);
+    }
+    assert(frame.complete());
+    const auto& lamp=deck::alpha[deck::Lamp];
+    assert(frame.identify(key(lamp),lamp.rect,phase)==deck::Count);
+    frame={};
+    assert(!frame.sol && !frame.complete());
+}
+
 void mapGeometry() {
     using namespace navigation;
     for (int skip=-1;skip<6;++skip) {
@@ -1874,6 +1925,7 @@ void mapGeometry() {
 int main() {
     mapGeometry();
     alphaDeck();
+    europaDeck();
     singleDriveStudy();
     courierCabin(canopy::Courier::palette);
     courierCabin(canopy::Courier::salvage);

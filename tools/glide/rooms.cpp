@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// A new Alpha concourse with independently drawn, game-timed instruments.
+// Alpha and Europa concourses with independently drawn, game-timed instruments.
 // The application handles input, choices, navigation, audio and the pilot.
 #include <cmath>
 #include "GlOgl.h"
@@ -13,10 +13,14 @@ namespace rooms {
 namespace {
 using namespace station;
 using deck::Region;
-surface::Map alpha{2880,2160};
+surface::Map alpha{2880,2160}, europa{2880,2160};
 deck::Frame frame;
-unsigned shown=0, complete=0, focused=0, animations=0;
-unsigned panels=0, typeCells=0, rejected=0, cursors=0;
+struct Totals {
+    unsigned shown=0, complete=0, focused=0, animations=0;
+    unsigned panels=0, typeCells=0, rejected=0, cursors=0;
+};
+Totals alphaStats, europaStats;
+Totals& stats() { return frame.sol ? europaStats : alphaStats; }
 bool legend=false, pointer=false;
 int focusY=0;
 double focusStrength=0;
@@ -56,10 +60,12 @@ void glass(double x, double y, double w, double h, double lit=0) {
 void terminal(Region id, double lit) {
     const bool pilot=id==deck::File, jobs=id==deck::Board;
     const bool news=id==deck::News;
-    const double x=pilot ? 598 : jobs ? 508 : news ? 91 : 32;
-    const double y=pilot ? 369 : jobs ? 358 : news ? 226 : 228;
-    const double w=pilot ? 71 : jobs ? 69 : news ? 36 : 43;
-    const double h=pilot ? 58 : jobs ? 55 : 37;
+    struct Face { double x,y,w,h; };
+    // Inset the artwork just inside the modeled bezel.
+    constexpr Face alphaFaces[]={{598,369,71,58},{32,228,43,37},{91,226,36,37},{508,358,69,55}};
+    constexpr Face solFaces[]={{218,384,81,74},{410,58,38,37},{292,51,46,47},{398,327,74,63}};
+    const auto& face=(frame.sol ? solFaces : alphaFaces)[jobs ? 3 : id-deck::File];
+    const double x=face.x, y=face.y, w=face.w, h=face.h;
     const double cy=y-h*.087;
     const Paint ink=mix(ice,sand,lit);
     glass(x,y,w,h,lit);
@@ -189,7 +195,7 @@ void chart(double lit) {
     caption("STAR MAP",x,bottom,6.08,54,.29);
 }
 
-void scope(double x, double y, double r, int phase) {
+void scope(double x, double y, double r, int phase, int steps=8) {
     color(steel);
     for (int i=1;i<=3;++i) arc(x,y,r*i/3,r*i/3,0,360,.44);
     for (int i=0;i<4;++i) {
@@ -197,7 +203,7 @@ void scope(double x, double y, double r, int phase) {
         const double u=r*std::cos(a), v=r*std::sin(a);
         line(x-u,y-v,x+u,y+v,.34);
     }
-    const double a=phase*45*degree;
+    const double a=phase*360.0/steps*degree;
     color(ice);
     line(x,y,x+r*std::cos(a),y+r*std::sin(a),.63);
     for (int i=0;i<6;++i) {
@@ -272,6 +278,116 @@ void displayPhase(Region id, int phase) {
     }
 }
 
+// The Sol flight lock is a circular iris. Its lower rim is behind the
+// navigation console. Limit the running lights to the exposed arc.
+void airlock(bool hangar, double lit) {
+    const double x=hangar ? 216 : 76, y=hangar ? 121 : 172;
+    const auto light=mix(hangar ? ice : sand,white,lit);
+    shimmer(x,y,hangar ? 58 : 42,11,light,.31+.44*lit);
+    if (!lit) return;
+    const double cy=hangar ? 175 : 233;
+    shimmer(x,cy,hangar ? 52 : 47,hangar ? 35 : 62,sand,.34*lit);
+    if (hangar) {
+        color(sand,lit);
+        for (int i=0;i<4;++i) {
+            const double start=i*90+12*lit;
+            arc(217,175,17,17,start,start+61,1.54);
+        }
+        for (int i=0;i<3;++i) {
+            arc(216,175,72+i,72+i,-32,21,1.13);
+            arc(216,175,72+i,72+i,130,143,1.13);
+        }
+    } else {
+        for (int s : {-1,1}) {
+            color(sand,lit);
+            line(x+40*s,269,x+40*s,205,1.32);
+            line(x+40*s,205,x+25*s,187,1.32);
+            line(x+25*s,187,x+6*s,187,1.32);
+            for (int j=0;j<3;++j) {
+                const double u=x+(15+6*j-lit*3)*s;
+                line(u,219,u-5*s,225,1.26);
+                line(u,231,u-5*s,225,1.26);
+            }
+        }
+    }
+    const double y0=hangar ? 202 : 256;
+    color(midnight,.945*lit);
+    tile(x-31,y0-7,62,14);
+    color(sand,lit);
+    border(x,y0,62,14,.76);
+    caption(hangar ? "HANGAR" : "EXIT GAME",x,y0,7.23,55);
+}
+
+void systemMap(double lit) {
+    constexpr double x=269,y=240;
+    glass(x,245,80,53,lit);
+    const auto ink=mix(ice,sand,lit);
+    color(steel);
+    for (int i=-3;i<=3;++i) tile(x+10*i,y-16,.32,32);
+    for (int i=-2;i<=2;++i) tile(x-33,y+8*i,66,.32);
+    glPushMatrix();
+    glTranslated(x,y,0);
+    glRotated(-16,0,0,1);
+    for (int i=0;i<3;++i) {
+        const double radius=13+8.68*i, a=degree*(58+154*i);
+        color(ink,.73);
+        arc(0,0,radius,.483*radius,0,360,.56);
+        color(i==2 ? sand : white);
+        disk(radius*std::cos(a),.483*radius*std::sin(a),2.24,2.24);
+    }
+    color(ink);
+    disk(0,0,4.14,4.14);
+    shimmer(0,0,15,15,ink,.88);
+    glPopMatrix();
+    color(ink);
+    caption("STAR MAP",x,264.16,5.8,56,.32);
+}
+
+void gallery(Region id, int phase) {
+    if (id==deck::Signal) {
+        glass(357,51,30,33);
+        scope(357,50,10.6,phase,7);
+        color(ice);
+        for (int i=0;i<7;++i) {
+            color(i==phase ? sand : sea);
+            tile(346.5+3.14*i,63,2,1.24);
+        }
+    } else if (id==deck::Scope) {
+        glass(385,183,23,33);
+        for (int i=0;i<7;++i) {
+            color(i==phase ? sand : sea);
+            const double dy=173.5+i*3.14;
+            line(379,dy+2.44,385,dy,1.04);
+            line(391,dy+2.44,385,dy,1.04);
+        }
+    } else if (id==deck::Station) {
+        glass(555,190,21,24);
+        color(sea);
+        arc(555,190,7.3,7.3,0,360,.63);
+        color(sand);
+        arc(555,190,7.3,7.3,phase*360/7.,phase*360/7.+98,1.53);
+        color(ice);
+        facet({{555,184},{559,194},{555,192},{551,194}});
+    } else if (id==deck::Fuel) {
+        glass(364,222,25,31);
+        for (int i=0;i<3;++i) {
+            color(i==phase ? sand : sea);
+            disk(358.3,215+i*7,1.62,1.62);
+            tile(362,214.37+i*7,8.13,1.26);
+        }
+    } else if (id==deck::Link) {
+        glass(444,232,30,41);
+        color(ice);
+        caption("GRID",444,219,4.11,20);
+        for (int i=0;i<6;++i) {
+            color(steel);
+            tile(434,224+3.46*i,20,1.56);
+            color(i==phase+1 ? sand : sea);
+            tile(434,224+3.46*i,6+1.12*((i*3+phase)%12),1.47);
+        }
+    }
+}
+
 void overlay(Region id, int phase) {
     // The game drives both directions, including abandoned transitions.
     const double lit=phase/7.0;
@@ -279,16 +395,22 @@ void overlay(Region id, int phase) {
         focusStrength=lit;
         constexpr int rows[]={398,458,378,438,338,358,318};
         focusY=rows[id-deck::Hangar];
-        ++focused;
+        ++stats().focused;
     }
     if (id==deck::Lamp) return;  // The header light is part of the Cycles render.
     Draw state;
-    if (id==deck::Hangar || id==deck::Transit) hatch(id==deck::Hangar,lit);
-    else if (id==deck::Chart) chart(lit);
+    if (id==deck::Hangar || id==deck::Transit) {
+        if (frame.sol) airlock(id==deck::Hangar,lit);
+        else hatch(id==deck::Hangar,lit);
+    } else if (id==deck::Chart) {
+        if (frame.sol) systemMap(lit);
+        else chart(lit);
+    }
     else if (id<=deck::Board) terminal(id,lit);
     else {
-        ++animations;
-        displayPhase(id,phase);
+        ++stats().animations;
+        if (frame.sol) gallery(id,phase);
+        else displayPhase(id,phase);
     }
 }
 
@@ -296,6 +418,11 @@ void overlay(Region id, int phase) {
 // including the shortcut underlines, arrive afterward as individual glyphs.
 void directory() {
     Draw state;
+    if (frame.sol) {
+        glPushMatrix();
+        glTranslated(640,-300,0);
+        glScaled(-1,1,1);
+    }
     color(midnight,.944);
     facet({{0,300},{167,300},{181,314},{181,459},{169,473},{0,473}});
     color(steel);
@@ -320,24 +447,25 @@ void directory() {
         line(169,focusY-3,172,focusY,.89);
         line(169,focusY+3,172,focusY,.89);
     }
+    if (frame.sol) glPopMatrix();
 }
 
 bool menu(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
           const TTextureStruct* uv, long count) {
     if (!frame.complete() || key.palette) return false;
     if (key.format==2 && key.width==256 && key.height==256 && count==2 &&
-        key.tag==0xf186f1da3da06325ULL && !legend) {
+        key.tag==(frame.sol ? 0xeffbd7744341d725ULL : 0xf186f1da3da06325ULL) && !legend) {
         instruments::Rect b;
-        if (!instruments::rectangle(v,b) || !b.at(0,300,256,180)) return false;
+        if (!instruments::rectangle(v,b) || !b.at(frame.sol ? 384 : 0,frame.sol ? 0 : 300,256,180)) return false;
         directory();
         legend=true;
-        ++panels;
+        ++stats().panels;
         return true;
     }
     if (!legend) return false;
     if (key.format==2 && key.width==128 && key.height==32) {
-        const bool ok=lettering::draw(key,v,c,uv,count,{},false,lettering::Deck);
-        (ok ? typeCells : rejected)+=unsigned(count/2);
+        const bool ok=lettering::draw(key,v,c,uv,count,frame.directory(),false,lettering::Deck);
+        (ok ? stats().typeCells : stats().rejected)+=unsigned(count/2);
         return ok;
     }
     const bool hot=key.tag==0xf745085d9fee787bULL;
@@ -347,7 +475,7 @@ bool menu(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     if (!p.read(v,c) || p.box.width!=22 || p.box.height!=22) return false;
     arrow(p.box,hot);
     pointer=true;
-    ++cursors;
+    ++stats().cursors;
     return true;
 }
 } // namespace
@@ -357,21 +485,21 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     if (!v || !c || !uv || count<2 || count%2 ||
         Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT || !plates::enabled()) return false;
-    if (frame.active && (key.format==2 || key.width==32))
+    if (frame.active && (key.format==2 || (key.width==32 && key.height==32)))
         return menu(key,v,c,uv,count);
-    if (key.format!=11 || key.palette || key.width<64 || count!=2 ||
+    if (key.format!=11 || key.palette || key.width<(frame.active && frame.sol ? 32u : 64u) || count!=2 ||
         OpenGL.DstBlend!=GL_ONE_MINUS_SRC_ALPHA) return false;
     instruments::Panel panel;
-    // Alpha submits 240/255 white at rest. Fades stay entirely with the game.
+    // The game submits 240/255 white at rest. Fades stay entirely with the game.
     constexpr double full=240.0/255;
-    const bool lamp=frame.active && key.tag==deck::alpha[deck::Lamp].tag[0];
+    const bool lamp=frame.active && !frame.sol && key.tag==deck::alpha[deck::Lamp].tag[0];
     if (!panel.read(v,c,lamp ? 200.0/255 : 1) || !panel.signal.same(full,full,full)) {
         frame.next=0;
         return false;
     }
     if (!frame.active) {
         if (!frame.background(key,panel.box)) return false;
-        frame.active=backdrop(alpha,1);
+        frame.active=frame.sol ? backdrop(europa,3) : backdrop(alpha,1);
         return frame.active;
     }
     int phase=-1;
@@ -383,12 +511,13 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
 
 void present() {
     if (frame.active) {
-        if (frame.complete()) ++complete;
-        if (++shown==1 || shown%240==0) {
-            GlideMsg("Deck: alpha=%u complete=%u focus=%u screens=%u mask=%08x\n",
-                     shown,complete,focused,animations,frame.seen);
+        auto& r=stats();
+        if (frame.complete()) ++r.complete;
+        if (++r.shown==1 || r.shown%240==0) {
+            GlideMsg("Deck: %s=%u complete=%u focus=%u screens=%u mask=%08x\n",
+                     frame.sol ? "europa" : "alpha",r.shown,r.complete,r.focused,r.animations,frame.seen);
             GlideMsg("Concourse: panels=%u letters=%u retained=%u pointers=%u\n",
-                     panels,typeCells,rejected,cursors);
+                     r.panels,r.typeCells,r.rejected,r.cursors);
         }
     }
     legend=pointer=false;
@@ -400,8 +529,9 @@ void present() {
 void release() {
     frame={};
     surface::release(alpha);
-    shown=complete=focused=animations=0;
-    panels=typeCells=rejected=cursors=0;
+    surface::release(europa);
+    alphaStats={};
+    europaStats={};
     legend=pointer=false;
     focusY=0;
     focusStrength=0;
