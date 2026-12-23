@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "id": "kite",
+  "revision": "r01",
+  "label": "Kite 07",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 180, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [15.2, 4.8, 18.8],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Ink", "Titanium", "Copper", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "bow": [0, -8.2, 0.04],
+    "pilot": [0, -2.61, 1.27],
+    "muzzle.port": [3.36, -4.72, -0.20],
+    "muzzle.starboard": [-3.36, -4.72, -0.20],
+    "exhaust.port": [2.12, 6.75, 0.04],
+    "exhaust.starboard": [-2.12, 6.75, 0.04],
+    "marker": [0, 0, 2.25]
+  }
+}

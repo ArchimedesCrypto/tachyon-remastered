@@ -1,0 +1,187 @@
+"""Run in factory-startup Blender only. Build an editable source and self-contained GLBs."""
+
+import json
+from math import radians
+from pathlib import Path
+import sys
+
+import bmesh
+import bpy
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.studio import kite
+from tools.studio.finishes import finishes
+
+
+def item(name, mesh, collection, parent=None):
+    obj = bpy.data.objects.new(name, mesh)
+    collection.objects.link(obj)
+    obj.parent = parent
+    return obj
+
+
+def part_mesh(name, body, material):
+    data = bpy.data.meshes.new(name)
+    data.from_pydata(body.points, [], body.faces)
+    data.materials.append(material)
+    bm = bmesh.new()
+    bm.from_mesh(data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.normal_update()
+    layer = bm.loops.layers.uv.new("Surface")
+    for face in bm.faces:
+        axis = max(range(3), key=lambda i: abs(face.normal[i]))
+        side = 1 if face.normal[axis] > 0 else -1
+        u, v = [(1, 2), (0, 2), (0, 1)][axis]
+        for loop in face.loops:
+            point = loop.vert.co
+            loop[layer].uv = (point[u] * side * 0.37, point[v] * 0.37)
+        face.smooth = True
+    bm.to_mesh(data)
+    bm.free()
+    if data.validate(verbose=True):
+        raise RuntimeError("Blender repaired invalid geometry in " + name)
+    data.update()
+    data.use_auto_smooth = True
+    data.auto_smooth_angle = radians(38)
+    return data
+
+
+def normals(obj):
+    modifier = obj.modifiers.new("Panel normals", "WEIGHTED_NORMAL")
+    modifier.keep_sharp = True
+    modifier.weight = 75
+
+
+def make_source(design, assemble):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene.unit_settings.system = "METRIC"
+    scene.unit_settings.scale_length = 1
+    materials = finishes()
+    root = item(design["id"], None, scene.collection)
+    root["contract"] = design["schema"]
+    root["revision"] = design["revision"]
+    root.empty_display_size = 0.5
+    anchors = bpy.data.collections.new("Anchors")
+    scene.collection.children.link(anchors)
+    for name, position in design["anchors"].items():
+        locator = item("anchor." + name, None, anchors, root)
+        locator.location = position
+        locator.empty_display_type = "ARROWS"
+        locator.empty_display_size = 0.23
+        locator.show_in_front = True
+    for index, level in enumerate(design["levels"]):
+        group = bpy.data.collections.new(level["id"])
+        scene.collection.children.link(group)
+        for (assembly, finish, radius), body in assemble(index == 0).bodies.items():
+            name = f"{assembly} | {finish} | {level['id']}"
+            obj = item(name, part_mesh(name, body, materials[finish]), group, root)
+            if radius:
+                bevel = obj.modifiers.new("Edge radius", "BEVEL")
+                bevel.width = radius
+                bevel.segments = 2
+                bevel.limit_method = "ANGLE"
+                bevel.angle_limit = radians(22)
+                bevel.harden_normals = True
+            normals(obj)
+        group.hide_render = index > 0
+        group.hide_viewport = index > 0
+    bpy.context.view_layer.update()
+
+
+def export_level(design, level, path):
+    """Combine evaluated geometry by finish, keeping the source assemblies editable."""
+    root = bpy.data.objects[design["id"]]
+    for entry in design["levels"]:
+        group = bpy.data.collections[entry["id"]]
+        group.hide_viewport = entry["id"] != level
+    bpy.context.view_layer.update()
+    deps = bpy.context.evaluated_depsgraph_get()
+    packed = {}
+    for obj in bpy.data.collections[level].objects:
+        finish = obj.active_material.name
+        if finish not in packed:
+            packed[finish] = bmesh.new()
+        bm = packed[finish]
+        ev = obj.evaluated_get(deps)
+        mesh = ev.to_mesh(preserve_all_data_layers=True, depsgraph=deps)
+        try:
+            mesh.transform(root.matrix_world.inverted() @ ev.matrix_world)
+            bm.from_mesh(mesh)
+        finally:
+            ev.to_mesh_clear()
+    exported = []
+    bpy.ops.object.select_all(action="DESELECT")
+    for finish, bm in packed.items():
+        data = bpy.data.meshes.new(level + "." + finish)
+        data.materials.append(bpy.data.materials[finish])
+        bmesh.ops.triangulate(bm, faces=bm.faces[:])
+        # Trim zero-area bevel slivers before converting back to a rendering mesh.
+        bad = [face for face in bm.faces if face.calc_area() < 1e-10]
+        if bad:
+            bmesh.ops.delete(bm, geom=bad, context="FACES")
+        bm.to_mesh(data)
+        bm.free()
+        data.update()
+        data.use_auto_smooth = True
+        data.auto_smooth_angle = radians(38)
+        obj = item(level + "." + finish, data, bpy.context.scene.collection, root)
+        normals(obj)
+        exported.append(obj)
+        obj.select_set(True)
+    root.select_set(True)
+    for child in bpy.data.collections["Anchors"].objects:
+        child.select_set(True)
+    bpy.context.view_layer.objects.active = root
+    bpy.context.view_layer.update()
+    result = bpy.ops.export_scene.gltf(
+        filepath=str(path),
+        export_format="GLB",
+        use_selection=True,
+        export_yup=True,
+        export_apply=True,
+        export_texcoords=True,
+        export_normals=True,
+        export_extras=True,
+        export_materials="EXPORT",
+        export_animations=False,
+        export_skins=False,
+        export_morph=False,
+        export_cameras=False,
+        export_lights=False,
+    )
+    if "FINISHED" not in result or not path.is_file():
+        raise RuntimeError(f"GLB export failed for {level}")
+    for obj in exported:
+        bpy.data.objects.remove(obj, do_unlink=True)
+
+
+def main(design_path, directory, mode="create"):
+    if not bpy.app.background or "--factory-startup" not in sys.argv:
+        raise RuntimeError("Use the studio command to author a model")
+    folder = Path(directory)
+    design = json.loads(Path(design_path).read_text(encoding="utf-8"))
+    if [entry["id"] for entry in design["levels"]] != ["near", "far"]:
+        raise ValueError("Expected two detail levels named near and far")
+    products = ["near.glb", "far.glb"]
+    if mode == "create":
+        products.append("source.blend")
+    for target in products:
+        if (folder / target).exists():
+            raise FileExistsError(folder / target)
+    if mode == "create":
+        build = {"kite": kite.build}
+        make_source(design, build[design["id"]])
+        bpy.context.preferences.filepaths.save_version = 0
+        result = bpy.ops.wm.save_as_mainfile(filepath=str(folder / "source.blend"), compress=True)
+        if "FINISHED" not in result:
+            raise RuntimeError("Cannot save source")
+    elif mode != "export":
+        raise ValueError("Unknown author action")
+    for entry in design["levels"]:
+        export_level(design, entry["id"], folder / (entry["id"] + ".glb"))
+
+
+if __name__ == "__main__":
+    main(*sys.argv[sys.argv.index("--") + 1 :])
