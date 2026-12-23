@@ -12,7 +12,7 @@ from time import monotonic, sleep
 from tachyon.inventory import locate, scan
 from tachyon.tracker import check_installation, check_plan, ROOT
 from tools.glide import build as renderer
-from tools.glide import model, plates
+from tools.glide import cabin, model, plates
 
 IMAGE = "tachyon-lab:wine32"
 VIEWER_IMAGE = "tachyon-lab:viewer"
@@ -251,9 +251,14 @@ class Desktop:
         driver = renderer.load_build(playback=viewer) if glide else None
         images = plates.pack(plates.study(study)) if study else None
         mesh = None
+        forward = None
         if shape == "kite":
             token, mesh = model.pack(shape)
             print(f"Kite 07 revision {token}, {len(mesh):,} bytes including both levels.")
+            try:
+                forward = cabin.pack()
+            except (OSError, ValueError) as exc:
+                print(f"Keeping the game's cockpit ({exc})")
         root = locate(game)
         report = scan(root)
         _, tables, baseline = check_plan()
@@ -285,6 +290,8 @@ class Desktop:
                 if shape:
                     if mesh:
                         self.run("sh", "-ec", "set -C; cat > LabShape.pack", input_data=mesh)
+                    if forward:
+                        self.run("sh", "-ec", "set -C; cat > LabCabin.pack", input_data=forward)
                     self.run("sh", "-ec", f"set -C; : > LabShape.{shape}")
                 self.run("sh", "-ec", "set -C; cat > Glide2x.dll", input_data=driver[renderer.DRIVER])
                 self.run(

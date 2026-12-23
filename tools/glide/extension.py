@@ -14,6 +14,8 @@ SOURCES = (
     "glyphs.h",
     "lettering.h",
     "lettering.cpp",
+    "canopy.h",
+    "canopy.cpp",
     "plates.h",
     "plates.cpp",
     "registration.h",
@@ -103,7 +105,7 @@ def integrate(directory):
                 "materials::select(texNum);\n    return use_two_textures;",
             )
         elif name == "GLRender.cpp":
-            source = '#include "plates.h"\n#include "dials.h"\n' + source
+            source = '#include "plates.h"\n#include "dials.h"\n#include "canopy.h"\n' + source
             anchor = "if ( OpenGL.Blend )\n    {"
             # Only the batch submission, before drawing triangles. Lines and points pass through.
             head, sep, tail = source.partition("void RenderAddTriangle(")
@@ -115,9 +117,17 @@ def integrate(directory):
                     anchor,
                     """materials::batch(OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture, OGLRender.NumberOfTriangles,
         OpenGL.Texture, Glide.State.DepthBufferMode, Glide.State.DepthBufferWritting, OpenGL.Blend);
-    placement::batch(materials::selected(), OGLRender.TVertex, OGLRender.NumberOfTriangles,
-        OpenGL.Texture && !use_two_tex && Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
-        Glide.State.DepthBufferWritting && !OpenGL.Blend);
+    const canopy::Result cabin = canopy::submit(materials::selected(), OGLRender.TVertex,
+        OGLRender.NumberOfTriangles, OpenGL.Texture && !use_two_tex);
+    if (cabin == canopy::Displayed)
+    {
+        OGLRender.NumberOfTriangles = 0;
+        return;
+    }
+    if (cabin == canopy::Original)
+        placement::batch(materials::selected(), OGLRender.TVertex, OGLRender.NumberOfTriangles,
+            OpenGL.Texture && !use_two_tex && Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
+            Glide.State.DepthBufferWritting && !OpenGL.Blend);
     if (OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && Glide.State.DepthBufferWritting &&
         OpenGL.SrcBlend == GL_SRC_ALPHA && OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA &&
@@ -147,7 +157,11 @@ def integrate(directory):
                 + tail
             )
             anchor = "    OGLRender.NumberOfTriangles = 0;\n}"
-            source = substitute(source, anchor, "    plates::end();\n    placement::end();\n" + anchor)
+            source = substitute(
+                source,
+                anchor,
+                "    plates::end();\n    placement::end();\n    canopy::end();\n" + anchor,
+            )
             for primitive in ("GL_LINES", "GL_POINTS"):
                 anchor = f"    glBegin( {primitive} );"
                 source = substitute(source, anchor, "    placement::flush();\n" + anchor)

@@ -8,6 +8,7 @@
 #include "drive.h"
 #include "instruments.h"
 #include "glyphs.h"
+#include "canopy.h"
 
 using namespace registration;
 
@@ -360,7 +361,35 @@ void flightLetters() {
     assert(!g.read(*digits,v,c,uv));
 }
 
+void forwardView() {
+    using namespace canopy;
+    struct Tri { double ax,ay,az,bx,by,bz,cx,cy,cz; };
+    Tri v[15] = {};
+    for (unsigned i = 0; i < 4; ++i) {
+        const auto& p = parts[i];
+        const bool glass = i == 3;
+        materials::Key k{p.tag,0x4d118319,p.width,p.height,5};
+        for (auto& t : v) t = {p.left,p.top,1,p.right,p.bottom,1,p.left,p.bottom,1};
+        assert(layer(k,v,p.triangles,!glass,glass) == i+1);
+        assert(layer(k,v,p.triangles,glass,!glass) == NoLayer);
+        assert(layer(k,v,p.triangles,!glass,!glass) == NoLayer);
+        assert(layer(k,v,p.triangles-1,!glass,glass) == NoLayer);
+        k.palette++;
+        assert(layer(k,v,p.triangles,!glass,glass) == NoLayer);
+        k.palette--;
+        v[1].cy = NAN;
+        assert(layer(k,v,p.triangles,!glass,glass) == NoLayer);
+        v[1].cy = p.bottom;
+        v[1].bz = .999;
+        assert(layer(k,v,p.triangles,!glass,glass) == NoLayer);
+        v[1].bz = 1;
+        for (auto& t : v) t.bx -= 2;
+        assert(layer(k,v,p.triangles,!glass,glass) == NoLayer);
+    }
+}
+
 int main() {
+    forwardView();
     flightLetters();
     instrumentsInFlight();
     depthLimits();

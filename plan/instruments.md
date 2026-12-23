@@ -32,3 +32,17 @@ Build `bad27d2613ef` renders the covered characters from Barlow Semi Condensed S
 - In `type-b` the selected buoy stayed at range 8.90, speed and thrust stayed zero, and the study returned identically after a paired toggle. In `type-hd` the paired images showed range 4.51, velocity 94 and thrust 0 in both versions. Neither margin changed.
 - The implementation has deliberate gaps. In a stable paused `type-hd` sample, 188 of 234 candidate character draws used the new font per frame and 46 retained the game path. Counts are submissions, including shadows and repeated draws. They are not a percentage of completed language support.
 - F1 toggled the physical cockpit independently of the readouts. F6, F7 and F8 removed both the instrument stack and the four foreground cockpit layers for the left, right and rear views. The forward view restored them. The first flight used the same foreground dimensions at rest, after acceleration and after turning. Verify other palettes, warning changes, language variants and resolution settings separately.
+
+## Modeled forward cabin
+
+The [new Blender scene](../docs/art-workflow.md#kite-07-forward-cabin) was lit and rendered in Cycles for the existing fixed forward camera. The active driver holds three opaque foreground layers on its own GPU render target. It presents the two new bands only when the fourth window layer agrees with the camera, order, palette, depth and footprint. An interrupted group restores its buffered layers before any subsequent unsupported draw. Behind the sight the world still comes from the game. This treatment does not introduce head tracking or animated canopy reflections.
+
+Build `801c5f223b74` ran in three disposable sessions.
+
+| Session | Observation |
+| --- | --- |
+| `dash-a` | 2,640 forward matches and draws, with no restorations at that checkpoint. F1 clear, F6 left, F7 right, F8 rear and F2 exterior omitted the assembly. The first F1 after F2 retained the prior clear setting. Another F1 and the end of a training cutaway restored the modeled cabin. |
+| `dash-hd` | 1,200 matches and draws at the logged checkpoint. Two paused study frames matched across all 8,294,400 desktop pixels. A toggle changed 2,152,873 pixels including the cabin, instruments and text. The side margins stayed identical. |
+| `dash-bad` | The test flipped one byte of the CAB1 payload in memory before staging it. The driver rejected the checksum, kept the installed cockpit on all 240 measured forward frames and retained the other new HUD elements. |
+
+A desktop created before this revision has no cabin file. Start a separate session to keep its pilot. Use `.\Play-Tachyon.cmd --session cockpit`. This project still needs other palettes, lenses under combat damage, high angular rates, targeting checks and artist review.

@@ -46,6 +46,8 @@ docker build -t tachyon-lab:viewer tools/play
 
 Developers can run `python -m tools.glide promote` after testing a renderer to pin it for new viewer sessions and explicit driver refreshes. This keeps the playable version available during edits. The viewer checks the pinned files against the original build record and an archived copy of the project's renderer sources. With no pin, the viewer checks the current build against the working tree. Non-interactive lab sessions always require the current sources.
 
+The [modeled cabin](../plan/instruments.md#modeled-forward-cabin) is staged with a fresh pilot. If you started a session before the cabin was available, run `.\Play-Tachyon.cmd --session cockpit` to try the new art alongside the previous pilot. F1 toggles the physical frame. The flight instruments can remain visible when the frame is hidden.
+
 The standard [lab](compatibility-lab.md) remains silent. Its optional viewer image adds a private PulseAudio sink and a display adapter for Xvfb inside the same unprivileged desktop. The viewer reads that sink's playback monitor through the local Docker connection. No microphone, system audio recording, host display capture, host input device mapping or writable Steam mount is requested. Input events originate in the SDL window. The viewer keeps recent frames and stereo samples in memory. It does not write recordings.
 
 See the [test log](../plan/viewer-tests.md) for current measurements. Human checks of voice synchronization, speaker quality, window focus and control feel are still needed. Keep the original game installed. The project supplies only the experimental display path and independently authored visuals.

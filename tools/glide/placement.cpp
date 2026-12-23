@@ -5,6 +5,7 @@
 #include "drive.h"
 #include "airframe.h"
 #include "placement.h"
+#include "canopy.h"
 #include "GlOgl.h"
 #include <GL/glext.h>
 #include "GLRender.h"
@@ -232,6 +233,7 @@ bool effect(const materials::Key& key, const TVertexStruct* v, const TColorStruc
 }
 
 void flush() {
+    canopy::flush();
     if (!candidate.batches) return;
     end();
     ++clusters;
@@ -279,6 +281,7 @@ void flush() {
 void present() {
     if (mode() == Disabled) return;
     flush();
+    canopy::present();
     ++frameNumber;
     if (clusters) ++appeared;
     if (fitted) ++accepted;
@@ -315,6 +318,7 @@ void present() {
 }
 
 void release() {
+    canopy::release();
     filePanels = previews = 0;
     livePalette = seen = observed = 0;
     nextMaterial = 0;
