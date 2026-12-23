@@ -34,3 +34,9 @@ The trials used private offline Wine desktops and the installed Steam build 1932
 ## Remaining checks
 
 Investigate the extra atmospheric layer, tiny bodies, clipped views, public rendering support for untextured directions, repeated sector changes, shader cost and visual consistency across different settings. Confirm the second camera angle and sector art with the artist before extending the mapping. A successful packet upload alone gives no evidence of lighting accuracy, asset approval or coverage of the remaining sectors.
+
+## Giant at the Ganymede edge and solar flare
+
+An Escort Mining Vessel pass showed the original planet where a clipped disk submitted 158 triangles. The previous guard allowed at most 128. The updated [sphere tests](../tools/glide/orbit.h) accept the larger bounded sample while retaining the depth, fit and orientation tests. In `gate-b` on the [gate build](gate-tests.md), the centered and off-axis disk drew with 152 triangles. A second view reproduced 158 triangles with bounds (57.9, 1.0)–(243.3, 181.9) in the 640 × 480 viewport. Fit and basis residuals were 0.00070 and 0.00144. From 13,440 to 14,400 giant requests the cumulative fallback count stayed at 16. Toggling off and back on at that position returned the identical RGB frame. Earlier small slivers can still revert.
+
+The new solar disk and corona have separate support for sky depth and extended sampling. In `gate-a` a normalized coordinate reached 1.00269 beyond the original 1.002 limit. This left a visible square. The `gate-b` trial used a dedicated solar range and an additive fade to zero at the disk edge. Both layers reached 6,000 matching draws without reverting. Two study images across a toggle differed at 2,064 pixels in the area x 398–473, y 206–324 containing animated lights. Verify more angles and sector palettes separately.

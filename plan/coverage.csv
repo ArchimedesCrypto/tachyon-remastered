@@ -16,6 +16,7 @@ Weapon origins and impact timing,E12,pending,
 Opening light laser in paused cockpit and exterior views at two resolutions,E12,passed,plan/laser-tests.md (beam-b beam-hd beam-c beam-fixed)
 Kite twin drive response at idle and cruise with 2160p boost and rollback,E12,passed,plan/drive-tests.md (jets-a jets-b jets-c)
 Hypergate approach passage and arrival,E10,pending,
+Animated field and two jump layers during Luna travel and a manual Ganymede crossing,E10,passed,plan/gate-tests.md (gate-b)
 Docking launch clearance and approach cues,E10,pending,
 Turbines turrets and destructible modules,E09,pending,
 Visual handoff into exile and Mako,E07,pending,
@@ -35,6 +36,7 @@ Maps job board news and debrief states,E13,pending,
 All observed portraits information panels and stills,E14,pending,
 Nebulae dust and dense asteroid sectors,E11,pending,
 Sol opening worlds and night sky plus a second sky after two training jumps,E11,passed,plan/world-tests.md (vault-a vault-hd vault-b)
+Solar disk with corona and a clipped 158-triangle giant after Ganymede travel,E11,passed,plan/world-tests.md (gate-b)
 Navigation props pickups and training objects,E11,pending,
 Consecutive effects under heavy combat,E12,pending,
 In-engine conversations and cinematic camera changes,E15,pending,

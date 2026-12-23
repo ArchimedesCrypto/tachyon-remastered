@@ -10,7 +10,7 @@ A 4K visual add-on project for an installed copy of *Tachyon: The Fringe*. The o
 
 ## Fly the local study
 
-The [Sol sky study](plan/world-tests.md) adds procedural cloud belts, a coastal world, six rocky surfaces and two star fields. Some camera angles still expose the original background.
+The [Sol sky study](plan/world-tests.md) adds procedural cloud belts, a coastal world, six rocky surfaces, a sun and two star fields. The [first gate crossings](plan/gate-tests.md) use the game's own timing to light the opening and two tunnel layers. Some camera angles still expose the original background.
 
 The [starting laser](plan/laser-tests.md) has a new core, cap and outer glow. Paired shots test visual alignment. Muzzle and impact timing checks are still open.
 
