@@ -1,4 +1,4 @@
-"""Three original sky fields for the first Fringe flight.
+"""Original sky fields for the first Fringe route.
 
 All coordinates are angular chart positions. Warp the density before sampling
 fine filaments, then attenuate the glow behind the foreground dust.
@@ -8,7 +8,7 @@ import numpy as np
 
 from .atmosphere import ease, fBm, paint, rgb, starlight
 
-SEEDS = {"spire": 9146, "coronet": 2626, "furnace": 7289}
+SEEDS = {"spire": 9146, "coronet": 2626, "furnace": 7289, "shoal": 5117}
 
 
 def mist(u, v, seed):
@@ -78,10 +78,29 @@ def furnace(x, y, a, b, mass, fibres):
     return light
 
 
+def shoal(x, y, a, b, mass, fibres):
+    # Independence. Two overlapping bubbles of ionised gas, separated by a
+    # dark cold front. Let the two open arcs fade out in different directions.
+    p = 0.89 * x - 0.456 * y
+    q = 0.456 * x + 0.89 * y
+    near = np.hypot(p + 0.237, (q + 0.123) * 0.87) - 0.304 - 0.028 * a
+    far = np.hypot((p - 0.184) * 0.81, q - 0.177) - 0.219 + 0.018 * b
+    front = q - 0.117 * np.sin(7.8 * p) - 0.015 * a
+    extinction = 1.0 - 0.78 * glow(front - 0.024, 0.024)
+    halo = glow(near, 0.133) * glow(p + 0.02, 0.301)
+    teal = (0.38 + 0.51 * glow(near, 0.026) + 0.24 * glow(near + 0.021, 0.005)) * halo
+    violet = glow(far, 0.093) * glow(q - 0.08, 0.275) * (0.68 + 0.49 * glow(far, 0.022))
+    wisp = glow(front + 0.072 + 0.013 * b, 0.035) * glow(p - 0.11, 0.19)
+    light = teal[..., None] * rgb((19, 112, 137))
+    light += violet[..., None] * paint((59, 29, 114), (121, 64, 133), ease(-0.75, 0.82, a))
+    light += (wisp * (0.28 + 0.78 * fibres))[..., None] * rgb((121, 111, 94))
+    return light * (extinction * mass * (0.94 + 0.35 * fibres))[..., None]
+
+
 def sky(u, v, variant):
     seed = SEEDS[variant]
     x, y, a, b, mass, fibres, lanes = mist(u, v, seed)
-    emission = {"spire": spire, "coronet": coronet, "furnace": furnace}[variant]
+    emission = {"spire": spire, "coronet": coronet, "furnace": furnace, "shoal": shoal}[variant]
     light = emission(x, y, a, b, mass, fibres)
     light *= (1.0 - 0.93 * lanes)[..., None]
     # Hold enough headroom for overlaid target text and landing lights.
