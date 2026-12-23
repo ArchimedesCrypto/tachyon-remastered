@@ -480,23 +480,33 @@ void courierInstruments() {
         p.signal.r=0;
     }
     struct T { double ax,ay,az,bx,by,bz,cx,cy,cz; };
-    for (int work : {47,128}) {
-        double x=work+2;
-        T v[]={{x,461,0,x,464,0,x,464,0},{x,461,0,x,464,0,x,461,0}};
-        assert(courier::idle(v,{2,-1}) && !courier::idle(v,{}));
+    Panel empty{};
+    for (int row : {386,400,414,428,462}) for (int end : {47,128}) {
+        double x=(row==462 ? end : 25)+2, y=row-1;
+        T v[]={{x,y,0,x,y+3,0,x,y+3,0},{x,y,0,x,y+3,0,x,y,0}};
+        assert(courier::emptyBar(v,{2,-1},empty) && !courier::emptyBar(v,{},empty));
+        assert(empty.box.at(int(x),int(y),0,3));
+        assert(!courier::emptyBar(v,{2,0},empty));
         v[1].ay=NAN;
-        assert(!courier::idle(v,{2,-1}));
-        v[1].ay=461; v[1].bx=x+.01;
-        assert(!courier::idle(v,{2,-1}));
+        assert(!courier::emptyBar(v,{2,-1},empty));
+        v[1].ay=y; v[1].bx=x+.01;
+        assert(!courier::emptyBar(v,{2,-1},empty));
         v[1].bx=x; v[0].cz=.01;
-        assert(!courier::idle(v,{2,-1}));
+        assert(!courier::emptyBar(v,{2,-1},empty));
     }
+    assert(courier::slot({48,462,0,3})<0 && courier::slot({25,401,0,3})<0);
+    assert(courier::slot({25,400,-1,3})<0);
     Panel aiming[]={
         {{296,218,51,48},green},{{190,431,86,32},{}},{{25,400,51,3},{}},
         {{25,414,51,3},{}},{{25,428,103,3},{}},{{47,462,81,3},{}}
     };
     assert(courier::identify(sheetFor(display),aiming,6,shift,ready)==Sight);
     assert(courier::identify(sheetFor(display),aiming,1,shift,ready)==Sight);
+    aiming[2].box.width=0;
+    aiming[5].box.width=0;
+    assert(courier::identify(sheetFor(display),aiming,6,shift,ready)==Sight);
+    aiming[2].box.width=51;
+    aiming[5].box.width=81;
     aiming[1].box={220,431,56,32};
     assert(courier::identify(sheetFor(display),aiming,6,shift,ready)==Sight);
     aiming[1].box.left++;

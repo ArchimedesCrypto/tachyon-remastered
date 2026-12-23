@@ -33,24 +33,30 @@ inline bool charge(const Rect& b, int y) {
 // order and draw only present bars. This leaves the radar blips untouched.
 inline int slot(const Rect& b) {
     if (b.top==431 && b.height==32 && b.left>=190 && b.right()<=276 && b.width>0) return 1;
-    if (b.left==25 && b.height==3 && b.width>0 && b.width<=103 &&
+    if (b.left==25 && b.height==3 && b.width>=0 && b.width<=103 &&
         b.top>=386 && b.top<=428 && (b.top-386)%14==0) return 2+(b.top-386)/14;
-    if (b.left>=47 && b.right()<=128 && b.top==462 && b.height==3 && b.width>0) return 6;
+    if (b.left>=47 && b.right()<=128 && b.top==462 && b.height==3 &&
+        (b.width>0 || (b.width==0 && (b.left==47 || b.left==128)))) return 6;
     return -1;
 }
 
-// The game still submits its last two throttle triangles at idle.
-// A collapsed width has no pixels. Only ignore this exact empty clip.
+// A throttle or power row at zero can be two triangles on one vertical
+// line. Keep that slot in the sequence check, but never paint its pixels.
 template<class Triangle>
-inline bool idle(const Triangle* v,const Offset& shift) {
-    if (!v || (v[0].ax!=47+shift.x && v[0].ax!=128+shift.x)) return false;
-    const double x=v[0].ax, y=462+shift.y;
+inline bool emptyBar(const Triangle* v,const Offset& shift,Panel& out) {
+    if (!v) return false;
+    const double x=v[0].ax, y=v[0].ay<v[0].by ? v[0].ay : v[0].by;
+    const double top=v[0].cy<y ? v[0].cy : y;
+    if (!(x>=0 && x<=640 && top>=0 && top<=477) || x!=int(x) || top!=int(top)) return false;
+    Rect b{int(x),int(top),0,3};
+    if (slot(shift.local(b))<2) return false;
     for (int i=0;i<2;++i) {
         const auto& t=v[i];
         if (t.az!=0 || t.bz!=0 || t.cz!=0 || t.ax!=x || t.bx!=x || t.cx!=x ||
-            (t.ay!=y && t.ay!=y+3) || (t.by!=y && t.by!=y+3) ||
-            (t.cy!=y && t.cy!=y+3) || (t.ay==t.by && t.by==t.cy)) return false;
+            (t.ay!=top && t.ay!=top+3) || (t.by!=top && t.by!=top+3) ||
+            (t.cy!=top && t.cy!=top+3) || (t.ay==t.by && t.by==t.cy)) return false;
     }
+    out={b,{}};
     return true;
 }
 

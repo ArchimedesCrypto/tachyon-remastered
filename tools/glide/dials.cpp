@@ -501,6 +501,7 @@ void sableSight(const Rect& b) {
 
 void sablePower(const Panel& p) {
     const Rect& b=p.box;
+    if (!b.width) return;
     const auto tone=signal(p.signal);
     if (courier::slot(b)==1) {
         for (double x=b.left; x<b.right(); x+=2) {
@@ -555,12 +556,9 @@ bool courierDraw(const materials::Key& key,const TVertexStruct* v,const TColorSt
     long n=count/2;
     for (long i=0;i<n;++i) {
         if (p[i].read(v+2*i,c+2*i)) continue;
-        if (key.tag==courier::display && i==n-1 && i>=1 && p[0].box.width==51 &&
-            courier::idle(v+2*i,offset)) {
-            --n;
-            break;
-        }
-        return false;
+        if (key.tag!=courier::display || i==0 || n>7 ||
+            !offset.local(p[0].box).at(296,218,51,48) ||
+            !courier::emptyBar(v+2*i,offset,p[i])) return false;
     }
     const Gauge g=courier::identify(key,p,n,offset,seen);
     if (!g || (seen&(1u<<g))) return false;
