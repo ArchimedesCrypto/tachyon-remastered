@@ -27,15 +27,16 @@ varying vec2 pixel;
 varying vec4 chart;
 uniform vec3 startPoint, endPoint;
 uniform vec4 pulse; // effect, width multiplier, light gain, minimum radius
-uniform vec4 family;
+uniform int family;
 void main() {
     float q=startPoint.z;
     vec3 light;
     // Keep the colours legible in a crossfire. Each pulse's longitudinal
     // pattern is symmetric because its principal axis has no preferred sign.
-    bool gold=family.y>.5;
-    bool red=family.z>.5;
-    bool violet=family.w>.5;
+    bool gold=family==1;
+    bool red=family==2;
+    bool violet=family==3;
+    bool green=family==4;
     vec3 hot=red ? vec3(1.40,.86,.70) : gold ? vec3(1.28,1.17,.76) : vec3(1.1,1.18,1.2);
     vec3 energy=red ? vec3(1.0,.084,.035) : gold ? vec3(1.0,.65,.02) : vec3(.018,.74,1.0);
     vec3 fringe=red ? vec3(.71,.02,.092) : gold ? vec3(.73,.195,.009) : vec3(.075,.21,.68);
@@ -43,6 +44,11 @@ void main() {
         hot=vec3(1.15,.99,1.36);
         energy=vec3(.67,.26,1.0);
         fringe=vec3(.35,.1,.78);
+    }
+    if (green) {
+        hot=vec3(.86,1.38,1.04);
+        energy=vec3(.17,1.0,.29);
+        fringe=vec3(.018,.71,.28);
     }
     if (pulse.x<1.5) {
         vec2 path=endPoint.xy-startPoint.xy;
@@ -75,12 +81,12 @@ void main() {
         float d=dot(p,p);
         if (d>1.0) discard;
         if (pulse.x<2.5) {
-            light=(family.x>.5 ? vec3(.84,1.18,1.24) : hot)*exp(-3.6*d);
+            light=(family==0 ? vec3(.84,1.18,1.24) : hot)*exp(-3.6*d);
         } else {
             float ring=(sqrt(d)-.27)*22.0;
-            vec3 base=family.x>.5 ? vec3(.035,.48,1.0) : mix(energy,fringe,.35);
+            vec3 base=family==0 ? vec3(.035,.48,1.0) : mix(energy,fringe,.35);
             vec3 bloom=base*(.45*exp(-12.0*d)+.12*exp(-4.4*d));
-            vec3 tint=family.x>.5 ? vec3(.126,.48,.85) : energy;
+            vec3 tint=family==0 ? vec3(.126,.48,.85) : energy;
             light=bloom+tint*.072*exp(-ring*ring);
         }
         light*=1.0-smoothstep(.64,1.0,d);
@@ -153,7 +159,7 @@ bool render(Effect shot,const light::Bounds& b,const TVertexStruct* v,const TTex
     api.use(program);
     set(endpoint0,line.first);
     set(endpoint1,line.last);
-    api.setColor(spectrum,float(family==Cyan),float(family==Amber),float(family==Crimson),float(family==Violet));
+    api.setInt(spectrum,int(family));
     api.setColor(settings,float(pass),f.radius,float(b.r.midpoint()),float(minimum));
     if (pass==Trail) {
         glBegin(GL_QUADS);

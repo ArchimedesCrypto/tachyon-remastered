@@ -613,7 +613,7 @@ void pulses() {
     assert(bolts::identify({beam.tag,0,16,16,5},24).pass==bolts::Other);
     assert(bolts::identify({0x3bfda4cd1bde431bULL,beam.palette,16,16,5},2).pass==bolts::Tip);
     assert(bolts::identify({0x034753143388b413ULL,beam.palette,16,16,5},2).pass==bolts::Halo);
-    for (auto family : {bolts::Cyan,bolts::Amber,bolts::Crimson,bolts::Violet}) {
+    for (auto family : {bolts::Cyan,bolts::Amber,bolts::Crimson,bolts::Violet,bolts::Green}) {
         const auto& f=bolts::profile[family];
         for (auto pass : {bolts::Trail,bolts::Tip,bolts::Halo}) {
             const auto tag=pass==bolts::Trail ? f.trail : pass==bolts::Tip ? f.tip : f.halo;
@@ -671,9 +671,10 @@ void pulses() {
         // could simply move a sample along the valid segment at 90 degrees.
         triangles[4].ay+=140;
         assert(!s.fit(triangles,24));
-        for (auto family : {bolts::Amber,bolts::Crimson,bolts::Violet}) {
+        for (auto family : {bolts::Amber,bolts::Crimson,bolts::Violet,bolts::Green}) {
             const bool small=family!=bolts::Crimson;
-            const double len=small ? 21.42 : 25.7;
+            const bool green=family==bolts::Green;
+            const double len=green ? 17.92 : small ? 21.42 : 25.7;
             for (int j=0;j<24;++j) {
                 const double theta=j*.5235987755983;
                 const Vec off=(right*std::cos(theta)+up*std::sin(theta))*(small?.2:.32);
@@ -689,7 +690,8 @@ void pulses() {
             assert(std::fabs((p-q).length()-len)<1.e-6);
             assert(((p+q)*.5-center).length()<1.e-6);
             for (auto pass : {bolts::Tip,bolts::Halo}) {
-                const double side=pass==bolts::Tip ? (small?.622:1.04) : (small?2.447:2.92);
+                const double side=pass==bolts::Tip ? (green?.83:small?.622:1.04)
+                                                   : (green?2.046:small?2.447:2.92);
                 const auto l=bolts::project(center);
                 const auto m=bolts::project(center+right*side);
                 const auto n=bolts::project(center+up*side);
