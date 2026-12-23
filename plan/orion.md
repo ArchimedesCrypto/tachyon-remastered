@@ -1,0 +1,35 @@
+# Orion · opening ship
+
+**Research in progress.** The first approval is for the Orion Jake flies in Sol. A later GalSpan Orion may share the design. Verify markings, equipment, cockpit and damage presentation independently. The Mako gets a second review after exile. Neither ship has an approved model yet.
+
+[GitHub review #20](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/20) · [First live test](../docs/flight-test.md) · [E06](epics.md#e06) · [Fleet](fleet.csv) · [Review process](reviews.md)
+
+## Questions to answer before the first blockout
+
+| Question | Candidate evidence on this installation | Required observation |
+| --- | --- | --- |
+| Which ship is the player flying? | `AGT_ORION` and `GALSPAN_ORION` appear in base sector tables. `ORIONAGT.DES` and two versions of `ORION.DES` exist. | Confirm in a fresh campaign and compare to a purchased or encountered GalSpan example. Determine the effective resource where possible. |
+| What is the visible exterior? | `ORION.PAK` has four detail levels. The first has 14 parts and 14 hardpoint records. | Confirm the visible hierarchy and transitions through a camera orbit. Identify firing, engine and effect positions using observation. |
+| Which parts move with the pilot? | `ORN_VC.PAK` and `ORIONGLS.PAK` are candidates for cockpit and glass. `ORISHDW.PAK` may be a shadow. | Compare F1 with and without the cockpit, then F2. Check whether transparency and shadow are separate draws. |
+| Which art follows the display? | `ORION.HUD`, `ORIOSHLD.PCX`, `ORION.PCX`, `A_ORION.PCX`, `B_ORION.PCX`, `ORION.PAL` and `ORN_VC.PAL` | Identify the actual screens, state changes and lighting where each resource appears. |
+| What can the add-on safely control? | A standalone Blender export and 4K depth test passed. | Require the E02 live decision before committing to a detailed production asset. |
+
+Use `python -m tachyon find E06` for the current assignments. A name is a lead until verified. Exact reference counts are in the [measured baseline](../docs/baseline.md).
+
+## Review sequence
+
+| Review | Artist checks | Technical checks | Decision |
+| --- | --- | --- | --- |
+| Proportions | Recognizable in a small chase view, readable from all sides, coherent relationship between pilot and hull | Origin, scale, weapon locations, approach clearance, camera limits | Pending |
+| Surfaces | Hull materials, panel scale, markings and wear under bright and dark lighting | UVs, texture memory, mip transitions, distance variants | Pending |
+| Cockpit | Sight lines, instruments, contrast and canopy reflections | No reticle drift, occluded messages or clipped surfaces across tested aspects | Pending |
+| Motion | Engines, hits, damage and weapon light feel attached while sliding and rolling | Occlusion, pitch and roll, muzzle origin, reload, original sound timing and visual fallback | Pending |
+| Release candidate | Approve the revision or record specific changes for another pass | Opening route, docking, saved game, GalSpan variant and exile handoff | Pending |
+
+## Revision history
+
+| Revision | Scope | Evidence or decision | Active artist hours |
+| --- | --- | --- | ---: |
+| Research | Candidate list | [E01 measurements](../docs/baseline.md). Awaiting live identification. | — |
+
+The exterior, cockpit and flight results have separate fields in the fleet register. A passing export or a nice still image cannot close a flight test.

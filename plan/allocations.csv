@@ -1,0 +1,25 @@
+epic,hours_row,scope,lean,plan,high
+E01,5,Tooling and measured baseline,20,30,40
+E02,5,Live renderer feasibility decision,60,90,120
+E03,6,Renderer and visual fallback,380,650,1110
+E17,6,Renderer profiling and reliability,100,170,290
+E04,7,Authoring and import pipeline,180,320,500
+E05,8,HUD and interface behavior,240,380,640
+E15,9,Scene playback and audio synchronization,80,160,300
+E06,10,Orion exterior and cockpit,90,150,240
+E07,10,Mako exterior and cockpit,90,150,240
+E08,10,Nine remaining exteriors and cockpits,810,1350,2160
+E04,11,Common material and mechanical kits,240,440,780
+E09,12,Small ships and drones,800,1600,3000
+E09,13,Large hulls and transports,896,1680,3080
+E10,14,Structures and gates,1340,2680,5360
+E11,15,Scenery and props,243,486,972
+E11,16,Space environments,200,400,700
+E12,17,Combat effects,220,400,760
+E05,18,In-flight HUD and display art,150,260,450
+E13,18,Menus and station screen art,300,540,950
+E14,19,Portraits and stills,180,400,900
+E15,20,Shot design and rendering,200,500,1100
+E16,21,Game and campaign regression,225,440,850
+E17,21,Performance and hardware tests,75,140,270
+E18,21,Distribution and rollback checks,60,120,230

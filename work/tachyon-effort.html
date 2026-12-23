@@ -1,0 +1,121 @@
+<section id="tachyon-effort" aria-label="Tachyon workload and project pace">
+  <style>
+    #tachyon-effort {
+      --fleet: var(--viz-series-1, var(--chart-1, #409e98));
+      --support: var(--viz-series-2, var(--chart-2, #5687c8));
+      --art: var(--viz-series-3, var(--chart-3, #c69546));
+      --systems: var(--viz-series-4, var(--chart-4, #ab8aca));
+      --muted-text: var(--muted-foreground, currentColor);
+      font: 14px/1.4 var(--font-sans, system-ui, sans-serif);
+      color: var(--foreground, inherit);
+      font-variant-numeric: tabular-nums;
+    }
+    #tachyon-effort .result {display:flex;flex-wrap:wrap;gap:12px 30px;margin-bottom:17px}
+    #tachyon-effort .result strong {display:block;font-size:22px;line-height:1.25;font-weight:600;letter-spacing:-.55px}
+    #tachyon-effort .caption {font-size:12px;color:var(--muted-text)}
+    #tachyon-effort .compare {display:grid;grid-template-columns:76px 1fr 79px;align-items:center;gap:10px;font-size:13px}
+    #tachyon-effort .compare>span:nth-child(3n) {text-align:right}
+    #tachyon-effort .track {height:16px;display:flex;gap:0;background:color-mix(in srgb, currentColor 5%, transparent);border-radius:3px;overflow:hidden}
+    #tachyon-effort .track i {height:16px;display:block}
+    #tachyon-effort .key {display:flex;flex-wrap:wrap;gap:5px 16px;font-size:12px;margin-top:13px}
+    #tachyon-effort .key span {display:flex;align-items:center;gap:6px}
+    #tachyon-effort .key i {width:9px;height:9px;display:inline-block;border-radius:2px}
+    #tachyon-effort .pilotCraft {background:var(--fleet)}
+    #tachyon-effort .otherCraft {background:var(--support)}
+    #tachyon-effort .visual {background:var(--art)}
+    #tachyon-effort .engineering {background:var(--systems)}
+    #tachyon-effort .assumptions {display:grid;grid-template-columns:1fr 1fr;gap:8px 25px;margin-top:17px;padding-top:14px;border-top:1px solid var(--border, currentColor)}
+    #tachyon-effort .line {display:flex;align-items:baseline;justify-content:space-between;font-size:13px;gap:8px}
+    #tachyon-effort .line output {font-weight:600;white-space:nowrap}
+    #tachyon-effort .field {display:grid;gap:3px;grid-template-columns:minmax(0,1fr)}
+    #tachyon-effort .track-name {font-weight:600}
+    #tachyon-effort .meter {display:flex;align-items:center;min-height:25px}
+    #tachyon-effort .meter input {box-sizing:border-box;width:100%;margin:0;accent-color:var(--fleet)}
+    @media(max-width:555px){
+      #tachyon-effort .assumptions{grid-template-columns:1fr}
+      #tachyon-effort .result{gap:10px 22px}
+      #tachyon-effort .compare{grid-template-columns:60px 1fr 67px;gap:8px}
+      #tachyon-effort .key{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+      #tachyon-effort .result strong{font-size:20px}
+    }
+    @media(pointer:coarse){#tachyon-effort .meter{min-height:40px}}
+  </style>
+  <div class="result" aria-live="polite">
+    <div><div class="caption">First playable scene</div><strong id="scene-eta">27 working weeks</strong></div>
+    <div><div class="caption">Full project at planning pace</div><strong id="full-eta">14.1 years</strong></div>
+  </div>
+  <div class="compare" aria-label="Estimated labor by scenario in person-hours">
+    <span>Lean</span><div class="track" role="img" id="case0"></div><span id="hours0">7,179 h</span>
+    <span class="track-name">Plan</span><div class="track" role="img" id="case1"></div><span class="track-name" id="hours1">13,536 h</span>
+    <span>High</span><div class="track" role="img" id="case2"></div><span id="hours2">25,042 h</span>
+  </div>
+  <div class="key">
+    <span><i class="pilotCraft"></i>11 flyable ships</span>
+    <span><i class="otherCraft"></i>Other ships &amp; structures</span>
+    <span><i class="visual"></i>World, UI &amp; scenes</span>
+    <span><i class="engineering"></i>Engineering &amp; QA</span>
+  </div>
+  <div class="assumptions">
+    <label class="field form-label" for="hours-week">
+      <span class="line">Team hours per week <output id="pace-label">20 h</output></span>
+      <span class="meter"><input class="form-range" type="range" min="5" max="180" step="5" value="20" id="hours-week"></span>
+    </label>
+    <label class="field form-label" for="revision">
+      <span class="line">Extra revisions per flyable ship <output id="extra-label">0 h</output></span>
+      <span class="meter"><input class="form-range" type="range" min="0" max="160" step="5" value="0" id="revision"></span>
+    </label>
+  </div>
+  <div class="caption" id="time-basis">48 working weeks per year · 150 hours per flyable ship and cockpit in the plan</div>
+  <script>
+    (() => {
+      const root = document.getElementById("tachyon-effort");
+      const el = name => root.querySelector("#" + name);
+      const pace = el("hours-week"), extra = el("revision");
+      const labels = ["flyable ships","other ships and structures","world, UI and scenes","engineering and QA"];
+      const classes = ["pilotCraft","otherCraft","visual","engineering"];
+      const baseline = [[990,3276,1493,1420],[1650,6400,2986,2500],[2640,12220,5832,4350]];
+      const sum = a => a.reduce((n,v) => n+v,0);
+      const number = n => n.toLocaleString("en-US");
+      const bars = baseline.map((row,i) => classes.map(k => {
+        const segment = document.createElement("i");
+        segment.className = k;
+        el("case"+i).appendChild(segment);
+        return segment;
+      }));
+      function draw(){
+        const p = +pace.value, add = +extra.value;
+        const hours = baseline.map(r => [r[0]+11*add,...r.slice(1)]);
+        const upper = sum(hours[2]);
+        hours.forEach((row,i) => {
+          row.forEach((v,j) => bars[i][j].style.width = (100*v/upper)+"%");
+          el("case"+i).setAttribute("aria-label",row.map((v,j) => labels[j]+" "+number(v)+" hours").join(", "));
+          el("hours"+i).textContent = number(sum(row))+" h";
+        });
+        el("pace-label").textContent = p+" h";
+        el("extra-label").textContent = add+" h";
+        el("scene-eta").textContent = number(Math.round((540+add)/p*10)/10)+" working weeks";
+        el("full-eta").textContent = (sum(hours[1])/p/48).toFixed(1)+" years";
+        el("time-basis").textContent = "48 working weeks per year · "+(150+add)+" hours per flyable ship and cockpit in the plan";
+      }
+      function restore(state){
+        const saved = state?.modelContent || {};
+        for(const [control,val,fallback] of [[pace,saved.teamHours,20],[extra,saved.extraHours,0]]){
+          const next = Number.isFinite(val) && val>=+control.min && val<=+control.max && val%5===0 ? val : fallback;
+          if(control.valueAsNumber!==next) control.value = next;
+        }
+        draw();
+      }
+      for(const control of [pace,extra]){
+        control.addEventListener("input",draw);
+        control.addEventListener("change",() => {
+          const modelContent = {teamHours:+pace.value,extraHours:+extra.value};
+          window.openai?.setWidgetState?.({modelContent,privateContent:null})?.catch(() => {});
+        });
+      }
+      window.addEventListener("openai:set_globals",ev => {
+        if(ev.detail?.globals && "widgetState" in ev.detail.globals) restore(ev.detail.globals.widgetState);
+      });
+      restore(window.openai?.widgetState);
+    })();
+  </script>
+</section>

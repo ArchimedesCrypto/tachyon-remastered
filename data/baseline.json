@@ -1,0 +1,242 @@
+{
+  "archive": {
+    "by_extension": {
+      "(none)": 1,
+      "ANM": 7,
+      "BAS": 8,
+      "BDF": 88,
+      "BIN": 32,
+      "BMP": 1,
+      "BOX": 3,
+      "CFG": 11,
+      "CRT": 1,
+      "DEF": 2,
+      "DES": 254,
+      "HUD": 13,
+      "ION": 1,
+      "ITM": 49,
+      "JOB": 93,
+      "MNU": 6,
+      "MP3": 265,
+      "MPC": 14,
+      "NWS": 91,
+      "OCF": 91,
+      "PAK": 1160,
+      "PAL": 942,
+      "PCX": 1595,
+      "PIX": 1,
+      "PSD": 1,
+      "PWF": 2,
+      "SCR": 244,
+      "SEN": 112,
+      "SPX": 302,
+      "TXT": 1,
+      "VCS": 1,
+      "WAV": 2726,
+      "WNG": 16
+    },
+    "bytes": 382410709,
+    "directory_stride": 36,
+    "entries": 8134,
+    "sha256": "3007b497467b3d8db8bd29ebaae4edae12409d7efa132e68b28bf39b59b179da"
+  },
+  "banks": {
+    "Gameanim.sbf": {
+      "directory_entries": 20,
+      "loose_bytes": 34628248
+    },
+    "Menubgs.sbf": {
+      "directory_entries": 77,
+      "loose_bytes": 22805944
+    },
+    "Solanims.sbf": {
+      "directory_entries": 3,
+      "loose_bytes": 4665464
+    },
+    "Ttfmusic.sbf": {
+      "directory_entries": 451,
+      "loose_bytes": 44973176
+    }
+  },
+  "loose_movie": {
+    "audio_tracks": 1,
+    "fps": [
+      15,
+      1
+    ],
+    "frames": 936,
+    "height": 480,
+    "seconds": 62.4,
+    "width": 640
+  },
+  "modules": {
+    "Hw_3dfx.dll": {
+      "bytes": 102400,
+      "large_address_aware": false,
+      "machine": "x86",
+      "sha256": "62fa31948039e6e64e59715788223e3300459e910e5d024a234c5f0df2b9d8c9"
+    },
+    "Hw_d3d.dll": {
+      "bytes": 110592,
+      "large_address_aware": false,
+      "machine": "x86",
+      "sha256": "b3f09a0ca0f1099ecd28b29204a1cd4f3d44fb29d0d2294647c8391917e7a3d3"
+    },
+    "Tachyon.exe": {
+      "bytes": 782336,
+      "large_address_aware": false,
+      "machine": "x86",
+      "sha256": "0cc5f24a0dba276382a54e48993b01004e31fa3f2195d3713694d91c0216ee69"
+    },
+    "space.exe": {
+      "bytes": 1454080,
+      "large_address_aware": false,
+      "machine": "x86",
+      "sha256": "59f7a2a1fc362ee3ced8b7bacf9be7219fe6d39ca681f9b86d8ed994a12f14eb"
+    }
+  },
+  "orion_candidates": {
+    "ORION.PAK": {
+      "animation": false,
+      "base_bytes": 616893,
+      "collision": true,
+      "detail": [
+        {
+          "hardpoints": 14,
+          "parts": 14,
+          "triangles": 882,
+          "vertices": 2597
+        },
+        {
+          "hardpoints": 14,
+          "parts": 13,
+          "triangles": 523,
+          "vertices": 1766
+        },
+        {
+          "hardpoints": 14,
+          "parts": 9,
+          "triangles": 289,
+          "vertices": 1011
+        },
+        {
+          "hardpoints": 14,
+          "parts": 5,
+          "triangles": 14,
+          "vertices": 48
+        }
+      ],
+      "largest_texture_side": 256,
+      "levels": 4,
+      "texture_records": 40,
+      "version": "0x2003"
+    },
+    "ORIONGLS.PAK": {
+      "animation": false,
+      "base_bytes": 16504,
+      "collision": false,
+      "detail": [
+        {
+          "hardpoints": 0,
+          "parts": 1,
+          "triangles": 9,
+          "vertices": 11
+        }
+      ],
+      "largest_texture_side": 16,
+      "levels": 1,
+      "texture_records": 16,
+      "version": "0x2003"
+    },
+    "ORISHDW.PAK": {
+      "animation": false,
+      "base_bytes": 2947,
+      "collision": false,
+      "detail": [
+        {
+          "hardpoints": 0,
+          "parts": 1,
+          "triangles": 2,
+          "vertices": 4
+        }
+      ],
+      "largest_texture_side": 128,
+      "levels": 1,
+      "texture_records": 1,
+      "version": "0x2003"
+    },
+    "ORN_VC.PAK": {
+      "animation": false,
+      "base_bytes": 39652,
+      "collision": true,
+      "detail": [
+        {
+          "hardpoints": 1,
+          "parts": 2,
+          "triangles": 49,
+          "vertices": 101
+        }
+      ],
+      "largest_texture_side": 256,
+      "levels": 1,
+      "texture_records": 5,
+      "version": "0x2003"
+    }
+  },
+  "packages": {
+    "longest_side_over_256": 11,
+    "longest_side_up_to_64": 8427,
+    "max_side": 512,
+    "v2003_animation": 165,
+    "v2003_collision": 737,
+    "v2003_textures": 11187,
+    "versions": {
+      "0x2002": 10,
+      "0x2003": 1150
+    }
+  },
+  "pcx": {
+    "640x480": 86,
+    "other_headers": 2,
+    "standard_headers": 1593
+  },
+  "pilot_names": {
+    "MAKO.HUD": {
+      "base_bytes": 10238
+    },
+    "MAKOAGT.DES": {
+      "base_bytes": 4656
+    },
+    "ORION.DES": {
+      "base_bytes": 6886,
+      "loose_bytes": 4250
+    },
+    "ORION.HUD": {
+      "base_bytes": 11174
+    },
+    "ORIONAGT.DES": {
+      "base_bytes": 3410
+    }
+  },
+  "possible_overrides_by_extension": {
+    "BDF": 6,
+    "DES": 11,
+    "ITM": 4,
+    "JOB": 3,
+    "MNU": 5,
+    "OCF": 4,
+    "PAK": 6,
+    "PAL": 4,
+    "PCX": 6,
+    "SPX": 95
+  },
+  "sectors": {
+    "entity_records": 13849,
+    "file_type_pairs": 1186,
+    "hypergate_files": 82,
+    "type_names": 239
+  },
+  "steam_build": "19321",
+  "tracked_loose_sha256": "9ca61c6ad1b78d483f288f9d8173a5122404d6c37c501449570772688b80e7b0",
+  "unmatched_loose_count": 0
+}

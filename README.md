@@ -1,0 +1,45 @@
+<img src="assets/icon.svg" width="64" height="64" alt="">
+
+# tachyon-remastered
+
+A 4K visual add-on project for an installed copy of *Tachyon: The Fringe*. The original game remains responsible for flight, combat, quests, saves, music, sound effects and voices. We plan to review every new design individually, starting with the **Orion in Sol** and moving to the **Mako after Jake's exile**.
+
+[GitHub roadmap](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/1) · [All issue links](plan/issues.md) · [Live flight test](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/3) · [Orion design review](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/20)
+
+**Current milestone** · [E01](docs/baseline.md) established a repeatable inventory and a standalone Blender-to-4K rendering test. [E02](docs/flight-test.md) will determine whether the original game can display one replacement in motion. There is no playable mod yet.
+
+## Project map
+
+| Start here | What it covers |
+| --- | --- |
+| [18 epics and 75 tasks](plan/epics.md) | Dependencies, budgets, acceptance tests, both campaigns and release requirements |
+| [Workbook allocations](plan/allocations.csv) and [issue map](plan/issues.md) | Maps every work item to GitHub and reconciles all three estimates |
+| [Research and prior work](docs/research.md) | Pinned format notes, community projects, graphics compatibility and gaps in campaign coverage |
+| [Orion review sheet](plan/orion.md) and [revision process](plan/reviews.md) | The first exterior, cockpit, surfaces and in-flight decisions |
+| [Fleet](plan/fleet.csv) · [Objects](plan/objects.csv) · [Resources](plan/resources.csv) | 11 flyable designs, 239 sector labels and 4,825 candidate resource names |
+| [Comparison tests](plan/coverage.csv) and [flight protocol](docs/flight-test.md) | Original behavior, 4K framing, control response, audio, timing and rollback |
+| [Editable estimate](Tachyon-4K-estimate.xlsx) and [pace calculator](work/tachyon-effort.html) | 13,536 person-hours in the working case. The first playable demonstration accounts for 540 of those hours. |
+
+## Check the plan
+
+Run from the repository root with Python 3.10 or newer. These commands need neither the game nor external packages.
+
+```powershell
+python -m tachyon status
+python -m tachyon find E06
+python -m unittest discover
+```
+
+## Reproduce the first milestone
+
+The read-only scan detects the Windows Steam installation or accepts `--game PATH`. It compares metadata and selected file fingerprints against the [measured reference](data/baseline.json). The independent graphics test uses Blender, x86 MSVC and the Windows SDK. All were already available on the development machine. See [setup and results](docs/baseline.md) for alternatives.
+
+```powershell
+python -m tachyon scan --check
+python tools/probe.py
+python tools/probe.py --warp
+```
+
+Keep game files, captures, personal settings and saves outside version control. Use `.local/` for private working data. The repository contains planning metadata and original test code. It does not include the retail game or its artwork.
+
+Created in [T3 Code](https://t3.codes).
