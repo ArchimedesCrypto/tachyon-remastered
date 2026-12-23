@@ -36,7 +36,7 @@ struct Motion {
     // Banking lifts one end of the trim and lowers the other. The visible
     // trim starts at the higher end, while the console stops at the lower.
     double lowerEdge(double side) const {
-        if (kick) return std::fmin(0.,2.085+consoleY()+side*.14*std::fabs(roll));
+        if (kick) return std::fmin(0.,2.085+.615*(y-kickY)+kickY+side*.14*std::fabs(roll));
         return std::fmin(0.,1.72+consoleY()+side*.14*std::fabs(roll));
     }
     bool moving() const {
@@ -51,7 +51,7 @@ struct Motion {
     bool topology(Layer section, long expected, long count) {
         if (section==Sill) {
             partial=count==6 && y< -1.26 && y> -5.6;
-            extended=partial || (count==8 && (y < -3. || (proposed && kickY<=-2 && y< -1.85)));
+            extended=partial || (count==8 && (y < -3. || (y< -1.85 && (upper<-.075 || (proposed && kickY<=-2)))));
             if (extended) return true;
         }
         if (section==Foot) return extended && count==(partial ? 3 : 6);
@@ -69,7 +69,7 @@ struct Motion {
         const double horizontal=x-kickX;
         const double bank=horizontal-1.91*((l+r)*.5-kickX);
         const double level=.53*pitch+kickY;
-        const double edge=2.085+level;
+        const double edge=2.085+.615*pitch+kickY;
         if (std::fabs(bank)>.42 || std::fabs(l-r)>.23 ||
             std::fabs(t-level)>.19 || std::fabs(upper-.075*kickY-.093*std::fabs(bank))>.18 ||
             std::fabs(lower+.482*kickY-.157*std::fabs(bank))>.19 ||
@@ -104,7 +104,7 @@ struct Motion {
                 std::fabs(dx-kickX)<.43 && std::fabs(b-kickY)<.35 &&
                 std::fabs(dy-.925*kickY)<.36;
             if (std::fabs(dx)>20 || std::fabs(dy)>6.5 || std::fabs(t)>.15 ||
-                (!proposed && b-dy<-.24) || b-dy>.98) return false;
+                b-dy<-.58 || b-dy>.98) return false;
             x=dx;
             y=dy;
             upper=b-dy;
@@ -121,19 +121,12 @@ struct Motion {
                 std::fabs(upper+y-kickY)<.12 && std::fabs(y-.925*kickY)<.12;
             proposed=proposed && std::fabs(t-kickY)<.31 && !partial &&
                 (extended ? kickY<=-2 : kickY>=-2);
-            if (!proposed && !extended && std::fabs(kickX)>=2 && std::fabs(kickX)<=6 &&
-                std::fabs(x-kickX)<.43 && std::fabs(y)<2.5 && std::fabs(lower)<.19 &&
-                std::fabs(upper)<.18) {
-                // A lateral impulse may arrive while pitching.
-                proposed=true;
-                kickY=0;
-            }
-            if (!settled && !proposed && !extended) {
+            if (!settled && !proposed && !partial) {
                 // During sustained pitch, estimate the common step from
                 // the difference in vertical parallax of the two bands.
                 const double step=std::round(-lower/.482);
-                if (std::fabs(step)>=2 && std::fabs(step)<=6 &&
-                    std::fabs(y-.925*step)<5.4 && std::fabs(lower+.482*step)<.125 &&
+                if (std::fabs(step)<=6 && std::fabs(y-.925*step)<5.4 &&
+                    std::fabs(lower+.482*step)<(step==0 ? .13 : .17) &&
                     std::fabs(upper-.075*step)<.14) {
                     proposed=true;
                     kickY=step;
@@ -142,9 +135,10 @@ struct Motion {
             if (!proposed && (lower<-.77 || lower>2.1)) return false;
             t=0;
         } else if (section==Console) {
-            if (proposed && std::fabs(kickY)>=2) {
-                const double dx=std::round((1.91*(l+r)*.5-x)/.91);
-                if (std::fabs(dx)<=6 && std::fabs(dx-x)<7.2) kickX=dx;
+            if (proposed) {
+                kickX=std::round((1.91*(l+r)*.5-x)/.91);
+                proposed=(std::fabs(kickX)>=2 || std::fabs(kickY)>=2) &&
+                    std::fabs(kickX)<=6 && std::fabs(kickX-x)<7.2;
             }
             if (translated(l,t,r,b)) return true;
             if (lower<-.77 || lower>2.1 || upper<-.24) return false;

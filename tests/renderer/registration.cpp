@@ -867,6 +867,39 @@ void forwardView() {
     assert(m.observe(Sill,0,-.2,0,0));
     assert(m.observe(Console,1.6,-.4,1.5,0) && m.kick && m.shiftY==-2 && m.kickX==-2);
     assert(m.observe(Window,0,0,0,-.3));
+    // Diagonal jolts during a pitch can move the trim across the clip
+    // edge while the top of the console moves a different distance.
+    assert(m.observe(Overhead,4.6,0,-13.4,-4.6));
+    assert(m.topology(Sill,4,8) && m.observe(Sill,0,-3.5,0,0));
+    assert(m.observe(Console,-3.2,-3.4,-3.2,-1.5));
+    assert(m.kick && m.kickX==-2 && m.kickY==-2);
+    assert(!m.observe(Foot,-5.6,-.7,-1,0));
+    assert(m.observe(Foot,-5.6,-1.6,-1,0));
+    assert(m.observe(Window,0,0,0,-3));
+    assert(m.observe(Overhead,4.1,0,-5.6,-2.5));
+    assert(m.topology(Sill,4,8) && m.observe(Sill,0,-2.2,0,0));
+    assert(m.observe(Console,-1.3,-2.2,-1.3,-.2) && m.kick);
+    assert(m.observe(Foot,-.5,-.2,-1.9,0));
+    assert(m.observe(Window,0,0,0,-2));
+    assert(m.observe(Overhead,-8.1,0,1.3,2.2));
+    assert(m.observe(Sill,0,.8,0,0));
+    assert(m.observe(Console,-2.6,.6,-2.7,0));
+    assert(m.kick && m.kickX==-2 && m.kickY==-1);
+    assert(m.observe(Window,0,0,0,2.3));
+    assert(m.observe(Overhead,1.7,0,-7.1,-2.1));
+    assert(m.observe(Sill,0,-.6,0,0));
+    assert(m.observe(Console,-2.8,-.6,-2.7,0));
+    assert(m.kick && m.kickX==-3 && m.kickY==1);
+    assert(m.observe(Window,0,0,0,-.6));
+    assert(m.observe(Overhead,2.4,0,-1.8,-1.3));
+    assert(m.observe(Sill,0,-2,0,0));
+    assert(m.observe(Console,1.6,-2.1,1.5,0));
+    assert(m.kick && m.kickX==3 && m.kickY==-3);
+    assert(m.observe(Window,0,0,0,-1.8));
+    assert(m.observe(Overhead,-1.8,0,-.6,.4));
+    assert(m.observe(Sill,0,0,0,0));
+    assert(m.observe(Console,-1.4,.1,-1.5,0) && !m.kick);
+    assert(m.observe(Window,0,0,0,1.4));
     // A bank can also appear to move both console ends to the right.
     assert(m.observe(Overhead,5.2,0,-1.1,-1.4));
     assert(m.observe(Sill,0,-1,0,0));
