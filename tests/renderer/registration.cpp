@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include <cassert>
 #include <cmath>
+#include <initializer_list>
 #include <limits>
 #include "registration.h"
 #include "depth_grid.h"
@@ -290,6 +291,34 @@ void instrumentsInFlight() {
     assert(identify(Ship,p,2) == Skip);
     p[1].box.left -= 1;
     assert(identify(Ship,p,3) == Skip);
+    p[0] = {{3,348,93,119},{.23,.01,.50}};
+    p[1] = {{96,338,256,128},{.23,.01,.50}};
+    assert(identify(Corners,p,2) == Port && identify(Dial,p,2) == Skip);
+    p[1].signal.g = .2;
+    assert(identify(Corners,p,2) == Skip);
+    Panel qbar[10] = {};
+    for (int i = 0; i < 4; ++i) {
+        qbar[i].box = {526,413+14*i,102,8};
+        qbar[i+6].box = {242+80*(i/2),346+16*(i%2),79,13};
+    }
+    qbar[4].box = {99,399,119,26};
+    qbar[5].box = {99,439,119,26};
+    assert(identify(Marks,qbar,10) == Fields);
+    qbar[9].signal.g = .05;
+    assert(identify(Marks,qbar,10) == Skip);
+    qbar[0].box = {396,371,21,53};
+    qbar[1].box = {227,363,21,60};
+    for (int i = 2; i < 6; ++i) qbar[i].box = {577-8*i,414+14*(i-2),16*i,6};
+    for (int i = 0; i < 6; ++i) assert(meter(qbar[i].box) == i);
+    assert(identify(Marks,qbar,6) == Meters);
+    assert(identify(Marks,qbar+2,4) == Meters);
+    qbar[3].box.left++;
+    assert(identify(Marks,qbar,6) == Skip);
+    qbar[3].box = qbar[4].box;
+    assert(identify(Marks,qbar,6) == Skip);
+    for (Rect bar : {Rect{227,362,21,61}, Rect{396,423,21,0}, Rect{526,414,102,6},
+                     Rect{566,415,22,6}, Rect{566,414,22,7}, Rect{566,470,22,6}})
+        assert(meter(bar) < 0);
 }
 
 int main() {

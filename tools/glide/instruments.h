@@ -94,7 +94,48 @@ struct Panel {
     }
 };
 
-enum Gauge { Skip, Backing, Sight, Shields, GaugeCount };
+enum Gauge { Skip, Backing, Sight, Shields, Port, Starboard, Rims, Fields,
+             Bay, Tint, Meters, GaugeCount };
+
+inline bool baseTone(const Paint& p) {
+    return p.r > .21 && p.r < .25 && p.g >= 0 && p.g < .022 && std::fabs(p.b-.5) < .005;
+}
+
+inline bool black(const Panel* p, long n) {
+    for (long i = 0; i < n; ++i) if (!p[i].signal.same(0,0,0)) return false;
+    return true;
+}
+
+// The values arrive as clipped bars. Never derive a power level from the pilot
+// settings or fill an absent row. Power allocation grows outwards from x = 577.
+inline int meter(const Rect& b) {
+    if (b.width == 21 && b.height > 0 && b.height <= 60) {
+        if (b.left == 396 && b.bottom() == 424) return 0;
+        if (b.left == 227 && b.bottom() == 423) return 1;
+    }
+    if (b.height == 6 && b.width > 0 && b.width <= 98 && b.left+b.right() == 1154 &&
+        b.top >= 414 && b.top <= 456 && (b.top-414)%14 == 0) return 2+(b.top-414)/14;
+    return -1;
+}
+
+inline bool meters(const Panel* p, long n) {
+    if (n < 1 || n > 6) return false;
+    int last = -1;
+    for (long i = 0; i < n; ++i) {
+        const int slot = meter(p[i].box);
+        if (slot <= last) return false;
+        last = slot;
+    }
+    return true;
+}
+
+inline bool fields(const Panel* p, long n) {
+    if (n != 10 || !black(p,n)) return false;
+    for (int i = 0; i < 4; ++i)
+        if (!p[i].box.at(526,413+14*i,102,8) ||
+            !p[i+6].box.at(242+80*(i/2),346+16*(i%2),79,13)) return false;
+    return p[4].box.at(99,399,119,26) && p[5].box.at(99,439,119,26);
+}
 
 inline Gauge identify(Sheet id, const Panel* p, long n) {
     if (!p || n < 1) return Skip;
@@ -104,6 +145,20 @@ inline Gauge identify(Sheet id, const Panel* p, long n) {
         return Sight;
     if (id == Ship && n == 3 && p[0].box.at(438,412,56,33) &&
         p[1].box.at(421,404,82,29) && p[2].box.at(421,425,85,33)) return Shields;
+    if (n == 2 && baseTone(p[0].signal) && baseTone(p[1].signal)) {
+        if (id == Corners && p[0].box.at(3,348,93,119) && p[1].box.at(96,338,256,128))
+            return Port;
+        if (id == Dial && p[0].box.at(352,338,256,128) && p[1].box.at(608,381,29,84))
+            return Starboard;
+    }
+    if (id == Corners && n == 3 && baseTone(p[0].signal) && black(p+1,2) &&
+        p[0].box.at(3,313,7,45) && p[1].box.at(183,361,41,15) && p[2].box.at(419,361,41,15))
+        return Rims;
+    if (id == Marks && fields(p,n)) return Fields;
+    if (id == Corners && n == 1 && p->box.at(5,355,89,91) && black(p,1)) return Bay;
+    if (id == Fill && n == 3 && black(p,n) && p[0].box.at(96,383,147,78) &&
+        p[1].box.at(401,383,208,78) && p[2].box.at(608,383,27,78)) return Tint;
+    if (id == Marks && meters(p,n)) return Meters;
     return Skip;
 }
 } // namespace instruments
