@@ -6,7 +6,7 @@
 struct TColorStruct;
 
 namespace aperture {
-enum Pass { Other, Veil, Beacon, Glint, Mote, Sun, Corona, Tunnel, Wake, Count };
+enum Pass { Other, Veil, Beacon, Glint, Mote, Sun, Corona, Tunnel, Wake, Drift, Count };
 struct Effect {
     Pass pass=Other;
     float phase=0;
@@ -66,12 +66,18 @@ inline Effect identify(const materials::Key& k,long n,bool blended) {
         k.tag==0xd9531b017490d073ULL) return {Glint};
     if (k.palette==0xc3ede574 && k.width==16 && k.height==32 && n<=32 &&
         k.tag==0x3aa8babd9d1d864bULL) return {Mote};
+    if (k.palette==0x85d20256 && k.width==8 && k.height==32 && n<=8 &&
+        k.tag==0x2ea1c6c1a6015fe8ULL) return {Drift};
     return {};
+}
+inline bool canHold(Pass pass) {
+    return pass==Mote || pass==Drift || pass==Veil || pass==Beacon || pass==Glint ||
+           pass==Tunnel || pass==Wake;
 }
 bool draw(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c,
           const TTextureStruct* uv,long count);
-bool holdMotes(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c,
-               const TTextureStruct* uv,long count);
-void finishMotes();
+bool hold(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c,
+          const TTextureStruct* uv,long count);
+void finish();
 void release();
 } // namespace aperture

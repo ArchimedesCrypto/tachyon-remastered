@@ -689,6 +689,11 @@ void passage() {
     assert(!identify({beacons[0],0xae191379,64,64,5},144,true).pass);
     assert(identify({0xd9531b017490d073ULL,0xa297b655,64,32,5},4,true).pass==Glint);
     assert(identify({0x3aa8babd9d1d864bULL,0xc3ede574,16,32,5},4,true).pass==Mote);
+    const materials::Key dust{0x2ea1c6c1a6015fe8ULL,0x85d20256,8,32,5};
+    assert(identify(dust,2,true).pass==Drift && !identify(dust,2,false).pass);
+    assert(!identify(dust,16,true).pass);
+    for (auto p : {Mote,Drift,Veil,Glint,Beacon,Tunnel,Wake}) assert(canHold(p));
+    for (auto p : {Other,Sun,Corona,Count}) assert(!canHold(p));
     const materials::Key disk{0x3cb6df30f3075f98ULL,0x24057737,128,128,5};
     const materials::Key rays{0x894f8343075a77b9ULL,0x24057737,128,128,5};
     assert(identify(disk,2,false).pass==Sun && !identify(disk,2,true).pass);

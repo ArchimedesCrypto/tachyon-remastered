@@ -13,10 +13,11 @@ GLuint program=0;
 GLint settings=-1;
 bool tried=false;
 unsigned drawn[Count]={},rejected[Count]={};
-constexpr int maxMotes=96;
+constexpr int capacity=128;
+Effect queued[capacity]={};
 GLuint lists=0;
 int pending=0;
-unsigned resolved=0,batches=0;
+unsigned resolved=0,batches=0,held[Count]={};
 
 bool prepare() {
     if (tried) return program!=0;
@@ -126,13 +127,13 @@ bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
     return ok;
 }
 
-// The additive dust sometimes arrives between two parts of the same hull.
+// Additive light sometimes arrives between two parts of the same hull.
 // Queue only our texture-free light commands, for this opaque group only.
 // The active OpenGL context owns the command lists and depth buffer.
-bool holdMotes(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
-               const TTextureStruct* uv,long count) {
+bool hold(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
+          const TTextureStruct* uv,long count) {
     const Effect fx=identify(k,count,OpenGL.Blend!=0);
-    if (fx.pass!=Mote || pending>=maxMotes || !supported() ||
+    if (!canHold(fx.pass) || pending>=capacity || !supported() ||
         OpenGL.SrcBlend!=GL_SRC_ALPHA || OpenGL.DstBlend!=GL_ONE ||
         !valid(fx,v,c,uv,count) || !targetReady() || !glIsEnabled(GL_DEPTH_TEST)) return false;
     GLint func=0,list=0,rect[4],view[4];
@@ -148,7 +149,7 @@ bool holdMotes(const materials::Key& k,const TVertexStruct* v,const TColorStruct
     glGetDoublev(GL_DEPTH_RANGE,range);
     glGetDoublev(GL_PROJECTION_MATRIX,projection);
     glGetDoublev(GL_MODELVIEW_MATRIX,model);
-    if (!lists) lists=glGenLists(maxMotes);
+    if (!lists) lists=glGenLists(capacity);
     if (!lists) return false;
     glNewList(lists+pending,GL_COMPILE);
     glMatrixMode(GL_PROJECTION);
@@ -167,42 +168,50 @@ bool holdMotes(const materials::Key& k,const TVertexStruct* v,const TColorStruct
     triangles(v,c,uv,count);
     glEndList();
     if (!glIsList(lists+pending)) return false;
-    ++pending;
+    queued[pending++]=fx;
     return true;
 }
 
-void finishMotes() {
+void finish() {
     if (!pending) return;
     GLdouble projection[16],model[16];
     GLint current=0;
     glGetIntegerv(GL_CURRENT_PROGRAM,&current);
     glGetDoublev(GL_PROJECTION_MATRIX,projection);
     glGetDoublev(GL_MODELVIEW_MATRIX,model);
-    start({Mote});
-    for (int i=0;i<pending;++i) glCallList(lists+i);
+    start(queued[0]);
+    for (int i=0;i<pending;++i) {
+        const Effect fx=queued[i];
+        if (i && (fx.pass!=queued[i-1].pass || fx.phase!=queued[i-1].phase))
+            api.setColor(settings,float(fx.pass),fx.phase,0,0);
+        glCallList(lists+i);
+        ++held[fx.pass];
+    }
     glMatrixMode(GL_PROJECTION);
     glLoadMatrixd(projection);
     glMatrixMode(GL_MODELVIEW);
     glLoadMatrixd(model);
     api.use(current);
     glPopAttrib();
-    glDeleteLists(lists,maxMotes);
+    glDeleteLists(lists,capacity);
     lists=0;
     resolved+=pending;
     ++batches;
     if (batches==1 || batches%60==0)
-        GlideMsg("Motes: after_hull=%u lights=%u\n",batches,resolved);
+        GlideMsg("Lights: after_hull=%u total=%u motes=%u dust=%u gate=%u tunnel=%u\n",
+                 batches,resolved,held[Mote],held[Drift],held[Veil]+held[Glint]+held[Beacon],
+                 held[Tunnel]+held[Wake]);
     pending=0;
 }
 
 void release() {
-    if (lists) glDeleteLists(lists,maxMotes);
+    if (lists) glDeleteLists(lists,capacity);
     lists=resolved=batches=0;
     pending=0;
     if (program) api.deleteProgram(program);
     program=0;
     settings=-1;
     tried=false;
-    for (int i=0;i<Count;++i) drawn[i]=rejected[i]=0;
+    for (int i=0;i<Count;++i) drawn[i]=rejected[i]=held[i]=0;
 }
 } // namespace aperture

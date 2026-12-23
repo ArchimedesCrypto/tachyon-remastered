@@ -140,8 +140,8 @@ def integrate(directory):
     if (cabin == canopy::Original && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && !Glide.State.DepthBufferWritting &&
         placement::collectingHull() &&
-        aperture::holdMotes(materials::selected(), OGLRender.TVertex, OGLRender.TColor,
-                            OGLRender.TTexture, OGLRender.NumberOfTriangles))
+        aperture::hold(materials::selected(), OGLRender.TVertex, OGLRender.TColor,
+                       OGLRender.TTexture, OGLRender.NumberOfTriangles))
     {
         OGLRender.NumberOfTriangles = 0;
         return;

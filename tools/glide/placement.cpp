@@ -303,7 +303,7 @@ void flush() {
     }
     // Only the authored jump lights can be held. Both the original hull and
     // its replacement now participate in their per-pixel depth test.
-    aperture::finishMotes();
+    aperture::finish();
     staged = false;
     rejected = true; // at most one complete, opaque group per display frame
     candidate = {};

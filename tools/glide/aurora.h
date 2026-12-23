@@ -155,6 +155,15 @@ vec3 passage(vec2 uv,float phase,bool outer) {
 
 void main() {
     vec2 uv=chart.xy/max(chart.z,1.0e-10);
+    if (optic.x>8.5) {
+        vec2 p=(2.0*uv-1.0)*vec2(1.0,1.21);
+        float px=max(.001,length(vec2(dFdx(p.x),dFdy(p.x))));
+        float tip=strand(p.x,.17,px)*spot(p.y+.26,.39);
+        float tail=strand(p.x,.33,px)*spot(p.y,.56);
+        vec3 glimmer=vec3(.81,.92,1.0)*tip+vec3(.26,.54,.92)*tail*.63;
+        gl_FragColor=vec4(glimmer*tint.rgb*tint.a*.49*(1.0-smoothstep(.73,.98,abs(p.y))),0.0);
+        return;
+    }
     if (optic.x>6.5) {
         vec3 tunnel=passage(uv,optic.y,optic.x<7.5);
         gl_FragColor=vec4(tunnel*tint.rgb*tint.a*.5,0.0);
