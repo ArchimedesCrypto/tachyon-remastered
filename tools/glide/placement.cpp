@@ -24,7 +24,7 @@ namespace {
 using namespace registration;
 Candidate candidate;
 formation::Traffic traffic;
-unsigned kept=0, split=0, grouped=0, uncertain=0, paired=0, tailLights=0, repeats=0;
+unsigned kept=0, split=0, grouped=0, uncertain=0, paired=0, tailLights=0, swaps=0;
 unsigned sablePatches=0;
 bool bars=false;
 sable::OpenSky sky;
@@ -263,8 +263,22 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
         Region span;
         add(span,v,count);
         auto route=traffic.route(key,known,span,candidate);
-        if (route==formation::Distant && staged && !scene::opaqueDepth())
+        const bool move=route==formation::MoveAndKeep || route==formation::MoveAndStage;
+        if (staged && (move || route==formation::Distant) && !scene::opaqueDepth())
             route=formation::Ambiguous;
+        if (move && route!=formation::Ambiguous) {
+            // All material already on the layer is distant. Finish its
+            // ordered lights against the unchanged original before reuse.
+            scene::restore();
+            aperture::finish();
+            kept+=candidate.batches;
+            ++swaps;
+            candidate={};
+            staged=false;
+            guardedMotes=guardedFlat=0;
+            background.reset();
+            if (route==formation::MoveAndKeep) route=formation::Distant;
+        }
         if (route==formation::Distant) {
             ++kept;
             return;
@@ -355,7 +369,6 @@ void flush() {
     Frame result = {};
     const bool preview = filePanels == 7;
     const bool pairedView=traffic.distant && !sablePatches && !preview;
-    if (!filePanels && !bars && !sablePatches && staged && mode()==Kite) traffic.observe(candidate);
     if (pairedView) {
         ++grouped;
         if (traffic.nearest>candidate.backgroundQ) candidate.backgroundQ=traffic.nearest;
@@ -446,7 +459,6 @@ void present() {
         livePalette && (live.support&Chase));
     canopy::present();
     if (traffic.distant) ++split;
-    if (traffic.previous) ++repeats;
     ++frameNumber;
     if (clusters) ++appeared;
     if (fitted) ++accepted;
@@ -468,9 +480,9 @@ void present() {
                 frameNumber,split,kept,grouped,paired,uncertain);
             kept=split=grouped=uncertain=paired=0;
         }
-        if (repeats || tailLights) {
-            GlideMsg("Contacts: through=%u repeat=%u distantGlows=%u\n",frameNumber,repeats,tailLights);
-            repeats=tailLights=0;
+        if (swaps || tailLights) {
+            GlideMsg("Contacts: through=%u farFirst=%u distantGlows=%u\n",frameNumber,swaps,tailLights);
+            swaps=tailLights=0;
         }
         if (fullShots || middleShots || farShots) {
             GlideMsg("Cinema: through=%u full=%u middle=%u far=%u\n",
@@ -501,7 +513,7 @@ void present() {
         }
     }
     rejected = false;
-    traffic.advance();
+    traffic={};
     bars=false;
     sky={};
     filePanels = 0;
@@ -533,7 +545,7 @@ void release() {
     restored = replaced = interleaved = effects = 0;
     staged = rejected = false;
     traffic={};
-    kept=split=grouped=uncertain=paired=tailLights=repeats=0;
+    kept=split=grouped=uncertain=paired=tailLights=swaps=0;
     frameNumber = appeared = accepted = clusters = largest = fitted = 0;
     candidate = {};
     sablePatches = 0;

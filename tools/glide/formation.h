@@ -6,7 +6,7 @@
 #include "plates.h"
 
 namespace formation {
-enum Decision { Ordinary, Foreground, Distant, Ambiguous };
+enum Decision { Ordinary, Foreground, Distant, MoveAndKeep, MoveAndStage, Ambiguous };
 
 inline bool lowerDetail(const materials::Key& k) {
     if (k.format!=5 || k.palette!=0x4d118319) return false;
@@ -19,35 +19,13 @@ struct Traffic {
     unsigned distant=0;
     double nearest=0;
     bool possible(const materials::Key& k) const {
-        return k.format==5 && k.palette==0x4d118319 && (previous || distant || lowerDetail(k));
+        return k.format==5 && k.palette==0x4d118319;
     }
 
     // The closest ship in a mixed target view occupied 33..52 camera
     // units. An observed second hull occupied 165..182. Decline everything
     // between the two bands, including a batch spanning both depths.
     static constexpr double front=1./84, rear=1./110;
-
-    // Observe a failed complete pair once, then admit the same depth test
-    // on a later frame even if neither ship uses a lower-detail material.
-    // No pose or screen position is reused. A single distant hull still
-    // goes through the ordinary solver when there was no pair.
-    bool previous=false, repeat=false;
-    static bool shared(const registration::Region& r) {
-        return r.batches>=2 && !r.invalid && r.q0>.0001 && r.q0<=rear &&
-               r.q1>=front && r.q1<1;
-    }
-    void observe(const registration::Candidate& c) {
-        if (c.palette!=0x4d118319 || c.envelope.invalid) return;
-        const int pairs=shared(c.nose)+shared(c.pod)+shared(c.brace)+shared(c.post);
-        // The engine alone legitimately has two submissions per hull.
-        if ((c.batches>=36 && pairs>=2) ||
-            (distant>=6 && c.batches>=18 && separate(c))) repeat=true;
-    }
-    void advance() {
-        const bool allow=repeat;
-        *this={};
-        previous=allow;
-    }
 
     // A distant engine glow may split the near hull. It can stay on the
     // normal target only when its full depth range is behind that hull.
@@ -61,22 +39,45 @@ struct Traffic {
         return c.separated(span.q1,false);
     }
 
+    // A frame may begin with either ship. Complete far submissions can
+    // accumulate on the ordinary layer until a close submission arrives.
+    // Move them together, preserving their original depth and visibility.
+    // Never depend on the previous frame, including after an art switch.
+    bool apart(const registration::Candidate& c) const {
+        const auto& e=c.envelope;
+        return c.batches && c.palette==0x4d118319 && !e.invalid && e.points>=3 &&
+               e.q0>.0001 && e.q0<=e.q1 && e.q1<=rear;
+    }
+
+    void remember(unsigned n, double q) {
+        distant+=n;
+        if (q>nearest) nearest=q;
+    }
+
     Decision route(const materials::Key& k, bool mapped, const registration::Region& span,
-                   const registration::Candidate& selected) {
+                   const registration::Candidate& c) {
         if (!possible(k)) return Ordinary;
         const bool low=lowerDetail(k);
-        if (previous && !distant && !low && mapped && span.q0>rear) return Ordinary;
         if ((!mapped && !low) || span.invalid || span.batches!=1 || span.points<3 ||
             !(span.q0>.0001 && span.q0<=span.q1 && span.q1<1) ||
-            (selected.batches && (selected.palette!=k.palette || selected.envelope.invalid ||
-                                  selected.envelope.q0<front))) return Ambiguous;
-        if (span.q1<=rear) {
-            ++distant;
-            if (span.q1>nearest) nearest=span.q1;
+            (c.batches && (c.palette!=k.palette || c.envelope.invalid))) return Ambiguous;
+        const bool behind=span.q1<=rear, ahead=span.q0>=front;
+        if (low && !behind) return Ambiguous;
+        if (c.batches && c.envelope.q0<front) {
+            if (distant) return Ambiguous;
+            if (apart(c) && (low || ahead)) {
+                remember(c.batches,c.envelope.q1);
+                if (low) remember(1,span.q1);
+                return low ? MoveAndKeep : MoveAndStage;
+            }
+            return low ? Ambiguous : Ordinary;
+        }
+        if (behind && (low || distant || c.batches)) {
+            remember(1,span.q1);
             return Distant;
         }
-        if (!low && mapped && span.q0>=front) return Foreground;
-        return Ambiguous;
+        if (!distant) return Ordinary;
+        return ahead && mapped ? Foreground : Ambiguous;
     }
 
     bool separate(const registration::Candidate& c) const {

@@ -104,32 +104,34 @@ void formationDepth() {
     assert(!view.separate(c) && view.route(low,false,distant,c)==Ambiguous);
     view={};
     assert(view.route(plate,true,nearPart,c)==Ordinary && !view.distant);
-    // A second full-detail ship has no distinctive lower-detail key.
-    // Two separate supports recurring across both bands are sufficient
-    // to enable another look, with the new frame's own pose.
-    Candidate pair=triangle(.2);
-    pair.palette=agt;
-    pair.batches=57;
-    pair.drive.batches=2;
-    pair.drive.add(204,342,1./163);
-    pair.nose.batches=2;
-    pair.nose.add(211,345,1./167);
-    view.observe(pair);
-    view.advance();
-    assert(!view.previous && !view.possible(plate));
-    pair.pod.batches=2;
-    pair.pod.add(201,347,1./170);
-    view.observe(pair);
-    view.advance();
-    assert(view.previous && view.possible(plate) && !view.distant);
+    // A lone distant ship remains eligible. If a close surface follows,
+    // move the complete first island, even before any detail marker. This
+    // is the order seen immediately after switching the artwork back on.
+    Candidate remote;
+    remote.batches=1;
+    remote.envelope=distant;
+    remote.palette=agt;
+    assert(view.route(plate,true,distant,remote)==Ordinary && !view.distant);
+    assert(view.route(plate,true,nearPart,remote)==MoveAndStage);
+    assert(view.distant==1 && view.nearest==distant.q1);
     c=triangle(.22);
     c.palette=agt;
+    assert(view.route(low,false,distant,c)==Distant && view.separate(c));
+    assert(view.route(plate,true,nearPart,c)==Foreground);
+    view={};
+    assert(view.route(low,false,distant,remote)==MoveAndKeep && view.distant==2);
+    assert(!view.separate(remote));
+    view={};
+    remote.envelope.add(150,220,1./98);
+    assert(view.route(low,false,distant,remote)==Ambiguous && !view.distant);
+    // Same-detail pair in either order. The material has no identity of
+    // its own. Both live depth intervals are required every time.
     assert(view.route(plate,true,nearPart,c)==Ordinary);
+    assert(view.route(plate,true,distant,c)==Distant);
     assert(view.route(plate,true,crossed,c)==Ambiguous);
     const materials::Key halo{0x79babb1c74271c2eULL,agt,64,64,5};
     const materials::Key jet{0x8d91e5450354201cULL,agt,64,64,5};
-    assert(!view.backlight(halo,2,distant,c));
-    for (int i=0;i<6;++i) assert(view.route(plate,true,distant,c)==Distant);
+    assert(!Traffic{}.backlight(halo,2,distant,c));
     assert(view.backlight(halo,2,distant,c) && c.backgroundQ==distant.q1);
     assert(view.backlight(jet,2,distant,c));
     assert(!view.backlight(plate,2,distant,c));
@@ -139,12 +141,6 @@ void formationDepth() {
     assert(!view.backlight(jet,4,distant,c));
     assert(!view.backlight({jet.tag,agt,64,32,5},2,distant,c));
     assert(c.fit(pose));
-    view.observe(c);
-    view.advance();
-    assert(view.previous && !view.distant && !view.nearest);
-    view.observe(c);
-    view.advance();
-    assert(!view.previous);
 }
 
 void exhaust(const Frame& pose) {
