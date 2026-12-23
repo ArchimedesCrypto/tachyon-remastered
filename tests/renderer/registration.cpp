@@ -464,6 +464,8 @@ void forwardView() {
     assert(m.topology(Foot,6,3));
     assert(m.observe(Foot,111.7,0,-.1,0));
     assert(m.observe(Foot,.2,-.15,-121,0));
+    assert(m.observe(Foot,206.6,-.1,-4.1,0));
+    assert(m.observe(Foot,4.1,-.6,-80.1,0));
     assert(!m.observe(Foot,70,-.2,-32,0));
     assert(!m.observe(Foot,76,-2,.1,0));
     assert(m.observe(Window,0,0,0,-3.0));

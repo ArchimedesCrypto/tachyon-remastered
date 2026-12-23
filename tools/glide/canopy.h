@@ -38,7 +38,7 @@ struct Motion {
 
     bool topology(Layer section, long expected, long count) {
         if (section==Sill) {
-            partial=count==6 && y< -3. && y> -4.1;
+            partial=count==6 && y< -2.1 && y> -5.1;
             extended=partial || (count==8 && y < -3.);
             if (extended) return true;
         }
@@ -74,13 +74,13 @@ struct Motion {
                 std::fabs(lower-.157*std::fabs(lean))>.32) return false;
             roll=lean;
             l-=consoleX(); r-=consoleX(); t-=consoleY();
-            if (extended) b-=lowerEdge();
+            if (extended && !partial) b-=lowerEdge();
         } else if (section==Foot) {
             // At the clipping boundary, only the left or right end of
             // the narrow strip intersects the viewport.
-            if (partial) return extended && std::fabs(t)<.45 && std::fabs(b)<.1 &&
-                ((std::fabs(l-consoleX())<6 && r>-182 && r<-5) ||
-                 (std::fabs(r-consoleX())<6 && l>5 && l<182));
+            if (partial) return extended && t>=-1.1 && t<.04 && std::fabs(b)<.1 &&
+                l-r<221. && ((std::fabs(l-consoleX())<6 && r>-220 && r<-5) ||
+                             (std::fabs(r-consoleX())<6 && l>5 && l<220));
             return extended && std::fabs(l-consoleX())<6 && std::fabs(r-consoleX())<6 &&
                    t<0 && std::fabs(t-lowerEdge())<.4 && std::fabs(b)<.1;
         } else if (section==Window) {
