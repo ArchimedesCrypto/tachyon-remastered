@@ -68,6 +68,14 @@ def read_design(path):
             type(spec["max_texture"]) is int and 1 <= spec["max_texture"] <= 4096,
             "texture budget is invalid",
         )
+        if "loadout_px" in spec:
+            plate = spec["loadout_px"]
+            check(
+                numbers(plate, 2, 1, 4096)
+                and all(type(n) is int for n in plate)
+                and plate[0] * plate[1] <= 4194304,
+                "invalid loadout dimensions",
+            )
         anchors = spec["anchors"]
         check(
             0 < len(anchors) <= 128

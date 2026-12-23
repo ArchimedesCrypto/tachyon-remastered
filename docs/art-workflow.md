@@ -72,3 +72,5 @@ $blender = (python -c "from tools.probe import blender_path; print(blender_path(
 ```
 
 The review uses Cycles at 2880 × 2160. The center from row 216 through 1403 inclusive must stay fully transparent. The [packer](../tools/glide/cabin.py) checks this before sending only the upper and lower bands to the offline desktop. The static treatment is specific to this camera. A new field of view or a moving pilot eye needs separate art and camera validation.
+
+The [Sable 18 plate](../assets/studies/sable/r01/loadout.png) uses its own 610 × 1200 frame. Run `python -m tools.studio render sable --token bundled --view loadout --device OPTIX --samples 64`. The 122 × 240 destination is narrower than the Orion display. The camera preserves the proportions of the hull and leaves transparent space above and below it. The game continues to draw slots, lines and weapon names.

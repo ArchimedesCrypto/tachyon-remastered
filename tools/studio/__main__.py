@@ -90,9 +90,9 @@ def main(argv=None):
                 token, directory, _ = selection(spec)
             view = args.view or ("relay" if spec["type"] == "navigation-study" else "front")
             if view == "loadout" and args.width:
-                parser.error("The loadout plate has a fixed width of 780 pixels")
+                parser.error("The study fixes the dimensions of its loadout plate")
             width, height = (
-                (780, 1195)
+                spec.get("loadout_px", (780, 1195))
                 if view == "loadout"
                 else (args.width or 1920, (args.width or 1920) * 9 // 16)
             )
@@ -101,7 +101,7 @@ def main(argv=None):
             dest = out / (view + "-" + args.level + ".png")
             blender(
                 "picture.py",
-                [directory / (args.level + ".glb"), dest, view, width, args.samples, args.device],
+                [directory / (args.level + ".glb"), dest, view, width, args.samples, args.device, height],
                 out / "render.log",
                 path=args.blender,
                 timeout=3600,

@@ -103,7 +103,7 @@ def camera(scene, view):
     obj.location += obj.matrix_world.to_3x3() @ Vector(((max(x) + min(x)) / 2, (max(y) + min(y)) / 2, 0))
 
 
-def render(source, output, view, width, samples, device):
+def render(source, output, view, width, samples, device, height):
     if not bpy.app.background or "--factory-startup" not in sys.argv:
         raise RuntimeError("Start the review tool from a fresh Blender process")
     if Path(output).exists():
@@ -130,7 +130,7 @@ def render(source, output, view, width, samples, device):
     scene.render.resolution_percentage = 100
     scene.render.resolution_x = int(width)
     plate = view == "loadout"
-    scene.render.resolution_y = int(width) * 239 // 156 if plate else int(width) * 9 // 16
+    scene.render.resolution_y = int(height)
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGBA" if plate else "RGB"
     scene.render.film_transparent = plate

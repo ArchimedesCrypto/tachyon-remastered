@@ -45,6 +45,18 @@ KITE = Plate(
 )
 
 
+SABLE = Plate(
+    2,
+    0xEA43FCB9F8FB4483,
+    0,
+    (128, 256),
+    11,
+    (176, 50, 122, 240),
+    (610, 1200),
+    "studies/sable/r01/loadout.png",
+)
+
+
 def panel(slot, tag, name, source, size):
     return Plate(
         slot,
@@ -64,7 +76,7 @@ PANELS = (
     panel(12, 0x6B2D59C002CDDCB9, "ceramic", (256, 128), (1024, 512)),
     panel(13, 0xEB6837404713FDAA, "copper", (64, 32), (1024, 512)),
 )
-STUDIES = {"kite": (KITE,), "panels": (KITE, *PANELS), "enamel": (KITE,)}
+STUDIES = {"kite": (KITE,), "panels": (KITE, *PANELS), "enamel": (KITE, SABLE)}
 FINISHES = {
     "lagoon": (512, 1024),
     "ceramic": (1024, 512),

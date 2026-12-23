@@ -13,7 +13,10 @@ from tools.lab import compare
 
 class PlateTests(unittest.TestCase):
     def test_enamel_table_selects_observed_pairs_only(self):
-        kite, *records = plates.study("enamel")
+        kite, sable, *records = plates.study("enamel")
+        self.assertEqual(sable, plates.SABLE)
+        self.assertEqual(sable.region, (176, 50, 122, 240))
+        self.assertEqual(sable.size, (610, 1200))
         self.assertEqual(kite, plates.KITE)
         self.assertEqual(len(records), 7)
         self.assertEqual(sum(1 + len(record.aliases) for record in records), 89)
@@ -37,11 +40,11 @@ class PlateTests(unittest.TestCase):
     def test_enamel_aliases_share_opaque_uploads(self):
         group = plates.study("enamel")
         data = plates.pack(group)
-        self.assertEqual(plates.HEADER.unpack_from(data), (b"PLT3", 8))
+        self.assertEqual(plates.HEADER.unpack_from(data), (b"PLT3", 9))
         size = 8 + sum(plates.ENTRY.size + 4 * p.size[0] * p.size[1] for p in group)
         self.assertEqual(int.from_bytes(data[size : size + 4], "little"), 82)
         self.assertEqual(len(data), size + 4 + 82 * 20)
-        self.assertEqual(plates.ALIAS.unpack_from(data, size + 4), (group[1].slot, *group[1].aliases[0]))
+        self.assertEqual(plates.ALIAS.unpack_from(data, size + 4), (group[2].slot, *group[2].aliases[0]))
 
     def test_half_open_screen_rectangles(self):
         self.assertEqual(compare.area(plates.KITE, (640, 480)), (176, 50, 332, 289))

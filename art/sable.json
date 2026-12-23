@@ -13,6 +13,7 @@
   ],
   "bounds_m": [12.8, 5.2, 15.6],
   "max_texture": 1024,
+  "loadout_px": [610, 1200],
   "required_materials": ["Ochre", "Ink", "Pearl", "Brass", "Titanium", "Glass", "Drive", "Signal"],
   "anchors": {
     "bow": [0, -6.92, -0.14],
