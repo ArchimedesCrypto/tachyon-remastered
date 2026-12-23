@@ -155,9 +155,10 @@ bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
 // Queue only our texture-free commands, for this opaque group only.
 // The active OpenGL context owns the command lists and depth buffer.
 bool hold(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
-          const TTextureStruct* uv,long count) {
-    Effect fx=identify(k,count,OpenGL.Blend!=0,Glide.State.DepthBufferWritting!=0);
-    if (!canHold(fx.pass) || !supported() || !blendMatches(fx.pass) ||
+          const TTextureStruct* uv,long count,bool propulsion) {
+    Effect fx=propulsion ? Effect{Propulsion} :
+        identify(k,count,OpenGL.Blend!=0,Glide.State.DepthBufferWritting!=0);
+    if ((!propulsion && !canHold(fx.pass)) || !supported() || !blendMatches(fx.pass) ||
         !valid(fx,v,c,uv,count) || !targetReady() || !glIsEnabled(GL_DEPTH_TEST)) return false;
     if (pending>=capacity) {
         if (!overflow++) GlideMsg("Lights: limit of %d reached, using normal order\n",capacity);
@@ -207,7 +208,7 @@ bool hasTunnel() {
     return false;
 }
 
-void finish() {
+void finish(bool haloDrawn) {
     if (!pending) return;
     GLdouble projection[16],model[16];
     GLint current=0;
@@ -220,6 +221,7 @@ void finish() {
         if (i && masked(fx.pass)!=masked(queued[i-1].pass)) coverage(fx.pass);
         if (i && (fx.pass!=queued[i-1].pass || fx.phase!=queued[i-1].phase))
             api.setColor(settings,float(fx.pass),fx.phase,0,0);
+        if (fx.pass==Propulsion && haloDrawn) continue;
         glCallList(lists+i);
         ++held[fx.pass];
     }

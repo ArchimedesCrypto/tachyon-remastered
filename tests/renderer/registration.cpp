@@ -63,6 +63,42 @@ void formationDepth() {
     using namespace formation;
     constexpr unsigned agt=0x4d118319;
     const materials::Key low{0x99c6b828b58928d1ULL,agt,16,16,5};
+    // An early engine light can wait for the last opaque part, provided
+    // it belongs to the same near emitter. Re-check it after the fit.
+    auto local=triangle(.08);
+    local.palette=agt;
+    Frame mounted{};
+    assert(local.fit(mounted));
+    const materials::Key glow{0x79babb1c74271c2eULL,agt,64,64,5};
+    drive::PendingHalo wait;
+    assert(!wait.accepts(glow,16,local));
+    local.nose={};
+    assert(wait.accepts(glow,16,local));
+    assert(!wait.accepts(glow,15,local) && !wait.accepts(low,16,local));
+    light::Bounds b;
+    for (int i=0;i<48;++i) {
+        const double sx=centerX+(2.+(i%2 ? 1. : -1.))*focal/55;
+        const double sy=centerY+(1.+(i%3 ? 1. : -1.))*focal/55;
+        assert(b.add(sx,sy,1./55,.5,.5,1,.72,.72,.72,1));
+    }
+    auto mixed=b;
+    mixed.q.lo=1./140;
+    assert(!wait.measure(mixed,local.drive));
+    mixed=b;
+    mixed.edges=1;
+    assert(!wait.measure(mixed,local.drive));
+    mixed=b;
+    mixed.dx.hi+=9;
+    assert(!wait.measure(mixed,local.drive));
+    mixed=b;
+    mixed.g.lo=.2;
+    assert(!wait.measure(mixed,local.drive));
+    assert(!wait.measure(b,sample({10,1,-55})));
+    assert(wait.measure(b,local.drive));
+    assert(!wait.accepts(glow,16,local) && !wait.measure(b,local.drive));
+    assert(wait.fits(mounted));
+    mounted.origin.z-=40;
+    assert(!wait.fits(mounted));
     const materials::Key tiny{0xb0cd45c21c6a2594ULL,agt,64,64,5};
     const materials::Key wing{0xb7b24e379d25879dULL,agt,32,64,5};
     const materials::Key plate{0x7e477c88ce53bda3ULL,agt,32,32,5};

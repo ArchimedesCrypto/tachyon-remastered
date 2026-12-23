@@ -9,7 +9,7 @@ struct TColorStruct;
 namespace aperture {
 enum Pass { Other, Veil, Beacon, Glint, Mote, Sun, Corona, Tunnel, Wake, Drift,
             Blast, Shock, Flash, Jet, Cinder, Spark, Stream, Fleck, Halo, Shell, Front,
-            Grain, Girder, Lattice, Flood, Count };
+            Grain, Girder, Lattice, Flood, Propulsion, Count };
 struct Effect {
     Pass pass=Other;
     float phase=0;
@@ -177,8 +177,8 @@ inline bool canHold(Pass pass) {
 bool draw(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c,
           const TTextureStruct* uv,long count);
 bool hold(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c,
-          const TTextureStruct* uv,long count);
+          const TTextureStruct* uv,long count,bool propulsion=false);
 bool hasTunnel();
-void finish();
+void finish(bool haloDrawn=false);
 void release();
 } // namespace aperture

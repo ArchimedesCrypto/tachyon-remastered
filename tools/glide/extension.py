@@ -161,8 +161,8 @@ def integrate(directory):
         return;
     }
     if (cabin == canopy::Original && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
-        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && placement::collectingHull() &&
-        aperture::hold(materials::selected(), OGLRender.TVertex, OGLRender.TColor,
+        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
+        placement::collectLight(materials::selected(), OGLRender.TVertex, OGLRender.TColor,
                        OGLRender.TTexture, OGLRender.NumberOfTriangles))
     {
         OGLRender.NumberOfTriangles = 0;

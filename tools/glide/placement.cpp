@@ -29,6 +29,8 @@ unsigned interruptedPairs=0, sampledPairs=0;
 Frame wingPose{};
 unsigned wingPalette=0, wingSeen=0;
 formation::Traffic traffic;
+drive::PendingHalo early;
+unsigned delayed=0, mounted=0, declined=0, haloReports=0;
 unsigned kept=0, split=0, grouped=0, uncertain=0, paired=0, tailLights=0, swaps=0;
 unsigned sablePatches=0;
 bool bars=false;
@@ -230,8 +232,31 @@ bool intervening(const materials::Key& k, const TVertexStruct* v, long count) {
 
 bool paint() { return mode() == Disabled || mode() == Marker; }
 
-bool collectingHull() {
-    return mode()==Kite && staged && !rejected && candidate.batches && !filePanels;
+bool collectLight(const materials::Key& key, const TVertexStruct* v, const TColorStruct* color,
+                  const TTextureStruct* uv, long count) {
+    if (mode()!=Kite || !staged || rejected || !candidate.batches || filePanels) return false;
+    if (!traffic.distant || !traffic.separate(candidate) || Glide.State.DepthBufferWritting ||
+        !early.accepts(key,count,candidate)) return aperture::hold(key,v,color,uv,count);
+    light::Bounds box;
+    drive::PendingHalo measured;
+    if (!box.collect(v,color,uv,count) || !measured.measure(box,candidate.drive) ||
+        !aperture::hold(key,v,color,uv,count,true)) {
+        ++declined;
+        static const bool study=GetFileAttributesA("LabSurvey.enabled")!=INVALID_FILE_ATTRIBUTES;
+        if (study && haloReports<12) {
+            ++haloReports;
+            GlideMsg("Early gap: frame=%u q=%.5f..%.5f size=%.2f,%.2f,%.2f rgba=%.3f,%.3f,%.3f,%.3f "
+                     "uv=%.3f..%.3f,%.3f..%.3f samples=%d edge=%d contact=%.2f\n",
+                     frameNumber,box.q.lo,box.q.hi,box.dx.width(),box.dy.width(),box.dz.width(),
+                     box.r.midpoint(),box.g.midpoint(),box.b.midpoint(),box.a.midpoint(),
+                     box.u.lo,box.u.hi,box.v.lo,box.v.hi,box.points,box.edges,
+                     (Vec{box.dx.midpoint(),box.dy.midpoint(),box.dz.midpoint()}-candidate.drive.estimate()).length());
+        }
+        return false;
+    }
+    early=measured;
+    ++delayed;
+    return true;
 }
 
 void batch(const materials::Key& key, const TVertexStruct* v, long count, bool eligible) {
@@ -521,7 +546,14 @@ void flush() {
     }
     // Resolve the queued lights, dust and gantry against whichever hull
     // actually reached the back buffer, including on a failed fit.
-    aperture::finish();
+    const bool emitted=early.power && livePalette==candidate.palette && early.fits(live) &&
+        drive::draw(live,drive::Halo,early.power);
+    if (emitted) {
+        seen|=drive::Halo;
+        ++mounted;
+    }
+    aperture::finish(emitted);
+    early={};
     staged = false;
     rejected = true; // at most one verified pair per display frame
     candidate = {};
@@ -558,6 +590,11 @@ void present() {
             GlideMsg("Formation: through=%u distant=%u batches=%u candidates=%u drawn=%u ambiguous=%u\n",
                 frameNumber,split,kept,grouped,paired,uncertain);
             kept=split=grouped=uncertain=paired=0;
+        }
+        if (delayed || declined) {
+            GlideMsg("Early lights: through=%u held=%u mounted=%u refused=%u\n",
+                     frameNumber,delayed,mounted,declined);
+            delayed=mounted=declined=0;
         }
         if (swaps || tailLights) {
             GlideMsg("Contacts: through=%u farFirst=%u distantGlows=%u\n",frameNumber,swaps,tailLights);
@@ -637,6 +674,8 @@ void release() {
     wingOriginal=false;
     wingChecked=wingRestored=wingDrawn=doubleDrawn=0;
     interruptedPairs=sampledPairs=0;
+    early={};
+    delayed=mounted=declined=haloReports=0;
     kept=split=grouped=uncertain=paired=tailLights=swaps=0;
     frameNumber = appeared = accepted = clusters = largest = fitted = 0;
     candidate = {};

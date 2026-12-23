@@ -304,7 +304,13 @@ vec4 lattice(vec2 uv) {
 void main() {
     if (optic.x>20.5) {
         vec2 uv=chart.xy/max(chart.z,1.0e-10);
-        if (optic.x>23.5) {
+        if (optic.x>24.5) {
+            // Preserve a visible flare through the original draw footprint
+            // if the replacement hull or its nozzle fit was rejected.
+            float r=length(2.*uv-1.);
+            vec3 glow=vec3(.16,.58,1.)*spot(r,.50)+vec3(.88,.90,1.)*spot(r,.21);
+            gl_FragColor=vec4(glow*tint.rgb*tint.a*(1.-smoothstep(.68,.98,r)),0.);
+        } else if (optic.x>23.5) {
             vec2 p=2.*abs(fract(uv)-.5);
             float d=max(p.x-.61,0.)*2.3;
             float halo=exp(-4.1*d*d-4.3*p.y*p.y);

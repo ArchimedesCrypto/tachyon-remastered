@@ -3,6 +3,7 @@
 #include "registration.h"
 #include "plates.h"
 #include "sable.h"
+#include "light.h"
 
 // Independent drive effects may follow a successful model draw in the same frame.
 // Use a material, state and distance test. Keep only extrema and color averages.
@@ -41,6 +42,39 @@ inline Pass identify(const materials::Key& k, unsigned palette, long count, bool
         (k.tag == 0x8d91e5450354201cULL || k.tag == 0xafb8ff5a7ef7734cULL)) return Jet;
     return None;
 }
+
+// In a formation the near emitter can arrive after the tail but before
+// the nose. Keep only the current light's bounds and brightness until we
+// have all three landmarks. A clipped or mixed-depth light is ineligible.
+struct PendingHalo {
+    Vec center{};
+    double power=0;
+    bool accepts(const materials::Key& k,long n,const registration::Candidate& c) const {
+        return !power && n==16 && k.tag==0x79babb1c74271c2eULL &&
+               c.palette==0x4d118319 && identify(k,c.palette,n)==Halo &&
+               c.batches>=18 && c.batches<32 && !c.nose.batches &&
+               c.drive.complete() && c.pod.complete() && !c.envelope.invalid &&
+               !c.envelope.edge && c.envelope.q0>=1./84;
+    }
+    bool measure(const light::Bounds& box,const registration::Region& drive) {
+        if (power || box.points!=48 || box.edges || !drive.complete() ||
+            !(box.q.lo>=1./84 && box.q.hi<=1./12 && box.dz.width()<7 &&
+              box.x.width()>.5 && box.y.width()>.5 &&
+              box.dx.width()<8 && box.dy.width()<8 &&
+              box.a.lo>=.999 && box.a.hi<=1.001 && box.r.lo>=0 && box.r.hi<=1.001 &&
+              std::fabs(box.r.midpoint()-box.g.midpoint())<.01 &&
+              std::fabs(box.r.midpoint()-box.b.midpoint())<.01)) return false;
+        const Vec origin={box.dx.midpoint(),box.dy.midpoint(),box.dz.midpoint()};
+        if (!((origin-drive.estimate()).length()<2.5 && box.r.midpoint()>.001)) return false;
+        center=origin;
+        power=box.r.midpoint();
+        return true;
+    }
+    bool fits(const Frame& pose) const {
+        return power>0 && pose.hull!=registration::Hull::Sable &&
+               (center-socket(pose,0)).length()<2.5;
+    }
+};
 
 struct Sample {
     Vec rgb{};
