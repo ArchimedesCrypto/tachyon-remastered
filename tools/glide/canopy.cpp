@@ -80,14 +80,23 @@ bool available() {
     return ok;
 }
 
-void band(double y1, double y2, double t1, double t2, double x) {
+void band(bool top, double x, double y, double tilt) {
     // Clamp the exposed outer edges and move only the transparent inner
     // boundaries. Neither packed band can sample its neighbor.
-    const double u=-x/640;
-    glTexCoord2d(u,t1); glVertex2d(0,y1);
-    glTexCoord2d(u+1,t1); glVertex2d(640,y1);
-    glTexCoord2d(u+1,t2); glVertex2d(640,y2);
-    glTexCoord2d(u,t2); glVertex2d(0,y2);
+    constexpr double seam=above/double(rows);
+    constexpr double row=height/(480.*rows);
+    const double u=-x/640, left=y-tilt, right=y+tilt;
+    if (top) {
+        glTexCoord2d(u,-row*left); glVertex2d(0,0);
+        glTexCoord2d(u+1,-row*right); glVertex2d(640,0);
+        glTexCoord2d(u+1,seam); glVertex2d(640,48+right);
+        glTexCoord2d(u,seam); glVertex2d(0,48+left);
+    } else {
+        glTexCoord2d(u,seam); glVertex2d(0,312+left);
+        glTexCoord2d(u+1,seam); glVertex2d(640,312+right);
+        glTexCoord2d(u+1,1-row*right); glVertex2d(640,480);
+        glTexCoord2d(u,1-row*left); glVertex2d(0,480);
+    }
 }
 
 void display() {
@@ -106,11 +115,9 @@ void display() {
     glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
     glColor4f(.5f,.5f,.5f,1);
     glBegin(GL_QUADS);
-    constexpr double seam = above/double(rows);
-    constexpr double row=height/(480.*rows);
     const Motion shift=motion.moving() ? motion : Motion{};
-    band(0,48+shift.y,-row*shift.y,seam,shift.x);
-    band(312+shift.consoleY(),480,seam,1-row*shift.consoleY(),shift.consoleX());
+    band(true,shift.x,shift.y,.2*shift.roll);
+    band(false,shift.consoleX(),shift.consoleY(),.157*shift.roll);
     glEnd();
     glPopAttrib();
 }

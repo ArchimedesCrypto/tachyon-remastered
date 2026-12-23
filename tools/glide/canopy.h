@@ -13,8 +13,8 @@ struct View {
     double left, top, right, bottom;
 };
 
-// The four known forward-view layers share a fixed depth. Their screen
-// bounds move together under acceleration and fire, with distinct parallax.
+// The forward-view layers share a fixed depth. Their screen bounds move
+// together under steering and roll, with distinct parallax.
 constexpr View parts[] = {
     {0x9e8ac1fefffd030bULL, 64,64,8, 169.0,1.0,459.2,32.2},
     {0xc2bc939a6335788fULL,128,32,4, 1.0,412.4,639.0,479.0},
@@ -24,9 +24,9 @@ constexpr View parts[] = {
 };
 
 struct Motion {
-    double x=0, y=0;
+    double x=0, y=0, roll=0, lower=0, upper=0;
     bool extended=false, partial=false;
-    double consoleX() const { return .52*x+.025*y; }
+    double consoleX() const { return (x-roll)/1.91; }
     double consoleY() const { return .53*y; }
     double lowerEdge() const { return std::fmin(0.,1.7+consoleY()); }
     bool moving() const { return std::fabs(x)>.25 || std::fabs(y)>.25; }
@@ -47,21 +47,32 @@ struct Motion {
         return count==expected;
     }
 
-    // Infer translation from the center and lower edge of the overhead
-    // band. Its sloping sides intersect the upper viewport boundary.
+    // The sloping sides of the overhead band intersect the upper clip
+    // plane. Their separation varies with pitch, even in a bank. The
+    // difference between two lateral motions isolates the roll component.
     bool observe(Layer section, double l, double t, double r, double b) {
         if (section==Overhead) {
             const double dx=(l+r)*.5;
-            if (std::fabs(dx)>7 || std::fabs(b)>6 || std::fabs(t)>.15 ||
-                std::fabs((r-l)*.5-2.05*b)>.65) return false;
+            const double dy=(r-l)/4.10;
+            if (std::fabs(dx)>20 || std::fabs(dy)>6.5 || std::fabs(t)>.15 ||
+                b-dy<-.24 || b-dy>.98) return false;
             x=dx;
-            y=b;
+            y=dy;
+            upper=b-dy;
+            lower=roll=0;
             extended=partial=false;
             return true;
         }
         if (section==Sill) {
-            t-=.56*y;
+            lower=.56*y-t;
+            if (lower<-.24 || lower>1.6) return false;
+            t=0;
         } else if (section==Console) {
+            const double lean=x-1.91*(l+r)*.5;
+            if (std::fabs(lean)>8.7 || std::fabs(l+r)>14 || std::fabs(l-r)>.42 ||
+                std::fabs(upper-.093*std::fabs(lean))>.30 ||
+                std::fabs(lower-.157*std::fabs(lean))>.32) return false;
+            roll=lean;
             l-=consoleX(); r-=consoleX(); t-=consoleY();
             if (extended) b-=lowerEdge();
         } else if (section==Foot) {
@@ -73,7 +84,7 @@ struct Motion {
             return extended && std::fabs(l-consoleX())<6 && std::fabs(r-consoleX())<6 &&
                    t<0 && std::fabs(t-lowerEdge())<.4 && std::fabs(b)<.1;
         } else if (section==Window) {
-            b-=.76*y-.20*x;
+            b-=.77*y-.175*x+.52*roll;
         } else return false;
         return std::fabs(l)<.65 && std::fabs(t)<.65 &&
                std::fabs(r)<.65 && std::fabs(b)<.65;

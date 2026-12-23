@@ -429,7 +429,7 @@ void forwardView() {
         assert(!m.observe(Console,.52*x+1,.53*y,.52*x,0));
         assert(!m.observe(Sill,0,.56*y,0,-1));
     }
-    assert(!m.observe(Overhead,8,0,8,0));
+    assert(!m.observe(Overhead,21,0,21,0));
     assert(!m.observe(Overhead,-14,0,14,7));
     assert(!m.observe(Overhead,-6,0,5,0));
     // Rounded displacements from a firing view, including the clipped top.
@@ -467,6 +467,15 @@ void forwardView() {
     assert(!m.observe(Foot,70,-.2,-32,0));
     assert(!m.observe(Foot,76,-2,.1,0));
     assert(m.observe(Window,0,0,0,-3.0));
+    for (double sign : {-1.,1.}) {
+        assert(m.observe(Overhead,11.6*sign,0,11.6*sign,.7));
+        assert(m.observe(Sill,0,-1.1,0,0));
+        assert(!m.observe(Console,6*sign,0,6*sign,0));
+        assert(m.observe(Console,2.4*sign,0,2.4*sign,0));
+        assert(m.roll*sign>6.9 && m.roll*sign<7.1);
+        assert(m.observe(Window,0,0,0,1.6*sign));
+        assert(!m.observe(Window,0,0,0,-1.6*sign));
+    }
     assert(m.observe(Overhead,0,0,0,0));
     assert(!m.extended && m.next(Console)==Window);
     for (unsigned i = 0; i < 4; ++i) {
@@ -487,7 +496,7 @@ void forwardView() {
         v[1].bz = .999;
         assert(layer(k,v,p.triangles,!glass,glass) == NoLayer);
         v[1].bz = 1;
-        for (auto& t : v) t.bx -= 2;
+        for (auto& t : v) t.bx -= 6;
         assert(layer(k,v,p.triangles,!glass,glass) == NoLayer);
     }
 }
