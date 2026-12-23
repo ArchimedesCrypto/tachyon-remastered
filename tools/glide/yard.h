@@ -1,24 +1,52 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Opaque finish choices for the Sol hangar, docking structures and hulls.
+// Opaque finish choices for hangars, docking structures and hulls.
 // These are material keys. Several vessels can share the same finish.
 #pragma once
 #include "plates.h"
 
 namespace yard {
 enum Finish { None, Apron, Flank, Workshop, Line, Hatch, Bridge, Deck, Bay, Lock,
-              Frame, Habitat, Truss, Vault, Armor, Promenade, Service, Shell, Trim, Inset, Count };
+              Frame, Habitat, Truss, Vault, Armor, Promenade, Service, Shell, Trim, Inset,
+              Pad, Bulkhead, Rail, Crate, Shutter, Conduit, Scaffold, Count };
 struct Key { uint64_t tag; unsigned width,height; Finish finish; };
+constexpr uint64_t singleShadow=0x0830fccd8dbde9f1ULL;
 inline bool shadow(const materials::Key& k,long n) {
-    return n>=2 && n<=8 && k.format==2 && k.tag==0x4b77191f1ef2d154ULL &&
+    return n>=2 && n<=8 && k.format==2 &&
+           (k.tag==0x4b77191f1ef2d154ULL || k.tag==singleShadow) &&
            !k.palette && k.width==128 && k.height==128;
 }
 // Europa's long deck and lock use many repeats on a single span. During
 // launch the visible interval alone can run from 11.2 to 13.7.
 inline bool coordinates(Finish finish,double u0,double u1,double v0,double v1) {
-    double bound=(finish==Deck || finish==Lock) ? 32. :
+    double bound=(finish==Deck || finish==Lock || finish>=Pad) ? 32. :
                  (finish==Frame || finish==Bridge) ? 16. : 8.;
     return u0>=-bound && u1<=bound && v0>=-bound && v1<=bound && u0<=u1 && v0<=v1;
 }
+// First Fringe berth. These surfaces are independent of the selected airframe.
+constexpr Key set_84e3470c[]={
+    {0xd4eec5be6be805beULL,128,128,Scaffold},
+    {0x1982bfd6616bcb6fULL,256,256,Pad},
+    {0xe5d6ca93e2c14f35ULL,128,128,Bulkhead},
+    {0xf6bcd101b0ae295aULL,128,64,Bulkhead},
+    {0x4bade00e2b20d3ccULL,128,64,Scaffold},
+    {0x2c75f583a1cf27ebULL,64,64,Shutter},
+    {0xb46799767eee43feULL,64,64,Shutter},
+    {0xbcd34042ae7056b4ULL,32,32,Rail},
+    {0x91ed54e80923e4a8ULL,32,32,Crate},
+    {0x830a20a8405352eaULL,64,64,Crate},
+    {0x9326e95accc47850ULL,32,32,Rail},
+    {0xa815b2566cb3b62aULL,64,64,Conduit},
+    {0x49416a2d7160d17aULL,32,32,Conduit},
+    {0x4a6c2b1323a9f1f9ULL,128,128,Scaffold},
+    {0x75e3b722059651a5ULL,64,128,Shutter},
+    {0x836011000b1cc580ULL,64,64,Shutter},
+    {0x2e35afb72a8cdd4aULL,64,64,Shutter},
+    {0x4ebc5d36f4e309e8ULL,128,128,Bulkhead},
+    {0x3c1c1b8d2e549cc9ULL,128,64,Bulkhead},
+    {0x83089b8bab777877ULL,32,64,Conduit},
+    {0x5e197f9a57aa0bebULL,128,128,Scaffold},
+    {0x20e0c71865eba30eULL,128,64,Conduit}
+};
 constexpr Key set_3991728c[]={
     {0xf430d6a826b9a1b2ULL,64,64,Armor},
     {0x016d9ea774ee2e43ULL,64,32,Promenade},
@@ -169,6 +197,7 @@ inline Finish match(const materials::Key& k,const Key (&keys)[N]) {
 inline Finish identify(const materials::Key& k,long n) {
     if (k.format!=5 || n<1 || n>512) return None;
     switch(k.palette) {
+    case 0x84e3470c: return match(k,set_84e3470c);
     case 0x3991728c: return match(k,set_3991728c);
     case 0x1f4761ac: return match(k,set_1f4761ac);
     case 0x1ca01373: return match(k,set_1ca01373);

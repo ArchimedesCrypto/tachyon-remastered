@@ -870,6 +870,7 @@ void passage() {
             paints[s.finish]=true;
         }
     };
+    finishes(0x84e3470c,yard::set_84e3470c);
     finishes(0x3991728c,yard::set_3991728c);
     finishes(0x1f4761ac,yard::set_1f4761ac);
     finishes(0x1ca01373,yard::set_1ca01373);
@@ -1072,6 +1073,29 @@ void singleDriveStudy() {
     }
     assert(sable::fit(view,mask,false,pose));
     assert(pose.hull==Hull::Sable && (pose.support&Chase));
+    assert((drive::socket(pose,-1)-drive::socket(pose,1)).length()==0);
+    materials::Key flare{0x54a4f32953fa5df2ULL,sable::flight,32,32,5};
+    assert(drive::identify(flare,sable::flight,12,true)==drive::Halo);
+    assert(!drive::identify(flare,sable::flight,4,true));
+    assert(!drive::identify(flare,sable::berth,12,true));
+    flare.tag=0xe79f86553aef16c8ULL;
+    assert(drive::identify(flare,sable::flight,12,true)==drive::Jet);
+    assert(!drive::identify(flare,sable::flight,10,true));
+    drive::Sample pass;
+    const Vec socket=drive::socket(pose,0);
+    for (int i=0;i<36;++i) {
+        auto p=socket+pose.across*(i%2 ? .45 : -.45) - pose.forward*(i%3 ? .12 : .01);
+        assert(pass.add(pose,320-focal*p.x/p.z,240+focal*p.y/p.z,-1./p.z,.7,.7,.7,1));
+    }
+    assert(pass.belongs(drive::Halo,true,true));
+    assert(!pass.belongs(drive::Jet,true,true));
+    assert(!pass.belongs(drive::Halo,true,false));
+    pass.end=3.2;
+    pass.farthest=3.5;
+    assert(pass.belongs(drive::Jet,true,true));
+    assert(!pass.belongs(drive::Halo,true,true));
+    pass.edges=1;
+    assert(!pass.belongs(drive::Jet,true,true));
     assert(!sable::fit(view,mask,true,pose));
     view.envelope.edge=true;
     assert(!sable::fit(view,mask,false,pose));
@@ -1092,6 +1116,8 @@ void singleDriveStudy() {
         assert(!sable::bit({p.tag,sable::flight,p.w,p.h,11}));
     }
     assert(seen==(1u<<15)-1);
+    assert(yard::shadow({yard::singleShadow,0,128,128,2},2));
+    assert(!yard::shadow({yard::singleShadow,0,128,64,2},2));
 }
 
 int main() {

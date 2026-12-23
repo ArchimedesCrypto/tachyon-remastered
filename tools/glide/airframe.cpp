@@ -64,7 +64,6 @@ struct Study {
 };
 Study kite{"Kite 07","LabShape.pack"};
 Study sable{"Sable 18","LabSable.pack"};
-unsigned contactMap=0;
 
 struct Bindings {
     GLint array, buffer, program;
@@ -281,13 +280,16 @@ double projectedHeight(const Asset& asset, const registration::Frame& at, Vec or
 } // namespace
 
 bool available() { return kite.ready || sable.ready; }
-unsigned footprint() { return contactMap; }
+unsigned footprint(bool single) {
+    auto& study=single ? sable : kite;
+    return study.ready ? study.asset.footprint : 0;
+}
 
 bool draw(const registration::Frame& at, const registration::DepthGrid& background) {
     const bool single=at.hull==registration::Hull::Sable;
     auto& study=single ? sable : kite;
     if (!study.tried) prepare(study);
-    if (!study.ready) { contactMap=0; return false; }
+    if (!study.ready) return false;
     const auto& asset=study.asset;
     // Sable uses a center socket in the authoring frame. Kite uses the twin midpoint.
     const double scale = single ? at.scale : drive::modelScale;
@@ -309,7 +311,6 @@ bool draw(const registration::Frame& at, const registration::DepthGrid& backgrou
         GlideMsg("Model: drawing %s at %.1f px with %s\n",index ? "far" : "near",height,study.label);
     study.previous=index;
     ++study.samples[index];
-    if (at.view.units==1) contactMap=asset.footprint;
 
     Bindings bindings;
     glDisable(GL_FOG);
@@ -345,7 +346,6 @@ void release() {
         discard(study->asset);
         *study=Study{study->label,study->path};
     }
-    contactMap=0;
     gpu = {};
 }
 } // namespace airframe

@@ -48,7 +48,7 @@ bool ready() {
 }
 
 void paint(const Pipeline& shader,int role,const TVertexStruct* v,const TColorStruct* c,
-           const TTextureStruct* uv,long count) {
+           const TTextureStruct* uv,long count,GLuint footprint=0) {
     // Preserve viewport, depth, polygon offset and scissor. Position and
     // reciprocal depth pass through unaltered.
     glPushAttrib(GL_ALL_ATTRIB_BITS);
@@ -58,7 +58,7 @@ void paint(const Pipeline& shader,int role,const TVertexStruct* v,const TColorSt
     glDisable(GL_ALPHA_TEST);
     if (&shader==&penumbra) {
         api.activeTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D,airframe::footprint());
+        glBindTexture(GL_TEXTURE_2D,footprint);
         glDepthMask(GL_FALSE);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
@@ -112,7 +112,8 @@ bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
 
 bool shadow(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
             const TTextureStruct* uv,long count) {
-    if (!yard::shadow(k,count) || !plates::enabled() || !airframe::footprint() ||
+    const GLuint footprint=airframe::footprint(k.tag==yard::singleShadow);
+    if (!yard::shadow(k,count) || !plates::enabled() || !footprint ||
         Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return false;
     light::Bounds b;
@@ -127,7 +128,7 @@ bool shadow(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c
     bool ok=valid && !target && buffer==GL_BACK && !current && !glIsEnabled(GL_STENCIL_TEST) &&
         prepare(penumbra,yard::shadowFragment,"penumbra");
     if (ok) {
-        paint(penumbra,0,v,c,uv,count);
+        paint(penumbra,0,v,c,uv,count,footprint);
         ++cast;
     } else ++skipped;
     if ((ok && cast==1) || (!ok && skipped==1) || (cast+skipped)%2000==0)
