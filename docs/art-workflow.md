@@ -83,3 +83,17 @@ The [Sable control deck](../assets/studies/sable/r01/cabin/forward.png) has its 
 $blender = (python -c "from tools.probe import blender_path; print(blender_path())").Trim()
 & $blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/studio/sable_cabin.py -- .local/cockpit/sable-review 2880 96 OPTIX
 ```
+
+## Projected texture detail
+
+Run the optional NumPy check from the project root after building a candidate. It reads only the verified GLBs. Other studio commands still work without NumPy.
+
+```powershell
+python -m tools.studio coverage sable
+python -m tools.studio coverage kite --display 1080
+python -m tools.studio coverage sable --token REVISION --json
+```
+
+Each line reports the viewing direction with the lowest fifth percentile for that texture, level and framing. For example, a value of 1.2 means that at least 95% of the projected area has 1.2 or more source texels per screen pixel in its least detailed direction. The last column is the percentage below one in that view. The JSON report includes all five views, projected dimensions, medians, collapsed UV area, level hashes and the selected revision. A light grid that intentionally shows individual cells needs a separate visual decision.
+
+The camera looks from the front, rear, side, above and a three-quarter angle with the same lens as the live study. Each level uses the same combined bounding box. The switch framing fits the nominal threshold on approach. The live renderer has a smaller return threshold while receding. Close framing fits the box within 90% of the 4:3 viewport width and 80% of its height. The check differentiates perspective projection at triangle centroids, measures the smaller singular value of the screen-to-texel transform, and weights results by projected triangle area. It counts front faces even when another part hides them. Back faces, filtering, the content of the material and lighting are outside the estimate. Use it to identify surfaces to inspect, then review a render in motion.

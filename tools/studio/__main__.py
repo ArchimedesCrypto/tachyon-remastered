@@ -1,6 +1,7 @@
 """Build, check, select and render local study revisions."""
 
 import argparse
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -34,6 +35,7 @@ def main(argv=None):
     surfaces.add_argument("--blender", type=Path)
     for operation, help_text in [
         ("check", "Check the two bundled GLBs"),
+        ("coverage", "Measure screen detail in verified GLBs (requires NumPy)"),
         ("build", "Create a new validated candidate without changing the selected revision"),
         ("current", "Show the selected local revision or a working fallback"),
         ("select", "Choose a checked local revision for review"),
@@ -41,6 +43,10 @@ def main(argv=None):
     ]:
         sub = actions.add_parser(operation, help=help_text)
         sub.add_argument("study", help="Name of an art specification, e.g. kite or relay")
+        if operation == "coverage":
+            sub.add_argument("--token", default=BUNDLED, help="A checked revision or bundled")
+            sub.add_argument("--display", type=int, choices=(480, 1080, 1440, 2160), default=2160)
+            sub.add_argument("--json", action="store_true", help="Include all views and export hashes")
         if operation == "select":
             sub.add_argument("token", help="Revision printed by build, or bundled")
         if operation in ("build", "render"):
@@ -111,6 +117,19 @@ def main(argv=None):
         spec = specification(args.study)
         if args.action == "check":
             show(spec, BUNDLED, *audited(spec, BUNDLED))
+        elif args.action == "coverage":
+            try:
+                from .coverage import describe, study
+            except ModuleNotFoundError as exc:
+                if exc.name != "numpy":
+                    raise
+                raise ValueError("Texture coverage requires NumPy in this Python environment") from exc
+            result = study(spec, args.token, args.display)
+            print(
+                json.dumps(result, indent=2, allow_nan=False)
+                if args.json
+                else "\n".join(describe(result))
+            )
         elif args.action == "current":
             show(spec, *selection(spec))
         elif args.action == "select":
