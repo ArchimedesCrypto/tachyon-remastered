@@ -15,6 +15,8 @@ SOURCES = (
     "placement.cpp",
     "scene.h",
     "scene.cpp",
+    "checksum.h",
+    "shape.h",
 )
 INPUTS = ("presentation.h", "extension.py", *SOURCES)
 

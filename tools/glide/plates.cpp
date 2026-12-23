@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <vector>
+#include "checksum.h"
 #include "GlOgl.h"
 #include <GL/glext.h>
 #include "GLRender.h"
@@ -48,16 +49,6 @@ GLint previous = 0;
 bool bound = false;
 TTextureStruct* changed = nullptr;
 TTextureStruct saved[2];
-
-uint32_t crc32(const std::vector<unsigned char>& pixels) {
-    uint32_t crc = ~uint32_t(0);
-    for (unsigned char value : pixels) {
-        crc ^= value;
-        for (unsigned i = 0; i < 8; ++i)
-            crc = (crc >> 1) ^ ((crc & 1) ? 0xedb88320U : 0U);
-    }
-    return ~crc;
-}
 
 bool valid(const Record& r) {
     if (!r.id || !r.tag || r.depth != 2 || (r.flags != 3 && r.flags != 1) || r.movable > 1 ||
@@ -122,7 +113,7 @@ bool read(FILE* input) {
         if (fread(&r, sizeof(r), 1, input) != 1 || !valid(r)) return false;
         pixels.resize(unsigned(r.width) * r.height * 4);
         if (fread(pixels.data(), pixels.size(), 1, input) != 1) return false;
-        if (crc32(pixels) != r.crc) {
+        if (transport::checksum(pixels.data(), pixels.size()) != r.crc) {
             GlideMsg("Art: invalid plate checksum, slot %u skipped\n", r.id);
             continue;
         }
