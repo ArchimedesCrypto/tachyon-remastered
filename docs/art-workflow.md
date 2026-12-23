@@ -58,3 +58,16 @@ The [pack writer](../tools/glide/model.py) takes a studio selection already audi
 The local SHP1 transport consists of a 12-byte magic, length and CRC-32 header, then at most 32 MiB of little-endian data. The first two integers specify texture count and near-level threshold in pixels. Each texture has a width, height and tightly packed RGBA8 data in glTF row order. Each level begins with a part count. A part has its vertex and index counts, three one-based texture slots (zero for missing), blend flag, RGBA factor, metal and roughness factors, and three linear emissive values including strength. Each vertex holds three position, three normal and two UV floats. Triangle indices are local unsigned 32-bit values.
 
 The [C++ reader](../tools/glide/shape.h) checks dimensions, counts, byte ranges, unit normals, finite values, triangle indices, material references and level ordering before activating a new model. It discards a failed candidate without overwriting a prior validated model. Run `python -m unittest tests.test_shape` for the independent x86 round trip and malformed-input cases. Kite 07 r01 uses 9,276,824 bytes and relay 12 r01 uses 7,452,652 bytes including their respective six decoded images and both levels. These are transport sizes. Driver allocations and rendering costs are additional. No installed game art goes through this format.
+
+## Kite 07 forward cabin
+
+The [editable scene](../assets/studies/cabin/r01/source.blend) and [transparent render](../assets/studies/cabin/r01/forward.png) are independent Blender work. All geometry is authored in [the cabin recipe](../tools/studio/cabin.py). The projection uses a horizontal 36 mm sensor and a 686.21-unit focal distance on a 640-unit view. Open the six collections for the canopy, bridge, equipment housings, scope cradle, sill and lighting. Adjust the modeled hardware with the camera locked. The radar, power levels and warnings arrive separately during play.
+
+Run this from the project root with an unused output folder. For a CPU render replace `OPTIX` with `CPU`. To re-render an edited scene, append the path to the working copy of the Blender file. Use 1280 and 12 samples for a quick preview.
+
+```powershell
+$blender = (python -c "from tools.probe import blender_path; print(blender_path())").Trim()
+& $blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/studio/cabin.py -- .local/cockpit/review 2880 72 OPTIX
+```
+
+The review uses Cycles at 2880 × 2160. The center from row 216 through 1403 inclusive must stay fully transparent. The [packer](../tools/glide/cabin.py) checks this before sending only the upper and lower bands to the offline desktop. The static treatment is specific to this camera. A new field of view or a moving pilot eye needs separate art and camera validation.
