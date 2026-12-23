@@ -7,6 +7,7 @@ import subprocess
 import sys
 from tools.glide.plates import STUDIES
 from .session import Desktop, SHAPES
+from . import pilots
 from .optics import calibrate
 from .markers import PLATES, stage_plate
 from .survey import survey
@@ -37,6 +38,13 @@ def main(argv=None):
     )
     start.add_argument("--resolution", type=int, choices=[0, 1, 2], default=0)
     actions.add_parser("launch", help="Start space.exe in this desktop")
+    actions.add_parser("checkpoint", help="Save the isolated pilot slots locally after a clean quit")
+    actions.add_parser("history", help="List locally retained pilot checkpoints for this desktop")
+    restore = actions.add_parser(
+        "restore", help="Restore a checkpoint to an empty desktop before first launch"
+    )
+    restore.add_argument("--from-session", help="Use a different local checkpoint history")
+    restore.add_argument("--number", type=int, help="Choose a checkpoint number instead of the latest")
     restart = actions.add_parser(
         "relaunch", help="After a normal quit, reopen the same temporary pilot desktop"
     )
@@ -107,6 +115,13 @@ def main(argv=None):
             changed, other = compare(args.session, args.before, args.after, args.study)
             print(f"Changed pixels inside study: {changed:,}. Outside: {other:,}.")
             return 0 if changed and not other else 1
+        if args.action == "history":
+            history = pilots.entries(pilots.session_name(args.session))
+            for path in history:
+                print(f"{int(path.name[:8])}   {path.name}   {path.stat().st_size:,} bytes")
+            if not history:
+                print("No checkpoints for this desktop.")
+            return 0
         desk = Desktop(args.session)
         if args.action == "start":
             desk.start(
@@ -124,6 +139,14 @@ def main(argv=None):
         desk.connect()
         if args.action == "launch":
             desk.launch()
+        elif args.action == "checkpoint":
+            path = pilots.checkpoint(desk)
+            print(f"Retained {path.name}" if path else "No occupied pilot slot to save.")
+        elif args.action == "restore":
+            path = pilots.restore(desk, args.from_session, args.number)
+            if path is None:
+                raise ValueError("No previous pilot checkpoint for this name")
+            print(f"Restored {path.name} to the empty desktop.")
         elif args.action == "relaunch":
             desk.launch(resume=True, refresh_driver=args.refresh_driver, refresh_art=args.refresh_art)
         elif args.action == "plate":

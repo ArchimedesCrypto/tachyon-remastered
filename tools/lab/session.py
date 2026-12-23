@@ -348,11 +348,13 @@ class Desktop:
             "sh",
             "-ec",
             """
+            mkdir /tmp/flight-active || { echo 'Quit normally first or wait for the pilot transfer' >&2; exit 1; }
+            trap 'rmdir /tmp/flight-active' EXIT
             if test "$1" = resume; then
                 if ! test -d /tmp/flight-started || ! test -f /tmp/flight.log; then
                     echo 'Use launch first in this desktop' >&2; exit 1
                 fi
-                if test -d /tmp/flight-active || ! timeout 4 wineserver -w; then
+                if ! timeout 4 wineserver -w; then
                     echo 'Quit normally first and wait for Wine to finish' >&2; exit 1
                 fi
             else
@@ -360,8 +362,6 @@ class Desktop:
                     echo 'Use relaunch after quitting or start a fresh session' >&2; exit 1
                 }
             fi
-            mkdir /tmp/flight-active
-            trap 'rmdir /tmp/flight-active' EXIT
             if test "$#" -gt 2; then
             """
             + revisions.UPDATE

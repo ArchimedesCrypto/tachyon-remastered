@@ -1,6 +1,6 @@
 # Fly the local study
 
-Double-click **[Play-Tachyon.cmd](../Play-Tachyon.cmd)** on the prepared Windows machine with Docker Desktop running. This opens the installed Steam game in a window. It uses the named `play` desktop and a temporary pilot. Start Single Player, select a slot and accept Instructor Training. The [flight notes](../plan/sol-training.md) cover the return to the buoy and docking.
+Double-click **[Play-Tachyon.cmd](../Play-Tachyon.cmd)** on the prepared Windows machine with Docker Desktop running. This opens the installed Steam game in a window with a separate pilot history named `play`. Start Single Player, select a slot and accept Instructor Training. The [flight notes](../plan/sol-training.md) cover the return to the buoy and docking.
 
 The game renders a 2880 × 2160 view at 4:3. The viewer fits it into the current window with no stretch. On a 3840 × 2160 display the full-height image leaves 480 pixels on each side. The lab uses a software GPU and JPEG presentation. Some views can be slow. The viewer does not expose a network service.
 
@@ -12,16 +12,32 @@ The game renders a 2880 × 2160 view at 4:3. The viewer fits it into the current
 | Borderless desktop size | **Ctrl+Enter** switches back and forth and releases steering |
 | Game controls | F1 cockpit, F2 exterior, F12 bindings, A autopilot, 0 stop, Pause to pause |
 | Close the viewer | The window's close button disconnects. The game keeps running. Pause first if in flight. |
-| Quit the game | Exit Game at base, then Exit on the title screen. The viewer closes after the game. |
+| Quit and retain the pilot | Exit Game at base, then Exit on the title screen. Wait for the launcher to finish writing the local checkpoint. |
 
-The same command reconnects to the temporary desktop or starts the client again if it exited cleanly. Closing the game does not copy your test pilot into Steam. **Stopping the disposable container discards the pilot.** This is a visual trial. Keep personal saves out of it. For a smaller, faster control, use the second command below with its own pilot.
+The same command reconnects to the desktop or starts the client again if it exited cleanly. After a normal game exit the launcher keeps the game's own saves and slot profiles together in `.local/pilots/ttf-lab-play`. If Docker removes the desktop, the next launch restores the most recent checkpoint into its empty replacement. Steam saves are never imported or changed. A crash, a forced stop or closing the viewer alone can leave the latest progress in the running desktop. **Always exit from the title screen before shutting down Docker.** This does not add a mid-mission save.
+
+For a smaller, faster control, use the second command below with its own history.
 
 ```powershell
 .\Play-Tachyon.cmd --volume 25
 .\.local\play\Scripts\python.exe -m tools.play --session small
 ```
 
-Use `--original` or `--kite` to select the initial look explicitly. `--volume 0` leaves the game running without viewer audio. For a transfer test with no visible window or speaker output, use `--probe 10`. A test still starts or resumes a live pilot. Do not leave a pilot in combat while checking playback.
+Use `--original` or `--kite` to select the initial look explicitly. `--volume 0` leaves the game running without viewer audio. For a transfer test with no visible window or speaker output, use `--probe 10`. A test still starts or resumes a live pilot. Do not leave a pilot in combat while checking playback. Probes skip automatic checkpoints. Use `--temporary --session trial` with an unused name for a disposable pilot.
+
+### Inspect or recover a checkpoint
+
+List the private history with `python -m tools.lab --session play history`. If the game has exited and its desktop still exists, `python -m tools.lab --session play checkpoint` records the current slots again. Identical files reuse the latest checkpoint. Keep the project’s private `.local/pilots` folder when moving a checkout. It is ignored by Git.
+
+To try an older checkpoint without touching the current pilot, choose an unused desktop name and a number from the history. This example opens checkpoint 1 in a separate viewer.
+
+```powershell
+python -m tools.lab --session recovery start --viewer --glide --uhd --shape kite --study enamel
+python -m tools.lab --session recovery restore --from-session play --number 1
+.\Play-Tachyon.cmd --session recovery
+```
+
+A restore checks the entire package before placing files. It requires a new desktop with empty slots and refuses to replace existing pilots. If verification fails, keep the original desktop and select a different checkpoint for recovery. Profiles contain local pilot names and progress. Keep them private.
 
 ### Update the art for an existing pilot
 
@@ -31,9 +47,9 @@ At base, choose Exit Game, then Exit from the title. Leave Docker running. Wait 
 .\Play-Tachyon.cmd --refresh-art
 ```
 
-This updates the renderer, ship, art, cabin and world maps together. It preserves the temporary pilot, resolution and art switch. For only the renderer, use `--refresh-driver` instead. A normal launch retains the staged art. A busy desktop refuses either update. See the [restart and rollback checks](../plan/sol-training.md#complete-visual-refresh).
+This updates the renderer, ship, art, cabin and world maps together. It preserves the pilot, resolution and art switch on the current desktop. For only the renderer, use `--refresh-driver` instead. A normal launch retains the staged art. A busy desktop refuses either update. See the [restart and rollback checks](../plan/sol-training.md#complete-visual-refresh).
 
-When finished with a pilot, the following explicit stop discards **only** the named desktop. Repeat with `small` if used. There is no uninstall operation in the game directory.
+After confirming a checkpoint, the following explicit stop discards **only** the named desktop. It leaves local checkpoints in place. Any uncheckpointed changes in the desktop will be lost. There is no uninstall operation in the game directory.
 
 ```powershell
 python -m tools.lab --session play stop

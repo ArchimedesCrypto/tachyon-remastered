@@ -15,3 +15,14 @@ Use [the local viewer](../docs/play.md) to play with your installed client. Thes
 A 60.02-second `--probe 60` trial with the 2160p image submitted 987 frames and 1,283 stereo blocks. The monitor returned 1,289 blocks with six still buffered. The application counted no dropped blocks or idle channel restarts in this run. An earlier windowed run before the final rate and buffer changes dropped 17 of 405 blocks. The smaller image also worked with `--volume 0`.
 
 These numbers describe transfer and output to virtual devices. They do not establish unique rendered frames, native Windows GPU performance, the time from input to display, real output quality or synchronization with specific dialogue. The original simulator controls audio playback and pilot state. Audio and visual review on physical hardware remain open.
+
+## Private campaign recovery
+
+The [checkpoint code](../tools/lab/pilots.py) stores only the offline client's save index and numbered campaign and profile files. It never reads a personal Steam save directory. It verifies a bounded transfer, stores it privately under `.local/pilots` and publishes a new file only after a complete write. The client, checkpoint and restore commands share an exclusive launch guard. Restore checks all records before placing any on a new desktop. A partially published set is rolled back if a link fails.
+
+- The first `return-a` trial copied `space.sav` and `player00.sav` exactly, but the slot list was empty. Both files survived launch unchanged. A byte comparison alone was inadequate.
+- The second `return-b` trial included the matching 184-byte `tachyon0.dat` slot record along with the 448-byte index and 24,092-byte campaign file. All three arrived unchanged. A second restore into that destination was refused. A live checkpoint was also refused while the pilot was in use.
+- Personnel File showed an Orion, 28 kills, two jobs, 2,871 shots, 1,310 hits, zero missiles fired or hit, zero courses and 3,600 credits. Naming a second slot and exiting produced `tachyon1.dat` before the second campaign existed. The transfer permits unplayed slots.
+- After a clean exit, removing this disposable desktop and starting a new viewer desktop under the same name restored both slot names. Personnel File repeated all eight readings for the first pilot. A normal game quit with the viewer attached to virtual SDL devices saved checkpoint 2 and returned zero.
+
+The pilot can still lose recent progress on an unclean shutdown. A checkpoint only captures the state the original game has written. It does not preserve an in-flight moment. Test deletion, all ten occupied slots, extended play, upgrades and both campaign branches before relying on the feature for long-term storage.

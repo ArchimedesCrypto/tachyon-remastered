@@ -5,17 +5,35 @@ from pathlib import Path
 import subprocess
 import sys
 
+from tools.lab import pilots
 from tools.lab.session import Desktop, UHD, call, require
 from .viewer import sdl, view
 
 
-def open_desktop(name, *, game=None, uhd=False, original=None, refresh=False, refresh_art=False):
+def save_idle(desk):
+    """A viewer close disconnects. Only the game's own quit releases its save files."""
+    if desk.run("sh", "-ec", "if test -d /tmp/flight-active; then echo active; fi").strip():
+        print("Game still running. Reconnect and exit from the title to save a checkpoint.")
+        return
+    path = pilots.checkpoint(desk)
+    if path:
+        print(f"Saved local pilot checkpoint {path.name}")
+
+
+def open_desktop(
+    name, *, game=None, uhd=False, original=None, refresh=False, refresh_art=False, campaign=False
+):
     desk = Desktop(name)
     exists = call(
         [*desk.docker, "ps", "--all", "--filter", f"name=^/{desk.name}$", "--format", "{{.Names}}"]
     ).strip()
     if not exists:
-        require(not (refresh or refresh_art), "A refresh needs an existing pilot desktop")
+        require(
+            not (refresh or refresh_art) or (campaign and pilots.entries(desk.name)),
+            "A refresh needs an existing pilot desktop or local checkpoint",
+        )
+        # A newly created desktop already contains the full selected revision.
+        refresh = refresh_art = False
         desk.start(game, glide=True, uhd=uhd, viewer=True, study="enamel", shape="kite")
         state = "new"
     else:
@@ -43,6 +61,18 @@ def open_desktop(name, *, game=None, uhd=False, original=None, refresh=False, re
     require(
         not (refresh or refresh_art) or state == "idle", "Quit from the title screen before a refresh"
     )
+    if campaign:
+        if (
+            state == "new"
+            and not desk.run("sh", "-ec", "if test -e space.sav; then echo staged; fi").strip()
+        ):
+            path = pilots.restore(desk)
+            if path:
+                print(f"Restored local pilot checkpoint {path.name}")
+        elif state == "idle":
+            path = pilots.checkpoint(desk)
+            if path:
+                print(f"Retained local pilot checkpoint {path.name}")
     if original is not None:
         desk.artwork("off" if original else "on")
     if state != "active":
@@ -54,7 +84,12 @@ def open_desktop(name, *, game=None, uhd=False, original=None, refresh=False, re
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m tools.play", description=__doc__)
-    parser.add_argument("--session", default="play", help="Temporary desktop to start or resume")
+    parser.add_argument("--session", default="play", help="Local desktop and pilot history to resume")
+    parser.add_argument(
+        "--temporary",
+        action="store_true",
+        help="Skip checkpoint reads and writes. Choose a new session name for a fresh pilot.",
+    )
     parser.add_argument("--game", type=Path, help="Installed game folder on first start")
     parser.add_argument(
         "--uhd", action="store_true", help="Use a 2880 × 2160 view on a 3840 × 2160 desktop"
@@ -87,6 +122,7 @@ def main(argv=None):
         require(0 <= args.volume <= 100, "Volume must be between 0 and 100")
         require(0 <= args.probe <= 60, "Invalid playback check duration")
         sdl()
+        campaign = not args.temporary and not args.probe
         desk, uhd = open_desktop(
             args.session,
             game=args.game,
@@ -94,10 +130,17 @@ def main(argv=None):
             original=args.original,
             refresh=args.refresh_driver,
             refresh_art=args.refresh_art,
+            campaign=campaign,
         )
         print("Ctrl+M switches flight steering. Ctrl+R toggles art. Ctrl+Enter switches window size.")
-        print(f"Pilot is temporary in {desk.name}. Closing the viewer leaves the desktop running.")
+        print(f"Closing the viewer leaves {desk.name} running.")
+        if campaign:
+            print("Quit the game at the title screen to keep a local pilot checkpoint.")
+        else:
+            print("Automatic pilot checkpoints are off for this run.")
         view(desk, uhd, args.volume, probe=args.probe)
+        if campaign:
+            save_idle(desk)
         return 0
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         print(f"Flight viewer failed ({exc})", file=sys.stderr)
