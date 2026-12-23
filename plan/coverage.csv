@@ -3,6 +3,7 @@ Fresh Sol start and first Orion exterior,E02,passed,plan/sol-control.md (SOL-SW1
 Solid diagnostic in the opening hangar and unpaused flight,E02,passed,plan/placement.md (solid-b)
 Kite 07 in the hangar and exterior with in-session rollback at two display sizes,E03,passed,plan/placement.md (kite-a and kite-b)
 Continuous placement during launch and sector handoff,E02,pending,
+Closest rear F2 view at idle and under power with reversible 2160p switch,E02,passed,plan/placement.md (chase-a and chase-b)
 Cockpit and HUD on/off with zoom and slide,E05,pending,
 Sol sight and shield bounds plus full-frame reversible switch at both display sizes,E05,passed,plan/instruments.md (cue-b and hud-b)
 Sol fixed forward cabin in flight and camera switches plus damaged render fallback,E06,passed,plan/instruments.md (dash-a dash-hd dash-bad)
