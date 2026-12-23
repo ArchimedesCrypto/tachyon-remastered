@@ -1030,6 +1030,11 @@ void passage() {
             paints[s.finish]=true;
         }
     };
+    finishes(0x5f9810d2,yard::set_5f9810d2);
+    finishes(0x3fc32118,yard::set_3fc32118);
+    finishes(0x5c64076b,yard::set_5c64076b);
+    finishes(0x1331598d,yard::set_1331598d);
+    finishes(0xdaf5d3c7,yard::set_daf5d3c7);
     finishes(0x84e3470c,yard::set_84e3470c);
     finishes(0x3991728c,yard::set_3991728c);
     finishes(0x1f4761ac,yard::set_1f4761ac);

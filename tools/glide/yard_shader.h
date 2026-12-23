@@ -58,12 +58,16 @@ void main() {
     bool apron=role==1;
     bool walkway=role==2 || role==4 || role==6 || role==7;
     bool frontier=role>=20 && role<=26;
-    bool interior=role<=9 || frontier;
+    bool interior=role<=9 || frontier || role==27;
     bool portal=role==5 || role==9;
     bool apartment=role==11 || role==15;
     bool pipe=role==12 || role==16 || role==18;
     bool fighter=role>=17 && role<=19;
-    vec2 tiles=role==20 ? vec2(10.,10.) : role==21 ? vec2(4.,2.) :
+    vec2 tiles=role==27 ? vec2(8.,10.) : role==28 ? vec2(2.,5.) :
+               role==29 || role==33 ? vec2(1.) : role==30 ? vec2(5.,4.) :
+               role==31 ? vec2(4.,5.) : role==32 ? vec2(4.,1.) :
+               role==34 ? vec2(7.,6.) : role==35 ? vec2(3.,2.) : role==36 ? vec2(2.,2.) :
+               role==20 ? vec2(10.,10.) : role==21 ? vec2(4.,2.) :
                role==22 || role==23 ? vec2(1.) : role==24 ? vec2(3.,2.) :
                role==25 ? vec2(2.,1.) : role==26 ? vec2(3.) :
                apron ? vec2(8.,8.) :
@@ -95,7 +99,13 @@ void main() {
             role==23 ? vec3(.47,.267,.13) : role==24 ? vec3(.287,.372,.38) :
             role==26 ? vec3(.266,.259,.249) : vec3(.179,.214,.24);
     }
-    float polished=apron || role==20 ? .49 : pipe ? .37 : .24;
+    if (role>=27 && role<=36) {
+        base=role==27 ? vec3(.317,.368,.408) : role==28 ? vec3(.183,.221,.252) :
+             role==30 ? vec3(.514,.581,.593) : role==31 ? vec3(.627,.636,.592) :
+             role==34 ? vec3(.487,.368,.219) : role==35 ? vec3(.49,.491,.449) :
+             role==36 ? vec3(.358,.299,.248) : vec3(.16,.192,.224);
+    }
+    float polished=apron || role==20 || role==27 ? .49 : pipe ? .37 : .24;
     vec3 emit=vec3(0.);
     vec3 paint=base*(1.+(seed-.5)*.28*fine);
 
@@ -118,7 +128,122 @@ void main() {
     float label=box(p-vec2(.24,.342),vec2(.106,.017),.009,aa)*tiny;
     paint=mix(paint,white,label*notches);
 
-    if (role==20) {
+    if (role==27) {
+        // Flared launch guides with a dark blast track down the center.
+        vec2 d=abs(t);
+        float seamline=strip(d.x-.292,.021,footprint.x);
+        float lamp=strip(cycle(t.y*11.),.149,footprint.y*11.);
+        float boxedge=strip(d.x-.411,.008,footprint.x);
+        float tread=strip(cycle(5.*t.y-3.*d.x),.109,5.*footprint.y+3.*footprint.x);
+        float lane=strip(t.x,.257,footprint.x);
+        float stop=strip(d.x-.352,.093,footprint.x)*strip(cycle(6.*t.y),.021,6.*footprint.y);
+        paint*=.87+.27*lane-.17*bell(vec2(9.*t.x,0.));
+        paint=mix(paint,tar,(seamline+boxedge)*broad);
+        paint=mix(paint,gold,strip(d.x-.353,.036,footprint.x)*tread*fine);
+        paint=mix(paint,white,stop*fine);
+        emit+=cool*strip(d.x-.292,.006,footprint.x)*lamp*.78*broad;
+        emit+=amber*boxedge*strip(cycle(t.y*5.),.094,footprint.y*5.)*.57*broad;
+    } else if (role==28) {
+        // Gussets, tubular stays and a power raceway in a deep frame.
+        float middle=box(p,vec2(.37,.388),.111,aa);
+        float spread=abs(p.y)*.74;
+        float crosspiece=strip(abs(p.x)-spread,.042,aa);
+        float race=strip(abs(p.x)-.342,.031,rate.x);
+        paint=mix(paint,tar+.056*vent,middle*fine);
+        paint=mix(paint,grey,(crosspiece+race)*fine*.82);
+        paint=mix(paint,iron,strip(abs(p.x)-spread-.015,.009,aa)*fine);
+        paint=mix(paint,gold,strip(abs(t.x)-.453,.013,footprint.x)*broad);
+        emit+=vec3(.58,.852,.93)*box(p,vec2(.043,.011),.004,aa)*fine;
+    } else if (role==29) {
+        float socket=box(t,vec2(.38,.27),.089,max(footprint.x,footprint.y));
+        float glass=box(t,vec2(.339,.18),.061,max(footprint.x,footprint.y));
+        float screen=strip(cycle(t.x*8.),.388,footprint.x*8.);
+        paint=mix(paint,tar,socket*broad);
+        paint=mix(paint,grey,glass*fine*.51);
+        vec3 lamp=mix(amber,vec3(.48,.856,1.022),step(.32,seed));
+        emit+=lamp*(glass*(.58+.24*screen)+.24*bell(t*vec2(4.,3.)))*broad;
+    } else if (role==30) {
+        // Two staggered banks of windows set into pale modular cladding.
+        float socket=box(p,vec2(.414,.274),.06,aa);
+        float lip=box(p,vec2(.436,.308),.067,aa);
+        vec2 grille=vec2(cycle(6.*p.x),abs(p.y)-.125);
+        float shade=strip(grille.x,.326,rate.x*6.)*strip(grille.y,.056,rate.y);
+        float window=shade*strip(p.x,.377,rate.x);
+        float occupancy=grain(cell*19.+floor(vec2(6.*p.x+.5,sign(p.y))));
+        vec3 pane=mix(cool,vec3(1.04,.776,.47),step(.43,occupancy));
+        paint=mix(paint,iron,lip*fine);
+        paint=mix(paint,tar+blue*.095,socket*fine);
+        paint=mix(paint,grey,strip(abs(p.y)-.34,.013,rate.y)*.82*fine);
+        paint=mix(paint,vec3(.65,.21,.076),strip(abs(t.y)-.452,.016,footprint.y)*broad);
+        emit+=pane*(.16+.80*step(.41,occupancy))*window*fine;
+        emit+=pane*.019*broad;
+    } else if (role==31) {
+        float face=box(p,vec2(.411,.428),.09,aa);
+        float lip=box(p-vec2(.004,.027),vec2(.401,.394),.067,aa);
+        float socket=box(p+vec2(.0,.115),vec2(.262,.164),.066,aa);
+        float labelbox=box(p-vec2(.0,.265),vec2(.197,.038),.019,aa);
+        paint+=.25*(face-lip)*fine;
+        paint=mix(paint,blue,lip*fine*.29);
+        paint=mix(paint,tar+iron*.63*vent,socket*fine);
+        paint=mix(paint,mix(rust,white,step(.46,seed)),labelbox*fine);
+        paint=mix(paint,gold,strip(t.x+.33,.029,footprint.x)*fine*.72);
+        emit+=cool*strip(abs(p.x)-.287,.008,rate.x)*strip(p.y+.107,.113,rate.y)*fine*.45;
+    } else if (role==32) {
+        float blade=cycle(36.*t.x);
+        float fin=strip(blade,.365,36.*footprint.x);
+        float warm=strip(blade+.374,.054,36.*footprint.x);
+        float pins=strip(cycle(t.y*4.),.043,4.*footprint.y);
+        float opening=strip(t.y,.377,footprint.y);
+        paint=mix(paint,tar+.67*blue*fin,opening*broad);
+        paint=mix(paint,grey,pins*fine*.68);
+        emit+=vec3(1.046,.298,.071)*(warm*.68+.062)*opening*(1.-pins)*broad;
+    } else if (role==33) {
+        float rib=strip(abs(t.x)-.351,.076,footprint.x);
+        float chip=strip(cycle(9.*t.y+2.*t.x),.216,9.*footprint.y+2.*footprint.x);
+        float weld=strip(cycle(t.y*4.),.034,4.*footprint.y);
+        paint=mix(paint,blue,rib*broad);
+        paint=mix(paint,gold,rib*chip*fine*.65);
+        paint=mix(paint,grey,weld*fine*.78);
+        emit+=cool*strip(abs(t.x)-.27,.01,footprint.x)*weld*fine*.5;
+    } else if (role>=34 && role<=36) {
+        // Discarded machinery. Jagged stacks of underplates surround winding
+        // cables and burned cavities. Detail disappears in the distance.
+        float heat=fog(uv*5.3+vec2(3.,.7));
+        float ash=fog(uv*29.+heat);
+        float soot=fog(uv*109.);
+        float stain=smoothstep(.37,.67,.68*heat+.29*ash+.17*soot);
+        float corrosion=smoothstep(.49,.68,.59*ash+.35*soot+.18*heat);
+        vec3 weathered=mix(vec3(.176,.099,.067),vec3(.566,.249,.072),ash);
+        float marks=strip(cycle(p.y*16.+p.x),.297,rate.y*16.+rate.x);
+        float lug=strip(abs(p.x)-.367,.018,rate.x);
+        float erosion=1.-.79*corrosion;
+        float broken=step(.34,seed);
+        if (role==34) {
+            float door=box(p+vec2(.01,.025),vec2(.38,.31),.102,aa);
+            float duct=box(p,vec2(.292,.234),.08,aa);
+            float tubing=strip(abs(p.x)-.194,.048,rate.x);
+            float rim=strip(abs(p.x)-.223,.009,rate.x);
+            paint=mix(paint,iron,door*fine);
+            paint=mix(paint,tar+iron*.68*marks,duct*fine);
+            paint=mix(paint,grey,(tubing*.51+rim*.32)*fine*broken);
+            paint=mix(paint,gold,strip(abs(t.y)-.231,.017,footprint.y)*erosion*fine*.84);
+        } else if (role==35) {
+            float slot=strip(p.x,.286,rate.x)*strip(p.y,.268,rate.y);
+            paint=mix(paint,tar+.276*vent,slot*fine*.94);
+            paint=mix(paint,iron,marks*lug*fine);
+            paint=mix(paint,white,strip(p.y+.314,.027,rate.y)*fine*.56);
+        } else {
+            float sill=strip(abs(t.y)-.402,.028,footprint.y);
+            float saw=strip(cycle(t.x*11.+t.y*1.94),.206,11.*footprint.x+1.94*footprint.y);
+            paint=mix(paint,tar,sill*broad);
+            paint=mix(paint,gold,sill*saw*fine);
+            paint=mix(paint,grey,lug*fine);
+        }
+        paint=mix(paint,weathered,.58*stain+.31*corrosion);
+        paint*=.57+.67*ash+.23*(soot-.5)*fine;
+        paint=mix(paint,tar,.74*smoothstep(.58,.89,.4*heat+.48*ash+.32*soot)*broad);
+        emit+=vec3(.33,.079,.026)*label*step(.79,seed);
+    } else if (role==20) {
         // The repair platform has an octagonal turntable. Copper index lines and four
         // interrupted arcs are independent of the outline of any ship parked on it.
         vec2 corner=abs(t);
@@ -312,7 +437,7 @@ void main() {
         float wear=box(p,vec2(.437),.058,aa)-box(p,vec2(.408),.058,aa);
         float groove=strip(abs(p.y)-.39,.017,rate.y);
         color*=1.+mottling+.125*grit+.15*wear*fine-.09*groove*fine;
-        if (apron || role==7 || role==20) {
+        if (apron || role==7 || role==20 || role==27) {
             // A pool of ceiling light on the bay floor with a broader
             // specular response than the painted safety rails.
             float spot=bell(t*vec2(3.24,3.71));
