@@ -7,7 +7,7 @@ struct TColorStruct;
 
 namespace aperture {
 enum Pass { Other, Veil, Beacon, Glint, Mote, Sun, Corona, Tunnel, Wake, Drift,
-            Blast, Shock, Flash, Jet, Cinder, Spark, Stream, Fleck, Count };
+            Blast, Shock, Flash, Jet, Cinder, Spark, Stream, Fleck, Halo, Count };
 struct Effect {
     Pass pass=Other;
     float phase=0;
@@ -43,6 +43,13 @@ constexpr uint64_t inner[] = {
 // The small embers use several different image sequences. Their ordering
 // isn't known. Drive the new smoke from the live colour and footprint.
 constexpr uint64_t embers[] = {
+    0x05067bc83f1c75a4ULL,0x22a0b58a818abc4cULL,0x2affeefc2943a983ULL,0x2b3eda881c3faf6aULL,
+    0x349a553c4555bca1ULL,0x4644b7e7b28a605aULL,0x4997e8828e0ee485ULL,0x4ace5ae7d5425569ULL,
+    0x4f37af80408cf172ULL,0x54686bbc05c9d821ULL,0x5a0d94f1c8bd2ed9ULL,0x624d43e66bda3bdbULL,
+    0x628e812092e20222ULL,0x66e1a1f3e6b544c7ULL,0x6d824874901f2f4fULL,0x8d99400d27708a4fULL,
+    0x9b9ea905da4f5500ULL,0x9e158598da15b9c9ULL,0xbdb739a64975f856ULL,0xbf127bac241d8d70ULL,
+    0xd245ea0260965084ULL,0xd3b934c64b5c9413ULL,0xd627abfabb7a8196ULL,0xd758424d97e7397dULL,
+    0xdaf5f9f426a55681ULL,0xe78dfb440eca4ac6ULL,0xeb0480f736b1927dULL,
     0x0521f534d3686211ULL,0x0a4b7152ac92e9f0ULL,0x0f06aaa89e4e6df9ULL,0x1720e0199a8213b9ULL,
     0x22f0e9d08dccd434ULL,0x244b3ad2a50c061bULL,0x2981fcd1fe40e1c7ULL,0x2a50c9d39c1ce892ULL,
     0x2baca55b1ee1e568ULL,0x3464567a873f7dcaULL,0x39f913be6b6b1211ULL,0x3bd567446c41765bULL,
@@ -67,7 +74,8 @@ constexpr LightKey transients[] = {
     {0xddcb6f54a4457e36ULL,0x4921afa9,128,Jet},
     {0x25f0f0c3cfabbcb2ULL,0xec66513a,128,Spark},
     {0x95cfa067ed4d7559ULL,0xb76be45c,64,Stream},
-    {0x42219666d41a10aeULL,0x61883832,16,Fleck}
+    {0x42219666d41a10aeULL,0x61883832,16,Fleck},
+    {0x037ef0742417fef9ULL,0xdc32eced,32,Halo}
 };
 template<unsigned N>
 inline Effect cycle(Pass pass,uint64_t tag,const uint64_t (&frames)[N]) {

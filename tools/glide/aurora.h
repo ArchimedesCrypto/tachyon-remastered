@@ -176,6 +176,12 @@ vec3 detonation(vec2 p,float layer) {
     vec3 ice=vec3(.24,.73,1.0);
     vec3 hot=vec3(1.0,.36,.046);
     vec3 core=vec3(1.0,.875,.66);
+    if (layer>17.5) {
+        float h=length(vec2(dFdx(p.y),dFdy(p.y)));
+        float trace=strand(p.y,.009,h)+.23*strand(p.y,.051,h);
+        float spread=.45*spot(r,.38)+.19*spot(r,.67);
+        return edge*(core*trace*spot(p.x,.58)*.62+vec3(.98,.66,.54)*spread);
+    }
     if (layer>16.5) {
         return edge*(.85*core*spot(r,.35)+.32*hot*spot(r,.71));
     }
