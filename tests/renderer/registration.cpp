@@ -262,6 +262,34 @@ void instrumentsInFlight() {
     assert(sheet(k) == Corners);
     k.width = 128;
     assert(sheet(k) == None);
+
+    struct Color { double ar,ag,ab,aa,br,bg,bb,ba,cr,cg,cb,ca; };
+    Color f{.5,0,.5,1, .5,0,.5,1, .5,0,.5,1};
+    Color c[] = {f,f};
+    Triangle q[] = {{301,223,0,338,223,0,301,260,0},{301,260,0,338,260,0,338,223,0}};
+    Panel p[3] = {};
+    assert(p->read(q,c));
+    assert(identify(Corners,p,1) == Sight);
+    assert(identify(Corners,p,2) == Skip && identify(Ship,p,1) == Skip);
+    c[1].bb = .2;
+    assert(!p->read(q,c));
+    c[1] = f;
+    c[0].ca = .98;
+    assert(!p->read(q,c));
+    c[0] = f;
+    c[0].ar = NAN;
+    assert(!p->read(q,c));
+    p[0] = {{301,223,37,37},{.5,0,0}};
+    assert(identify(Corners,p,1) == Skip);
+    p[0] = {{257,379,129,87},{0,0,0}};
+    assert(identify(Dial,p,1) == Backing);
+    p[0] = {{438,412,56,33},{0,.5,0}};
+    p[1] = {{421,404,82,29},{.5,.25,0}};
+    p[2] = {{421,425,85,33},{.45,0,0}};
+    assert(identify(Ship,p,3) == Shields);
+    assert(identify(Ship,p,2) == Skip);
+    p[1].box.left -= 1;
+    assert(identify(Ship,p,3) == Skip);
 }
 
 int main() {

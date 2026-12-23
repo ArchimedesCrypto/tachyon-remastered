@@ -14,6 +14,7 @@ struct Key {
 
 namespace plates {
 bool requested();
+bool enabled();
 bool mapped(const materials::Key& key);
 void present();
 void release();

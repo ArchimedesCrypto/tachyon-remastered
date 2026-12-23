@@ -3,6 +3,7 @@
 #include "depth_grid.h"
 
 namespace airframe {
+bool available();
 bool draw(const registration::Frame& pose, const registration::DepthGrid& background);
 void release();
 }

@@ -9,6 +9,7 @@
 #include "materials.h"
 #include "plates.h"
 #include "instruments.h"
+#include "dials.h"
 
 namespace materials {
 namespace {
@@ -134,6 +135,7 @@ void batch(const TVertexStruct* triangles, const TColorStruct* colors, long coun
 const Key& selected() { return current; }
 
 void release() {
+    dials::release();
     plates::release();
     identifiers.clear();
     current = {};
@@ -141,6 +143,7 @@ void release() {
 }
 
 void present() {
+    dials::present();
     plates::present();
     if (!enabled()) return;
     if (collecting) {

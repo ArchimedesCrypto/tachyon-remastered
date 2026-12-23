@@ -176,6 +176,8 @@ bool rectangle(const Record& r, const TVertexStruct* tri, float& x, float& y) {
 }
 } // namespace
 
+bool enabled() { return active; }
+
 bool requested() {
     static const bool flag = GetFileAttributesA("LabArt.enabled") != INVALID_FILE_ATTRIBUTES;
     return flag;

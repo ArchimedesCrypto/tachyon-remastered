@@ -259,6 +259,8 @@ double projectedHeight(const registration::Frame& at, Vec origin, double scale,
 }
 } // namespace
 
+bool available() { return ready; }
+
 bool draw(const registration::Frame& at, const registration::DepthGrid& background) {
     if (!tried) prepare();
     if (!ready) return false;

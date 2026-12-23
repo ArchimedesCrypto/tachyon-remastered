@@ -25,6 +25,9 @@ struct Rect {
     int left, top, width, height;
     int right() const { return left + width; }
     int bottom() const { return top + height; }
+    bool at(int x, int y, int w, int h) const {
+        return left == x && top == y && width == w && height == h;
+    }
 };
 
 template<class Triangle>
@@ -60,5 +63,47 @@ bool rectangle(const Triangle* tri, Rect& r) {
     if (common != 6 && common != 9) return false;
     r = {left,top,right-left,bottom-top};
     return true;
+}
+
+struct Paint {
+    double r, g, b;
+    bool same(double red, double green, double blue) const {
+        return std::fabs(r-red) < .005 && std::fabs(g-green) < .005 && std::fabs(b-blue) < .005;
+    }
+};
+
+// Only accept flat, opaque signals. All six corners must agree before suppressing
+// a batch. Fades, interpolation, extra indicators and unfamiliar layouts pass through.
+struct Panel {
+    Rect box;
+    Paint signal;
+    template<class Triangle, class Color>
+    bool read(const Triangle* vertices, const Color* colors) {
+        if (!colors || !rectangle(vertices, box)) return false;
+        signal = {colors->ar, colors->ag, colors->ab};
+        if (!(signal.r >= 0 && signal.r <= 1 && signal.g >= 0 && signal.g <= 1 &&
+              signal.b >= 0 && signal.b <= 1)) return false;
+        for (int i = 0; i < 2; ++i) {
+            const auto& c = colors[i];
+            if (c.aa != 1 || c.ba != 1 || c.ca != 1 ||
+                c.ar != signal.r || c.ag != signal.g || c.ab != signal.b ||
+                c.br != signal.r || c.bg != signal.g || c.bb != signal.b ||
+                c.cr != signal.r || c.cg != signal.g || c.cb != signal.b) return false;
+        }
+        return true;
+    }
+};
+
+enum Gauge { Skip, Backing, Sight, Shields, GaugeCount };
+
+inline Gauge identify(Sheet id, const Panel* p, long n) {
+    if (!p || n < 1) return Skip;
+    if (id == Dial && n == 1 && p->box.at(257,379,129,87) && p->signal.same(0,0,0))
+        return Backing;
+    if (id == Corners && n == 1 && p->box.at(301,223,37,37) && p->signal.same(.5,0,.5))
+        return Sight;
+    if (id == Ship && n == 3 && p[0].box.at(438,412,56,33) &&
+        p[1].box.at(421,404,82,29) && p[2].box.at(421,425,85,33)) return Shields;
+    return Skip;
 }
 } // namespace instruments

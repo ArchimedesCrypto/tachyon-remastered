@@ -9,6 +9,8 @@ SOURCES = (
     "materials.h",
     "materials.cpp",
     "instruments.h",
+    "dials.h",
+    "dials.cpp",
     "plates.h",
     "plates.cpp",
     "registration.h",
@@ -98,7 +100,7 @@ def integrate(directory):
                 "materials::select(texNum);\n    return use_two_textures;",
             )
         elif name == "GLRender.cpp":
-            source = '#include "plates.h"\n' + source
+            source = '#include "plates.h"\n#include "dials.h"\n' + source
             anchor = "if ( OpenGL.Blend )\n    {"
             # Only the batch submission, before drawing triangles. Lines and points pass through.
             head, sep, tail = source.partition("void RenderAddTriangle(")
@@ -113,6 +115,15 @@ def integrate(directory):
     placement::batch(materials::selected(), OGLRender.TVertex, OGLRender.NumberOfTriangles,
         OpenGL.Texture && !use_two_tex && Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
         Glide.State.DepthBufferWritting && !OpenGL.Blend);
+    if (OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
+        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && Glide.State.DepthBufferWritting &&
+        OpenGL.SrcBlend == GL_SRC_ALPHA && OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA &&
+        dials::draw(materials::selected(), OGLRender.TVertex, OGLRender.TColor,
+                    OGLRender.NumberOfTriangles))
+    {
+        OGLRender.NumberOfTriangles = 0;
+        return;
+    }
     if (OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && !Glide.State.DepthBufferWritting &&
         placement::effect(materials::selected(), OGLRender.TVertex,
