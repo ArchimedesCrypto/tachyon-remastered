@@ -26,7 +26,7 @@ unsigned sablePatches=0;
 bool bars=false;
 sable::OpenSky sky;
 sable::Departure departure;
-unsigned handoffs=0;
+unsigned handoffs=0, transits=0, receding=0;
 GLfloat shotBias=0;
 unsigned fullShots=0, middleShots=0, farShots=0;
 unsigned windshields=0;
@@ -234,7 +234,7 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
     }
     const bool second = mode()==Kite && plates::enabled() && sable::family(key.palette);
     unsigned patch = second ? sable::bit(key) : 0;
-    if (bars && second && !patch) patch=sable::outlyingBit(key);
+    if ((bars || key.palette==sable::passage) && second && !patch) patch=sable::outlyingBit(key);
     // Ignore other quality levels and shared palettes until the first known surface.
     if (second && !candidate.batches && !patch) return;
     if (key.format != 5 || (!second && key.palette != 0x4d118319 && key.palette != 0x031d2a4e &&
@@ -251,7 +251,8 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
     }
     if (!candidate.batches) {
         shotBias=0;
-        if (bars && second && key.palette!=sable::berth && glIsEnabled(GL_POLYGON_OFFSET_FILL))
+        if ((bars || key.palette==sable::passage) && second && key.palette!=sable::berth &&
+            glIsEnabled(GL_POLYGON_OFFSET_FILL))
             glGetFloatv(GL_POLYGON_OFFSET_UNITS,&shotBias);
     }
     staged = !paint();
@@ -321,7 +322,10 @@ void flush() {
     Frame result = {};
     const bool preview = filePanels == 7;
     const bool pose = !rejected && (sablePatches ?
-        (sable::fit(candidate,sablePatches,preview,result,bars) ||
+        (candidate.palette==sable::passage ?
+         (!filePanels && !sky.full() && aperture::hasTunnel() &&
+          sable::transit(candidate,sablePatches,result)) :
+         sable::fit(candidate,sablePatches,preview,result,bars) ||
          (sky.full() && !bars && !preview && candidate.palette!=sable::berth &&
           sable::fit(candidate,sablePatches,false,result,false,true,departure.budget!=0))) :
         (preview ? candidate.inset(result) : candidate.fit(result)));
@@ -349,6 +353,10 @@ void flush() {
         } else if (fit && mode() == Kite && airframe::draw(result, background)) {
             live = result;
             if (live.support&Handoff) ++handoffs;
+            if (candidate.palette==sable::passage) {
+                ++transits;
+                if (sablePatches==sable::middleMask) ++receding;
+            }
             livePalette = preview ? 0 : candidate.palette;
             if (preview) ++previews;
             if (bars && sablePatches && !preview && candidate.palette!=sable::berth) {
@@ -422,6 +430,10 @@ void present() {
             GlideMsg("Personnel: through=%u drawn=%u\n", frameNumber, previews);
             previews = 0;
         }
+        if (transits) {
+            GlideMsg("Sable transit: through=%u drawn=%u middle=%u\n",frameNumber,transits,receding);
+            transits=receding=0;
+        }
         if (handoffs) {
             GlideMsg("Sable departure: through=%u drawn=%u remaining=%u\n",frameNumber,handoffs,departure.budget);
             handoffs=0;
@@ -456,7 +468,7 @@ void release() {
     filePanels = previews = 0;
     bars=false;
     sky={};
-    fullShots=middleShots=farShots=windshields=handoffs=0;
+    fullShots=middleShots=farShots=windshields=handoffs=transits=receding=0;
     departure={};
     livePalette = seen = observed = 0;
     briefs=guardedMotes=guardedFlat=0;

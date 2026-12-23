@@ -178,6 +178,7 @@ bool draw(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c
           const TTextureStruct* uv,long count);
 bool hold(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c,
           const TTextureStruct* uv,long count);
+bool hasTunnel();
 void finish();
 void release();
 } // namespace aperture

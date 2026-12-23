@@ -6,6 +6,7 @@
 
 namespace sable {
 using namespace registration;
+constexpr unsigned passage = 0x747e6f15;
 constexpr unsigned berth = 0x1e80a029;
 constexpr unsigned flight = 0xef4e72ef;
 constexpr unsigned salvage = 0x3e254e04;
@@ -15,7 +16,8 @@ constexpr double nozzle = 6.32;
 constexpr double height = .11;
 
 inline bool family(unsigned palette) {
-    return palette==berth || palette==flight || palette==salvage || palette==independence;
+    return palette==berth || palette==flight || palette==salvage || palette==independence ||
+           palette==passage;
 }
 
 struct Patch { uint64_t tag; unsigned w, h; };
@@ -52,7 +54,7 @@ constexpr Patch outlying[] = {
 };
 constexpr unsigned farMask=0xffu<<16, middleMask=0x7fbu<<16;
 inline unsigned outlyingBit(const materials::Key& k) {
-    if (k.format!=5 || k.palette!=flight) return 0;
+    if (k.format!=5 || (k.palette!=flight && k.palette!=passage)) return 0;
     for (unsigned i=0; i<sizeof(outlying)/sizeof(Patch); ++i) {
         const auto& p=outlying[i];
         if (k.tag==p.tag && k.width==p.w && k.height==p.h) return 1u<<(16+i);
@@ -142,6 +144,69 @@ inline bool distant(const Candidate& input, unsigned mask, Frame& out) {
     return true;
 }
 
+// In the tunnel the foreground camera first sees the bow. As the ship passes
+// the camera it can be clipped or completely offscreen. Wait for a complete
+// group on the far side. A queued tunnel wall is required by the caller.
+inline bool transit(const Candidate& input,unsigned mask,Frame& out) {
+    const bool distant=mask==middleMask;
+    const bool bow=mask==0x73ff || mask==0x77ff;
+    const bool rear=mask==0x1fff;
+    const auto& env=input.envelope;
+    if (input.palette!=passage || (!bow && !rear && !distant) || env.invalid || env.edge ||
+        input.batches!=(distant ? 10u : mask==0x77ff ? 14u : 13u) ||
+        !(env.q0>1./185 && env.q1<1./8 && env.q0<env.q1) ||
+        input.backgroundQ>=env.q0 || (input.foregroundQ && input.foregroundQ<=env.q1))
+        return false;
+    const bool hidden=mask==0x73ff;
+    const Region* markers[]={&input.nose,&input.pod,&input.brace,&input.post};
+    for (auto r:markers) if (r->batches!=1 || !r->complete()) return false;
+    // The leading edge of the nozzle peeks past the post for an instant.
+    // Its single face is usable only within the close crossing and with all
+    // four other references present, including the post immediately behind it.
+    const auto& drive=input.drive;
+    const bool sliver=mask==0x77ff && drive.points==3 && !drive.invalid && !drive.edge &&
+        drive.x1-drive.x0>9 && drive.x1-drive.x0<16 && drive.y1-drive.y0>1 &&
+        drive.y1-drive.y0<4 && drive.q0>1./36 && drive.q1<1./29 && drive.q1<drive.q0*1.03;
+    if (!hidden && (drive.batches!=1 || (!sliver && !drive.complete()))) return false;
+    if (hidden && (input.drive.batches || input.drive.points || input.drive.invalid)) return false;
+    const Vec a=input.nose.estimate(), b=(hidden ? input.post : drive).estimate(), c=input.pod.estimate();
+    const double span=(a-b).length(), bowSpan=(a-c).length(), tailSpan=(b-c).length();
+    if (!(span>6.03 && span<6.64)) return false;
+    const Vec forward=(a-b)*(1/span), normal=forward.cross(b-c);
+    const double separation=normal.length();
+    if (!(separation>1.19 && separation<1.53)) return false;
+    const Vec across=normal*(-1/separation), up=forward.cross(across);
+    const Vec origin=b+forward*(nozzle*size-(hidden ? 0 : .08))-up*(height*size+(hidden ? .189 : .081));
+    const double d=-origin.z;
+    const double w=(env.x1-env.x0)*d/focal, h=(env.y1-env.y0)*d/focal;
+    const Vec brace=input.brace.estimate(), post=input.post.estimate();
+    if (!(up.y>.88 && std::fabs(up.x)<.23 && forward.x>.02 && forward.x<.87 &&
+          1./env.q0<d+6.4 && 1./env.q1>d-6.4)) return false;
+    if (distant) {
+        if (!(env.points>=612 && env.points<=720 && d>86 && d<176 &&
+              centered(env,298,411,195,267) && origin.x>.64 && origin.x<14.2 &&
+              origin.y>.12 && origin.y<6.6 && up.y>.97 && forward.z<-.96 &&
+              span<6.29 && bowSpan>3.53 && bowSpan<4.02 && tailSpan>2.71 && tailSpan<3.19 &&
+              (origin-brace).length()<1.17 && (origin-post).length()<1.22 &&
+              w>4.44 && w<5.18 && h>2.31 && h<2.98)) return false;
+    } else {
+        if (!(bowSpan>2.32 && bowSpan<2.76 && tailSpan>4.11 && tailSpan<4.79 &&
+              (a-brace).length()<.52 && (b-post).length()<.64)) return false;
+        if (bow) {
+            if (!(env.points>=996 && env.points<=1125 && d>12.6 && d<32 &&
+                  centered(env,176,475,167,386) && std::fabs(origin.x)<.41 &&
+                  origin.y>.17 && origin.y<.59 && forward.z>.88 && forward.y<-.06 &&
+                  span>6.22 && w>4.57 && w<5.57 && h>3.03 && h<4.11)) return false;
+        } else if (!(env.points>=900 && env.points<=1011 && d>20 && d<96 &&
+                     centered(env,296,638,166,316) && origin.x>.68 && origin.x<12 &&
+                     origin.y>.08 && origin.y<1.35 && forward.z<-.53 &&
+                     span<6.48 && w>4.16 && w<5.48 && h>2.18 && h<3.64)) return false;
+    }
+    out={origin,across,up,forward,size,std::fabs(span/(distant ? 6.26 : 6.34)-1),
+         hidden ? unsigned(WithoutDrive) : 0u,{},Hull::Sable};
+    return true;
+}
+
 inline bool orbitSet(unsigned mask,unsigned batches) {
     switch (mask) {
     case 0x1fff: case 0x73ff: case 0x37ff: return batches==13;
@@ -202,6 +267,7 @@ inline bool departureView(const Region& env, Vec origin, Vec up, Vec forward) {
 
 inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out, bool bars=false,
                 bool fullSky=false, bool recentCockpit=false) {
+    if (input.palette==passage) return false;
     const bool cinematic=bars && !preview && input.palette!=berth;
     const bool spinning=fullSky && !bars && !preview && input.palette!=berth &&
                         orbitSet(mask,input.batches);

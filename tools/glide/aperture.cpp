@@ -199,6 +199,14 @@ bool hold(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
     return true;
 }
 
+// An animated wall queued within this particular group distinguishes a
+// transit shot from the same paint family in a normal exterior view.
+bool hasTunnel() {
+    for (int i=0;i<pending;++i)
+        if (queued[i].pass==Tunnel || queued[i].pass==Wake) return true;
+    return false;
+}
+
 void finish() {
     if (!pending) return;
     GLdouble projection[16],model[16];

@@ -1293,7 +1293,63 @@ void softContact() {
     assert(map.rgba==initial);
 }
 
+void throughTunnel() {
+    Frame pose{};
+    for (const unsigned mask:{0x73ffu,0x77ffu,0x1fffu,sable::middleMask}) {
+        const bool near=mask==0x73ffu || mask==0x77ffu;
+        const bool hidden=mask==0x73ffu, far=mask==sable::middleMask;
+        const double d=near ? 28 : far ? 125 : 69;
+        const Vec center=near ? Vec{0,.37,-d} : Vec{2.7,.64,-d};
+        const Vec f=near ? orbit::normalized({.17,-.165,.97}) :
+                         orbit::normalized({.14,.08,-.98});
+        const Vec across=orbit::normalized(Vec{0,1,0}.cross(f));
+        const Vec up=f.cross(across);
+        const Vec b=center-f*(sable::size*sable::nozzle-(hidden ? 0 : .08))+
+            up*(sable::size*sable::height+(hidden ? .189 : .081));
+        Candidate ship{};
+        ship.palette=sable::passage;
+        ship.batches=far ? 10 : mask==0x77ffu ? 14 : 13;
+        ship.nose=sample(b+f*(hidden ? 6.5 : far ? 6.15 : 6.32));
+        ship.pod=sample(b+f*(far ? 2.64 : hidden ? 4.32 : 4.18)-up*1.37);
+        ship.brace=far ? sample(center+f*.68) : ship.nose;
+        ship.post=far ? sample(center-f*.86) : sample(b+up*(hidden ? 0. : .21));
+        if (!hidden) ship.drive=sample(b);
+        const double x=centerX+center.x*focal/d, y=centerY-center.y*focal/d;
+        const double rx=(near ? 2.54 : 2.4)*focal/d, ry=(near ? 1.7 : 1.33)*focal/d;
+        for (int j=0;j<(near ? 528 : far ? 330 : 475);++j) {
+            ship.envelope.add(x-rx,y-ry,1./(d+4.2));
+            ship.envelope.add(x+rx,y+ry,1./(d-5.1));
+        }
+        assert(sable::transit(ship,mask,pose));
+        assert(pose.hull==Hull::Sable && (pose.origin-center).length()<.001);
+        assert(!sable::fit(ship,mask,true,pose) && !sable::fit(ship,mask,false,pose,true));
+        assert(!sable::transit(ship,mask^16,pose));
+        Candidate other=ship;
+        other.envelope.edge=true;
+        assert(!sable::transit(other,mask,pose));
+        other=ship; other.batches++;
+        assert(!sable::transit(other,mask,pose));
+        other=ship; other.palette=sable::flight;
+        assert(!sable::transit(other,mask,pose));
+        other=ship; other.backgroundQ=ship.envelope.q0;
+        assert(!sable::transit(other,mask,pose));
+        other=ship; other.post={};
+        assert(!sable::transit(other,mask,pose));
+        other=ship; other.pod=other.brace;
+        assert(!sable::transit(other,mask,pose));
+        if (mask==0x77ffu) {
+            auto& drive=ship.drive;
+            drive.points=3;
+            drive.x0-=5; drive.x1+=5;
+            assert(sable::transit(ship,mask,pose));
+            drive.x0+=5;
+            assert(!sable::transit(ship,mask,pose));
+        }
+    }
+}
+
 void singleDriveStudy() {
+    throughTunnel();
     // A fictitious turntable with a central lamp, pilot mark and low support.
     Frame pose{};
     for (int i=0; i<72; ++i) {
