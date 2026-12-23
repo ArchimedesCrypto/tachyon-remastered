@@ -65,12 +65,15 @@ struct Samples {
             (sky ? q==0 : q>1e-6 && q<.00025))) return false;
         const double u=s/w, v=t/w;
         if (!(std::fabs(u)<200 && std::fabs(v)<200)) return false;
+        if (sky && !(u>=-.002 && v>=-.002 && u<=1.002 && v<=1.002)) return false;
         if (u<u0) u0=u;
         if (u>u1) u1=u;
         if (v<v0) v0=v;
         if (v>v1) v1=v;
         // Clipped triangles introduce non-surface samples along the viewport edge.
-        if (!sky && (x<1.25 || x>638.75 || y<1.25 || y>478.75)) { ++clipped; return true; }
+        // Gate cinematics also clip against two 60-unit letterbox bands.
+        if (!sky && (x<1.25 || x>638.75 || y<1.25 || y>478.75 ||
+            std::fabs(y-61)<.06 || std::fabs(y-419)<.06)) { ++clipped; return true; }
         const double depth=sky ? 1 : 1/q;
         const double scale=depth/registration::focal;
         Vec p{(x-registration::centerX)*scale,(registration::centerY-y)*scale,-depth};

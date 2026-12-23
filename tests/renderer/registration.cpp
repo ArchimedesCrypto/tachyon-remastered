@@ -407,7 +407,16 @@ void roundWorld() {
         }
     }
     assert(s.add(1,130,.0001,.4,.1,1));
-    assert(s.clipped == 1 && s.sphere(body));
+    assert(s.add(275,61,.0001,.4,.1,1));
+    assert(s.add(160,419,.0001,.4,.1,1));
+    assert(s.clipped == 3 && s.sphere(body));
+    Samples sky;
+    assert(sky.add(1,61,0,.1,.7,1,true));
+    assert(sky.add(1,419,0,.106,.71,1,true));
+    assert(sky.count==2 && !sky.clipped);
+    assert(!sky.add(1,130,.05,.1,.1,1,true));
+    assert(!sky.add(1,130,0,.8,.1,.75,true));
+    assert(!sky.add(1,130,0,.5,-.5,1,true));
     assert((body.center-center).length() < .001 && std::fabs(body.radius-3100) < .001);
     assert(s.planar(body));
     assert(body.residual < 1e-6 && body.orientation < 1e-6 && body.polar < 1e-6);

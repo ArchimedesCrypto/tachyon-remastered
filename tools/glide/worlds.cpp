@@ -25,6 +25,9 @@ Map maps[] = {{0,0}, {4096,2048}, {512,256}, {1024,512}, {1024,512}, {1024,512},
               {4096,2048}, {1024,512}, {1024,512}, {2048,2048}, {2048,2048}};
 static_assert(sizeof(maps)/sizeof(*maps)==orbit::Violet+1,"surface index mismatch");
 GLuint globeProgram = 0, grids[3] = {};
+GLuint vaultProgram = 0;
+GLint vaultMap = -1;
+bool vaultTried = false;
 bool tried = false;
 GLint globe, axisX, axisY, axisZ, lens, shell, albedo, air;
 unsigned accepted[11] = {}, missed[11] = {};
@@ -185,8 +188,14 @@ bool submit(Kind kind, const orbit::Body& b) {
 
 bool sky(Kind kind, const TVertexStruct* v, const TTextureStruct* uv, long count) {
     orbit::Samples input;
-    if (count<4 || !input.read(v,uv,count,true) || input.u1-input.u0<.1 ||
-        input.v1-input.v0<.1) return false;
+    if (!input.read(v,uv,count,true) || !(input.u1>input.u0 && input.v1>input.v0)) return false;
+    if (!vaultTried) {
+        vaultTried=true;
+        if (!api.programInfo) return false;
+        vaultProgram=api.program(atmosphere::vaultVertex,atmosphere::vaultFragment);
+        if (vaultProgram) vaultMap=api.uniform(vaultProgram,"vault");
+    }
+    if (!vaultProgram || vaultMap<0) return false;
     const GLuint map=texture(unsigned(kind));
     if (!map) return false;
     glPushAttrib(GL_ALL_ATTRIB_BITS);
@@ -197,19 +206,20 @@ bool sky(Kind kind, const TVertexStruct* v, const TTextureStruct* uv, long count
     glDisable(GL_BLEND);
     glDisable(GL_CULL_FACE);
     glDepthMask(GL_FALSE);
-    glEnable(GL_TEXTURE_2D);
+    api.activeTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D,map);
-    glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
-    glColor4f(.5f,.5f,.5f,1);
+    api.use(vaultProgram);
+    api.setInt(vaultMap,0);
     glBegin(GL_TRIANGLES);
     for (long i=0;i<count;++i) {
         const auto& t=uv[i];
         const auto& p=v[i];
-        glTexCoord4f(2*t.as,2*t.at,0,t.aoow); glVertex3f(p.ax,p.ay,p.az);
-        glTexCoord4f(2*t.bs,2*t.bt,0,t.boow); glVertex3f(p.bx,p.by,p.bz);
-        glTexCoord4f(2*t.cs,2*t.ct,0,t.coow); glVertex3f(p.cx,p.cy,p.cz);
+        glTexCoord4f(t.as,t.at,0,t.aoow); glVertex3f(p.ax,p.ay,p.az);
+        glTexCoord4f(t.bs,t.bt,0,t.boow); glVertex3f(p.bx,p.by,p.bz);
+        glTexCoord4f(t.cs,t.ct,0,t.coow); glVertex3f(p.cx,p.cy,p.cz);
     }
     glEnd();
+    api.use(0);
     glPopAttrib();
     return true;
 }
@@ -254,6 +264,10 @@ void release() {
         id=0;
     }
     if (globeProgram) api.deleteProgram(globeProgram);
+    if (vaultProgram) api.deleteProgram(vaultProgram);
+    vaultProgram=0;
+    vaultMap=-1;
+    vaultTried=false;
     globeProgram=0;
     tried=false;
     for (unsigned i=0;i<11;++i) accepted[i]=missed[i]=0;

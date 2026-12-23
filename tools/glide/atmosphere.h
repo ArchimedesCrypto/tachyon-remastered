@@ -3,6 +3,27 @@
 // shading comes from this study and its own independent weather maps.
 #pragma once
 namespace atmosphere {
+// The painted patch occupies only part of the sky. Its outside edges meet
+// clear space, even when the camera clips it to a very narrow strip.
+const char* const vaultVertex = R"glsl(#version 120
+varying vec3 chart;
+void main() {
+    chart = gl_MultiTexCoord0.stq;
+    gl_Position = gl_ModelViewProjectionMatrix * gl_Vertex;
+}
+)glsl";
+const char* const vaultFragment = R"glsl(#version 120
+uniform sampler2D vault;
+varying vec3 chart;
+void main() {
+    vec2 uv = chart.xy / chart.z;
+    vec2 edge = min(uv, 1.0-uv);
+    vec2 fade = smoothstep(vec2(.002), vec2(.062), edge);
+    vec3 field = texture2D(vault, 2.0*uv).rgb;
+    gl_FragColor = vec4(.5*fade.x*fade.y*field, 1.0);
+}
+)glsl";
+
 const char* const vertex = R"glsl(#version 120
 uniform vec4 globe;
 uniform vec3 axisX, axisY, axisZ;
