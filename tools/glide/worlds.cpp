@@ -22,15 +22,15 @@ struct Map {
     bool tried = false;
 };
 Map maps[] = {{0,0}, {4096,2048}, {512,256}, {1024,512}, {1024,512}, {1024,512},
-              {4096,2048}, {1024,512}, {1024,512}, {2048,2048}, {2048,2048}};
-static_assert(sizeof(maps)/sizeof(*maps)==orbit::Violet+1,"surface index mismatch");
+              {4096,2048}, {1024,512}, {1024,512}, {2048,2048}, {2048,2048}, {2048,2048}};
+static_assert(sizeof(maps)/sizeof(*maps)==orbit::Count,"surface index mismatch");
 GLuint globeProgram = 0, grids[3] = {};
 GLuint vaultProgram = 0;
-GLint vaultMap = -1;
+GLint vaultMap = -1, vaultRepeat = -1;
 bool vaultTried = false;
 bool tried = false;
 GLint globe, axisX, axisY, axisZ, lens, shell, albedo, air;
-unsigned accepted[11] = {}, missed[11] = {};
+unsigned accepted[orbit::Count] = {}, missed[orbit::Count] = {};
 
 bool upload(FILE* file, Map& m, unsigned index) {
     struct Header { char tag[4]; uint32_t slot, w, h, crc; } header;
@@ -193,9 +193,12 @@ bool sky(Kind kind, const TVertexStruct* v, const TTextureStruct* uv, long count
         vaultTried=true;
         if (!api.programInfo) return false;
         vaultProgram=api.program(atmosphere::vaultVertex,atmosphere::vaultFragment);
-        if (vaultProgram) vaultMap=api.uniform(vaultProgram,"vault");
+        if (vaultProgram) {
+            vaultMap=api.uniform(vaultProgram,"vault");
+            vaultRepeat=api.uniform(vaultProgram,"repeats");
+        }
     }
-    if (!vaultProgram || vaultMap<0) return false;
+    if (!vaultProgram || vaultMap<0 || vaultRepeat<0) return false;
     const GLuint map=texture(unsigned(kind));
     if (!map) return false;
     glPushAttrib(GL_ALL_ATTRIB_BITS);
@@ -210,6 +213,7 @@ bool sky(Kind kind, const TVertexStruct* v, const TTextureStruct* uv, long count
     glBindTexture(GL_TEXTURE_2D,map);
     api.use(vaultProgram);
     api.setInt(vaultMap,0);
+    api.setFloat(vaultRepeat,kind==orbit::Belt ? 1.f : 2.f);
     glBegin(GL_TRIANGLES);
     for (long i=0;i<count;++i) {
         const auto& t=uv[i];
@@ -266,10 +270,10 @@ void release() {
     if (globeProgram) api.deleteProgram(globeProgram);
     if (vaultProgram) api.deleteProgram(vaultProgram);
     vaultProgram=0;
-    vaultMap=-1;
+    vaultMap=vaultRepeat=-1;
     vaultTried=false;
     globeProgram=0;
     tried=false;
-    for (unsigned i=0;i<11;++i) accepted[i]=missed[i]=0;
+    for (unsigned i=0;i<orbit::Count;++i) accepted[i]=missed[i]=0;
 }
 } // namespace worlds

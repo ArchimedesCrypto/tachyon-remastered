@@ -28,7 +28,7 @@ class OrbitalTests(TestCase):
                 self.assertNotIn(slot, seen)
                 seen.add(slot)
                 signatures.add(checksum)
-        self.assertEqual(seen, set(range(1, 11)))
+        self.assertEqual(seen, set(range(1, 12)))
 
     def test_failed_surfaces_do_not_disable_an_unrelated_map(self):
         from PIL import Image
@@ -42,7 +42,7 @@ class OrbitalTests(TestCase):
             output = StringIO()
             with patch.object(worlds, "ROOT", root), redirect_stdout(output):
                 self.assertEqual([index for index, _ in worlds.available()], [2])
-            for name in ("giant", "ash", "rust", "violet"):
+            for name in ("giant", "ash", "rust", "violet", "veil"):
                 self.assertIn("Skipping world study " + name, output.getvalue())
 
 
@@ -61,10 +61,10 @@ class AtmosphereTests(TestCase):
     def test_rebuilds_are_deterministic_and_have_correct_aspect(self):
         from tools.studio.atmosphere import build
 
-        for name in ("night", "ash", "giant", "ocean"):
+        for name in ("night", "violet", "veil", "ash", "giant", "ocean"):
             with self.subTest(name=name):
                 surface = build(name, 256)
-                self.assertEqual(surface.size, (256, 256 if name == "night" else 128))
+                self.assertEqual(surface.size, (256, 256 if name in {"night", "violet", "veil"} else 128))
                 self.assertEqual(surface.mode, "RGB")
                 self.assertEqual(surface.tobytes(), build(name, 256).tobytes())
                 self.assertTrue(all(hi - lo > 60 for lo, hi in surface.getextrema()))

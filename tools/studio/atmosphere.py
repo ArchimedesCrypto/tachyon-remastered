@@ -234,10 +234,43 @@ def ocean(u, v):
     return paint(base * shade[..., None], (252, 251, 244), storm * 0.98)
 
 
+def belt_light(u, v):
+    """Backlight the debris belt with a cool, asymmetric shell of gas."""
+    # A broken bubble with two denser cusps and light escaping through a
+    # sheet of dust. The driver fits this entire sky to one backdrop.
+    x = u + 0.048 * fBm(u, v, 5, 4, 6231, 6, 0.57)
+    y = v + 0.052 * fBm(u, v, 4, 6, 3371, 6, 0.57)
+    curls = fBm(x, y, 11, 13, 865, 7, 0.59)
+    fibrils = fBm(x + 0.013 * curls, y - 0.018 * curls, 23, 16, 1381, 6, 0.68)
+    detail = fBm(u + 0.003 * curls, v + 0.003 * fibrils, 90, 77, 437, 4, 0.67)
+    a = (x - 0.47) * 2.6 + 0.72 * (y - 0.5)
+    b = (y - 0.54) * 2.1 - 0.33 * (x - 0.5)
+    radius = np.sqrt(a * a + b * b) + 0.054 * curls + 0.018 * fibrils
+    rim = np.exp(-(((radius - 0.64) / 0.145) ** 2))
+    inside = np.exp(-(((radius - 0.59) / 0.41) ** 2))
+    density = np.clip(0.83 + 0.27 * fibrils + 0.10 * detail, 0.12, 1.9)
+    rose = ease(0.32, 0.86, v - 0.30 * (u - 0.36) + 0.09 * curls)
+    scattering = paint((25, 47, 123), (126, 58, 91), rose)
+    cavity = fBm(x - 0.018 * fibrils, y, 9, 7, 647, 6, 0.53)
+    cloud = 0.32 + 0.68 * ease(-0.6, 0.38, cavity + 0.20 * detail)
+    shell = (0.5 * inside + 0.48 * rim) * density * cloud
+    light = rgb((2, 4, 12)) + shell[..., None] * scattering
+    line = np.exp(-(((radius - 0.57) / 0.024) ** 2))
+    cusp = np.exp(-(((a + 0.30) / 0.34) ** 2 + ((b - 0.42) / 0.23) ** 2))
+    light += ((0.18 * rim + 0.19 * line + 0.40 * cusp) * shell)[..., None] * rgb((116, 156, 197))
+    light += ((0.28 + 0.44 * cusp) * inside * ease(-0.35, 0.89, curls))[..., None] * rgb((30, 21, 49))
+    return light
+
+
 def vault(u, v, variant):
     """Seamless deep space. Keep the star cores below the brightest navigation lights."""
-    seed = 1772 if variant == "night" else 1903
+    seed = {"night": 1772, "violet": 1903, "veil": 4790}[variant]
     rng = np.random.default_rng(seed)
+    stars = belt_light(u, v) if variant == "veil" else star_clouds(u, v, seed, variant)
+    return starlight(stars, rng)
+
+
+def star_clouds(u, v, seed, variant):
     x = u + 0.073 * fBm(u, v, 4, 4, seed, 5)
     y = v + 0.064 * fBm(u, v, 4, 4, seed + 1, 5)
     arms = 0.31 * fBm(x, y, 6, 6, seed + 7, 6, 0.61)
@@ -259,7 +292,11 @@ def vault(u, v, variant):
     stars += ((0.98 + arms) * (0.43 + 0.57 * veil))[..., None] * rgb((4.3, 5.8, 12))
     core = ease(0.02, 0.001, furrows + 0.11 * granules)
     stars += ((0.15 + 0.85 * core) * dust)[..., None] * rgb((4.5, 8.5, 12))
-    n = u.shape[1]
+    return stars
+
+
+def starlight(stars, rng):
+    n = stars.shape[1]
     tint = rgb([(163, 204, 255), (234, 237, 245), (222, 231, 255), (255, 204, 154), (255, 222, 183)])
     # A dim, unresolved field plus sparse individual luminous points. The sky
     # remains deterministic when the camera leaves the sector and returns.
@@ -290,7 +327,7 @@ def build(name, n):
     makers = {"giant": giant, "ocean": ocean}
     if n not in (256, 512, 1024, 2048, 4096):
         raise ValueError("Select a power-of-two map size between 256 and 4096")
-    sky = name in {"night", "violet"}
+    sky = name in {"night", "violet", "veil"}
     u, v = coordinates(n, sky)
     if sky:
         out = vault(u, v, name)
@@ -303,7 +340,7 @@ def build(name, n):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("name", choices=["giant", "ocean", "night", "violet", *ROCKS])
+    parser.add_argument("name", choices=["giant", "ocean", "night", "violet", "veil", *ROCKS])
     parser.add_argument("output", type=Path)
     parser.add_argument("--width", type=int, default=2048)
     args = parser.parse_args()

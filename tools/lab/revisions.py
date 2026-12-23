@@ -18,7 +18,7 @@ def artwork(viewer):
 
 
 FILES = ("Glide2x.dll", "LabArt.pack", "LabShape.pack", "LabCabin.pack") + tuple(
-    f"LabWorld{i}.pack" for i in range(1, 11)
+    f"LabWorld{i}.pack" for i in worlds.MAPS
 )
 
 

@@ -14,12 +14,13 @@ void main() {
 )glsl";
 const char* const vaultFragment = R"glsl(#version 120
 uniform sampler2D vault;
+uniform float repeats;
 varying vec3 chart;
 void main() {
     vec2 uv = chart.xy / chart.z;
     vec2 edge = min(uv, 1.0-uv);
     vec2 fade = smoothstep(vec2(.002), vec2(.062), edge);
-    vec3 field = texture2D(vault, 2.0*uv).rgb;
+    vec3 field = texture2D(vault, repeats*uv).rgb;
     gl_FragColor = vec4(.5*fade.x*fade.y*field, 1.0);
 }
 )glsl";

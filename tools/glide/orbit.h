@@ -14,7 +14,7 @@ inline Vec normalized(Vec v) {
     return n > 1e-12 ? v*(1/n) : Vec{};
 }
 
-enum Kind { Other, Jovian, Ember, Ash, Rust, Ochre, Ocean, Slate, Pearl, Night, Violet };
+enum Kind { Other, Jovian, Ember, Ash, Rust, Ochre, Ocean, Slate, Pearl, Night, Violet, Belt, Count };
 inline Kind identify(const materials::Key& k) {
     if (k.format != 5 || k.width != k.height) return Other;
     struct Body { uint64_t tag; unsigned palette, size; Kind kind; };
@@ -28,7 +28,8 @@ inline Kind identify(const materials::Key& k) {
         {0x0091ea5965a819e1ULL,0x20c37f23,256,Slate},
         {0x506dcb8b89cc83e5ULL,0xaddb58f5,256,Pearl},
         {0xf3d629e48f19fe88ULL,0x0273f3c2,128,Night},
-        {0x92beb27d37de2d84ULL,0x233c8d19,128,Violet}
+        {0x92beb27d37de2d84ULL,0x233c8d19,128,Violet},
+        {0xdf42efd291f4bee7ULL,0x07ce7046,128,Belt}
     };
     for (const Body& p : list)
         if (p.tag == k.tag && p.palette == k.palette && p.size == k.width) return p.kind;

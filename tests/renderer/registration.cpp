@@ -602,6 +602,8 @@ void roundWorld() {
     assert(!identify({0xd3aa842298348d4eULL,0x4a5c7aa1,256,256,5}));
     assert(!identify({0xd3aa842298348d4eULL,0x4a5c7aa0,128,128,5}));
     assert(identify({0xf3d629e48f19fe88ULL,0x0273f3c2,128,128,5}) == Night);
+    assert(identify({0xdf42efd291f4bee7ULL,0x07ce7046,128,128,5}) == Belt);
+    assert(identify({0xdf42efd291f4bee7ULL,0x0273f3c2,128,128,5}) == Other);
 }
 
 void pulses() {
