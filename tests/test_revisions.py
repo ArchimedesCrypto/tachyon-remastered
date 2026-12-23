@@ -30,6 +30,7 @@ class RevisionTests(TestCase):
 
         total = sum(worlds.HEADER.size + 3 * w * h for _, w, h in worlds.MAPS.values())
         self.assertIn("LabSable.pack", revisions.FILES)
+        self.assertIn("LabSableCabin.pack", revisions.FILES)
         self.assertGreaterEqual(revisions.MAX_ARCHIVE, total + 4 * revisions.MAX_COMPONENT)
         expected = len(revisions.bundle(self.records)[0])
         with patch.object(revisions, "MAX_ARCHIVE", expected - 1):

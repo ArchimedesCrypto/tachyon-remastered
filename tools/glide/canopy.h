@@ -111,6 +111,27 @@ struct Motion {
     }
 };
 
+struct Extent {
+    double l=640,t=480,r=0,b=0;
+    template<class Triangle>
+    bool measure(const Triangle* v, long count) {
+        if (!v || count<1 || count>64) return false;
+        for (long j = 0; j < count; ++j) {
+            const auto& tri = v[j];
+            if (tri.az != 1 || tri.bz != 1 || tri.cz != 1) return false;
+            const double x[]={tri.ax,tri.bx,tri.cx}, y[]={tri.ay,tri.by,tri.cy};
+            for (int n=0;n<3;++n) {
+                if (!(x[n]>=0 && x[n]<=640 && y[n]>=0 && y[n]<=480)) return false;
+                if (x[n]<l) l=x[n];
+                if (x[n]>r) r=x[n];
+                if (y[n]<t) t=y[n];
+                if (y[n]>b) b=y[n];
+            }
+        }
+        return true;
+    }
+};
+
 template<class Triangle>
 Layer layer(const materials::Key& k, const Triangle* v, long count, bool write, bool blend,
             Motion* active=nullptr) {
@@ -121,26 +142,16 @@ Layer layer(const materials::Key& k, const Triangle* v, long count, bool write, 
         const View& p = parts[i];
         if (k.tag != p.tag || k.width != p.width || k.height != p.height ||
             blend != (i==3) || !motion.topology(Layer(i+1),p.triangles,count)) continue;
-        double left = 640, top = 480, right = 0, bottom = 0;
-        for (long j = 0; j < count; ++j) {
-            const auto& t = v[j];
-            if (t.az != 1 || t.bz != 1 || t.cz != 1) return NoLayer;
-            const double x[] = {t.ax,t.bx,t.cx}, y[] = {t.ay,t.by,t.cy};
-            for (int n = 0; n < 3; ++n) {
-                if (!(x[n] >= 0 && x[n] <= 640 && y[n] >= 0 && y[n] <= 480)) return NoLayer;
-                if (x[n] < left) left = x[n];
-                if (x[n] > right) right = x[n];
-                if (y[n] < top) top = y[n];
-                if (y[n] > bottom) bottom = y[n];
-            }
-        }
-        if (!motion.observe(Layer(i+1),left-p.left,top-p.top,right-p.right,bottom-p.bottom))
+        Extent e;
+        if (!e.measure(v,count) ||
+            !motion.observe(Layer(i+1),e.l-p.left,e.t-p.top,e.r-p.right,e.b-p.bottom))
             return NoLayer;
         return Layer(i+1);
     }
     return NoLayer;
 }
 
+bool courierView();
 Result submit(const materials::Key& key, const TVertexStruct* v, long count, bool textured);
 void end();
 void flush();

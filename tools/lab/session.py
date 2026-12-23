@@ -287,7 +287,7 @@ class Desktop:
         driver = renderer.load_build(playback=viewer) if glide else None
         images = plates.pack(plates.study(study)) if study else None
         mesh = sable = None
-        forward = None
+        forward = courier = None
         if shape == "kite":
             token, mesh = model.pack(shape)
             print(f"Kite 07 revision {token}, {len(mesh):,} bytes including both levels.")
@@ -300,6 +300,10 @@ class Desktop:
                 forward = cabin.pack()
             except (OSError, ValueError) as exc:
                 print(f"Keeping the game's cockpit ({exc})")
+            try:
+                courier = cabin.pack(cabin.SABLE)
+            except (OSError, ValueError) as exc:
+                print(f"Keeping the game's Mako cockpit ({exc})")
         root = locate(game)
         report = scan(root)
         _, tables, baseline = check_plan()
@@ -336,6 +340,8 @@ class Desktop:
                         self.run("sh", "-ec", "set -C; cat > LabSable.pack", input_data=sable)
                     if forward:
                         self.run("sh", "-ec", "set -C; cat > LabCabin.pack", input_data=forward)
+                    if courier:
+                        self.run("sh", "-ec", "set -C; cat > LabSableCabin.pack", input_data=courier)
                     if mesh:
                         for index, material in worlds.available():
                             self.run(

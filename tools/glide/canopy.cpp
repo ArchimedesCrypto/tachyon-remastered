@@ -5,6 +5,7 @@
 #include <cstring>
 #include <vector>
 #include "canopy.h"
+#include "courier.h"
 #include "scene.h"
 #include "GLRender.h"
 #include "placement.h"
@@ -17,16 +18,23 @@ constexpr unsigned width = 2880, height = 2160, above = 216, below = 1404;
 constexpr unsigned rows = above+height-below;
 constexpr unsigned bytes = width*rows*4;
 static_assert(bytes == 11197440, "CAB1 image extent");
-GLuint image = 0;
+struct Bands {
+    const char* path;
+    GLuint texture=0;
+    bool tried=false;
+};
+Bands front{"LabCabin.pack"}, cabin{"LabSableCabin.pack"};
+Courier courier;
+bool showingCourier=false;
+unsigned postGlass=0;
 Layer pending = NoLayer;
 Motion motion;
-bool tried = false;
 unsigned matched = 0, restored = 0, unsupported = 0, completed = 0;
 unsigned moving = 0;
 unsigned interruptions = 0;
 unsigned reported = 0;
 
-bool load(FILE* file) {
+bool load(FILE* file,GLuint& image) {
     struct Header {
         char magic[4];
         uint32_t x,y,upper,lower,crc;
@@ -63,20 +71,21 @@ bool load(FILE* file) {
     return x == width && y == rows;
 }
 
-bool available() {
-    if (tried) return image != 0 && glIsTexture(image);
-    tried = true;
+bool available(Bands& bands) {
+    auto& image=bands.texture;
+    if (bands.tried) return image != 0 && glIsTexture(image);
+    bands.tried = true;
     bool ok = false;
-    FILE* file = std::fopen("LabCabin.pack","rb");
+    FILE* file = std::fopen(bands.path,"rb");
     if (file) {
-        try { ok = load(file); } catch (...) { ok = false; }
+        try { ok = load(file,image); } catch (...) { ok = false; }
         std::fclose(file);
     }
     if (!ok && image) {
         glDeleteTextures(1,&image);
         image = 0;
     }
-    GlideMsg("Cabin: %s\n",ok ? "forward bands ready" : "original, no valid CAB1 image");
+    GlideMsg("Cabin: %s (%s)\n",ok ? "forward bands ready" : "original, no valid CAB1 image",bands.path);
     return ok;
 }
 
@@ -99,7 +108,7 @@ void band(bool top, double x, double y, double tilt) {
     }
 }
 
-void display() {
+void display(const Bands& bands) {
     glPushAttrib(GL_ALL_ATTRIB_BITS);
     glDisable(GL_FOG);
     glDisable(GL_LIGHTING);
@@ -111,24 +120,81 @@ void display() {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
     glEnable(GL_TEXTURE_2D);
-    glBindTexture(GL_TEXTURE_2D,image);
+    glBindTexture(GL_TEXTURE_2D,bands.texture);
     glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
     glColor4f(.5f,.5f,.5f,1);
     glBegin(GL_QUADS);
-    const Motion shift=motion.moving() ? motion : Motion{};
-    band(true,shift.x,shift.y,.2*shift.roll);
-    band(false,shift.consoleX(),shift.consoleY(),.157*shift.roll);
+    if (&bands==&cabin) {
+        // The upper lip moves further under pitch than the lower tray.
+        band(true,1.37*courier.x,1.44*courier.y,.085*courier.x);
+        band(false,.93*courier.x,.97*courier.y,.034*courier.x);
+    } else {
+        const Motion shift=motion.moving() ? motion : Motion{};
+        band(true,shift.x,shift.y,.2*shift.roll);
+        band(false,shift.consoleX(),shift.consoleY(),.157*shift.roll);
+    }
     glEnd();
     glPopAttrib();
 }
 } // namespace
 
+bool courierView() { return showingCourier; }
+
 Result submit(const materials::Key& key, const TVertexStruct* v, long count, bool textured) {
-    if (!pending && (!textured || key.tag != parts[0].tag)) return Original;
-    const bool state = textured && plates::enabled() && airframe::available() &&
+    const bool secondary=courier.phase || (textured && !pending && key.tag==Courier::first);
+    if (!secondary && !pending && (!textured || key.tag!=parts[0].tag)) return Original;
+    const bool state = textured && plates::enabled() && (secondary || airframe::available()) &&
         Glide.WindowWidth == 640 && Glide.WindowHeight == 480 &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
         Glide.State.OriginInformation == GR_ORIGIN_UPPER_LEFT;
+    if (secondary) {
+        const bool first=courier.phase==Courier::Empty;
+        const bool write=Glide.State.DepthBufferWritting!=0;
+        const bool blend=OpenGL.Blend!=0;
+        if (courier.phase==Courier::Glass) {
+            // The final opaque lower plate rides on top of the glass. Only suppress it
+            // if the new glass has already been drawn and its position agrees.
+            const bool base=state && courier.match(key,v,count,write,blend);
+            courier={};
+            if (!base) return Original;
+            ++postGlass;
+            return Displayed;
+        }
+        Courier next=courier;
+        if (!state || !next.match(key,v,count,write,blend)) {
+            if (!first && interruptions<24 && GetFileAttributesA("LabSurvey.enabled")!=INVALID_FILE_ATTRIBUTES) {
+                ++interruptions;
+                GlideMsg("Courier interruption: after=%u tag=%016llx count=%ld movement=%.2f,%.2f\n",
+                    unsigned(courier.phase),key.tag,count,courier.x,courier.y);
+            }
+            flush();
+            return Original;
+        }
+        if (first) {
+            placement::flush();
+            ++matched;
+            if (!available(cabin)) return Original;
+        }
+        if (next.phase==Courier::Glass) {
+            if (!available(cabin)) {
+                flush();
+                return Original;
+            }
+            courier=next;
+            display(cabin);
+            showingCourier=true;
+            if (courier.moving()) ++moving;
+            ++completed;
+            return Displayed;
+        }
+        if (!scene::begin(first)) {
+            ++unsupported;
+            flush();
+            return Original;
+        }
+        courier=next;
+        return Staging;
+    }
     const Layer section = state ?
         layer(key,v,count,Glide.State.DepthBufferWritting != 0,OpenGL.Blend != 0,&motion) : NoLayer;
     if (!section || section != motion.next(pending)) {
@@ -146,15 +212,15 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
     if (section == Overhead) {
         placement::flush();
         ++matched;
-        if (!available()) return Original;
+        if (!available(front)) return Original;
     }
     if (section == Window) {
-        if (!available()) {
+        if (!available(front)) {
             flush();
             return Original;
         }
         pending = NoLayer;
-        display();
+        display(front);
         if (motion.moving()) ++moving;
         motion={};
         ++completed;
@@ -170,11 +236,13 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
 }
 
 void end() {
-    if (pending) scene::end();
+    if (pending || (courier.phase && courier.phase<Courier::Glass)) scene::end();
 }
 
 void flush() {
-    if (!pending) return;
+    const bool partial=courier.phase && courier.phase<Courier::Glass;
+    courier={};
+    if (!pending && !partial) return;
     scene::restore();
     pending = NoLayer;
     motion={};
@@ -182,17 +250,25 @@ void flush() {
 }
 
 void present() {
+    showingCourier=false;
+    courier={};
     if (matched != reported && (matched == 1 || matched % 240 == 0)) {
         GlideMsg("Cabin: matched=%u displayed=%u restored=%u unsupported=%u moving=%u\n",
                  matched,completed,restored,unsupported,moving);
+        if (postGlass) GlideMsg("Cabin: Sable console=%u\n",postGlass);
         reported = matched;
     }
 }
 
 void release() {
-    if (image) glDeleteTextures(1,&image);
-    image = 0;
-    tried = false;
+    for (auto* band : {&front,&cabin}) {
+        if (band->texture) glDeleteTextures(1,&band->texture);
+        band->texture=0;
+        band->tried=false;
+    }
+    postGlass=0;
+    showingCourier=false;
+    courier={};
     motion={};
     moving=0;
     interruptions=0;

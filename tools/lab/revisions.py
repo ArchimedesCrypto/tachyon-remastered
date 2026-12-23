@@ -14,20 +14,25 @@ def artwork(viewer):
     yield "LabShape.pack", model.pack("kite")[1]
     yield "LabSable.pack", model.pack("sable")[1]
     yield "LabCabin.pack", cabin.pack()
+    yield "LabSableCabin.pack", cabin.pack(cabin.SABLE)
     for index, (name, _, _) in worlds.MAPS.items():
         yield f"LabWorld{index}.pack", worlds.pack(index, worlds.ROOT / (name + ".png"))
 
 
-FILES = ("Glide2x.dll", "LabArt.pack", "LabShape.pack", "LabSable.pack", "LabCabin.pack") + tuple(
-    f"LabWorld{i}.pack" for i in worlds.MAPS
+FILES = (
+    "Glide2x.dll",
+    "LabArt.pack",
+    "LabShape.pack",
+    "LabSable.pack",
+    "LabCabin.pack",
+    "LabSableCabin.pack",
+    *(f"LabWorld{i}.pack" for i in worlds.MAPS),
 )
 # Reserve 32 MiB per hull, plus space for the driver, cabin, paint and tar headers. Every
 # world has a known uncompressed RGB size. A fixed 160 MiB transfer limit
 # stopped a clean refresh once the Earth, Moon and cobalt sky were added.
 MAX_COMPONENT = 32 * 1024 * 1024
-MAX_ARCHIVE = 4 * MAX_COMPONENT + sum(
-    worlds.HEADER.size + 3 * w * h for _, w, h in worlds.MAPS.values()
-)
+MAX_ARCHIVE = 4 * MAX_COMPONENT + sum(worlds.HEADER.size + 3 * w * h for _, w, h in worlds.MAPS.values())
 
 
 def bundle(records):

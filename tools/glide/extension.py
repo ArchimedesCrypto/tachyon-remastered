@@ -15,6 +15,7 @@ SOURCES = (
     "lettering.h",
     "lettering.cpp",
     "canopy.h",
+    "courier.h",
     "canopy.cpp",
     "orbit.h",
     "atmosphere.h",

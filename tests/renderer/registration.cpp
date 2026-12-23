@@ -11,6 +11,7 @@
 #include "instruments.h"
 #include "glyphs.h"
 #include "canopy.h"
+#include "courier.h"
 #include "orbit.h"
 #include "bolts.h"
 #include "aperture.h"
@@ -468,6 +469,50 @@ void flightLetters() {
     uv[1].cs = 1;
     uv[1].ct = NAN;
     assert(!g.read(*digits,v,c,uv));
+}
+
+void courierCabin() {
+    using namespace canopy;
+    constexpr auto palette=Courier::palette;
+    const materials::Key shelf{Courier::first,palette,64,64,5};
+    const materials::Key trim{0xb812df04b351e2c7ULL,palette,64,64,5};
+    const materials::Key window{0xc6e6683b63ddb32eULL,palette,64,64,5};
+    const materials::Key base{0x603610d7db382b87ULL,palette,64,128,5};
+    for (double x: {-4.,0.,4.}) for (double y: {-3.,-.9,0.,1.,3.6}) {
+        Courier c;
+        const Extent edges{65.9+x+1.75*y,371.2+y,577.9+x-1.75*y,479};
+        assert(!c.accept(shelf,26,true,false,edges));
+        assert(!c.accept(shelf,27,false,true,edges));
+        assert(!c.accept({Courier::first,0x4d118319,64,64,5},27,true,false,edges));
+        assert(c.accept(shelf,27,true,false,edges));
+        assert(std::fabs(c.x-x)<1.e-5 && std::fabs(c.y-y)<1.e-5);
+        assert(!c.accept(trim,3,true,false,{270,1,331,2.8}));
+        assert(c.accept({0x1e27f185a142e0c0ULL,palette,32,32,5},45,true,false,
+                        {1,1,639,453.7+1.28*y+.41*x}));
+        assert(c.accept({0x89d3b9aa64951a51ULL,palette,64,32,5},44,true,false,{1,1,639,479}));
+        const Extent side{1,1,639,440.6+1.2*y+.42*x};
+        if (y>-1.) {
+            assert(!c.accept(window,27,false,true,side));
+            assert(c.accept(trim,y>2 ? 9 : 3,true,false,{270,1,331,2.8+1.44*y}));
+        }
+        assert(!c.accept(window,27,true,false,side));
+        assert(!c.accept(window,27,false,true,{1,1,639,412.8}));
+        assert(c.accept(window,27,false,true,side));
+        assert(c.phase==Courier::Glass);
+        const Extent deck{257.2+.93*x,369.6+.97*y,381.4+.93*x,479};
+        assert(!c.accept(base,13,true,false,deck));
+        assert(c.accept(base,12,true,false,deck));
+        assert(c.phase==Courier::Base);
+        assert(!c.accept(base,12,true,false,deck));
+    }
+    struct Tri { double ax,ay,az,bx,by,bz,cx,cy,cz; };
+    Tri v[27]={};
+    for (auto& t:v) t={65.9,371.2,1.,577.9,371.2,1.,577.9,479.,1.};
+    Courier c;
+    v[5].az=.98;
+    assert(!c.match(shelf,v,27,true,false));
+    v[5].az=1.;
+    assert(c.match(shelf,v,27,true,false));
 }
 
 void forwardView() {
@@ -1122,6 +1167,7 @@ void singleDriveStudy() {
 
 int main() {
     singleDriveStudy();
+    courierCabin();
     softContact();
     passage();
     chaseView();
