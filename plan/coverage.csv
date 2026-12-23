@@ -25,6 +25,8 @@ Twelve opaque casing roles and a close gate switch at 640 by 480,E10,passed,plan
 Docking launch clearance and approach cues,E10,pending,
 Turbines turrets and destructible modules,E09,pending,
 Visual handoff into exile and Mako,E07,pending,
+Post-exile speed sight and shield readouts through a stop and weapon-link change,E05,passed,plan/instruments.md (rtx-sable)
+Revisit the pre-exile Orion with the combined 18-component artwork bundle,E07,passed,plan/instruments.md (rtx-second)
 Mako cockpit tracks pitch and bank through two recorded steering sequences and a live retest,E07,passed,plan/mako.md (rtx-sable)
 First Fringe hangar applies seven new finishes and a ship-specific shadow,E10,passed,plan/yard-tests.md (rtx-sable)
 Exile changes the active ship and retains test pilot statistics across a full art refresh,E07,passed,plan/mako.md (rtx-a checkpoint 3)
