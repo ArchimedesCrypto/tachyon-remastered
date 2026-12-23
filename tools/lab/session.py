@@ -15,6 +15,7 @@ from tools.glide import build as renderer
 from tools.glide import model, plates
 
 IMAGE = "tachyon-lab:wine32"
+VIEWER_IMAGE = "tachyon-lab:viewer"
 DESKTOP = "/home/pilot"
 LABEL = "org.tachyon-remastered.offline-flight"
 CAPTURES = ROOT / ".local" / "lab"
@@ -95,7 +96,9 @@ def check_isolation(info, name, expected=None):
     require(info.get("Name") == "/" + name, "Container identity changed")
     config, host = info["Config"], info["HostConfig"]
     require(
-        config["Labels"].get(LABEL) == name and config["Image"] == IMAGE and config["User"] == "pilot",
+        config["Labels"].get(LABEL) == name
+        and config["Image"] in {IMAGE, VIEWER_IMAGE}
+        and config["User"] == "pilot",
         "This is not the expected test desktop",
     )
     require(
@@ -157,7 +160,8 @@ def video_settings(hardware, resolution, glide, uhd):
     return text.replace("\n", "\r\n").encode("ascii")
 
 
-def start_args(docker, name, files, hardware=True, uhd=False):
+def start_args(docker, name, files, hardware=True, uhd=False, *, viewer=False):
+    require(hardware or not viewer, "Viewer needs the 24-bit desktop")
     args = [
         *docker,
         "run",
@@ -185,7 +189,7 @@ def start_args(docker, name, files, hardware=True, uhd=False):
     width, height = UHD if uhd else (WIDTH, HEIGHT)
     args.extend(
         [
-            IMAGE,
+            VIEWER_IMAGE if viewer else IMAGE,
             "Xvfb",
             ":81",
             "-screen",
@@ -209,10 +213,12 @@ class Desktop:
         self.name = session_name(name)
         self.docker = local_docker()
         self.id = None
+        self.viewer = False
 
     def connect(self, expected=None):
         info = json.loads(call([*self.docker, "inspect", "--type", "container", self.name]))[0]
         self.id = check_isolation(info, self.name, expected)
+        self.viewer = info["Config"]["Image"] == VIEWER_IMAGE
         return self
 
     def run(self, *args, **kwargs):
@@ -230,7 +236,9 @@ class Desktop:
         survey=False,
         study=None,
         shape=None,
+        viewer=False,
     ):
+        require(not viewer or glide, "The interactive viewer needs --glide")
         require(not survey or glide, "A frame survey requires --glide")
         require(
             study is None or (glide and study in plates.STUDIES), "Choose a known study with --glide"
@@ -251,7 +259,8 @@ class Desktop:
         _, tables, baseline = check_plan()
         check_installation(report, tables, baseline)
         files = pick_files(root, report)
-        identifier = call(start_args(self.docker, self.name, files, hardware, uhd), timeout=150).strip()
+        args = start_args(self.docker, self.name, files, hardware, uhd, viewer=viewer)
+        identifier = call(args, timeout=150).strip()
         require(re.fullmatch("[a-f0-9]{64}", identifier), "No test container ID")
         try:
             self.connect(files)
@@ -260,7 +269,11 @@ class Desktop:
             while self.run("sh", "-c", "xdpyinfo >/dev/null 2>&1 || echo waiting").strip():
                 require(monotonic() < limit, "Xvfb did not start")
                 sleep(0.2)
-            self.run("sh", "-c", "printf 'pcm.!default { type null }\\n' > .asoundrc")
+            if viewer:
+                require(self.viewer, "Wrong image for interactive use")
+                self.start_audio()
+            else:
+                self.run("sh", "-c", "printf 'pcm.!default { type null }\\n' > .asoundrc")
             self.run("sh", "-ec", "set -C; cat > Tachyon.cfg", input_data=cfg)
             if driver:
                 if images:
@@ -285,6 +298,24 @@ class Desktop:
         except BaseException:
             call([*self.docker, "stop", "-t", "2", identifier])
             raise
+
+    def start_audio(self):
+        """Render only the virtual desktop's audio to its own output monitor."""
+        require(self.viewer and self.id, "Connect to an interactive lab first")
+        self.run(
+            "sh",
+            "-ec",
+            r"""
+            umask 077
+            mkdir -m 700 /tmp/flight-pulse
+            pulseaudio -n --daemonize=yes --exit-idle-time=-1 --log-target=file:/tmp/pulse.log \
+                -L module-native-protocol-unix \
+                -L 'module-null-sink sink_name=flight rate=44100 channels=2'
+            pactl set-default-sink flight
+            pactl list short sources | grep -q 'flight[.]monitor'
+            printf 'pcm.!default { type pulse }\nctl.!default { type pulse }\n' > .asoundrc
+            """,
+        )
 
     def launch(self, *, resume=False, refresh_driver=False):
         """Start a fresh session or reopen the same private desktop after a normal quit."""

@@ -64,6 +64,35 @@ class IsolationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Private"):
             session.pick_files(self.game, self.inv)
 
+    def test_interactive_lab_keeps_the_same_isolation_and_display_limits(self):
+        args = session.start_args(["docker"], self.name, self.files, viewer=True)
+        self.assertIn(session.VIEWER_IMAGE, args)
+        self.assertIn("--cap-drop=ALL", args)
+        self.assertIn("--network=none", args)
+        with self.assertRaisesRegex(ValueError, "24-bit"):
+            session.start_args(["docker"], self.name, self.files, False, viewer=True)
+        self.info["Config"]["Image"] = session.VIEWER_IMAGE
+        self.assertEqual(session.check_isolation(self.info, self.name, self.files), self.info["Id"])
+        self.info["Mounts"][0]["RW"] = True
+        with self.assertRaisesRegex(ValueError, "writable"):
+            session.check_isolation(self.info, self.name, self.files)
+
+    @patch("tools.lab.session.local_docker", return_value=["docker"])
+    def test_audio_is_only_enabled_for_the_private_monitor(self, _docker):
+        desk = session.Desktop("case")
+        with self.assertRaisesRegex(ValueError, "interactive"):
+            desk.start_audio()
+        desk.id = self.info["Id"]
+        with self.assertRaisesRegex(ValueError, "interactive"):
+            desk.start_audio()
+        with patch.object(desk, "run") as cmd:
+            desk.viewer = True
+            desk.start_audio()
+            script = cmd.call_args.args[2]
+            self.assertIn("module-null-sink sink_name=flight", script)
+            self.assertIn("flight[.]monitor", script)
+            self.assertNotIn("tcp", script)
+
     def test_uhd_only_applies_to_the_glide_control(self):
         args = session.start_args(["docker"], self.name, self.files, True, True)
         self.assertIn("3840x2160x24", args)

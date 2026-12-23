@@ -20,6 +20,9 @@ def main(argv=None):
     start = actions.add_parser("start", help="Create an offline desktop with a fresh profile")
     start.add_argument("--game", type=Path)
     start.add_argument(
+        "--viewer", action="store_true", help="Use the optional local interactive image with audio"
+    )
+    start.add_argument(
         "--study", choices=sorted(STUDIES), help="Stage original visual studies for Glide"
     )
     start.add_argument(
@@ -109,6 +112,7 @@ def main(argv=None):
                 survey=args.survey,
                 study=args.study,
                 shape=args.shape,
+                viewer=args.viewer,
             )
             return 0
         desk.connect()
