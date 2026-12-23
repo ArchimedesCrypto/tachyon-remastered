@@ -1,0 +1,18 @@
+# Opening laser study
+
+This is an optional rendering treatment for the starting light laser in the installed Steam build 19321. Flight, aim, shot count, power, sound, collisions, scoring and impact timing remain under the game's control.
+
+## Procedure
+
+Use a new [Kite lab](../docs/glide.md) with `--survey`. Start Instructor Training in the opening Orion, stop and fire once into empty space. Pause while the bolt is visible. Capture off and on views without changing the camera. Check `Pulse:` in the local renderer log and repeat using F2. Let the camera settle before comparing images. The camera can keep moving briefly after the simulation pauses.
+
+The material survey found three additive passes per complete shot, all with depth tests and no depth writes. One observation of seven pulses had seven elongated groups and two sets of seven flares. The [renderer](../tools/glide/bolts.cpp) estimates the long axis and endpoints in camera space using just the current group. A new white-blue core, cyan sheath and low intensity outer rings are shaded analytically. Reciprocal depth varies along the ray. The small cap follows the projectile's tilt while the halo faces the camera. All three passes leave the depth buffer unchanged.
+
+## Evidence
+
+- **beam-b** at 640 × 480 and **beam-hd** at 2160p used driver `27fdf91b2aa2d9db5a8faa87409382b39cf1b9bc968fb32a7fe4aec12de2c752`. In a paused 2160p frame the original and new laser center lines crossed x = 1,550 at y = 1,150.984 and y = 1,150.778. The new bright core occupied more area. In a different 640 × 480 exterior pair, the fitted center lines differed by 0.02 pixels at x = 213. Several close views still showed the original hull. The initial flat-cap check rejected sloped end caps when their depth span reached 0.104 units.
+- **beam-c** and **beam-fixed** used `045cd7eae8a8d88b7949ee84bb0e352fd581682ea81f109c9861b3beaf236d94`. The revised shader narrows the core and preserves the cap angle. All three passes drew through 3,000 recorded requests each at 640 × 480 including the affected chase angle, and through 1,000 each in the 2160p cockpit sample. A different pulse at 2160p crossed x = 2,117.5 at y = 1,111.197 in the control and 1,111.013 in the study.
+- These are repeat draws including paused frames. The counts exclude batches that do not match a complete pass. The estimates fit a line through bright cyan pixels in a small private capture rectangle. For the 2160p retest the rectangle was `[2060,2175) × [1080,1140)`. The test selected blue above 175, green above 150 and blue at least as strong as red. This is an alignment check, not a hit test.
+- `python -m unittest tests.test_renderer` checks 36 synthetic orientations, invalid depths, degenerate caps, an outlier and the separate material identities.
+
+Cropped or ambiguous beams can keep the original appearance. Remaining checks include the muzzle alignment of the new ship, direct impacts, shield feedback, multiple pilots, zoom, varied ship loadouts and busy scenes. The earlier [paid training](sol-training.md) used another renderer. Its hit statistics cannot establish parity for the laser study.

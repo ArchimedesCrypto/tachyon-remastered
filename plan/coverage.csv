@@ -12,6 +12,7 @@ Unfinished replacement falls back to stock,E03,passed,plan/placement.md (kite-ba
 Reversible equipment image at two resolutions and corrupt image fallback,E03,passed,plan/plate-tests.md (plate-a plate-b plate-bad)
 Switch exterior finishes in the Sol hangar and on the moving hull at two resolutions,E03,passed,plan/surface-trials.md (finish-a finish-b)
 Weapon origins and impact timing,E12,pending,
+Opening light laser in paused cockpit and exterior views at two resolutions,E12,passed,plan/laser-tests.md (beam-b beam-hd beam-c beam-fixed)
 Kite twin drive response at idle and cruise with 2160p boost and rollback,E12,passed,plan/drive-tests.md (jets-a jets-b jets-c)
 Hypergate approach passage and arrival,E10,pending,
 Docking launch clearance and approach cues,E10,pending,

@@ -12,6 +12,8 @@ A 4K visual add-on project for an installed copy of *Tachyon: The Fringe*. The o
 
 The [Sol sky study](plan/world-tests.md) adds procedural cloud belts, a coastal world, six rocky surfaces and two star fields. Some camera angles still expose the original background.
 
+The [starting laser](plan/laser-tests.md) has a new core, cap and outer glow. Paired shots test visual alignment. Muzzle and impact timing checks are still open.
+
 The [Sol flight display](plan/instruments.md) adds an independently drawn sight, radar grid, hull and shield indicators, charge ladders, power rows and high-resolution lettering. The game continues to supply all readings. Some glyphs, target details and views retain their original presentation.
 
 On the prepared Windows machine, open **[Play-Tachyon.cmd](Play-Tachyon.cmd)** with Docker Desktop running. Read the [controls and setup](docs/play.md) before launching. Use **Ctrl+M** for mouse steering, **Ctrl+R** to switch the art and **Ctrl+Enter** for a borderless window. The pilot is temporary. The optional viewer carries the game's own sound. [Playback checks](plan/viewer-tests.md) used virtual devices. A separate [Instructor Training test](plan/sol-training.md) verified the payment and the saved pilot after a visual rollback.
