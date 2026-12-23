@@ -286,11 +286,16 @@ class Desktop:
         cfg = video_settings(hardware, resolution, glide, uhd)
         driver = renderer.load_build(playback=viewer) if glide else None
         images = plates.pack(plates.study(study)) if study else None
-        mesh = None
+        mesh = sable = None
         forward = None
         if shape == "kite":
             token, mesh = model.pack(shape)
             print(f"Kite 07 revision {token}, {len(mesh):,} bytes including both levels.")
+            try:
+                token, sable = model.pack("sable")
+                print(f"Sable 18 revision {token}, {len(sable):,} bytes including both levels.")
+            except (OSError, ValueError) as exc:
+                print(f"Keeping the game's Mako ({exc})")
             try:
                 forward = cabin.pack()
             except (OSError, ValueError) as exc:
@@ -327,6 +332,8 @@ class Desktop:
                 if shape:
                     if mesh:
                         self.run("sh", "-ec", "set -C; cat > LabShape.pack", input_data=mesh)
+                    if sable:
+                        self.run("sh", "-ec", "set -C; cat > LabSable.pack", input_data=sable)
                     if forward:
                         self.run("sh", "-ec", "set -C; cat > LabCabin.pack", input_data=forward)
                     if mesh:

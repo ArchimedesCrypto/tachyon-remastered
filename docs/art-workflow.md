@@ -1,12 +1,13 @@
 # Working on a model
 
-[Flight study](../assets/studies/kite/r01/review.png) · [Navigation study](../assets/studies/relay/r01/review.png) · [Review record](../plan/studies.md) · [E04](../plan/epics.md#e04)
+[Sable 18](../assets/studies/sable/r01/review.png) · [Kite 07](../assets/studies/kite/r01/review.png) · [Navigation study](../assets/studies/relay/r01/review.png) · [Review record](../plan/studies.md) · [E04](../plan/epics.md#e04)
 
-The studies are new objects for testing the art workflow. Neither has an assigned retail asset, flight approval or release approval. Their names identify the designs only. All of the commands below run outside the game.
+The studies are new objects for testing the art workflow. The lab uses them as optional visual studies. Each needs separate approval for production. Their names identify the designs only. All of the commands below run outside the game.
 
 | Study | Editable version | Runtime exports | Design constraints |
 | --- | --- | --- | --- |
 | Kite 07 | [Blender](../assets/studies/kite/r01/source.blend) | [Near](../assets/studies/kite/r01/near.glb) · [Far](../assets/studies/kite/r01/far.glb) | [kite.json](../art/kite.json) |
+| Sable 18 | [Blender](../assets/studies/sable/r01/source.blend) | [Near](../assets/studies/sable/r01/near.glb) · [Far](../assets/studies/sable/r01/far.glb) | [sable.json](../art/sable.json) |
 | Wayfinding relay 12 | [Blender](../assets/studies/relay/r01/source.blend) | [Near](../assets/studies/relay/r01/near.glb) · [Far](../assets/studies/relay/r01/far.glb) | [relay.json](../art/relay.json) |
 
 ## Edit one study
@@ -14,7 +15,7 @@ The studies are new objects for testing the art workflow. Neither has an assigne
 1. Open `source.blend` in Blender 3.3.1, the version used for these files. Save an editable copy in `.local/`. The `near` and `far` collections contain the two models. Only the first is initially visible. Enable the second in the Outliner when simplifying the geometry. Keep both in the same location.
 2. Edit the assemblies, bevels and finishes. Keep their names and single material per assembly. All textures must be packed. Preserve the `Anchors` collection. An intentional mount change needs a corresponding design update and new review.
 3. Run `python -m tools.studio build kite --source .local/my-kite.blend`. The command creates an isolated review revision and prints an identifier. Without `--source`, the recipe regenerates the design. A new revision includes an editable snapshot, two GLBs, export log and a record of hashes, dimensions, material assignments and budgets.
-4. Inspect it before selecting it. Replace `REVISION` in the commands below with the identifier from the build. The commands also work with `relay`. CPU is the default render device. The example uses the tested RTX hardware.
+4. Inspect it before selecting it. Replace `REVISION` in the commands below with the identifier from the build. The commands also work with `sable` and `relay`. CPU is the default render device. The example uses the tested RTX hardware.
 
 ```powershell
 python -m tools.studio check kite
@@ -36,14 +37,14 @@ Selection applies only to the studio. It validates both exports before atomicall
 The [profile checker](../tools/studio/contract.py) implements the project's subset of [glTF 2.0](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html). Use a new profile for animated or skinned assets. The checker is independent of the Blender exporter.
 
 - **Space.** Metres. Blender uses Z up and negative Y forward in these sources. GLB uses Y up and positive Z forward. A Blender point `(x, y, z)` becomes `(x, z, -y)`. The untransformed root carries the study ID, contract number and revision. Bake mesh transforms. A direct child named `anchor.NAME` is a translation-only locator within 0.1 mm of the position in the design file. No marker is derived from a game attachment.
-- **Distances.** Each study has a near and far GLB with decreasing triangle counts and local budgets. The proposed near thresholds are 180 projected pixels high for Kite and 140 for the relay. These are starting values for testing. Each axis must straddle the origin and fit its envelope. Each extremum may move by at most 5% of the detailed model's size on that axis.
+- **Distances.** Each study has a near and far GLB with decreasing triangle counts and local budgets. The proposed near thresholds are 180 projected pixels high for Kite, 158 for Sable and 140 for the relay. These are starting values for testing. Each axis must straddle the origin and fit its envelope. Each extremum may move by at most 5% of the detailed model's size on that axis.
 - **Geometry.** Indexed triangles. One batch per finish. Use 32-bit floating-point positions, unit normals and UV0. Indices may be unsigned 16-bit or 32-bit integers. Every mesh appears once. No world cameras, animations, skeletons, loose files or compressed primitives. UVs repeat on surface finish maps.
 - **Surfaces.** Use metal and roughness PBR. Glass uses blended alpha. Drive and Signal need nonzero emissive maps. `KHR_materials_emissive_strength` is optional. Use embedded 8-bit RGB or RGBA PNGs. Material names and image digests must agree at both distances.
-- **Budgets.** Every GLB is at most 64 MiB. Each study allows at most 1024 pixels per map dimension. Current paint and brushed-metal maps use 512 px repeated 0.37 times per metre, about 189 source texels per metre. The 32 px light patterns repeat on small luminous elements. Validate the actual apparent density in the target camera before committing to production sizes.
+- **Budgets.** Every GLB is at most 64 MiB. Each study allows at most 1024 pixels per map dimension. Sable’s worn enamel has 1024 px base color and roughness/metallic maps. The other paint and brushed-metal maps use 512 px repeated 0.37 times per metre, about 189 source texels per metre. The 32 px light patterns repeat on small luminous elements. Validate the actual apparent density in the target camera before committing to production sizes.
 
 ## Independent checks
 
-`python -m unittest discover` validates the committed examples and intentionally damaged variants without Blender. The separate [Khronos validator](https://github.com/KhronosGroup/glTF-Validator) was also run locally on all four GLBs with `gltf-validator@2.0.0-dev.3.10`. All four had zero errors and zero warnings. Informational reports flagged retained UVs on solid materials and empty attachment nodes. Both are part of this profile.
+`python -m unittest discover` validates the committed examples and intentionally damaged variants without Blender. The separate [Khronos validator](https://github.com/KhronosGroup/glTF-Validator) was also run locally on all six GLBs with `gltf-validator@2.0.0-dev.3.10`. All six had zero errors and zero warnings. Informational reports flagged retained UVs on solid materials and empty attachment nodes. Both are part of this profile.
 
 The Blender 3.3 exporter warns when combining the roughness and metallic inputs. The two channels use the same packed source and their GLBs contain one shared sampler. Reimport and inspection confirmed the maps were present. The appearance still needs human review. Keep other Blender versions separate until their exports pass this same check.
 
