@@ -20,7 +20,8 @@ struct Page {
     bool validBox(const instruments::Rect& box, bool courier=false) const {
         if (box.width<1) return false;
         if (style==Heading && box.top>=32 && box.bottom()<=413)
-            return box.width<=28 && box.height>=1 && box.height<=28 && box.left>=19 && box.right()<=620;
+            return box.width<=(tag==0x840be22d22958cf1ULL ? 34 : 28) &&
+                   box.height>=1 && box.height<=28 && box.left>=19 && box.right()<=620;
         if (box.width>16) return false;
         if (style==Readout)
             return box.height==12 && ((box.left>=28 && box.top>=420 && box.top<=456 &&
@@ -107,13 +108,13 @@ constexpr Page chartPages[] = {
     {0xe22ea67202ef14c7ULL,128,Readout,"ACDEFG",{11,29,38,47,54,61}},
     {0xbef288144f6e967fULL,64,Readout,"yz",{8,15}},
     {0x3b5267e85c9b80d3ULL,64,Readout,"YZ",{10,19}},
-    {0x5c25866e34863105ULL,128,Heading,"BCDG",{28,40,51,83}},
+    {0x5c25866e34863105ULL,128,Heading,"ABCDEFG",{15,28,40,51,63,73,83}},
     {0x9dff014f384d59c0ULL,128,Heading,"acef",{6,25,43,52}},
     {0xacbd1e644c6aeb19ULL,64,Heading,"ilmno",{10,28,32,46,55}},
     {0xd51002d659e45daaULL,128,Heading,"prtu",{1,19,36,44}},
     {0xfe22909d8c493468ULL,128,Heading," ",{1}},
-    {0x8be2874a9922109cULL,128,Heading,"HLMO",{1,41,51,78}},
-    {0x840be22d22958cf1ULL,128,Heading,"RSU",{25,36,58}},
+    {0x8be2874a9922109cULL,128,Heading,"HILMNO",{1,13,41,51,66,78}},
+    {0x840be22d22958cf1ULL,128,Heading,"PRSTUW",{1,25,36,47,58,81}},
     {0x5c4ecd332f2d65e4ULL,128,Heading,"_",{66}},
 };
 inline const Page* chartPage(const materials::Key& key) {
@@ -172,7 +173,11 @@ struct Glyph {
                 else if (std::fabs(bottom-row) > .01) return false;
             }
         }
-        if (std::fabs(start-std::round(start)) > .01 || end <= start || end-start > 16 ||
+        // The W in the southeast region name spans 34 logical pixels
+        // at full size and has an 18-wide source cell.
+        const bool wide=p.style==Heading && b.top>=32 && b.bottom()<=413 && p.at(int(start+.5))=='W';
+        if ((b.width>28 && !wide) || std::fabs(start-std::round(start)) > .01 ||
+            end <= start || end-start > (wide ? 18 : 16) ||
             bottom < (p.style==Weapon ? 8 : station ? 16 : 10) || bottom > (station ? 17 : 16)) return false;
         code = p.at(int(start+.5));
         return code != 0;

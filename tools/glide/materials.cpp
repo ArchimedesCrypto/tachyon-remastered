@@ -166,7 +166,7 @@ void batch(const TVertexStruct* triangles, const TColorStruct* colors, const TTe
         for (long j = 0; j < count && letters < 192; j+=2) {
             instruments::Panel p;
             const bool opaque=colors[j].aa==1;
-            if (!p.read(triangles+j,colors+j,colors[j].aa) || p.box.width > 32 || p.box.height > 32)
+            if (!p.read(triangles+j,colors+j,colors[j].aa) || p.box.width > 34 || p.box.height > 32)
                 continue;
             const auto& t = uv[j];
             if (!(t.aoow > 0) || t.aoow != t.boow || t.aoow != t.coow) continue;

@@ -90,12 +90,13 @@ void console() {
 }
 
 void control(Button kind) {
-    const bool reset=kind==Reset || kind==ResetFocus;
-    const bool hot=kind==ResetFocus || kind==BackFocus;
+    const bool reset=resetButton(kind);
+    const bool pressed=kind==ResetDown || kind==BackDown;
+    const bool hot=pressed || kind==ResetFocus || kind==BackFocus;
     const double l=reset ? 300 : 514, r=reset ? 508 : 638;
     const Paint p=hot ? sand : sea;
     Draw state;
-    color(mix(midnight,p,hot ? .2 : .12));
+    color(mix(midnight,p,pressed ? .36 : hot ? .2 : .12));
     facet({{l,429},{l+6,423},{r,423},{r,446},{r-6,452},{l,452}});
     color(p,hot ? 1 : .67);
     line(l,429,l+6,423,.65);
@@ -105,6 +106,12 @@ void control(Button kind) {
     line(r-6,452,l,452,.65);
     line(l,452,l,429,.65);
     tile(l+3,431,1.8,13);
+    if (pressed) {
+        color(midnight,.76);
+        tile(l+6,424,r-l-7,2.5);
+        color(white,.94);
+        line(l+2,450.7,r-6,450.7,.72);
+    }
     if (reset) {
         color(hot ? sand : ice);
         arc(l+24,437.5,5,5,-132,172,1.12);
@@ -281,7 +288,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
         p.signal.same(full,full,full)) {
         const auto kind=button(key,p.box);
         if (kind==None) return false;
-        const unsigned bit=kind==Reset || kind==ResetFocus ? 1 : 2;
+        const unsigned bit=resetButton(kind) ? 1 : 2;
         if (frame.buttons&bit) return false;
         control(kind);
         frame.buttons|=bit;

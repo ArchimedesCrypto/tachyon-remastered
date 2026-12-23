@@ -1649,6 +1649,13 @@ void mapGeometry() {
     const materials::Key key{0x8be2874a9922109cULL,0,128,16,2};
     const auto label=lettering::chartPage(key);
     assert(label && label->at(1)=='H' && label->at(41)=='L');
+    assert(label->at(13)=='I' && label->at(66)=='N');
+    const auto caps=lettering::chartPage({0x5c25866e34863105ULL,0,128,16,2});
+    const auto tail=lettering::chartPage({0x840be22d22958cf1ULL,0,128,16,2});
+    assert(caps && caps->at(15)=='A' && caps->at(73)=='F');
+    assert(tail && tail->at(1)=='P' && tail->at(81)=='W');
+    assert(tail->validBox({480,292,34,27}) && !tail->validBox({480,292,35,27}));
+    assert(!label->validBox({480,292,34,27}) && !tail->validBox({480,430,34,14}));
     assert(!lettering::page(key) && !lettering::stationPage(key));
     assert(label->validBox({165,14,14,14}) && label->validBox({236,116,20,27}));
     assert(!label->validBox({236,116,20,29}) && !label->validBox({282,432,17,13}));
@@ -1669,6 +1676,9 @@ void mapGeometry() {
     assert(instruments::rectangle(buttonVerts,b,654));
     assert(button({0x8cb709b739d48411ULL,0,256,32,11},b)==Back);
     assert(button({0xc471f5cac965e443ULL,0,256,32,11},b)==BackFocus);
+    assert(button({0x1eb4b2b2319b55f5ULL,0,256,32,11},b)==BackDown);
+    assert(!resetButton(BackDown) && resetButton(ResetDown));
+    assert(button({0x5fb02e5c76e6c66dULL,0,256,32,11},{300,423,208,29})==ResetDown);
     assert(button({0xc471f5cac965e443ULL,1,256,32,11},b)==None);
     assert(button({0x526c66219d42903dULL,0,256,32,11},b)==None);
     for (int i=0;i<360;++i) {
