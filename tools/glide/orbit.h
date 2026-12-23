@@ -55,7 +55,9 @@ struct Body {
 };
 
 struct Samples {
-    static constexpr int capacity = 384;
+    // A Ganymede view submitted 158 triangles in one draw. Reserve bounded
+    // scratch space for 256, including extra triangles along a clipped edge.
+    static constexpr int capacity = 3*256;
     struct Point { Vec p; double u,v; };
     Point samples[capacity];
     int count = 0, clipped = 0;

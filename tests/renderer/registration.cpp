@@ -472,6 +472,37 @@ void roundWorld() {
     assert(s.planar(body));
     assert(body.residual < 1e-6 && body.orientation < 1e-6 && body.polar < 1e-6);
     assert(body.north.y > .999 && body.east.x > .999 && body.prime.z > .999);
+    // A second sector uses a larger set of triangles for the same material.
+    // Exercise a 158-triangle draw, then the exact limit and an overflow.
+    struct Tri { double ax,ay,az,bx,by,bz,cx,cy,cz; };
+    struct Tex { double as,at,aoow,bs,bt,boow,cs,ct,coow; };
+    constexpr int limit=Samples::capacity/3;
+    static_assert(limit>=158 && limit<=512,"bounded world scratch buffer");
+    Tri vertices[limit]{};
+    Tex tex[limit]{};
+    const auto set=[&](int i,double& x,double& y,double& q,double& a,double& b,double& w) {
+        const auto& p=s.samples[i%s.count];
+        q=-1/p.p.z;
+        x=centerX+p.p.x*q*focal;
+        y=centerY-p.p.y*q*focal;
+        w=q*4; a=w*p.u; b=w*p.v;
+    };
+    for (int i=0;i<limit;++i) {
+        auto& p=vertices[i]; auto& t=tex[i];
+        set(i,p.ax,p.ay,p.az,t.as,t.at,t.aoow);
+        set(i+5,p.bx,p.by,p.bz,t.bs,t.bt,t.boow);
+        set(i+8,p.cx,p.cy,p.cz,t.cs,t.ct,t.coow);
+    }
+    Samples many;
+    Body check{};
+    assert(many.read(vertices,tex,158) && many.count==474);
+    assert(many.sphere(check) && many.planar(check));
+    assert((check.center-center).length()<.001 && check.orientation<1e-6);
+    many={};
+    assert(many.read(vertices,tex,limit) && many.count==Samples::capacity);
+    assert(!many.add(320,240,.0001,.5,.5,1));
+    many={};
+    assert(!many.read(vertices,tex,limit+1) && many.count==0);
     for (int i=0;i<s.count;++i) s.samples[i].u=.5;
     assert(!s.planar(body));
     assert(!s.add(1,120,.012,0,0,1));
