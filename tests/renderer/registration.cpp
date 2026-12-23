@@ -603,14 +603,16 @@ void courierCabin(unsigned palette) {
         assert(!c.accept({Courier::first,0x4d118319,64,64,5},27,true,false,edges));
         assert(c.accept(shelf,27,true,false,edges));
         unsigned other=palette==Courier::palette ? Courier::salvage : Courier::palette;
+        const double corner=x< -2. ? -.52*x-1.72 : .53*x-.03;
+        const double glass=x< -3. ? -.44*x-2.55 : .47*x-.05;
         assert(!c.accept({0x1e27f185a142e0c0ULL,other,32,32,5},45,true,false,
-                         {1,1,639,453.7+1.28*y+.41*x}));
+                         {1,1,639,453.7+1.24*y+corner}));
         assert(std::fabs(c.x-x)<1.e-5 && std::fabs(c.y-y)<1.e-5);
         assert(!c.accept(trim,3,true,false,{270,1,331,2.8}));
         assert(c.accept({0x1e27f185a142e0c0ULL,palette,32,32,5},45,true,false,
-                        {1,1,639,453.7+1.28*y+.41*x}));
+                        {1,1,639,453.7+1.24*y+corner}));
         assert(c.accept({0x89d3b9aa64951a51ULL,palette,64,32,5},44,true,false,{1,1,639,479}));
-        const Extent side{1,1,639,440.6+1.2*y+.42*x};
+        const Extent side{1,1,639,440.6+1.17*y+glass};
         if (y>-1.) {
             assert(!c.accept(window,27,false,true,side));
             assert(c.accept(trim,y>2 ? 9 : 3,true,false,{270,1,331,2.8+1.44*y}));
@@ -624,6 +626,19 @@ void courierCabin(unsigned palette) {
         assert(c.accept(base,12,true,false,deck));
         assert(c.phase==Courier::Base);
         assert(!c.accept(base,12,true,false,deck));
+    }
+    // Two sharp slides lost the frame on the old single-slope check.
+    for (double second : {0.,1.}) {
+        Courier c;
+        assert(c.accept(shelf,27,true,false,{55.6-.9*second,368.1-.5*second,578.8+.9*second,479}));
+        const materials::Key sides{0x1e27f185a142e0c0ULL,palette,32,32,5};
+        assert(!c.accept(sides,42,true,false,{1,1,639,447.8-.6*second}));
+        assert(c.accept(sides,42,true,false,{1,1,639,450.6-.6*second}));
+        assert(c.accept({0x89d3b9aa64951a51ULL,palette,64,32,5},43,true,false,{1,1,639,479}));
+        assert(!c.accept(window,26,false,true,{1,1,639,435.7-.7*second}));
+        assert(c.accept(window,26,false,true,{1,1,639,436.6-.7*second}));
+        assert(c.accept(base,12,true,false,{252.8-.1*second,366.4-.5*second,377.2-.1*second,479}));
+        assert(c.phase==Courier::Base);
     }
     struct Tri { double ax,ay,az,bx,by,bz,cx,cy,cz; };
     Tri v[27]={};

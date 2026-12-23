@@ -16,6 +16,14 @@ struct Courier {
     enum Phase { Empty, Shelf, Frame, Spar, Lip, Glass, Base };
     Phase phase=Empty;
     double x=0,y=0,edge=0;
+    // The envelope follows the lower of two corners. They cross at different
+    // offsets on the frame and glazing. A single slope loses the port corner.
+    double frameBottom() const {
+        return 1.24*y+std::fmax(.53*x-.03,-.52*x-1.72);
+    }
+    double glassBottom() const {
+        return 1.17*y+std::fmax(.47*x-.05,-.44*x-2.55);
+    }
     bool moving() const { return std::fabs(x)>.17 || std::fabs(y)>.17; }
 
     bool accept(const materials::Key& k, long n, bool write, bool blend, Extent e) {
@@ -40,7 +48,7 @@ struct Courier {
             if (k.tag!=0x1e27f185a142e0c0ULL || blend || k.width!=32 || k.height!=32 ||
                 (n!=42 && n!=45 && n!=46) || !full) return false;
             edge=e.b-453.7;
-            if (!near(edge,1.28*y+.41*x,2.62)) return false;
+            if (!near(edge,frameBottom(),.48)) return false;
             phase=Frame;
             return true;
         case Frame:
@@ -72,7 +80,7 @@ struct Courier {
         }
         if (k.tag!=0xc6e6683b63ddb32eULL || !blend || k.width!=64 || k.height!=64 ||
             n<25 || n>28 || !full || !near(e.b,440.6+edge,1.74) ||
-            !near(e.b,440.6+1.20*y+.42*x,1.94)) return false;
+            !near(e.b,440.6+glassBottom(),.48)) return false;
         phase=Glass;
         return true;
     }
