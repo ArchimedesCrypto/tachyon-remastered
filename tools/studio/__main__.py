@@ -43,9 +43,11 @@ def main(argv=None):
         if operation == "render":
             sub.add_argument("--token", help="Override selection for this render only")
             sub.add_argument(
-                "--view", choices=("front", "top", "side", "belly", "rear", "chase", "relay")
+                "--view", choices=("front", "top", "side", "belly", "rear", "chase", "relay", "loadout")
             )
-            sub.add_argument("--width", type=int, choices=(960, 1280, 1920, 3840), default=1920)
+            sub.add_argument(
+                "--width", type=int, choices=(960, 1280, 1920, 3840), help="Landscape review size"
+            )
             sub.add_argument("--samples", type=int, choices=(8, 16, 32, 48, 64, 128), default=32)
             sub.add_argument("--level", choices=("near", "far"), default="near")
             sub.add_argument("--device", choices=("CPU", "CUDA", "OPTIX"), default="CPU")
@@ -67,18 +69,25 @@ def main(argv=None):
             else:
                 token, directory, _ = selection(spec)
             view = args.view or ("relay" if spec["type"] == "navigation-study" else "front")
+            if view == "loadout" and args.width:
+                parser.error("The loadout plate has a fixed width of 780 pixels")
+            width, height = (
+                (780, 1195)
+                if view == "loadout"
+                else (args.width or 1920, (args.width or 1920) * 9 // 16)
+            )
             out = ROOT / ".local" / "studio" / "renders" / spec["id"] / token / stamp()
             out.mkdir(parents=True, exist_ok=False)
             dest = out / (view + "-" + args.level + ".png")
             blender(
                 "picture.py",
-                [directory / (args.level + ".glb"), dest, view, args.width, args.samples, args.device],
+                [directory / (args.level + ".glb"), dest, view, width, args.samples, args.device],
                 out / "render.log",
                 path=args.blender,
                 timeout=3600,
             )
             check(
-                png_size(dest.read_bytes(), 4096) == (args.width, args.width * 9 // 16),
+                png_size(dest.read_bytes(), 4096) == (width, height),
                 "unexpected render size",
             )
             print(dest)

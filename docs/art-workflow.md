@@ -46,3 +46,7 @@ The [profile checker](../tools/studio/contract.py) implements the project's subs
 `python -m unittest discover` validates the committed examples and intentionally damaged variants without Blender. The separate [Khronos validator](https://github.com/KhronosGroup/glTF-Validator) was also run locally on all four GLBs with `gltf-validator@2.0.0-dev.3.10`. All four had zero errors and zero warnings. Informational reports flagged retained UVs on solid materials and empty attachment nodes. Both are part of this profile.
 
 The Blender 3.3 exporter warns when combining the roughness and metallic inputs. The two channels use the same packed source and their GLBs contain one shared sampler. Reimport and inspection confirmed the maps were present. The appearance still needs human review. Keep other Blender versions separate until their exports pass this same check.
+
+## Equipment-screen study
+
+`python -m tools.studio render kite --token bundled --view loadout --device OPTIX --samples 128` produces a transparent 780 × 1195 orthographic PNG from the verified near GLB. Use `--device CPU` on a machine without OptiX. The camera fits the entire model inside the measured 156 × 239 image area at five samples per logical pixel along each axis. The renderer leaves transparent margins where the ship is narrower or shorter. No post-processing or retail art is required. The [Kite 07 plate](../assets/studies/kite/r01/loadout.png) is a test image. Its geometry and attachment positions remain independent of the game's ship.

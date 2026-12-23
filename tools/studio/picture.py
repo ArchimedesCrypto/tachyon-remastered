@@ -7,6 +7,7 @@ import bpy
 from mathutils import Vector
 
 ANGLES = {
+    "loadout": (0, -0.001, 25),
     "front": (11, -16, 11),
     "rear": (-10, 16, 5.2),
     "top": (0, -0.001, 25),
@@ -94,7 +95,11 @@ def camera(scene, view):
             points.extend(transform @ v.co for v in mesh.data.vertices)
     x, y, _ = zip(*points)
     width, height = max(x) - min(x), max(y) - min(y)
-    data.ortho_scale = max(width, height * scene.render.resolution_x / scene.render.resolution_y) * 1.147
+    aspect = scene.render.resolution_x / scene.render.resolution_y
+    if view == "loadout":
+        data.ortho_scale = max(width / aspect, height) * 1.045
+    else:
+        data.ortho_scale = max(width, height * aspect) * 1.147
     obj.location += obj.matrix_world.to_3x3() @ Vector(((max(x) + min(x)) / 2, (max(y) + min(y)) / 2, 0))
 
 
@@ -124,9 +129,11 @@ def render(source, output, view, width, samples, device):
     scene.cycles.seed = 7
     scene.render.resolution_percentage = 100
     scene.render.resolution_x = int(width)
-    scene.render.resolution_y = int(width) * 9 // 16
+    plate = view == "loadout"
+    scene.render.resolution_y = int(width) * 239 // 156 if plate else int(width) * 9 // 16
     scene.render.image_settings.file_format = "PNG"
-    scene.render.image_settings.color_mode = "RGB"
+    scene.render.image_settings.color_mode = "RGBA" if plate else "RGB"
+    scene.render.film_transparent = plate
     scene.render.filepath = str(Path(output).resolve())
     scene.view_settings.view_transform = "Filmic"
     scene.view_settings.look = "Medium High Contrast"
