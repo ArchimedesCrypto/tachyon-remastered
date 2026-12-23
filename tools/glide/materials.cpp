@@ -120,7 +120,8 @@ void batch(const TVertexStruct* triangles, const TColorStruct* colors, const TTe
     }
     Group& g = groups[i];
     ++g.batches;
-    if (!depthWrite && blended && g.batches==1 && light::survey(key)) {
+    if (blended && g.batches==1 &&
+        (depthWrite ? light::overlay(key)!=light::Overlay::Unknown : light::survey(key))) {
         light::Bounds b;
         const bool valid=b.collect(triangles,colors,uv,count);
         GlideMsg("Light: %016llx/%08x blend=%x/%x triangles=%ld valid=%d edge=%d "

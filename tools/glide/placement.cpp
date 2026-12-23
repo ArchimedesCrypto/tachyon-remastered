@@ -3,6 +3,7 @@
 #include <initializer_list>
 #include "registration.h"
 #include "drive.h"
+#include "light.h"
 #include "bolts.h"
 #include "aperture.h"
 #include "architecture.h"
@@ -134,10 +135,9 @@ bool intervening(const materials::Key& k, const TVertexStruct* v, long count) {
                   k.palette == candidate.palette || !k.tag)) return false;
     const bool streak = !flat && k.tag == 0x2ea1c6c1a6015fe8ULL && k.palette == 0x85d20256 &&
         k.format == 5 && k.width == 8 && k.height == 32 && !write;
-    const bool point = !flat && k.tag == 0xb1b0fc5c182a03a6ULL && !k.palette &&
-        k.format == 11 && k.width == 16 && k.height == 16 && write;
-    const bool panel = !flat && k.tag == 0xca3747489ab2480bULL && !k.palette &&
-        k.format == 11 && k.width == 128 && k.height == 256 && write;
+    const auto overlay = flat || !write ? light::Overlay::Unknown : light::overlay(k);
+    const bool point = overlay == light::Overlay::Particle;
+    const bool panel = overlay == light::Overlay::Gantry;
     const bool tunnel = !flat && k.tag == 0x3aa8babd9d1d864bULL && k.palette == 0xc3ede574 &&
         k.format == 5 && k.width == 16 && k.height == 32 && !write;
     // The launch gantry and the lights in a jump tunnel span a wide depth range.

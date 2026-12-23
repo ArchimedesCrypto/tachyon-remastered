@@ -6,6 +6,7 @@
 #include "registration.h"
 #include "depth_grid.h"
 #include "drive.h"
+#include "light.h"
 #include "instruments.h"
 #include "glyphs.h"
 #include "canopy.h"
@@ -795,6 +796,15 @@ void phases(const uint64_t (&keys)[N], aperture::Pass pass, unsigned palette, un
 }
 
 void passage() {
+    using light::Overlay;
+    materials::Key particle{0xb1b0fc5c182a03a6ULL,0,16,16,11};
+    materials::Key gantry{0xca3747489ab2480bULL,0,128,256,11};
+    assert(light::overlay(particle)==Overlay::Particle);
+    assert(light::overlay(gantry)==Overlay::Gantry);
+    ++gantry.palette;
+    ++particle.height;
+    assert(light::overlay(gantry)==Overlay::Unknown);
+    assert(light::overlay(particle)==Overlay::Unknown);
     bool found[architecture::RoleCount]={};
     for (const auto& s : architecture::gate) {
         materials::Key k{s.tag,0xf43f6dde,s.w,s.h,5};
