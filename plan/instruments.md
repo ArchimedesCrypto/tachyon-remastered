@@ -90,3 +90,20 @@ The shield allocation reached zero in `s11-hunter-k`. The reticle went back to i
 With `3b9186a` in the `s13` desktop, cycle M until shield power is zero. Then cycle N to zero laser power and use 0 to idle. The new sight stayed visible and the game still showed both rows empty in `s13-both-empty`. In the two steering runs that followed, the driver logged 1,440 displays, sights and shield groups and 366 moving cockpit frames, including paused repeats. A third hard slide then revealed two losses of the entire cockpit.
 
 The forward glass and frame extend farthest down on different sides of a sharp bank. `s13-climb-50` and `s13-climb-76` reproduce the interruptions. The previous single straight line for the frame missed by up to 2.835 logical pixels. Across 1,129 observed complete frame and glass pairs the two-corner check in `99d7ab9` reduced the largest frame residual to 0.196 and glass residual to 0.224. It uses a 0.48 pixel bound for each. The tests also reject the wrong corner and mismatched glass. The measurements exclude one partial transition with 28 frame triangles.
+
+## Shared displacement on the Orion
+
+The earlier `eu3` Security Breach flight reported 12,000 matched views, 11,890 completed replacements and 110 restorations through the frigate encounter. Some of the skipped views came during normal forward flight. A change in the shape of the clipped band was being interpreted as steering, even when the whole cabin moved together. The return to the hangar after the loss preserved the active job and allowed another launch.
+
+In `bec7d01` the renderer tests an additional possibility. The top band can indicate a whole-pixel displacement of up to six logical pixels in either direction. This motion also has to match the height of the sill, both sides of the console, its lower edge, the exposed strip when present and the window. These checks keep a bank, a mixed draw or a missed layer from being accepted on the strength of the first band alone. The original pitch and roll path remains active for ordinary steering.
+
+| Replay of rounded screen bounds | Samples | Previous acceptance | Revised acceptance |
+| --- | ---: | ---: | ---: |
+| Earlier sessions | 1,925 | 1,911 | 1,922 |
+| `eu3-lift` | 188 | 188 | 188 |
+| `eu3-boost` | 181 | 175 | 181 |
+| Total | 2,294 | 2,274 | 2,291 |
+
+The offline check replayed screen extents and triangle counts through the production motion and topology checks. No previously accepted sample regressed. Two gateway views had very narrow projected bands and a third sample had a different triangle count. These remain excluded. Aggregated bounds cannot test submission order or produce a visual comparison.
+
+The `wf7` fresh 2160p session used visual bundle `eac27f2760d8211e0f325da8316e6c2df0d9ce9f5715537f8688ad2e94ccf7b1` and driver `52c4954509d05d18a955356013f6887adf4ecebd86dd4f1bc66a066cccc97d79`. The optical check included afterburner bursts, steering, a roll, firing both lasers, the transition from Europa into Kuiper and a probe encounter. At the last periodic report all 3,840 matched views displayed the new cockpit, including 120 moving views. The counts include paused frames. The report does not identify unmatched views or establish performance under sustained incoming fire.
