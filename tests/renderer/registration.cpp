@@ -4,6 +4,7 @@
 #include <initializer_list>
 #include <limits>
 #include "registration.h"
+#include "formation.h"
 #include "depth_grid.h"
 #include "drive.h"
 #include "sable.h"
@@ -56,6 +57,53 @@ Candidate triangle(double angle) {
         c.envelope.add(433, 259, 1.0/54);
     }
     return c;
+}
+
+void formationDepth() {
+    using namespace formation;
+    constexpr unsigned agt=0x4d118319;
+    const materials::Key low{0x99c6b828b58928d1ULL,agt,16,16,5};
+    const materials::Key tiny{0xb0cd45c21c6a2594ULL,agt,64,64,5};
+    const materials::Key wing{0xb7b24e379d25879dULL,agt,32,64,5};
+    const materials::Key plate{0x7e477c88ce53bda3ULL,agt,32,32,5};
+    assert(lowerDetail(low) && lowerDetail(tiny) && lowerDetail(wing));
+    assert(!lowerDetail({low.tag,agt,16,32,5}) && !lowerDetail({low.tag,0,16,16,5}));
+    assert(!lowerDetail({low.tag,agt,16,16,11}));
+    const auto distant=sample({-8,0,-178}), nearPart=sample({-8,0,-56});
+    Traffic view;
+    Candidate c;
+    // Reusing a material at another depth cannot by itself enable this path.
+    assert(view.route(plate,true,distant,c)==Ordinary);
+    assert(view.route(low,false,nearPart,c)==Ambiguous);
+    assert(view.route(low,false,distant,c)==Distant);
+    assert(!view.separate(c));
+    c=triangle(.22);
+    c.palette=agt;
+    assert(view.route(plate,true,nearPart,c)==Foreground);
+    assert(view.route(plate,true,distant,c)==Distant);
+    assert(view.route(wing,false,sample({0,0,-450}),c)==Distant);
+    assert(view.distant==3 && view.nearest==distant.q1 && view.separate(c));
+    c.backgroundQ=view.nearest;
+    Frame pose{};
+    assert(c.fit(pose));
+    assert(view.route(plate,false,distant,c)==Ambiguous);
+    assert(view.route(plate,true,sample({0,0,-94}),c)==Ambiguous);
+    auto crossed=distant;
+    crossed.add(150,220,1./55);
+    assert(view.route(plate,true,crossed,c)==Ambiguous);
+    crossed.invalid=true;
+    assert(view.route(plate,true,crossed,c)==Ambiguous);
+    auto bad=distant;
+    bad.q0=NAN;
+    assert(view.route(plate,true,bad,c)==Ambiguous);
+    // A second front group with the same support cannot masquerade as one.
+    auto doubled=c;
+    ++doubled.nose.batches;
+    assert(!doubled.fit(pose));
+    c.envelope.add(150,220,1./96);
+    assert(!view.separate(c) && view.route(low,false,distant,c)==Ambiguous);
+    view={};
+    assert(view.route(plate,true,nearPart,c)==Ordinary && !view.distant);
 }
 
 void exhaust(const Frame& pose) {
@@ -1957,6 +2005,7 @@ int main() {
     mapGeometry();
     alphaDeck();
     europaDeck();
+    formationDepth();
     singleDriveStudy();
     courierCabin(canopy::Courier::palette);
     courierCabin(canopy::Courier::salvage);

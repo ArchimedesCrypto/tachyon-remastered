@@ -34,6 +34,7 @@ SOURCES = (
     "plates.h",
     "plates.cpp",
     "registration.h",
+    "formation.h",
     "sable.h",
     "glazing.h",
     "depth_grid.h",

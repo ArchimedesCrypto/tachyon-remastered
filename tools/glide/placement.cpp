@@ -2,6 +2,7 @@
 // Test placement within the driver's normal scene pass, with the application's depth buffer.
 #include <initializer_list>
 #include "registration.h"
+#include "formation.h"
 #include "sable.h"
 #include "glazing.h"
 #include "drive.h"
@@ -22,6 +23,8 @@ namespace placement {
 namespace {
 using namespace registration;
 Candidate candidate;
+formation::Traffic traffic;
+unsigned kept=0, split=0, grouped=0, uncertain=0, paired=0;
 unsigned sablePatches=0;
 bool bars=false;
 sable::OpenSky sky;
@@ -243,6 +246,26 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
         return;
     }
     const bool known = second ? patch && !(sablePatches & patch) : plates::mapped(key);
+    // A distant or medium-detail Orion may be drawn before and between
+    // the foreground surfaces. Keep it in the normal opaque depth pass.
+    if (mode()==Kite && plates::enabled() && !filePanels && !bars && !second &&
+        traffic.possible(key)) {
+        Region span;
+        add(span,v,count);
+        auto route=traffic.route(key,known,span,candidate);
+        if (route==formation::Distant && staged && !scene::opaqueDepth())
+            route=formation::Ambiguous;
+        if (route==formation::Distant) {
+            ++kept;
+            return;
+        }
+        if (route==formation::Ambiguous) {
+            ++uncertain;
+            rejected=true;
+            flush();
+            return;
+        }
+    }
     if (!known || (candidate.batches && candidate.palette != key.palette) ||
         (!paint() && !scene::begin(!candidate.batches))) {
         rejected = true;
@@ -321,7 +344,12 @@ void flush() {
     if (candidate.batches > largest) largest = candidate.batches;
     Frame result = {};
     const bool preview = filePanels == 7;
-    const bool pose = !rejected && (sablePatches ?
+    const bool pairedView=traffic.distant && !sablePatches && !preview;
+    if (pairedView) {
+        ++grouped;
+        if (traffic.nearest>candidate.backgroundQ) candidate.backgroundQ=traffic.nearest;
+    }
+    const bool pose = !rejected && (!pairedView || traffic.separate(candidate)) && (sablePatches ?
         (candidate.palette==sable::passage ?
          (!filePanels && !sky.full() && aperture::hasTunnel() &&
           sable::transit(candidate,sablePatches,result)) :
@@ -352,6 +380,7 @@ void flush() {
             ++replaced;
         } else if (fit && mode() == Kite && airframe::draw(result, background)) {
             live = result;
+            if (pairedView) ++paired;
             if (live.support&Handoff) ++handoffs;
             if (candidate.palette==sable::passage) {
                 ++transits;
@@ -405,6 +434,7 @@ void present() {
         bars || filePanels || (livePalette && live.hull!=Hull::Sable),
         livePalette && (live.support&Chase));
     canopy::present();
+    if (traffic.distant) ++split;
     ++frameNumber;
     if (clusters) ++appeared;
     if (fitted) ++accepted;
@@ -420,6 +450,11 @@ void present() {
             GlideMsg("Depth: through=%u disjoint=%u overlap=%u invalid=%u opaque=%u\n",
                      frameNumber, backgrounds, overlaps, unresolved, directDepth);
             backgrounds = overlaps = unresolved = directDepth = 0;
+        }
+        if (split || uncertain || grouped) {
+            GlideMsg("Formation: through=%u distant=%u batches=%u candidates=%u drawn=%u ambiguous=%u\n",
+                frameNumber,split,kept,grouped,paired,uncertain);
+            kept=split=grouped=uncertain=paired=0;
         }
         if (fullShots || middleShots || farShots) {
             GlideMsg("Cinema: through=%u full=%u middle=%u far=%u\n",
@@ -450,6 +485,7 @@ void present() {
         }
     }
     rejected = false;
+    traffic={};
     bars=false;
     sky={};
     filePanels = 0;
@@ -480,6 +516,8 @@ void release() {
     scene::release();
     restored = replaced = interleaved = effects = 0;
     staged = rejected = false;
+    traffic={};
+    kept=split=grouped=uncertain=paired=0;
     frameNumber = appeared = accepted = clusters = largest = fitted = 0;
     candidate = {};
     sablePatches = 0;
