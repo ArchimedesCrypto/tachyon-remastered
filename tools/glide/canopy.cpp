@@ -23,6 +23,7 @@ Motion motion;
 bool tried = false;
 unsigned matched = 0, restored = 0, unsupported = 0, completed = 0;
 unsigned moving = 0;
+unsigned interruptions = 0;
 unsigned reported = 0;
 
 bool load(FILE* file) {
@@ -124,6 +125,14 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
     const Layer section = state ?
         layer(key,v,count,Glide.State.DepthBufferWritting != 0,OpenGL.Blend != 0,&motion) : NoLayer;
     if (!section || section != motion.next(pending)) {
+        if (pending && interruptions<24 &&
+            GetFileAttributesA("LabSurvey.enabled")!=INVALID_FILE_ATTRIBUTES) {
+            ++interruptions;
+            GlideMsg("Cabin interruption: after=%u expected=%u tag=%016llx count=%ld "
+                     "movement=%.2f,%.2f lower=%d partial=%d\n",
+                     unsigned(pending),unsigned(motion.next(pending)),key.tag,count,
+                     motion.x,motion.y,int(motion.extended),int(motion.partial));
+        }
         flush();
         return Original;
     }
@@ -179,6 +188,7 @@ void release() {
     tried = false;
     motion={};
     moving=0;
+    interruptions=0;
     pending = NoLayer;
     matched = restored = unsupported = completed = reported = 0;
 }

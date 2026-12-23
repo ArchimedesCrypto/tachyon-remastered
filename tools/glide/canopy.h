@@ -25,7 +25,7 @@ constexpr View parts[] = {
 
 struct Motion {
     double x=0, y=0;
-    bool extended=false;
+    bool extended=false, partial=false;
     double consoleX() const { return .52*x+.025*y; }
     double consoleY() const { return .53*y; }
     double lowerEdge() const { return std::fmin(0.,1.7+consoleY()); }
@@ -38,11 +38,12 @@ struct Motion {
 
     bool topology(Layer section, long expected, long count) {
         if (section==Sill) {
-            extended=count==8 && y < -3.;
+            partial=count==6 && y< -3. && y> -4.1;
+            extended=partial || (count==8 && y < -3.);
             if (extended) return true;
         }
-        if (section==Foot && !extended) return false;
-        if (section==Console && extended) return count==11;
+        if (section==Foot) return extended && count==(partial ? 3 : 6);
+        if (section==Console && extended) return count==(partial ? 13 : 11);
         return count==expected;
     }
 
@@ -55,7 +56,7 @@ struct Motion {
                 std::fabs((r-l)*.5-2.05*b)>.65) return false;
             x=dx;
             y=b;
-            extended=false;
+            extended=partial=false;
             return true;
         }
         if (section==Sill) {
@@ -64,10 +65,15 @@ struct Motion {
             l-=consoleX(); r-=consoleX(); t-=consoleY();
             if (extended) b-=lowerEdge();
         } else if (section==Foot) {
+            // At the clipping boundary, only the left or right end of
+            // the narrow strip intersects the viewport.
+            if (partial) return extended && std::fabs(t)<.45 && std::fabs(b)<.1 &&
+                ((std::fabs(l-consoleX())<6 && r>-182 && r<-5) ||
+                 (std::fabs(r-consoleX())<6 && l>5 && l<182));
             return extended && std::fabs(l-consoleX())<6 && std::fabs(r-consoleX())<6 &&
                    t<0 && std::fabs(t-lowerEdge())<.4 && std::fabs(b)<.1;
         } else if (section==Window) {
-            b-=.76*y-.16*x;
+            b-=.76*y-.20*x;
         } else return false;
         return std::fabs(l)<.65 && std::fabs(t)<.65 &&
                std::fabs(r)<.65 && std::fabs(b)<.65;
