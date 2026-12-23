@@ -28,7 +28,9 @@ class OrbitalTests(TestCase):
                 self.assertNotIn(slot, seen)
                 seen.add(slot)
                 signatures.add(checksum)
-        self.assertEqual(seen, set(range(1, 12)))
+        self.assertEqual(seen, set(range(1, 13)))
+        self.assertEqual(worlds.MAPS[8], ("earth", 4096, 2048))
+        self.assertEqual(worlds.MAPS[7], ("luna", 2048, 1024))
 
     def test_failed_surfaces_do_not_disable_an_unrelated_map(self):
         from PIL import Image
@@ -61,12 +63,34 @@ class AtmosphereTests(TestCase):
     def test_rebuilds_are_deterministic_and_have_correct_aspect(self):
         from tools.studio.atmosphere import build
 
-        for name in ("night", "violet", "veil", "ash", "giant", "ocean"):
+        for name in ("night", "violet", "veil", "ash", "giant", "ocean", "luna", "earth", "cobalt"):
             with self.subTest(name=name):
                 surface = build(name, 256)
-                self.assertEqual(surface.size, (256, 256 if name in {"night", "violet", "veil"} else 128))
+                self.assertEqual(
+                    surface.size, (256, 256 if name in {"night", "violet", "veil", "cobalt"} else 128)
+                )
                 self.assertEqual(surface.mode, "RGB")
                 self.assertEqual(surface.tobytes(), build(name, 256).tobytes())
                 self.assertTrue(all(hi - lo > 60 for lo, hi in surface.getextrema()))
         with self.assertRaises(ValueError):
             build("ocean", 200)
+
+    def test_earth_coastlines_have_the_expected_orientation(self):
+        from tools.studio.terra import coastlines
+
+        mask = coastlines(1024)
+        self.assertEqual(mask.shape, (512, 1024))
+        for lon, lat, expected in (
+            (20, 20, 1),
+            (-60, -7, 1),
+            (136, -26, 1),
+            (-140, 16, 0),
+            (0, -38, 0),
+            (48, -83, 1),
+        ):
+            with self.subTest(lon=lon, lat=lat):
+                self.assertEqual(
+                    mask[int((90 - lat) * 512 / 180), int((180 + lon) * 1024 / 360)], expected
+                )
+        with self.assertRaises(ValueError):
+            coastlines(255)

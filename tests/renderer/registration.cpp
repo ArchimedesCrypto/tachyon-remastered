@@ -675,6 +675,10 @@ void roundWorld() {
     assert(!identify({0xd3aa842298348d4eULL,0x4a5c7aa0,128,128,5}));
     assert(identify({0xf3d629e48f19fe88ULL,0x0273f3c2,128,128,5}) == Night);
     assert(identify({0xdf42efd291f4bee7ULL,0x07ce7046,128,128,5}) == Belt);
+    assert(identify({0x506dcb8b89cc83e5ULL,0xaddb58f5,256,256,5})==Earth);
+    assert(identify({0x0091ea5965a819e1ULL,0x20c37f23,256,256,5})==Luna);
+    assert(identify({0x8fad4fb62ad6388bULL,0x854a299a,128,128,5})==Cobalt);
+    assert(identify({0x8fad4fb62ad6388bULL,0x854a299a,128,64,5})==Other);
     assert(identify({0xdf42efd291f4bee7ULL,0x0273f3c2,128,128,5}) == Other);
 }
 

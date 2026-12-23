@@ -148,6 +148,7 @@ ROCKS = {
     "ochre": (204, (67, 46, 34), (173, 137, 96), (237, 224, 190)),
     "slate": (704, (23, 31, 54), (78, 103, 132), (223, 231, 246)),
     "pearl": (812, (23, 72, 92), (128, 178, 183), (239, 239, 226)),
+    "luna": (704, (32, 33, 38), (132, 131, 132), (230, 226, 215)),
 }
 
 
@@ -191,6 +192,24 @@ def cratered(u, v, name):
     right = np.roll(elevation, -1, axis=1) - np.roll(elevation, 1, axis=1)
     light = np.clip(0.93 + (up + right) * (-0.83) + 0.25 * folds + regolith, 0.37, 1.53)
     rock = bed * light[..., None]
+    if name == "luna":
+        # Dark basalt plains set into the rougher feldspathic uplands.
+        maria = np.zeros_like(u)
+        for x, y, width, span in (
+            (0.421, 0.329, 0.059, 0.113),
+            (0.476, 0.364, 0.041, 0.083),
+            (0.539, 0.392, 0.052, 0.077),
+            (0.585, 0.433, 0.032, 0.061),
+            (0.56, 0.493, 0.036, 0.038),
+            (0.438, 0.554, 0.031, 0.064),
+            (0.371, 0.474, 0.067, 0.128),
+            (0.465, 0.493, 0.038, 0.054),
+        ):
+            radius = ((u - x) / width) ** 2 + ((v - y) / span) ** 2
+            maria = np.maximum(maria, ease(1.21, 0.53, radius + 0.17 * basin + 0.26 * crags))
+        rock = paint(
+            rock, rgb((79, 81, 86)) * (0.9 + 0.21 * crags + 0.32 * regolith)[..., None], maria * 0.83
+        )
     if name == "ember":
         cracks = ease(0.075, 0.0, np.abs(crags)) * ease(0.18, 0.62, basin)
         rock = paint(rock, (255, 190, 59), cracks)
@@ -264,7 +283,7 @@ def belt_light(u, v):
 
 def vault(u, v, variant):
     """Seamless deep space. Keep the star cores below the brightest navigation lights."""
-    seed = {"night": 1772, "violet": 1903, "veil": 4790}[variant]
+    seed = {"night": 1772, "violet": 1903, "veil": 4790, "cobalt": 6134}[variant]
     rng = np.random.default_rng(seed)
     stars = belt_light(u, v) if variant == "veil" else star_clouds(u, v, seed, variant)
     return starlight(stars, rng)
@@ -287,6 +306,9 @@ def star_clouds(u, v, seed, variant):
     density = dust * (1 - 0.86 * silhouettes) * (0.84 + 0.33 * granules)
     gradient = ease(-0.61, 0.64, fBm(x, y, 4, 3, seed + 50, 4))
     low, high = ((13, 56, 76), (87, 48, 34)) if variant == "night" else ((31, 59, 91), (87, 45, 83))
+    if variant == "cobalt":
+        low, high = (9, 84, 127), (72, 42, 142)
+        density += 0.14 * ease(-0.25, 0.96, arms + 0.31 * granules)
     color = paint(low, high, gradient)
     stars = rgb((1.4, 2.6, 7.2)) + density[..., None] * color
     stars += ((0.98 + arms) * (0.43 + 0.57 * veil))[..., None] * rgb((4.3, 5.8, 12))
@@ -325,9 +347,13 @@ def coordinates(n, square=False):
 
 def build(name, n):
     makers = {"giant": giant, "ocean": ocean}
+    if name == "earth":
+        from tools.studio.terra import earth
+
+        makers["earth"] = earth
     if n not in (256, 512, 1024, 2048, 4096):
         raise ValueError("Select a power-of-two map size between 256 and 4096")
-    sky = name in {"night", "violet", "veil"}
+    sky = name in {"night", "violet", "veil", "cobalt"}
     u, v = coordinates(n, sky)
     if sky:
         out = vault(u, v, name)
@@ -340,7 +366,9 @@ def build(name, n):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("name", choices=["giant", "ocean", "night", "violet", "veil", *ROCKS])
+    parser.add_argument(
+        "name", choices=["giant", "ocean", "earth", "night", "violet", "veil", "cobalt", *ROCKS]
+    )
     parser.add_argument("output", type=Path)
     parser.add_argument("--width", type=int, default=2048)
     args = parser.parse_args()

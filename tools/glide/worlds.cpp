@@ -22,7 +22,8 @@ struct Map {
     bool tried = false;
 };
 Map maps[] = {{0,0}, {4096,2048}, {512,256}, {1024,512}, {1024,512}, {1024,512},
-              {4096,2048}, {1024,512}, {1024,512}, {2048,2048}, {2048,2048}, {2048,2048}};
+              {4096,2048}, {2048,1024}, {4096,2048}, {2048,2048}, {2048,2048}, {2048,2048},
+              {2048,2048}};
 static_assert(sizeof(maps)/sizeof(*maps)==orbit::Count,"surface index mismatch");
 GLuint globeProgram = 0, grids[3] = {};
 GLuint vaultProgram = 0;
@@ -164,8 +165,9 @@ bool submit(Kind kind, const orbit::Body& b) {
     api.setColor(globe,float(b.center.x),float(b.center.y),float(b.center.z),float(b.radius));
     set(axisX,b.east); set(axisY,b.north); set(axisZ,b.prime);
     set(lens,{registration::centerX,registration::centerY,registration::focal});
-    const bool envelope=kind==orbit::Jovian || kind==orbit::Ocean;
-    if (kind==orbit::Ocean) api.setColor(air,.21f,.64f,1.f,.94f);
+    const bool envelope=kind==orbit::Jovian || kind==orbit::Ocean || kind==orbit::Earth;
+    if (kind==orbit::Earth) api.setColor(air,.20f,.53f,1.f,.86f);
+    else if (kind==orbit::Ocean) api.setColor(air,.21f,.64f,1.f,.94f);
     else if (kind==orbit::Jovian) api.setColor(air,.54f,.79f,1.f,.56f);
     else api.setColor(air,.85f,.68f,.56f,.08f);
     // The translucent shell is below the opaque surface in painter order and
@@ -174,7 +176,7 @@ bool submit(Kind kind, const orbit::Body& b) {
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);
-        api.setFloat(shell,kind==orbit::Jovian ? 1.045f : 1.062f);
+        api.setFloat(shell,kind==orbit::Jovian ? 1.045f : kind==orbit::Earth ? 1.031f : 1.062f);
         glCallList(mesh);
     }
     glDisable(GL_BLEND);

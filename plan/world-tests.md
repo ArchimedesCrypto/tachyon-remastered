@@ -46,3 +46,15 @@ The new solar disk and corona have separate support for sky depth and extended s
 Using the original AGT Security Breach contract in `kite-b`, continue the purchased loadout after the [second loss](sol-training.md#security-breach-retry-and-loadout), set the disposable pilot to Easy and take the assigned jump. Bundle `88560688798435f0548e4e53886ace4aefb336d309a1322921134de8eeecfb2c` used 15 components, including driver `47605a05a0b252d5ae9ee7d5140ced14a41b6ce2c7c223a1547947d39edebd2b`.
 
 The new blue cloud field appeared behind the arriving Kuiper asteroid belt in a letterboxed cutaway and in the cockpit when turning to Libra 1. At range 14.15 a paired comparison with the art off and on retained the same target and information. Through 2,400 matching requests slot 11 showed 2,400 replacements and zero fallbacks, including repeated paused views. The darker side of the panorama still looks almost empty. The belt silhouettes, debris, probes and frigate remain original. The tunnel's highest reported queue length was 225, with zero overflows. The crossing still showed 15 original hull groups, including eight clipped, four rejected at the model stage and three incomplete.
+
+## Earth, the Moon and Neptune
+
+At Earth, `terra-off` and `terra-on` in `rtx-a` showed the same Argoso 914 escort at range 6.31. The large body in the original view had blue ocean and white clouds. The new view showed a cratered moon in its place. The smaller companion had a pale grey sunlit surface in the original. The original identifications of both study slots were provisional. Use the Earth sector scene to check these associations after a reload.
+
+| Slot | File | Live observation | Intended appearance |
+| --- | --- | --- | --- |
+| 7 | `luna.png`, 2048 × 1024 | The smaller companion in the Earth sector | Grey highlands over dark basalt plains |
+| 8 | `earth.png`, 4096 × 2048 | The large body near the Neptune gate | Real coastlines, ocean shallows, procedural land, cloud shadows and a thin atmosphere |
+| 12 | `cobalt.png`, 2048 × 2048 | Sky over Halley Station in the Neptune sector | Blue and violet dust and a scattered star field |
+
+The former `slate` and `pearl` studies remain available as unused art. Geography for Earth uses [Natural Earth land polygons](../art/geography/README.md), kept in the project for offline rebuilds. The clouds, relief and Moon are artistic interpretations. The [Earth generator](../tools/studio/terra.py) has a separate land test on both hemispheres and the Atlantic and Pacific. Build any of the three maps with `python -m tools.studio.atmosphere earth .local/worlds/earth-review.png --width 4096`, substituting the name, output and width in the table. Choose a new output file each time.
