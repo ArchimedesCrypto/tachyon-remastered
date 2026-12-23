@@ -24,6 +24,8 @@ The [Alpha observation deck](plan/room-tests.md) adds a full-height Blender inte
 
 [Ring Training Course](plan/letzer.md) adds a copper and cyan sky, new finishes and synchronized lights on the Letzer course. The Mako now changes detail on its way to the gate and appears in the jump tunnel. The closest camera pass can still show the original ship.
 
+The [Europa control room](plan/europa.md) now has a Jupiter view, a circular flight lock and ten live displays. The original pilot, jobs, items and destinations remain available through the new consoles.
+
 The [Europa hangar and approach](plan/yard-tests.md) now have new surface finishes and a soft shadow projected from the new model. [Four paid jobs through Investigate Mine Field](plan/sol-training.md) verified rewards and pilot reloads. [The exile test](plan/mako.md) reached the Mako, preserved its new balance on restart and reopened the first Fringe job board. The [first paid Fringe escort](plan/hub.md#payment-and-reload) returned to Alpha with 7,960 credits, a new wingman option and both faction offers intact on reload. [Hospital Emergency](plan/hospital.md) brought the pilot to six jobs and 18,985 credits after a full restart. The [graphics interface test](plan/graphics-paths.md) explains why placement remains approximate and where the study falls back to the installed visuals.
 
 ## Project map
