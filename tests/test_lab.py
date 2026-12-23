@@ -155,7 +155,8 @@ class IsolationTests(unittest.TestCase):
             script = guard.call_args.args[2]
             self.assertLess(script.index("wineserver -w"), script.index("mktemp"))
             self.assertLess(script.index("mkdir /tmp/flight-active"), script.index("mktemp"))
-            self.assertLess(script.index("sha256sum -c"), script.index("mv -fT"))
+            driver_update = script[script.index('elif test -n "$2"') :]
+            self.assertLess(driver_update.index("sha256sum -c"), driver_update.index("mv -fT"))
             self.assertIn("test -f Glide2x.dll", script)
             self.assertEqual(guard.call_args.args[-1], session.sha256(driver).hexdigest())
             self.assertEqual(guard.call_args.kwargs["input_data"], driver)

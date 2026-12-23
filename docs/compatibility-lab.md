@@ -45,7 +45,9 @@ python -m tools.lab --session sol relaunch --refresh-driver
 python -m tools.lab --session sol info
 ```
 
-The lab validates the build before requesting its launch lock. After Wine exits, it writes a temporary file inside the existing Glide desktop, verifies the byte digest and replaces the lab's graphics driver in one rename. The driver digest is printed before launch. An active game, missing driver, stale build or failed transfer stops the update. The pilot, configuration, art switch and staged model and image packs stay in place. Start a new session if those inputs need to change.
+The lab validates the build before requesting its launch lock. After Wine exits, it writes a temporary file inside the existing Glide desktop, verifies the byte digest and replaces the lab's graphics driver in one rename. The driver digest is printed before launch. An active game, missing driver, stale build or failed transfer stops the update. The pilot, configuration, art switch and staged model and image packs stay in place.
+
+For an existing Kite pilot, `python -m tools.lab --session sol relaunch --refresh-art` updates the renderer and all artwork together. Supply the actual desktop name. All inputs must pass their local checks. The lab verifies the transfer before unpacking, rejects symlinks at destination names and rolls back file moves if installation fails. The final game launch is a separate step. An application crash after the upgrade will not roll back a successful transfer. Run `python -m tests.verify_refresh` to check the installer against synthetic files in throwaway offline containers without a game mount.
 
 ## Repeat the opening
 

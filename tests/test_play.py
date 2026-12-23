@@ -97,7 +97,7 @@ class ViewerTests(unittest.TestCase):
         d.start.assert_called_once_with(
             None, glide=True, uhd=True, viewer=True, study="enamel", shape="kite"
         )
-        d.launch.assert_called_once_with(resume=False, refresh_driver=False)
+        d.launch.assert_called_once_with(resume=False, refresh_driver=False, refresh_art=False)
         d.reset_mock()
         call.return_value = d.name
         d.run.side_effect = ["3840 2160", "active"]
@@ -108,13 +108,20 @@ class ViewerTests(unittest.TestCase):
         d.run.side_effect = ["640 480", "idle"]
         self.assertEqual(play.open_desktop("play", refresh=True, original=True), (d, False))
         d.artwork.assert_called_once_with("off")
-        d.launch.assert_called_once_with(resume=True, refresh_driver=True)
+        d.launch.assert_called_once_with(resume=True, refresh_driver=True, refresh_art=False)
+        d.reset_mock()
+        d.run.side_effect = ["640 480", "idle"]
+        self.assertEqual(play.open_desktop("play", refresh_art=True), (d, False))
+        d.launch.assert_called_once_with(resume=True, refresh_driver=False, refresh_art=True)
         d.run.side_effect = ["640 480"]
         with self.assertRaisesRegex(ValueError, "new session"):
             play.open_desktop("play", uhd=True)
         d.run.side_effect = ["640 480", "active"]
         with self.assertRaisesRegex(ValueError, "Quit"):
             play.open_desktop("play", refresh=True)
+        d.run.side_effect = ["640 480", "active"]
+        with self.assertRaisesRegex(ValueError, "Quit"):
+            play.open_desktop("play", refresh_art=True)
         d.viewer = False
         with self.assertRaisesRegex(ValueError, "lacks the viewer"):
             play.open_desktop("play")

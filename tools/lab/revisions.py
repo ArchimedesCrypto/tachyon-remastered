@@ -1,0 +1,98 @@
+"""Build and replace an explicit set of lab-owned visuals after a clean quit."""
+
+from hashlib import sha256
+from io import BytesIO
+from tarfile import TarFile, TarInfo
+
+from tools.glide import build, cabin, model, plates, worlds
+
+
+def artwork(viewer):
+    """Require every new input for an update. Never silently discard an existing map."""
+    yield "Glide2x.dll", build.load_build(playback=viewer)[build.DRIVER]
+    yield "LabArt.pack", plates.pack(plates.study("enamel"))
+    yield "LabShape.pack", model.pack("kite")[1]
+    yield "LabCabin.pack", cabin.pack()
+    for index, (name, _, _) in worlds.MAPS.items():
+        yield f"LabWorld{index}.pack", worlds.pack(index, worlds.ROOT / (name + ".png"))
+
+
+FILES = ("Glide2x.dll", "LabArt.pack", "LabShape.pack", "LabCabin.pack") + tuple(
+    f"LabWorld{i}.pack" for i in range(1, 11)
+)
+
+
+def bundle(records):
+    """A private, deterministic, flat transfer. No disk walks or game inputs."""
+    output = BytesIO()
+    names = []
+    with TarFile(mode="w", fileobj=output) as archive:
+        for name, data in records:
+            if name not in FILES or name in names or not data:
+                raise ValueError("Invalid or duplicate renderer component")
+            if len(data) > 32 * 1024 * 1024 or output.tell() + len(data) > 160 * 1024 * 1024:
+                raise ValueError("Oversized renderer component")
+            names.append(name)
+            info = TarInfo(name=name)
+            info.mode = 0o600
+            info.size = len(data)
+            archive.addfile(info, BytesIO(data))
+    if set(names) != set(FILES):
+        raise ValueError("Incomplete visual refresh")
+    payload = output.getvalue()
+    return payload, sha256(payload).hexdigest()
+
+
+# This branch is entered only while the common launch guard holds flight-active.
+# Stage under the destination filesystem, validate before unpacking and retain
+# each prior file until all installs have succeeded. The list is passed as
+# positional arguments from FILES, never from a container listing or user path.
+UPDATE = r"""
+if ! test -f LabShape.kite || ! test -f LabArt.enabled || ! test -f OpenGLid.ini ||
+   ! test -f Glide2x.dll || ! test -f LabShape.pack || ! test -f LabArt.pack; then
+    echo 'Visual refresh needs an existing Kite study' >&2; exit 1
+fi
+expected="$3"
+shift 3
+for name do
+    if test -L "$name" || { test -e "$name" && ! test -f "$name"; }; then
+        echo 'Unexpected file type in the visual study' >&2; exit 1
+    fi
+done
+umask 077
+stage=$(mktemp -d ./visuals.XXXXXXXX)
+cleanup_visuals() {
+    for name do
+        if test -f "$stage/old-$name"; then
+            mv -fT "$stage/old-$name" "$name"
+        elif test -f "$stage/new-$name" && ! test -e "$stage/$name"; then
+            unlink "$name"
+        fi
+    done
+    clear_stage
+    rmdir /tmp/flight-active
+}
+clear_stage() {
+    for part in "$stage"/*; do
+        if test -f "$part"; then unlink "$part"; fi
+    done
+    rmdir "$stage"
+}
+trap 'cleanup_visuals "$@"' EXIT
+cat > "$stage/transfer"
+echo "$expected  $stage/transfer" | sha256sum -c --status
+tar --no-same-owner --no-same-permissions -xf "$stage/transfer" -C "$stage" -- "$@"
+for name do
+    test -s "$stage/$name" && ! test -L "$stage/$name" || exit 1
+done
+for name do
+    if test -f "$name"; then
+        mv -T "$name" "$stage/old-$name"
+    else
+        : > "$stage/new-$name"
+    fi
+    mv -T "$stage/$name" "$name"
+done
+trap 'rmdir /tmp/flight-active' EXIT
+clear_stage
+"""

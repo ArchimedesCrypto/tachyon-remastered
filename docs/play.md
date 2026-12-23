@@ -21,7 +21,17 @@ The same command reconnects to the temporary desktop or starts the client again 
 .\.local\play\Scripts\python.exe -m tools.play --session small
 ```
 
-Use `--original` or `--kite` to select the initial look explicitly. `--volume 0` leaves the game running without viewer audio. For a transfer test with no visible window or speaker output, use `--probe 10`. A test still starts or resumes a live pilot. Do not leave a pilot in combat while checking playback. To use a newer renderer after quitting normally, append `--refresh-driver`. An already running desktop retains its staged model and maps.
+Use `--original` or `--kite` to select the initial look explicitly. `--volume 0` leaves the game running without viewer audio. For a transfer test with no visible window or speaker output, use `--probe 10`. A test still starts or resumes a live pilot. Do not leave a pilot in combat while checking playback.
+
+### Update the art for an existing pilot
+
+At base, choose Exit Game, then Exit from the title. Leave Docker running. Wait for the game to finish closing. From the project root, run the following command for the default desktop. Add `--session NAME` if you originally chose another name.
+
+```powershell
+.\Play-Tachyon.cmd --refresh-art
+```
+
+This updates the renderer, ship, art, cabin and world maps together. It preserves the temporary pilot, resolution and art switch. For only the renderer, use `--refresh-driver` instead. A normal launch retains the staged art. A busy desktop refuses either update. See the [restart and rollback checks](../plan/sol-training.md#complete-visual-refresh).
 
 When finished with a pilot, the following explicit stop discards **only** the named desktop. Repeat with `small` if used. There is no uninstall operation in the game directory.
 
@@ -46,7 +56,7 @@ docker build -t tachyon-lab:viewer tools/play
 
 Developers can run `python -m tools.glide promote` after testing a renderer to pin it for new viewer sessions and explicit driver refreshes. This keeps the playable version available during edits. The viewer checks the pinned files against the original build record and an archived copy of the project's renderer sources. With no pin, the viewer checks the current build against the working tree. Non-interactive lab sessions always require the current sources.
 
-The [modeled cabin](../plan/instruments.md#modeled-forward-cabin) is staged with a fresh pilot. If you started a session before the cabin was available, run `.\Play-Tachyon.cmd --session cockpit` to try the new art alongside the previous pilot. F1 toggles the physical frame. The flight instruments can remain visible when the frame is hidden.
+The [modeled cabin](../plan/instruments.md#modeled-forward-cabin) and [new worlds](../plan/world-tests.md) are staged with a fresh pilot or a complete art refresh. F1 toggles the physical frame. The flight instruments can remain visible when the frame is hidden.
 
 The standard [lab](compatibility-lab.md) remains silent. Its optional viewer image adds a private PulseAudio sink and a display adapter for Xvfb inside the same unprivileged desktop. The viewer reads that sink's playback monitor through the local Docker connection. No microphone, system audio recording, host display capture, host input device mapping or writable Steam mount is requested. Input events originate in the SDL window. The viewer keeps recent frames and stereo samples in memory. It does not write recordings.
 

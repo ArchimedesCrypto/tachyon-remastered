@@ -40,10 +40,16 @@ def main(argv=None):
     restart = actions.add_parser(
         "relaunch", help="After a normal quit, reopen the same temporary pilot desktop"
     )
-    restart.add_argument(
+    refresh = restart.add_mutually_exclusive_group()
+    refresh.add_argument(
         "--refresh-driver",
         action="store_true",
         help="Update only the lab's existing OpenGLide driver before restarting",
+    )
+    refresh.add_argument(
+        "--refresh-art",
+        action="store_true",
+        help="Install the current Kite study and driver before reopening a temporary pilot",
     )
     marker = actions.add_parser("plate", help="Stage one original PCX marker before launch")
     marker.add_argument("slot", choices=sorted(PLATES))
@@ -119,7 +125,7 @@ def main(argv=None):
         if args.action == "launch":
             desk.launch()
         elif args.action == "relaunch":
-            desk.launch(resume=True, refresh_driver=args.refresh_driver)
+            desk.launch(resume=True, refresh_driver=args.refresh_driver, refresh_art=args.refresh_art)
         elif args.action == "plate":
             stage_plate(desk, args.slot)
         elif args.action == "art":

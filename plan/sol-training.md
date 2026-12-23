@@ -41,3 +41,9 @@ This checks persistence of one earned result with graphics reverted. It cannot e
 ### Renderer refresh control
 
 The same `kite-b` session refused `relaunch --refresh-driver` while the old client was running. After a normal quit and Wine shutdown, the option loaded the [depth grid revision](placement.md#checking-scenery-and-tunnel-particles-by-screen-area). The display stayed at 2880 × 2160 inside 3840 × 2160. The same statistics region again matched in all 439,900 pixels. The rotating Personnel File preview used the original appearance during the first 222 observed groups. That small view needs its own camera calibration.
+
+### Complete visual refresh
+
+On **kite-b**, `relaunch --refresh-art` refused the running client while it was at the title. After a normal exit the same command installed 14 files, including the renderer used by [vault-b](world-tests.md), and opened the existing 2160p desktop. The original pilot showed the same seven counters and 6,700 credits. The 439,900-pixel statistics area again matched exactly. All changed pixels in the two full desktop captures were confined to the rotating ship preview.
+
+`python -m tests.verify_refresh` separately exercised the update in four empty lab containers with synthetic files. The good transfer completed. A truncated transfer and a destination symlink both stopped before publication. A forced error halfway through the moves restored the prior files and removed newly staged components. The dummy pilot was untouched in all four runs. These checks cover installation errors, not a Docker or host shutdown during the update.

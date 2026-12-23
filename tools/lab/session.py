@@ -13,6 +13,7 @@ from tachyon.inventory import locate, scan
 from tachyon.tracker import check_installation, check_plan, ROOT
 from tools.glide import build as renderer
 from tools.glide import cabin, model, plates, worlds
+from . import revisions
 
 IMAGE = "tachyon-lab:wine32"
 VIEWER_IMAGE = "tachyon-lab:viewer"
@@ -329,12 +330,18 @@ class Desktop:
             """,
         )
 
-    def launch(self, *, resume=False, refresh_driver=False):
+    def launch(self, *, resume=False, refresh_driver=False, refresh_art=False):
         """Start a fresh session or reopen the same private desktop after a normal quit."""
         require(self.id, "Connect to the test desktop first")
-        require(not refresh_driver or resume, "Use relaunch to refresh an existing lab driver")
-        payload = renderer.load_build(playback=self.viewer)[renderer.DRIVER] if refresh_driver else None
-        digest = sha256(payload).hexdigest() if refresh_driver else ""
+        require(resume or not (refresh_driver or refresh_art), "Use relaunch to refresh the lab")
+        require(not (refresh_driver and refresh_art), "An art refresh includes the driver")
+        payload, digest, extra = None, "", ()
+        if refresh_art:
+            payload, checksum = revisions.bundle(revisions.artwork(self.viewer))
+            extra = (checksum, *revisions.FILES)
+        elif refresh_driver:
+            payload = renderer.load_build(playback=self.viewer)[renderer.DRIVER]
+            digest = sha256(payload).hexdigest()
         # Wine may keep a process alive after its window goes away. Wait for a clean
         # exit and never terminate the old client to gain access to a pilot's save.
         self.run(
@@ -355,7 +362,11 @@ class Desktop:
             fi
             mkdir /tmp/flight-active
             trap 'rmdir /tmp/flight-active' EXIT
-            if test -n "$2"; then
+            if test "$#" -gt 2; then
+            """
+            + revisions.UPDATE
+            + """
+            elif test -n "$2"; then
                 test -f Glide2x.dll && ! test -L Glide2x.dll && test -f OpenGLid.ini || {
                     echo 'Use an existing Glide lab to refresh the driver' >&2; exit 1
                 }
@@ -372,8 +383,11 @@ class Desktop:
             "flight",
             "resume" if resume else "first",
             digest,
+            *extra,
             input_data=payload,
         )
+        if refresh_art:
+            print(f"Refreshed {len(revisions.FILES)} lab components from visual bundle {checksum}")
         if refresh_driver:
             print(f"Refreshed lab OpenGLide SHA-256 {digest}")
         cmd = "trap 'rmdir /tmp/flight-active' EXIT; WINEDEBUG=+loaddll wine ./space.exe > /tmp/flight.log 2>&1"
