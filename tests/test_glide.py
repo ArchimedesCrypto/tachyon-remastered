@@ -1,0 +1,123 @@
+import io
+from pathlib import Path
+from struct import pack_into
+import tarfile
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from tools.glide import build, sources
+
+
+def library():
+    data = bytearray(256)
+    data[:2] = b"MZ"
+    pack_into("<I", data, 60, 128)
+    data[128:134] = b"PE\0\0\x4c\x01"
+    pack_into("<HH", data, 150, 0x2000, 0x10B)
+    return bytes(data)
+
+
+def archive(extra=None, link=False):
+    items = [
+        "LICENSE",
+        "OpenGLid.ini",
+        "Glide.cpp",
+        "platform/windows/window.cpp",
+        "../away.h",
+        "other.sh",
+    ]
+    if extra:
+        items.append(extra)
+    out = io.BytesIO()
+    with tarfile.open(mode="w:gz", fileobj=out) as stream:
+        for name in items:
+            item = tarfile.TarInfo(f"openglide-{sources.REVISION}/{name}")
+            if link and extra == name:
+                item.type = tarfile.SYMTYPE
+                item.linkname = "../away.h"
+            item.size = 2
+            stream.addfile(item, io.BytesIO(b"OK"))
+    return out.getvalue()
+
+
+class GlideTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+
+    def test_sources_stay_offline_until_requested_and_are_always_checked(self):
+        data = b"expected"
+        item = sources.Source("GL/one.h", "https://example.invalid", len(data), build.digest(data))
+        with patch("tools.glide.sources.urlopen") as fetch:
+            with self.assertRaisesRegex(FileNotFoundError, "--fetch"):
+                item.read(self.root, False)
+            fetch.assert_not_called()
+            fetch.return_value = io.BytesIO(data + b"x")
+            with self.assertRaisesRegex(ValueError, "mismatch"):
+                item.read(self.root, True)
+            self.assertFalse((self.root / item.name).exists())
+            fetch.return_value = io.BytesIO(data)
+            self.assertEqual(item.read(self.root, True), data)
+            self.assertEqual(item.read(self.root, False), data)
+            (self.root / item.name).write_bytes(b"tampered")
+            with self.assertRaisesRegex(ValueError, "mismatch"):
+                item.read(self.root, True)
+            self.assertEqual(fetch.call_count, 2)
+
+    def test_unpack_allowlist_and_regular_files(self):
+        sources.unpack(archive(), self.root / "stage")
+        self.assertFalse((self.root / "away.h").exists())
+        self.assertFalse((self.root / "stage" / "other.sh").exists())
+        self.assertEqual((self.root / "stage" / "Glide.cpp").read_bytes(), b"OK")
+        with self.assertRaisesRegex(ValueError, "Unexpected source"):
+            sources.unpack(archive("glide.cpp"), self.root / "case")
+        with self.assertRaisesRegex(ValueError, "Unexpected source"):
+            sources.unpack(archive("bad.h", True), self.root / "links")
+
+    def test_x86_driver_and_config(self):
+        build.check_driver(library())
+        for bad in (
+            b"",
+            library()[:150],
+            library().replace(b"\x4c\x01", b"\x64\x86"),
+            library().replace(b"\x00\x20", b"\x00\x00"),
+        ):
+            with self.assertRaises(ValueError):
+                build.check_driver(bad)
+        ini = b"[Options]\r\nInitFullScreen=0\r\n"
+        self.assertIn(b"InitFullScreen=1\r\nResolution=2880.0\r\n", build.settings(ini, True))
+        self.assertIn(b"Resolution=0.0", build.settings(ini, False))
+        with self.assertRaises(ValueError):
+            build.settings(ini + b"Resolution=3", False)
+
+    def test_staging_and_failure_preserve_selected_build(self):
+        def prepare(path, fetch):
+            path.mkdir()
+            (path / build.SETTINGS).write_bytes(b"test")
+            (path / "LICENSE").write_bytes(b"example")
+
+        def compile_ok(path):
+            (path / build.DRIVER).write_bytes(library())
+            return ["example"]
+
+        with (
+            patch.object(build, "ROOT", self.root),
+            patch.object(build, "prepare", prepare),
+            patch.object(build, "compile_library", side_effect=compile_ok) as compiler,
+        ):
+            folder = build.build()
+            self.assertEqual(build.build(), folder)
+            compiler.side_effect = RuntimeError("unit")
+            with self.assertRaises(RuntimeError):
+                build.build()
+            self.assertEqual(build.load_build()[build.DRIVER], library())
+            with self.assertRaises(ValueError):
+                build.load_build("../other")
+            (folder / build.DRIVER).write_bytes(library() + b"changed")
+            with self.assertRaisesRegex(ValueError, "contents"):
+                build.load_build()
+            (folder / "build.json").write_bytes(b"{}")
+            with self.assertRaisesRegex(ValueError, "record"):
+                build.load_build()

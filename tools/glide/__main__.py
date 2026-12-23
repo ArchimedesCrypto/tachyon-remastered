@@ -1,0 +1,31 @@
+"""Prepare or check the local Glide renderer. This never installs software in the game directory."""
+
+import argparse
+from subprocess import SubprocessError
+import sys
+from tarfile import TarError
+
+from .build import DRIVER, build, digest, load_build
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="python -m tools.glide", description=__doc__)
+    actions = parser.add_subparsers(dest="action", required=True)
+    compile_cmd = actions.add_parser("build", help="Compile from verified local sources with x86 MSVC")
+    compile_cmd.add_argument(
+        "--fetch", action="store_true", help="Allow download of missing pinned sources"
+    )
+    actions.add_parser("check", help="Verify local files against the selected build record")
+    args = parser.parse_args(argv)
+    try:
+        if args.action == "build":
+            print("Local build", build(args.fetch))
+        print("Verified x86 OpenGLide SHA-256", digest(load_build()[DRIVER]))
+        return 0
+    except (OSError, ValueError, RuntimeError, TarError, SubprocessError) as exc:
+        print(f"Glide failed: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
