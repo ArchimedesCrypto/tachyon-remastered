@@ -17,6 +17,7 @@
 #include "bolts.h"
 #include "aperture.h"
 #include "architecture.h"
+#include "course.h"
 #include "yard.h"
 #include "contact.h"
 #include "glazing.h"
@@ -1077,6 +1078,20 @@ void maskedSurfaces() {
 }
 void passage() {
     maskedSurfaces();
+    bool covered[course::Count]={};
+    for (const auto& s : course::surfaces) {
+        materials::Key k{s.tag,course::paint,s.width,s.height,5};
+        assert(course::identify(k,1)==s.role && course::identify(k,256)==s.role);
+        assert(!course::identify(k,0) && !course::identify(k,257));
+        assert(!architecture::identify(k,4) && !yard::identify(k,4));
+        covered[s.role]=true;
+        ++k.width; assert(!course::identify(k,2)); --k.width;
+        ++k.height; assert(!course::identify(k,2)); --k.height;
+        ++k.format; assert(!course::identify(k,2)); --k.format;
+        ++k.palette; assert(!course::identify(k,2));
+        for (const auto& t : course::surfaces) if (&s!=&t) assert(s.tag!=t.tag);
+    }
+    for (int i=1;i<course::Count;++i) assert(covered[i]);
     bool found[architecture::RoleCount]={};
     for (const auto& s : architecture::gate) {
         materials::Key k{s.tag,0xf43f6dde,s.w,s.h,5};

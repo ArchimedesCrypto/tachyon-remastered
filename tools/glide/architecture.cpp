@@ -3,6 +3,8 @@
 #include "foundry.h"
 #include "yard.h"
 #include "yard_shader.h"
+#include "course.h"
+#include "course_shader.h"
 #include "airframe.h"
 #include "light.h"
 #include "scene.h"
@@ -15,9 +17,10 @@ struct Pipeline {
     GLuint program=0;
     GLint surface=-1;
     bool tried=false;
-} casing,coating,penumbra;
+} casing,coating,training,penumbra;
 unsigned cast=0,skipped=0;
-constexpr int capacity=int(RoleCount)+int(yard::Count);
+constexpr int trainingOffset=int(RoleCount)+int(yard::Count);
+constexpr int capacity=trainingOffset+int(course::Count);
 unsigned drawn[capacity]={},failed[capacity]={};
 
 bool prepare(Pipeline& shader,const char* fragment,const char* setting="role") {
@@ -87,16 +90,18 @@ bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
           const TTextureStruct* uv,long count) {
     const Role housing=identify(k,count);
     const yard::Finish finish=housing ? yard::None : yard::identify(k,count);
-    if ((!housing && !finish) || !plates::enabled() || !airframe::available() ||
+    const course::Role gate=course::identify(k,count);
+    if ((!housing && !finish && !gate) || !plates::enabled() || !airframe::available() ||
         Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return false;
     light::Bounds b;
     const bool valid=b.collect(v,c,uv,count) && b.q.hi<.96 &&
         yard::coordinates(finish,b.u.lo,b.u.hi,b.v.lo,b.v.hi);
-    const int role=housing ? int(housing) : int(finish);
-    const int ix=role+(housing ? 0 : int(RoleCount));
-    Pipeline& shader=housing ? casing : coating;
-    const bool ok=valid && ready() && prepare(shader,housing ? foundry::fragment : yard::fragment);
+    const int role=gate ? int(gate) : housing ? int(housing) : int(finish);
+    const int ix=role+(gate ? trainingOffset : housing ? 0 : int(RoleCount));
+    Pipeline& shader=gate ? training : housing ? casing : coating;
+    const char* fragment=gate ? course::fragment : housing ? foundry::fragment : yard::fragment;
+    const bool ok=valid && ready() && prepare(shader,fragment);
     if (ok) {
         paint(shader,role,v,c,uv,count);
         ++drawn[ix];
@@ -105,7 +110,7 @@ bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
     if (seen==1 || (ok && drawn[ix]==1) || (!ok && failed[ix]==1) || seen%5000==0)
         GlideMsg("%s: role=%u seen=%u shown=%u fallback=%u triangles=%ld "
                  "valid=%d uv=%.3f..%.3f/%.3f..%.3f shade=%.3f..%.3f\n",
-                 housing ? "Gate" : "Yard",unsigned(role),seen,drawn[ix],failed[ix],count,int(valid),
+                 gate ? "Course" : housing ? "Gate" : "Yard",unsigned(role),seen,drawn[ix],failed[ix],count,int(valid),
                  b.u.lo,b.u.hi,b.v.lo,b.v.hi,b.r.lo,b.r.hi);
     return ok;
 }
@@ -143,6 +148,8 @@ void release() {
     if (casing.program) api.deleteProgram(casing.program);
     if (coating.program) api.deleteProgram(coating.program);
     if (penumbra.program) api.deleteProgram(penumbra.program);
+    if (training.program) api.deleteProgram(training.program);
+    training={};
     casing={};
     coating={};
     penumbra={};

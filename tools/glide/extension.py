@@ -49,6 +49,8 @@ SOURCES = (
     "foundry.h",
     "yard.h",
     "yard_shader.h",
+    "course.h",
+    "course_shader.h",
     "aurora.h",
     "plasma.h",
     "placement.h",
