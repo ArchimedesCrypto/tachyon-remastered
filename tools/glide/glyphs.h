@@ -3,7 +3,7 @@
 #include "instruments.h"
 
 namespace lettering {
-enum Style { Small, Label, Speed, Weapon };
+enum Style { Small, Label, Speed, Weapon, Concourse };
 
 // Semantic associations only. Each entry names an observed drawing surface and
 // its supported column starts. No original pixel data is needed or stored.
@@ -19,6 +19,9 @@ struct Page {
     }
     bool validBox(const instruments::Rect& box, bool courier=false) const {
         if (box.width < 1 || box.width > 16) return false;
+        if (style == Concourse) return box.width>=3 && box.left>=10 && box.right()<=169 &&
+            box.height==16 && box.top>=310 && box.top<=450 &&
+            (box.top-310)%20==0 && box.top!=410;
         if (style == Weapon) return courier && box.height==7 && box.left>=392 &&
             box.right()<=513 && (box.top==366 || box.top==426);
         if (style == Speed && courier) return box.width==6 && box.height==14 &&
@@ -64,6 +67,21 @@ constexpr Page pages[] = {
     {0xf7b73bcf3bd0cdbfULL, 64, Weapon, "ILN", {6,19,31}},
 };
 
+// The control room sends each shortcut underline separately. Text and enabled
+// states are still supplied by the game, including the optional Hangar row.
+constexpr Page stationPages[] = {
+    {0x57d50aa3cc324185ULL,128,Concourse,"ABCDEFG",{6,20,34,46,60,72,84}},
+    {0x8c4a206d564cb9b5ULL,128,Concourse,"X_",{1,76}},
+    {0x94858a8e6eccbb0eULL,128,Concourse,"HIJLMNO",{1,14,19,47,59,73,87}},
+    {0x6daa136555ccde67ULL,128,Concourse,"PRSTW",{1,29,43,57,98}},
+    {0xcc966dc1252996b1ULL,128,Concourse," ",{1}},
+};
+inline const Page* stationPage(const materials::Key& key) {
+    if (key.format!=2 || key.palette || key.width!=128 || key.height!=32) return nullptr;
+    for (const Page& p : stationPages) if (key.tag==p.tag) return &p;
+    return nullptr;
+}
+
 inline const Page* page(const materials::Key& key) {
     if (key.palette || key.height != 16 || (key.width != 64 && key.width != 128) || key.format != 2)
         return nullptr;
@@ -81,6 +99,10 @@ struct Glyph {
         // the bounds check for the two number displays needs normalization.
         if (!uv || !field.read(tri,color) || !p.validBox(offset.local(field.box),courier)) return false;
         const auto& b = field.box;
+        const bool station=p.style==Concourse;
+        if (station && !field.signal.same(.220,.941,.055) && !field.signal.same(.996,.996,.996))
+            return false;
+        const double rows=station ? 32 : 16;
         double start = -1, end = -1, bottom = -1;
         for (int i = 0; i < 2; ++i) {
             const auto& t = uv[i];
@@ -90,8 +112,8 @@ struct Glyph {
             const double w[] = {t.aoow,t.boow,t.coow};
             for (int j = 0; j < 3; ++j) {
                 if (!(w[j] > 0 && w[j] == uv[0].aoow)) return false;
-                const double u = p.width*s[j]/w[j], row = 16*a[j]/w[j];
-                if (!(u >= 0 && u <= p.width && row >= 0 && row <= 16)) return false;
+                const double u = p.width*s[j]/w[j], row = rows*a[j]/w[j];
+                if (!(u >= 0 && u <= p.width && row >= 0 && row <= rows)) return false;
                 double& edge = std::fabs(x[j]-b.left) < .01 ? start : end;
                 if (edge < 0) edge = u;
                 else if (std::fabs(edge-u) > .01) return false;
@@ -102,7 +124,7 @@ struct Glyph {
             }
         }
         if (std::fabs(start-std::round(start)) > .01 || end <= start || end-start > 16 ||
-            bottom < (p.style==Weapon ? 8 : 10) || bottom > 16) return false;
+            bottom < (p.style==Weapon ? 8 : station ? 16 : 10) || bottom > (station ? 17 : 16)) return false;
         code = p.at(int(start+.5));
         return code != 0;
     }

@@ -22,6 +22,9 @@ constexpr Paint blue{.166,.532,1}, ice{.435,.971,.991}, sand{1,.673,.212}, white
 surface::Map alpha{2880,2160};
 deck::Frame frame;
 unsigned shown=0, complete=0, focused=0, animations=0;
+unsigned panels=0, typeCells=0, rejected=0, cursors=0;
+bool legend=false, pointer=false;
+int focusY=0;
 
 struct Draw {
     Draw() {
@@ -325,7 +328,11 @@ void displayPhase(Region id, int phase) {
 
 void overlay(Region id, int phase) {
     const bool lit=phase==1;
-    if (lit && id<=deck::Board) ++focused;
+    if (lit && id<=deck::Board) {
+        constexpr int rows[]={398,458,378,438,338,358,318};
+        focusY=rows[id-deck::Hangar];
+        ++focused;
+    }
     if (id==deck::Lamp) return;  // The header light is part of the Cycles render.
     Draw state;
     if (id==deck::Hangar || id==deck::Transit) hatch(id==deck::Hangar,lit);
@@ -336,14 +343,95 @@ void overlay(Region id, int phase) {
         displayPhase(id,phase);
     }
 }
+
+// The translucent menu occupies the original 256 by 180 area. All rows,
+// including the shortcut underlines, arrive afterward as individual glyphs.
+void directory() {
+    Draw state;
+    color(midnight,.944);
+    facet({{0,300},{167,300},{181,314},{181,459},{169,473},{0,473}});
+    color(steel);
+    line(0,300,167,300,.81);
+    line(167,300,181,314,.81);
+    line(181,314,181,459,.81);
+    line(181,459,169,473,.81);
+    line(169,473,0,473,.81);
+    color(ice);
+    tile(8,300,29,1.1);
+    color(sea);
+    tile(40,300,6,1.1);
+    tile(49,300,3,1.1);
+    color(steel,.92);
+    tile(10,417,158,.43);
+    for (int i=0;i<4;++i) tile(137+i*8,469,5,.68);
+    if (focusY) {
+        color(sand,.109);
+        tile(2,focusY-9,173,18);
+        color(sand);
+        tile(3,focusY-7.56,2.25,15.12);
+        line(169,focusY-3,172,focusY,.89);
+        line(169,focusY+3,172,focusY,.89);
+    }
+}
+
+void arrow(const instruments::Rect& b, bool hot) {
+    Draw state;
+    glPushMatrix();
+    glTranslated(b.left,b.top,0);
+    color(midnight);
+    facet({{0,0},{18,8},{10,11},{8,18}});
+    line(9,9,16,16,4.81);
+    color(hot ? sand : white);
+    line(9,9,15.53,15.53,2.18);
+    facet({{.9,.9},{15,8.1},{9,9.6},{8.1,15}});
+    color(hot ? midnight : blue);
+    facet({{4.5,4.5},{10.45,7.69},{7.6,7.69},{7.69,10.45}});
+    color(midnight);
+    disk(16.75,16.75,3.12,3.12);
+    color(hot ? sand : ice);
+    disk(16.75,16.75,2.02,2.02);
+    glPopMatrix();
+}
+
+bool menu(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
+          const TTextureStruct* uv, long count) {
+    if (!frame.complete() || key.palette) return false;
+    if (key.format==2 && key.width==256 && key.height==256 && count==2 &&
+        key.tag==0xf186f1da3da06325ULL && !legend) {
+        instruments::Rect b;
+        if (!instruments::rectangle(v,b) || !b.at(0,300,256,180)) return false;
+        directory();
+        legend=true;
+        ++panels;
+        return true;
+    }
+    if (!legend) return false;
+    if (key.format==2 && key.width==128 && key.height==32) {
+        const bool ok=lettering::draw(key,v,c,uv,count,{},false,true);
+        (ok ? typeCells : rejected)+=unsigned(count/2);
+        return ok;
+    }
+    const bool hot=key.tag==0xf745085d9fee787bULL;
+    if (pointer || key.format!=11 || key.width!=32 || key.height!=32 || count!=2 ||
+        (!hot && key.tag!=0x89556260e1598118ULL)) return false;
+    instruments::Panel p;
+    if (!p.read(v,c) || p.box.width!=22 || p.box.height!=22) return false;
+    arrow(p.box,hot);
+    pointer=true;
+    ++cursors;
+    return true;
+}
 } // namespace
 
 bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
           const TTextureStruct* uv, long count) {
-    if (key.format!=11 || key.palette || key.width<64 || count!=2 || !v || !c || !uv ||
+    if (!v || !c || !uv || count<2 || count%2 ||
         Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT || !plates::enabled()) return false;
-    if (OpenGL.DstBlend!=GL_ONE_MINUS_SRC_ALPHA) return false;
+    if (frame.active && (key.format==2 || key.width==32))
+        return menu(key,v,c,uv,count);
+    if (key.format!=11 || key.palette || key.width<64 || count!=2 ||
+        OpenGL.DstBlend!=GL_ONE_MINUS_SRC_ALPHA) return false;
     instruments::Panel panel;
     // Alpha submits 240/255 white at rest. Fades stay entirely with the game.
     constexpr double full=240.0/255;
@@ -367,10 +455,15 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
 void present() {
     if (frame.active) {
         if (frame.complete()) ++complete;
-        if (++shown==1 || shown%240==0)
+        if (++shown==1 || shown%240==0) {
             GlideMsg("Deck: alpha=%u complete=%u focus=%u screens=%u mask=%08x\n",
                      shown,complete,focused,animations,frame.seen);
+            GlideMsg("Concourse: panels=%u letters=%u retained=%u pointers=%u\n",
+                     panels,typeCells,rejected,cursors);
+        }
     }
+    legend=pointer=false;
+    focusY=0;
     frame={};
 }
 
@@ -378,5 +471,8 @@ void release() {
     frame={};
     surface::release(alpha);
     shown=complete=focused=animations=0;
+    panels=typeCells=rejected=cursors=0;
+    legend=pointer=false;
+    focusY=0;
 }
 } // namespace rooms

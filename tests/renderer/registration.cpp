@@ -561,6 +561,20 @@ void flightLetters() {
         assert(!page({p.tag,1,p.width,16,2}));
         assert(!page({p.tag,0,p.width,32,2}));
     }
+    for (const auto& p : stationPages) {
+        const auto key=materials::Key{p.tag,0,p.width,32,2};
+        assert(stationPage(key)==&p && !page(key));
+        assert(!stationPage({p.tag,1,p.width,32,2}));
+        assert(!stationPage({p.tag,0,p.width,16,2}));
+        assert(p.validBox({10,390,12,16}));
+        assert(p.validBox({158,370,11,16}));
+        assert(!p.validBox({10,410,12,16}));
+        assert(!p.validBox({0,310,12,16}));
+        assert(!p.validBox({10,310,12,15}));
+        assert(!p.validBox({10,310,1,16}));
+        for (int i=0;i<8 && p.chars[i];++i)
+            assert(p.at(p.columns[i])==p.chars[i]);
+    }
     const Page* weapon=page({0xf7b73bcf3bd0cdbfULL,0,64,16,2});
     assert(weapon && weapon->at(6)=='I' && weapon->at(19)=='L' && weapon->at(31)=='N');
     assert(weapon->validBox({420,366,4,7},true) && weapon->validBox({420,426,4,7},true));
@@ -595,6 +609,15 @@ void flightLetters() {
     uv[1].cs = 1;
     uv[1].ct = NAN;
     assert(!g.read(*digits,v,c,uv));
+    Tri rect[]={{10,390,0,22,390,0,10,406,0},{22,390,0,22,406,0,10,406,0}};
+    Tex atlas[]={{1,4,128,13,4,128,1,68,128},{13,4,128,13,68,128,1,68,128}};
+    Color green{.220,.941,.055,1,.220,.941,.055,1,.220,.941,.055,1};
+    Color ink[]={green,green};
+    const Page* hangar=stationPage({0x94858a8e6eccbb0eULL,0,128,32,2});
+    assert(hangar && g.read(*hangar,rect,ink,atlas) && g.code=='H');
+    assert(!g.read(*hangar,rect,c,atlas));
+    atlas[1].bt=62;
+    assert(!g.read(*hangar,rect,ink,atlas));
 }
 
 void courierCabin(unsigned palette) {

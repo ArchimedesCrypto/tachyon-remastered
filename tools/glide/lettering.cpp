@@ -64,21 +64,27 @@ void point(double x, double y, double s, double t) {
 
 void letter(const Glyph& glyph, Style style, bool shadow) {
     const auto& box = glyph.field.box;
+    const bool station=style==Concourse;
+    if (station && glyph.code==' ') return;
     const unsigned id = static_cast<unsigned char>(glyph.code);
     const unsigned char* m = metrics[id];
-    const double cap = box.height*(style == Weapon ? .87 : (style == Speed ? .67 : .63));
+    const double cap = box.height*(station ? .68 : style == Weapon ? .87 : (style == Speed ? .67 : .63));
     const double sy = cap/36.0;
     const double inkWidth = m[2]-m[0];
     double sx = sy;
     const double room = box.width-.65;
-    if (inkWidth*sx > room) sx = room/inkWidth;
+    if (station) sx=(box.width-(glyph.code=='_' ? .26 : 1.97))/inkWidth;
+    else if (inkWidth*sx > room) sx = room/inkWidth;
     const double left = box.left+(box.width-inkWidth*sx)*.5+(shadow ? .31 : 0);
     const double base = box.top+box.height*(style == Weapon ? .93 : .81)+(shadow ? .69 : 0);
     const double x0 = left-sx, x1 = left+sx*(inkWidth+1);
     const double y0 = base+sy*(m[1]-48), y1 = base+sy*(m[3]-46);
     const double s0 = 64*(id%16)+m[0]-1, t0 = 64*(id/16)+m[1]-1;
     const double s1 = 64*(id%16)+m[2]+1, t1 = 64*(id/16)+m[3]+1;
-    const Paint p = light(glyph.field.signal);
+    const bool hot=glyph.field.signal.same(.996,.996,.996);
+    const Paint p = station ? (hot ? Paint{1,.728,.233} :
+                      glyph.code=='_' ? Paint{.186,.877,1} : Paint{.808,.951,1}) :
+                      light(glyph.field.signal);
     if (shadow) glColor4d(0,.004,.008,.94);
     else glColor4d(p.r,p.g,p.b,1);
     point(x0,y0,s0,t0); point(x1,y0,s1,t0);
@@ -87,8 +93,8 @@ void letter(const Glyph& glyph, Style style, bool shadow) {
 } // namespace
 
 bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
-          const TTextureStruct* uv, long count, const instruments::Offset& offset, bool courier) {
-    const Page* p = page(key);
+          const TTextureStruct* uv, long count, const instruments::Offset& offset, bool courier, bool station) {
+    const Page* p = station ? stationPage(key) : page(key);
     if (!p || !v || !c || !uv || count < 2 || count > 384 || count % 2) return false;
     Glyph run[192];
     uses += unsigned(count/2);
