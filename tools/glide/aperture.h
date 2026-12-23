@@ -15,7 +15,7 @@ struct Effect {
 };
 constexpr uint64_t fronts[]={
     0x3b09eb254a89b94aULL,0x5ddebc51b423fa23ULL,0x98e19396e8f09e6eULL,
-    0x7b5fccb0caed2f9cULL,0x686dc510a9a42d30ULL,0x3455c18fde740711ULL
+    0x7b5fccb0caed2f9cULL,0x686dc510a9a42d30ULL,0x3455c18fde740711ULL,0xaf3720f918d0aeafULL
 };
 // The shell has a real depth range. The inner ring is a single, planar
 // eight-triangle fan. Never stretch a cut-off or combined pair to fit.
@@ -64,6 +64,7 @@ constexpr uint64_t inner[] = {
 // The small embers use several different image sequences. Their ordering
 // isn't known. Drive the new smoke from the live colour and footprint.
 constexpr uint64_t embers[] = {
+    0xf5893583d70506d2ULL,
     0x05067bc83f1c75a4ULL,0x22a0b58a818abc4cULL,0x2affeefc2943a983ULL,0x2b3eda881c3faf6aULL,
     0x349a553c4555bca1ULL,0x4644b7e7b28a605aULL,0x4997e8828e0ee485ULL,0x4ace5ae7d5425569ULL,
     0x4f37af80408cf172ULL,0x54686bbc05c9d821ULL,0x5a0d94f1c8bd2ed9ULL,0x624d43e66bda3bdbULL,

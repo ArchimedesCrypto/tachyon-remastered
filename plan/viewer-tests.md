@@ -26,3 +26,14 @@ The [checkpoint code](../tools/lab/pilots.py) stores only the offline client's s
 - After a clean exit, removing this disposable desktop and starting a new viewer desktop under the same name restored both slot names. Personnel File repeated all eight readings for the first pilot. A normal game quit with the viewer attached to virtual SDL devices saved checkpoint 2 and returned zero.
 
 The pilot can still lose recent progress on an unclean shutdown. A checkpoint only captures the state the original game has written. It does not preserve an in-flight moment. Test deletion, all ten occupied slots, extended play, upgrades and both campaign branches before relying on the feature for long-term storage.
+
+## WSL GPU playback
+
+The [GPU option](../docs/gpu.md) used the same 2880 × 2160 player surface on a 3840 × 2160 private desktop, with automatic checkpoint writes off and dummy SDL video and audio devices. Driver `3be3ff03d4187f899ccf50e8ed38049515513b51c61ef04f8c18bfa41ee70df7` reported Mesa D3D12 on the RTX 3090. The test pilot had no personal data.
+
+| Probe | Viewer frames | Submitted audio blocks | Received | Pending | Dropped | Idle restarts |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Initial menu, 15.00 s | 350 | 319 | 321 | 2 | 0 | 0 |
+| After starting the opening, 60.00 s | 1,341 | 1,286 | 1,290 | 4 | 0 | 0 |
+
+The second sample delivered about 22.35 frames per second. The viewer can send the same image more than once. The probe has no measure of physical latency. A separate 44.1 kHz signed 16-bit monitor check found silence at an idle menu and signal on both channels when selecting Single Player. During the opening flight, 88,187 left and 88,196 right samples were nonzero out of 88,200 per channel. No recording was retained. This verifies a stereo signal. Identifying voices, music, positional balance and lip synchronization requires listening on a physical output.
