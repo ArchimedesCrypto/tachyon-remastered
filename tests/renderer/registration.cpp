@@ -1270,7 +1270,10 @@ void singleDriveStudy() {
         const materials::Key low{0x9db0e7769d6d25f9ULL,sable::flight,16,16,5};
         assert(drive::identify(low,sable::flight,6)==drive::Halo);
         assert(!drive::identify(low,sable::flight,6,true));
-        assert(!drive::identify(low,sable::flight,12));
+        assert(drive::identify(low,sable::flight,12)==drive::Halo);
+        assert(!drive::identify(low,sable::flight,12,true));
+        assert(!drive::identify(low,sable::flight,9));
+        assert(!drive::identify(low,sable::salvage,6));
     }
     for (bool departing: {false,true}) {
         Candidate cut{};

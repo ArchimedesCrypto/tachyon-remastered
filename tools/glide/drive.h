@@ -23,7 +23,8 @@ inline Pass identify(const materials::Key& k, unsigned palette, long count, bool
     if (!palette || palette != k.palette || k.format != 5 || k.width != k.height) return None;
     if (sable::family(palette)) {
         if (!chase && palette==sable::flight && k.width==16) {
-            if (k.tag==0x9db0e7769d6d25f9ULL && count==6) return Halo;
+            // The side and rear camera angles use two different halo counts.
+            if (k.tag==0x9db0e7769d6d25f9ULL && (count==6 || count==12)) return Halo;
             if (k.tag==0xa1863b2f1a93c97cULL && count==12) return Jet;
         }
         if (k.width!=32) return None;
