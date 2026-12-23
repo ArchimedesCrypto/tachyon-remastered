@@ -1,4 +1,4 @@
-"""Build the editable Blender scene for the independent Alpha observation deck."""
+"""Build the editable station scenes and render their independent plate art."""
 
 from math import pi
 from pathlib import Path
@@ -9,7 +9,7 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from tools.studio import concourse
+from tools.studio import concourse, europa
 from tools.studio.author import item, normals, part_mesh
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -221,11 +221,117 @@ def studio(scene):
         )
 
 
-def backdrop():
+def daylight(scene):
+    scene.world = bpy.data.worlds.new("Jovian reflected light")
+    scene.world.use_nodes = True
+    bg = scene.world.node_tree.nodes["Background"]
+    bg.inputs[0].default_value = (0.129, 0.189, 0.309, 1)
+    bg.inputs[1].default_value = 0.418
+    light(
+        scene,
+        "Window key",
+        (5.49, 15.66, 4.85),
+        (-1.33, 3.4, 1.14),
+        2590,
+        (1, 0.533, 0.24),
+        4.76,
+        3.73,
+    )
+    light(
+        scene,
+        "Truss lamps",
+        (-1.68, 8.92, 6.32),
+        (0, 6.51, 0.46),
+        878,
+        (0.625, 0.796, 1),
+        5.6,
+        1.92,
+    )
+    light(
+        scene,
+        "Desk canopy",
+        (-0.81, 4.53, 4.96),
+        (-0.79, 4.15, 1.2),
+        422,
+        (0.843, 0.954, 1),
+        1.841,
+        1.55,
+    )
+    light(
+        scene,
+        "Dial bounce",
+        (-0.17, 4.08, 1.799),
+        (-0.21, 4.65, 2.27),
+        19,
+        (0.11, 0.774, 1),
+        0.646,
+    )
+    light(
+        scene,
+        "Floor return",
+        (2.1, 0.36, 2.39),
+        (-0.61, 4.37, 0.91),
+        192,
+        (0.477, 0.694, 1),
+        2.284,
+    )
+    light(
+        scene,
+        "Warm return",
+        (-2.94, 2.21, 1.32),
+        (-0.68, 3.589, 1.21),
+        77,
+        (1, 0.414, 0.16),
+        1.315,
+        1.14,
+    )
+    light(
+        scene,
+        "Pressure seal",
+        (-3.3, 12.6, 5.18),
+        (-3.2, 14.759, 2.87),
+        237,
+        (0.215, 0.71, 1),
+        2.91,
+        0.387,
+    )
+    light(
+        scene,
+        "Transit header",
+        (-6.19, 10.91, 3.371),
+        (-6.31, 12.25, 0.67),
+        254,
+        (1, 0.415, 0.11),
+        1.447,
+        0.245,
+    )
+    light(
+        scene,
+        "Sign rake",
+        (-3.82, 7.278, 5.911),
+        (-6.106, 12.33, 3.696),
+        416,
+        (0.695, 0.87, 1),
+        2.611,
+        2.054,
+    )
+    light(
+        scene,
+        "Concourse fill",
+        (4.312, 6.357, 5.089),
+        (4, 10, 1.317),
+        371,
+        (0.315, 0.651, 1),
+        3.14,
+    )
+
+
+def backdrop(sol=False):
     # Both maps belong to this project. The star field is on a distant card.
     # The planet has its own spherical geometry, UVs and grazing glow.
-    for name in ("spire", "ocean"):
-        sky = name == "spire"
+    maps = ("night", "giant") if sol else ("spire", "ocean")
+    for name in maps:
+        sky = name == maps[0]
         if sky:
             bpy.ops.mesh.primitive_plane_add(
                 size=2, location=(0, 181, 3), rotation=(pi / 2, 0, 0)
@@ -234,10 +340,13 @@ def backdrop():
             obj.scale = (147, 147, 1)
         else:
             bpy.ops.mesh.primitive_uv_sphere_add(
-                segments=160, ring_count=96, radius=29.2, location=(-13.5, 80, -15.6)
+                segments=160,
+                ring_count=96,
+                radius=16.54 if sol else 29.2,
+                location=(16.23, 84, 6.92) if sol else (-13.5, 80, -15.6),
             )
             obj = bpy.context.object
-            obj.rotation_euler = (0.45, -0.76, 0.28)
+            obj.rotation_euler = (0.196, 0.29, -1.426) if sol else (0.45, -0.76, 0.28)
             for face in obj.data.polygons:
                 face.use_smooth = True
         obj.name = "Star field" if sky else "Horizon"
@@ -261,6 +370,9 @@ def backdrop():
             ramp.color_ramp.elements[1].position = 0.88
             ramp.color_ramp.elements[1].color = (0.145, 0.394, 0.848, 1)
             ramp.color_ramp.elements.new(0.996).color = (0.55, 1.092, 1.683, 1)
+            if sol:
+                ramp.color_ramp.elements[1].color = (0.823, 0.388, 0.074, 1)
+                ramp.color_ramp.elements[2].color = (1.428, 0.962, 0.465, 1)
             link(layer.outputs["Facing"], ramp.inputs[0])
             add = n.new("ShaderNodeMixRGB")
             add.blend_type = "ADD"
@@ -268,14 +380,14 @@ def backdrop():
             link(image.outputs[0], add.inputs[1])
             link(ramp.outputs[0], add.inputs[2])
             link(add.outputs[0], emit.inputs[0])
-            emit.inputs["Strength"].default_value = 1.88
+            emit.inputs["Strength"].default_value = 1.59 if sol else 1.88
         link(emit.outputs[0], n.get("Material Output").inputs[0])
         obj.data.materials.append(m)
         obj.visible_diffuse = False
         obj.visible_shadow = False
 
 
-def markings(scene):
+def markings(scene, sol=False):
     path = ROOT / ".local/glide/sources/type/BarlowSemiCondensed-SemiBold.ttf"
     if not path.is_file():
         raise FileNotFoundError(
@@ -283,18 +395,26 @@ def markings(scene):
         )
     face = bpy.data.fonts.load(str(path))
     pigment = surface("Frost")
-    for x, msg in ((-5.12, "TRANSIT    01"), (5.12, "HANGAR    02")):
+    signs = (
+        [(msg, concourse.point(x, y, d), size) for msg, x, y, d, size in europa.SIGNS]
+        if sol
+        else [
+            ("TRANSIT    01", (-5.12, 12.968, 4.24), 0.427),
+            ("HANGAR    02", (5.12, 12.968, 4.24), 0.427),
+        ]
+    )
+    for msg, position, size in signs:
         txt = bpy.data.curves.new(msg, "FONT")
         txt.font = face
         txt.body = msg
         txt.align_x = "CENTER"
         txt.align_y = "CENTER"
         txt.space_character = 1.28
-        txt.size = 0.427
+        txt.size = size
         txt.extrude = 0.001
         txt.materials.append(pigment)
         sign = item(msg, txt, scene.collection)
-        sign.location = (x, 12.968, 4.24)
+        sign.location = position
         sign.rotation_euler = (pi / 2, 0, 0)
 
 
@@ -344,7 +464,10 @@ def settings(scene, width, samples, device):
     tree.links.new(glow.outputs[0], tree.nodes.get("Composite").inputs[0])
 
 
-def render(destination, width, samples, device):
+def render(destination, width, samples, device, room="alpha"):
+    if room not in ("alpha", "europa"):
+        raise ValueError("Unknown station")
+    sol = room == "europa"
     if not bpy.app.background or "--factory-startup" not in sys.argv:
         raise RuntimeError("Use a fresh background Blender session")
     output = Path(destination).resolve()
@@ -359,10 +482,13 @@ def render(destination, width, samples, device):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     settings(scene, width, samples, device)
-    realize(scene, concourse.alpha())
-    studio(scene)
-    markings(scene)
-    backdrop()
+    realize(scene, europa.departures() if sol else concourse.alpha())
+    if sol:
+        daylight(scene)
+    else:
+        studio(scene)
+    markings(scene, sol)
+    backdrop(sol)
     scene.render.filepath = str(output)
     bpy.ops.wm.save_as_mainfile(
         filepath=str(output.with_suffix(".blend")), compress=True, relative_remap=True

@@ -22,7 +22,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, prog="python -m tools.studio")
     actions = parser.add_subparsers(dest="action", required=True)
     room = actions.add_parser("room", help="Build an editable station set and a 4:3 Cycles plate")
-    room.add_argument("name", choices=("alpha",))
+    room.add_argument("name", choices=("alpha", "europa"))
     room.add_argument("--blender", type=Path)
     room.add_argument("--device", choices=("CPU", "CUDA", "OPTIX"), default="CPU")
     room.add_argument("--width", type=int, choices=(960, 1280, 1920, 2880, 3840), default=2880)
@@ -81,7 +81,7 @@ def main(argv=None):
             dest = out / (args.name + ".png")
             blender(
                 "stage.py",
-                [dest, args.width, args.samples, args.device],
+                [dest, args.width, args.samples, args.device, args.name],
                 out / "render.log",
                 path=args.blender,
                 timeout=4600,

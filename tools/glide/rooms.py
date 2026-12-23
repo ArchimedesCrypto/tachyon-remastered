@@ -5,7 +5,7 @@ from pathlib import Path
 from . import rgb
 
 ROOT = Path(__file__).resolve().parents[2] / "assets/studies/rooms/r01"
-ROOMS = {1: ("alpha", 2880, 2160), 2: ("chart", 2880, 2160)}
+ROOMS = {1: ("alpha", 2880, 2160), 2: ("chart", 2880, 2160), 3: ("europa", 2880, 2160)}
 
 
 def pack(index):

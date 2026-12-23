@@ -11,7 +11,7 @@ from zlib import crc32
 
 from tools.glide import rgb, rooms
 from tools.lab import revisions
-from tools.studio import concourse
+from tools.studio import concourse, europa
 
 
 class ConcourseTests(TestCase):
@@ -36,6 +36,46 @@ class ConcourseTests(TestCase):
         self.assertTrue(displays)
         # Nine program-driven displays plus the fixed pressure gauge.
         self.assertEqual(sum(len(body.points) for body in displays), 10 * 8)
+
+    def test_europa_screen_faces_match_the_game_controls(self):
+        kit = europa.departures()
+        points = [
+            vertex
+            for (_, finish, _), body in kit.bodies.items()
+            if finish == "Screen"
+            for vertex in body.points
+        ]
+        self.assertEqual(len(points), 10 * 8)
+        self.assertEqual(len(europa.CABINETS), 10)
+        for name, (u, v, d, w, h) in europa.CABINETS.items():
+            with self.subTest(screen=name):
+                # All four front corners must land on the painted bezel.
+                for dx in (-w / 2, w / 2):
+                    for dy in (-h / 2, h / 2):
+                        x, _, z = concourse.point(u + dx, v + dy, d)
+                        self.assertTrue(
+                            any(
+                                abs(a - x) < 1e-6 and abs(b - d) < 1e-6 and abs(c - z) < 1e-6
+                                for a, b, c in points
+                            )
+                        )
+                self.assertTrue(u + w / 2 < 459 or v - h / 2 > 173)
+        controls = {
+            "News": (262, 19, 60, 63),
+            "Settings": (385, 31, 50, 54),
+            "Map": (222, 209, 96, 72),
+            "Contracts": (353, 285, 91, 85),
+            "Pilot": (164, 326, 106, 116),
+        }
+        for name, (left, top, width, height) in controls.items():
+            x, y, _, w, h = europa.CABINETS[name]
+            self.assertTrue(left <= x - w / 2 < x + w / 2 <= left + width)
+            self.assertTrue(top <= y - h / 2 < y + h / 2 <= top + height)
+        # The lift and hangar signs remain aligned with the native doors.
+        for (_, u, v, _, _), (x, y, w, h) in zip(
+            europa.SIGNS[:2], ((39, 156, 119, 147), (118, 121, 200, 103)), strict=True
+        ):
+            self.assertTrue(x <= u < x + w and y <= v < y + h)
 
 
 @skipUnless(find_spec("PIL"), "Install Pillow to check room renders")
