@@ -1047,6 +1047,26 @@ void passage() {
             paints[s.finish]=true;
         }
     };
+    auto lighting=[&](unsigned p,const auto& surfaces,yard::Light light,unsigned expected) {
+        unsigned covered=0;
+        for (const auto& s : surfaces) {
+            materials::Key k{s.tag,p,s.width,s.height,5};
+            bool seen=(s.lights&light)!=0;
+            assert(yard::identify(k,2)==(seen ? s.finish : yard::None));
+            assert(!architecture::identify(k,2));
+            ++k.width;
+            assert(!yard::identify(k,2));
+            if (seen) ++covered;
+        }
+        assert(covered==expected);
+    };
+    lighting(0x42828079,yard::set_c142eaa9,yard::Independence,27);
+    lighting(0xc482ab0c,yard::set_3fc32118,yard::Independence,24);
+    lighting(0x86cbfd76,yard::set_5f9810d2,yard::Independence,66);
+    lighting(0x7c35cf48,yard::set_5f9810d2,yard::Scrap,27);
+    assert(yard::identify({0x3017201a3568fd25ULL,0x86cbfd76,64,64,5},4)==yard::Mast);
+    assert(!yard::identify({0x3017201a3568fd25ULL,0x7c35cf48,64,64,5},4));
+    assert(yard::identify({0x99862385ed81949cULL,0x7c35cf48,128,128,5},4)==yard::Diffuser);
     finishes(0x5f9810d2,yard::set_5f9810d2);
     finishes(0x3fc32118,yard::set_3fc32118);
     finishes(0x5c64076b,yard::set_5c64076b);

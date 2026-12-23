@@ -63,7 +63,8 @@ void main() {
     bool apartment=role==11 || role==15;
     bool pipe=role==12 || role==16 || role==18;
     bool fighter=role>=17 && role<=19;
-    vec2 tiles=role==37 ? vec2(3.,2.) : role==38 ? vec2(3.,4.) :
+    vec2 tiles=role==40 ? vec2(2.,3.) : role==41 ? vec2(4.,2.) :
+               role==37 ? vec2(3.,2.) : role==38 ? vec2(3.,4.) :
                role==39 ? vec2(1.) : role==27 ? vec2(8.,10.) : role==28 ? vec2(2.,5.) :
                role==29 || role==33 ? vec2(1.) : role==30 ? vec2(5.,4.) :
                role==31 ? vec2(4.,5.) : role==32 ? vec2(4.,1.) :
@@ -109,6 +110,8 @@ void main() {
     if (role==37) base=vec3(.294,.371,.408);
     if (role==38) base=vec3(.14,.191,.238);
     if (role==39) base=vec3(.486,.304,.141);
+    if (role==40) base=vec3(.306,.382,.416);
+    if (role==41) base=vec3(.199,.304,.429);
     float polished=apron || role==20 || role==27 ? .49 : pipe ? .37 : .24;
     vec3 emit=vec3(0.);
     vec3 paint=base*(1.+(seed-.5)*.28*fine);
@@ -132,7 +135,35 @@ void main() {
     float label=box(p-vec2(.24,.342),vec2(.106,.017),.009,aa)*tiny;
     paint=mix(paint,white,label*notches);
 
-    if (role==37) {
+    if (role==40) {
+        // A split service mast with ceramic covers and paired marker lamps.
+        float rib=abs(p.x)-.31;
+        float channel=box(p,vec2(.254,.41),.076,aa);
+        float inset=box(p,vec2(.196,.373),.053,aa);
+        float ladder=strip(cycle(p.y*8.),.14,rate.y*8.);
+        float cover=box(p-vec2(0.,.071),vec2(.123,.266),.039,aa);
+        float stripe=strip(abs(t.x)-.454,.026,footprint.x);
+        paint=mix(paint,iron,channel*fine);
+        paint=mix(paint,tar+grey*ladder*.44,inset*fine);
+        paint=mix(paint,grey,cover*fine);
+        paint=mix(paint,white,strip(rib,.024,rate.x)*fine);
+        paint=mix(paint,rust,stripe*broad);
+        float slit=box(vec2(rib,p.y-.308),vec2(.037,.083),.022,aa);
+        emit+=cool*(.94*slit+.11*bell(vec2(rib,p.y-.308)*8.))*fine;
+        emit+=amber*box(t,vec2(.127,.019),.013,max(footprint.x,footprint.y))*broad;
+    } else if (role==41) {
+        // Recessed light cells behind angled baffles, visible from below.
+        float socket=box(p,vec2(.433,.418),.115,aa);
+        float lens=box(p,vec2(.377,.327),.105,aa);
+        float blade=strip(cycle(p.x*9.+p.y),.107,rate.x*9.+rate.y);
+        float edge=strip(abs(p.y)-.355,.016,rate.y);
+        float clips=strip(abs(p.x)-.204,.052,rate.x);
+        paint=mix(paint,tar,socket*fine);
+        paint=mix(paint,blue,lens*fine);
+        paint=mix(paint,gold,edge*clips*fine);
+        vec3 lamp=mix(vec3(.268,.514,.955),vec3(.435,.796,1.07),seed);
+        emit+=lamp*(.126+.22*broad+(.44-.23*blade)*lens*fine);
+    } else if (role==37) {
         // Insulated freight bays with impact strips and recessed locking bars.
         float lock=box(p,vec2(.396,.344),.079,aa);
         float door=box(p,vec2(.359,.302),.052,aa);
