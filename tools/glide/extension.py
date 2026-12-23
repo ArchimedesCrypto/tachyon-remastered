@@ -34,6 +34,8 @@ SOURCES = (
     "architecture.h",
     "architecture.cpp",
     "foundry.h",
+    "yard.h",
+    "yard_shader.h",
     "aurora.h",
     "plasma.h",
     "placement.h",

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "architecture.h"
 #include "foundry.h"
+#include "yard.h"
+#include "yard_shader.h"
 #include "airframe.h"
 #include "light.h"
 #include "scene.h"
@@ -9,21 +11,24 @@
 namespace architecture {
 namespace {
 using scene::api;
-GLuint program=0;
-GLint surface=-1;
-bool tried=false;
-unsigned drawn[RoleCount]={},failed[RoleCount]={};
+struct Pipeline {
+    GLuint program=0;
+    GLint surface=-1;
+    bool tried=false;
+} casing,coating;
+constexpr int capacity=int(RoleCount)+int(yard::Count);
+unsigned drawn[capacity]={},failed[capacity]={};
 
-bool prepare() {
-    if (tried) return program!=0;
+bool prepare(Pipeline& shader,const char* fragment) {
+    if (shader.tried) return shader.program!=0;
     if (!api.programInfo) return false;
-    tried=true;
-    program=api.program(foundry::vertex,foundry::fragment);
-    if (!program) return false;
-    surface=api.uniform(program,"role");
-    if (surface<0) {
-        api.deleteProgram(program);
-        program=0;
+    shader.tried=true;
+    shader.program=api.program(foundry::vertex,fragment);
+    if (!shader.program) return false;
+    shader.surface=api.uniform(shader.program,"role");
+    if (shader.surface<0) {
+        api.deleteProgram(shader.program);
+        shader.program=0;
         return false;
     }
     return true;
@@ -38,10 +43,11 @@ bool ready() {
     glGetIntegerv(GL_DEPTH_FUNC,&func);
     glGetBooleanv(GL_DEPTH_WRITEMASK,&depth);
     return !current && !framebuffer && target==GL_BACK && depth && glIsEnabled(GL_DEPTH_TEST) &&
-           (func==GL_LESS || func==GL_LEQUAL) && !glIsEnabled(GL_STENCIL_TEST) && prepare();
+           (func==GL_LESS || func==GL_LEQUAL) && !glIsEnabled(GL_STENCIL_TEST);
 }
 
-void paint(Role role,const TVertexStruct* v,const TColorStruct* c,const TTextureStruct* uv,long count) {
+void paint(const Pipeline& shader,int role,const TVertexStruct* v,const TColorStruct* c,
+           const TTextureStruct* uv,long count) {
     // Preserve the original viewport, depth, polygon offset and scissor. These
     // are opaque surfaces. Position and reciprocal depth pass through unaltered.
     glPushAttrib(GL_ALL_ATTRIB_BITS);
@@ -50,8 +56,8 @@ void paint(Role role,const TVertexStruct* v,const TColorStruct* c,const TTexture
     glDisable(GL_COLOR_SUM);
     glDisable(GL_ALPHA_TEST);
     glDisable(GL_BLEND);
-    api.use(program);
-    api.setInt(surface,int(role));
+    api.use(shader.program);
+    api.setInt(shader.surface,role);
     glBegin(GL_TRIANGLES);
     for (long i=0;i<count;++i) {
         const auto& p=v[i];
@@ -72,32 +78,36 @@ void paint(Role role,const TVertexStruct* v,const TColorStruct* c,const TTexture
 
 bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
           const TTextureStruct* uv,long count) {
-    const Role role=identify(k,count);
-    if (!role || !plates::enabled() || !airframe::available() ||
+    const Role housing=identify(k,count);
+    const yard::Finish finish=housing ? yard::None : yard::identify(k,count);
+    if ((!housing && !finish) || !plates::enabled() || !airframe::available() ||
         Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return false;
     light::Bounds b;
     const bool valid=b.collect(v,c,uv,count) && b.q.hi<.96 &&
-        b.u.lo>=-8 && b.v.lo>=-8 && b.u.hi<=8 && b.v.hi<=8;
-    const bool ok=valid && ready();
+        yard::coordinates(finish,b.u.lo,b.u.hi,b.v.lo,b.v.hi);
+    const int role=housing ? int(housing) : int(finish);
+    const int ix=role+(housing ? 0 : int(RoleCount));
+    Pipeline& shader=housing ? casing : coating;
+    const bool ok=valid && ready() && prepare(shader,housing ? foundry::fragment : yard::fragment);
     if (ok) {
-        paint(role,v,c,uv,count);
-        ++drawn[role];
-    } else ++failed[role];
-    const unsigned seen=drawn[role]+failed[role];
-    if (seen==1 || (ok && drawn[role]==1) || (!ok && failed[role]==1) || seen%5000==0)
-        GlideMsg("Gate: role=%u seen=%u shown=%u fallback=%u triangles=%ld "
+        paint(shader,role,v,c,uv,count);
+        ++drawn[ix];
+    } else ++failed[ix];
+    const unsigned seen=drawn[ix]+failed[ix];
+    if (seen==1 || (ok && drawn[ix]==1) || (!ok && failed[ix]==1) || seen%5000==0)
+        GlideMsg("%s: role=%u seen=%u shown=%u fallback=%u triangles=%ld "
                  "valid=%d uv=%.3f..%.3f/%.3f..%.3f shade=%.3f..%.3f\n",
-                 unsigned(role),seen,drawn[role],failed[role],count,int(valid),
+                 housing ? "Gate" : "Yard",unsigned(role),seen,drawn[ix],failed[ix],count,int(valid),
                  b.u.lo,b.u.hi,b.v.lo,b.v.hi,b.r.lo,b.r.hi);
     return ok;
 }
 
 void release() {
-    if (program) api.deleteProgram(program);
-    program=0;
-    surface=-1;
-    tried=false;
-    for (int i=0;i<RoleCount;++i) drawn[i]=failed[i]=0;
+    if (casing.program) api.deleteProgram(casing.program);
+    if (coating.program) api.deleteProgram(coating.program);
+    casing={};
+    coating={};
+    for (int i=0;i<capacity;++i) drawn[i]=failed[i]=0;
 }
 } // namespace architecture

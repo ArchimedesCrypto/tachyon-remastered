@@ -13,6 +13,7 @@
 #include "bolts.h"
 #include "aperture.h"
 #include "architecture.h"
+#include "yard.h"
 
 using namespace registration;
 
@@ -802,6 +803,39 @@ void passage() {
     }
     assert(!found[architecture::Unknown]);
     for (int i=1;i<architecture::RoleCount;++i) assert(found[i]);
+    bool paints[yard::Count]={};
+    auto finishes=[&](unsigned p,const auto& surfaces) {
+        for (const auto& s : surfaces) {
+            materials::Key k{s.tag,p,s.width,s.height,5};
+            assert(yard::identify(k,1)==s.finish && yard::identify(k,512)==s.finish);
+            assert(!yard::identify(k,0) && !yard::identify(k,513));
+            assert(!architecture::identify(k,2));
+            ++k.palette; assert(!yard::identify(k,2));
+            --k.palette; ++k.height; assert(!yard::identify(k,2));
+            --k.height; ++k.width; assert(!yard::identify(k,2));
+            --k.width; ++k.format; assert(!yard::identify(k,2));
+            --k.format; k.tag=0; assert(!yard::identify(k,2));
+            for (const auto& other : surfaces)
+                if (&other!=&s) assert(other.tag!=s.tag);
+            paints[s.finish]=true;
+        }
+    };
+    finishes(0x3991728c,yard::set_3991728c);
+    finishes(0x1f4761ac,yard::set_1f4761ac);
+    finishes(0x1ca01373,yard::set_1ca01373);
+    finishes(0xf30cbfaf,yard::set_f30cbfaf);
+    finishes(0x822e6927,yard::set_822e6927);
+    finishes(0x8d1717b3,yard::set_8d1717b3);
+    assert(!paints[yard::None]);
+    for (int i=1;i<yard::Count;++i) assert(paints[i]);
+    assert(yard::coordinates(yard::Deck,0,1,-8.523,.994));
+    assert(yard::coordinates(yard::Lock,11.204,13.683,-.423,.999));
+    assert(!yard::coordinates(yard::Lock,11.,64.,-1.,.999));
+    assert(!yard::coordinates(yard::None,11.,13.,-1.,.999));
+    assert(!yard::coordinates(yard::Apron,0,1,-9,0));
+    assert(!yard::coordinates(yard::Deck,1,0,-9,0));
+    // The blended gantry needs different handling.
+    assert(!yard::identify({0xca3747489ab2480bULL,0,128,256,11},58));
     // The translucent layer shares a palette with the gate housing.
     assert(!architecture::identify({0x133331f975df2ccaULL,0xf43f6dde,64,64,5},2));
     using namespace aperture;
