@@ -12,12 +12,33 @@ using registration::Vec;
 using light::Interval;
 
 enum Pass { Other, Trail, Tip, Halo };
-inline Pass identify(const materials::Key& key, long count) {
-    if (key.width!=16 || key.height!=16 || key.format!=5 || key.palette!=0x5281eb61) return Other;
-    if (key.tag==0x7436fd0bc4ef5490ULL && count==24) return Trail;
-    if (key.tag==0x3bfda4cd1bde431bULL && count==2) return Tip;
-    if (key.tag==0x034753143388b413ULL && count==2) return Halo;
-    return Other;
+enum Family { Cyan, Amber, Crimson, Families };
+struct Signature {
+    uint64_t trail,tip,halo;
+    double shortLimit,longLimit,tipMin,tipMax,haloMin,haloMax;
+    float radius;
+};
+// Each effect has three distinct materials, even when several shots cross.
+// Dimensions in camera units. The palette alone cannot identify any of them.
+constexpr Signature profile[Families]={
+    {0x7436fd0bc4ef5490ULL,0x3bfda4cd1bde431bULL,0x034753143388b413ULL,
+     22,27,.46,1.05,3.8,5.4,.78f},
+    {0x460faf3cf5f0d328ULL,0x52bcfd7583570ed3ULL,0x84ada619823f4336ULL,
+     20.2,22.5,.72,1.05,3.15,3.78,.79f},
+    {0x4ac49bf857ec9e2aULL,0x33d9417bd43256c3ULL,0x100f7c0df4ef58d0ULL,
+     24.4,27.1,1.25,1.67,3.8,4.5,1.07f}
+};
+struct Effect { Pass pass=Other; Family family=Cyan; };
+inline Effect identify(const materials::Key& key, long count) {
+    if (key.width!=16 || key.height!=16 || key.format!=5 || key.palette!=0x5281eb61 ||
+        (count!=2 && count!=24)) return {};
+    for (int i=0;i<Families;++i) {
+        const auto& f=profile[i];
+        if (count==24 && key.tag==f.trail) return {Trail,Family(i)};
+        if (count==2 && key.tag==f.tip) return {Tip,Family(i)};
+        if (count==2 && key.tag==f.halo) return {Halo,Family(i)};
+    }
+    return {};
 }
 
 inline double dot(Vec a, Vec b) { return a.x*b.x+a.y*b.y+a.z*b.z; }
@@ -70,8 +91,9 @@ void visit(const P* p, long count, Visitor&& f) {
 struct Segment {
     Vec first{}, last{};
     double width=0;
-    template<class P> bool fit(const P* points,long count) {
-        if (count!=24 || !points) return false;
+    template<class P> bool fit(const P* points,long count,Family family=Cyan) {
+        if (count!=24 || !points || unsigned(family)>=Families) return false;
+        const auto& f=profile[family];
         Moments cloud;
         visit(points,count,[&](Vec p){ cloud.add(p); });
         Vec axis;
@@ -89,7 +111,7 @@ struct Segment {
         // Refuse mixed shots, cut tails and very different weapon families.
         const double l=length.width();
         width=std::fmax(u.width(),v.width());
-        if (!(l>22 && l<27 && width>.19 && width<1.10 &&
+        if (!(l>f.shortLimit && l<f.longLimit && width>.19 && width<1.10 &&
               std::fmin(u.width(),v.width())>.12)) return false;
         const Vec c=cloud.origin+side*u.midpoint()+up*v.midpoint();
         const Vec a=c+axis*length.lo, b=c+axis*length.hi;
@@ -103,9 +125,10 @@ struct Segment {
 // The small cap is normal to the bolt, even when seen edge-on. The glow
 // behind it faces the camera. A 3D diagonal works for either orientation.
 template<class P>
-bool flare(Pass pass,const P* p,long count) {
-    if (!p || count!=2 || (pass!=Tip && pass!=Halo)) return false;
-    const double low=pass==Tip ? .46 : 3.8, high=pass==Tip ? 1.05 : 5.4;
+bool flare(Pass pass,const P* p,long count,Family family=Cyan) {
+    if (!p || count!=2 || (pass!=Tip && pass!=Halo) || unsigned(family)>=Families) return false;
+    const auto& f=profile[family];
+    const double low=pass==Tip ? f.tipMin : f.haloMin, high=pass==Tip ? f.tipMax : f.haloMax;
     for (long i=0;i<count;++i) {
         const Vec a=camera(p[i].ax,p[i].ay,p[i].az);
         const Vec b=camera(p[i].bx,p[i].by,p[i].bz);

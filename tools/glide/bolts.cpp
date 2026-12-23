@@ -9,8 +9,8 @@ namespace {
 using scene::api;
 GLuint program=0;
 bool tried=false;
-GLint endpoint0, endpoint1, settings;
-unsigned submitted[4]={}, missed[4]={};
+GLint endpoint0, endpoint1, settings, spectrum;
+unsigned submitted[Families][4]={}, missed[Families][4]={};
 
 const char* const vertex=R"glsl(#version 120
 varying vec2 pixel;
@@ -27,9 +27,17 @@ varying vec2 pixel;
 varying vec4 chart;
 uniform vec3 startPoint, endPoint;
 uniform vec4 pulse; // effect, width multiplier, light gain, minimum radius
+uniform vec3 family;
 void main() {
     float q=startPoint.z;
     vec3 light;
+    // Keep the three colours legible in a crossfire. Each pulse's longitudinal
+    // pattern is symmetric because its principal axis has no preferred sign.
+    bool gold=family.y>.5;
+    bool red=family.z>.5;
+    vec3 hot=red ? vec3(1.40,.86,.70) : gold ? vec3(1.28,1.17,.76) : vec3(1.1,1.18,1.2);
+    vec3 energy=red ? vec3(1.0,.084,.035) : gold ? vec3(1.0,.65,.02) : vec3(.018,.74,1.0);
+    vec3 fringe=red ? vec3(.71,.02,.092) : gold ? vec3(.73,.195,.009) : vec3(.075,.21,.68);
     if (pulse.x<1.5) {
         vec2 path=endPoint.xy-startPoint.xy;
         float len2=dot(path,path);
@@ -47,10 +55,11 @@ void main() {
         float spine=exp(-12.7*a2);
         float field=exp(-2.90*a2);
         float glow=exp(-.56*a2);
-        float coil=.76+.24*cos(43.9823*t);
-        vec3 core=vec3(1.1,1.18,1.2)*spine;
-        vec3 sheath=vec3(.018,.74,1.0)*field;
-        vec3 corona=vec3(.075,.21,.68)*glow*coil;
+        float spacing=red ? 4.0 : gold ? 10.0 : 7.0;
+        float coil=.76+.24*cos(6.2831853*spacing*t);
+        vec3 core=hot*spine;
+        vec3 sheath=energy*field;
+        vec3 corona=fringe*glow*coil;
         float distant=clamp(fullWidth/pulse.w,.16,1.0);
         light=(core+sheath+corona)*distant;
     } else {
@@ -60,11 +69,13 @@ void main() {
         float d=dot(p,p);
         if (d>1.0) discard;
         if (pulse.x<2.5) {
-            light=vec3(.84,1.18,1.24)*exp(-3.6*d);
+            light=(family.x>.5 ? vec3(.84,1.18,1.24) : hot)*exp(-3.6*d);
         } else {
             float ring=(sqrt(d)-.27)*22.0;
-            vec3 bloom=vec3(.035,.48,1.0)*(.45*exp(-12.0*d)+.12*exp(-4.4*d));
-            light=bloom+vec3(.126,.48,.85)*.072*exp(-ring*ring);
+            vec3 base=family.x>.5 ? vec3(.035,.48,1.0) : mix(energy,fringe,.35);
+            vec3 bloom=base*(.45*exp(-12.0*d)+.12*exp(-4.4*d));
+            vec3 tint=family.x>.5 ? vec3(.126,.48,.85) : energy;
+            light=bloom+tint*.072*exp(-ring*ring);
         }
         light*=1.0-smoothstep(.64,1.0,d);
     }
@@ -83,7 +94,8 @@ bool prepare() {
     endpoint0=api.uniform(program,"startPoint");
     endpoint1=api.uniform(program,"endPoint");
     settings=api.uniform(program,"pulse");
-    if (endpoint0<0 || endpoint1<0 || settings<0) {
+    spectrum=api.uniform(program,"family");
+    if (endpoint0<0 || endpoint1<0 || settings<0 || spectrum<0) {
         api.deleteProgram(program);
         program=0;
         return false;
@@ -95,17 +107,20 @@ void set(GLint id,Vec v) {
     api.setVector(id,float(v.x),float(v.y),float(v.z));
 }
 
-bool render(Pass pass,const light::Bounds& b,const TVertexStruct* v,const TTextureStruct* uv,long count) {
+bool render(Effect shot,const light::Bounds& b,const TVertexStruct* v,const TTextureStruct* uv,long count) {
     if (b.edges || b.q.hi>.49 || b.q.lo<.0001 || b.u.width()<.94 || b.v.width()<.94 ||
         b.a.lo<.98 || b.r.lo<.95 || b.g.lo<.95 || b.b.lo<.95) return false;
     const double minimum=.79*480/OpenGL.WindowHeight;
+    const auto pass=shot.pass;
+    const auto family=shot.family;
+    const auto& f=profile[family];
     Segment line;
     double pad=0;
     if (pass==Trail) {
-        if (!line.fit(v,count)) return false;
-        pad=std::fmax(minimum,174*b.q.hi)*3.66;
+        if (!line.fit(v,count,family)) return false;
+        pad=std::fmax(minimum,174*b.q.hi*f.radius)*3.66;
     } else {
-        if (!flare(pass,v,count) || b.x.width()>180 || b.y.width()>180) return false;
+        if (!flare(pass,v,count,family) || b.x.width()>180 || b.y.width()>180) return false;
     }
     // Do not draw outside the logical viewport or turn a near-plane
     // degeneracy into a very large flash.
@@ -132,7 +147,8 @@ bool render(Pass pass,const light::Bounds& b,const TVertexStruct* v,const TTextu
     api.use(program);
     set(endpoint0,line.first);
     set(endpoint1,line.last);
-    api.setColor(settings,float(pass),.78f,float(b.r.midpoint()),float(minimum));
+    api.setVector(spectrum,float(family==Cyan),float(family==Amber),float(family==Crimson));
+    api.setColor(settings,float(pass),f.radius,float(b.r.midpoint()),float(minimum));
     if (pass==Trail) {
         glBegin(GL_QUADS);
         glVertex3d(x0,y0,line.first.z);
@@ -159,18 +175,20 @@ bool render(Pass pass,const light::Bounds& b,const TVertexStruct* v,const TTextu
 
 bool draw(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c,
           const TTextureStruct* uv,long count) {
-    const Pass pass=identify(key,count);
-    if (!pass || !plates::enabled() || !airframe::available() || !OpenGL.WindowHeight ||
+    const Effect shot=identify(key,count);
+    if (!shot.pass || !plates::enabled() || !airframe::available() || !OpenGL.WindowHeight ||
         Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT ||
         OpenGL.SrcBlend!=GL_SRC_ALPHA || OpenGL.DstBlend!=GL_ONE) return false;
     light::Bounds b;
-    const bool ok=b.collect(v,c,uv,count) && render(pass,b,v,uv,count);
-    if (ok) ++submitted[pass]; else ++missed[pass];
-    const unsigned seen=submitted[pass]+missed[pass];
-    if (seen==1 || (ok && submitted[pass]==1) || seen%1000==0) {
-        GlideMsg("Pulse: pass=%u shown=%u fallback=%u width=%.3f height=%.3f length=%.3f\n",
-                 unsigned(pass),submitted[pass],missed[pass],b.dx.width(),b.dy.width(),b.dz.width());
+    const bool ok=b.collect(v,c,uv,count) && render(shot,b,v,uv,count);
+    auto& shown=submitted[shot.family][shot.pass];
+    auto& failed=missed[shot.family][shot.pass];
+    if (ok) ++shown; else ++failed;
+    const unsigned seen=shown+failed;
+    if (seen==1 || (ok && shown==1) || seen%1000==0) {
+        GlideMsg("Pulse: pass=%u shown=%u fallback=%u family=%u width=%.3f height=%.3f length=%.3f\n",
+                 unsigned(shot.pass),shown,failed,unsigned(shot.family),b.dx.width(),b.dy.width(),b.dz.width());
     }
     return ok;
 }
@@ -179,6 +197,7 @@ void release() {
     if (program) api.deleteProgram(program);
     program=0;
     tried=false;
-    for (int i=0;i<4;++i) submitted[i]=missed[i]=0;
+    for (int f=0;f<Families;++f)
+        for (int i=0;i<4;++i) submitted[f][i]=missed[f][i]=0;
 }
 } // namespace bolts
