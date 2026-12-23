@@ -6,7 +6,7 @@
 
 1. In the `rtx-a` GPU desktop, accept Quarantine Compromised from AGT. The board lists 11,200 and recommends EMP missiles. Buy two six-packs of Tesla missiles for 4,250 each and mount one in each launcher. Keep the Glint, Flare and Combat Scanner. Quit normally and keep checkpoint 2.
 2. Relaunch with the [moving chase fix](drive-tests.md#moving-particle-retest). Autopilot via Luna to Earth. Track Argoso 914 with the boresight, follow the escort toward the Neptune gate and engage autopilot after the freighter enters the gate.
-3. On the Halley approach, the game adds two neutralization orders. Cycle targets from the freighter to Sekanina, then Delsemme. Two Tesla hits disabled each shuttle. Their last visible hull readings were 91 and 100. Both objectives cleared.
+3. On the Halley approach, the game adds two neutralization orders. Cycle targets from the freighter to Sekanina, then Delsemme. Two Tesla shots were fired at each shuttle. Both were disabled. Their last visible hull readings were 91 and 100. Both objectives cleared.
 4. Newburn Darts arrived. Use the two lasers to protect Argoso. The game reported Newburn 1 and Newburn 3 destroyed, then removed the combat objectives. The docking order stayed on screen. After the freighter docked, leave the original story sequence running through its scene changes.
 5. The new control room has a different button layout. Personnel File names the Mako. The inventory screen showed no items. The board offered Hub Escort from Alpha Control at 5,460, The Blockade from Bora at 8,750 and GalSpan Escort from GalSpan at 4,060. Exit through the menus before selecting a job and keep checkpoint 3.
 
@@ -20,7 +20,7 @@
 | Lasers fired | 3,643 | 3,844 |
 | Laser hits | 1,382 | 1,418 |
 | Missiles fired | 20 | 24 |
-| Missile hits | 15 | 19 |
+| Missile hits | 15 | 18 |
 | Courses completed | 0 | 0 |
 
 The player spent 8,500 credits before departure. There was no ordinary fifth-job reward screen. The post-exile balance was 6,000. Check these outcomes against the unmodified presentation before deciding whether the sequence is equivalent. No listening test has confirmed every line of dialogue.

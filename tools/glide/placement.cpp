@@ -2,6 +2,7 @@
 // Test placement within the driver's normal scene pass, with the application's depth buffer.
 #include <initializer_list>
 #include "registration.h"
+#include "sable.h"
 #include "drive.h"
 #include "light.h"
 #include "bolts.h"
@@ -20,6 +21,7 @@ namespace placement {
 namespace {
 using namespace registration;
 Candidate candidate;
+unsigned sablePatches=0;
 DepthGrid background;
 unsigned backgrounds = 0, overlaps = 0, unresolved = 0;
 unsigned filePanels = 0, previews = 0;
@@ -205,12 +207,17 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
         flush();
         return;
     }
-    if (key.format != 5 || (key.palette != 0x4d118319 && key.palette != 0x031d2a4e &&
+    const bool second = mode()==Kite && plates::enabled() && sable::family(key.palette);
+    const unsigned patch = second ? sable::bit(key) : 0;
+    // Ignore other quality levels and shared palettes until the first known surface.
+    if (second && !candidate.batches && !patch) return;
+    if (key.format != 5 || (!second && key.palette != 0x4d118319 && key.palette != 0x031d2a4e &&
                              key.palette != 0xa6e066fb)) {
         if (candidate.batches) ++interleaved;
         return;
     }
-    if (!plates::mapped(key) || (candidate.batches && candidate.palette != key.palette) ||
+    const bool known = second ? patch && !(sablePatches & patch) : plates::mapped(key);
+    if (!known || (candidate.batches && candidate.palette != key.palette) ||
         (!paint() && !scene::begin(!candidate.batches))) {
         rejected = true;
         flush();
@@ -220,7 +227,9 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
     candidate.palette = key.palette;
     ++candidate.batches;
     add(candidate.envelope, v, count);
-    if (Region* region = candidate.region(key.tag)) add(*region, v, count);
+    sablePatches |= patch;
+    Region* region = second ? sable::region(candidate,patch) : candidate.region(key.tag);
+    if (region) add(*region, v, count);
 }
 
 void end() { if (staged) scene::end(); }
@@ -261,7 +270,9 @@ void flush() {
     if (candidate.batches > largest) largest = candidate.batches;
     Frame result = {};
     const bool preview = filePanels == 7;
-    const bool pose = !rejected && (preview ? candidate.inset(result) : candidate.fit(result));
+    const bool pose = !rejected && (sablePatches ?
+        sable::fit(candidate,sablePatches,preview,result) :
+        (preview ? candidate.inset(result) : candidate.fit(result)));
     const bool clear = background.behind(candidate.envelope);
     const bool fit = pose && clear;
     if (!fit) {
@@ -315,6 +326,7 @@ void flush() {
     staged = false;
     rejected = true; // at most one complete, opaque group per display frame
     candidate = {};
+    sablePatches = 0;
     guardedMotes=guardedFlat=0;
     background.reset();
 }
@@ -377,6 +389,7 @@ void release() {
     staged = rejected = false;
     frameNumber = appeared = accepted = clusters = largest = fitted = 0;
     candidate = {};
+    sablePatches = 0;
     background.reset();
     backgrounds = overlaps = unresolved = directDepth = 0;
     worst = 0;

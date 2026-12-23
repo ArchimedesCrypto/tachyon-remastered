@@ -6,6 +6,7 @@
 #include "registration.h"
 #include "depth_grid.h"
 #include "drive.h"
+#include "sable.h"
 #include "light.h"
 #include "instruments.h"
 #include "glyphs.h"
@@ -1001,7 +1002,100 @@ void softContact() {
     assert(map.rgba==initial);
 }
 
+void singleDriveStudy() {
+    // A fictitious turntable with a central lamp, pilot mark and low support.
+    Frame pose{};
+    for (int i=0; i<72; ++i) {
+        const double t=6.283185307179586*i/72;
+        const Vec f{std::sin(t),0,std::cos(t)}, up{0,1,0};
+        const Vec b=Vec{0,.3,-62.5}-f*3.1;
+        Candidate card{};
+        card.palette=sable::flight;
+        card.batches=14;
+        card.nose=sample(b+f*6.33,personnel);
+        card.brace=sample(b+f*6.45,personnel);
+        card.drive=sample(b,personnel);
+        card.pod=sample(b+f*4.14-up*1.31,personnel);
+        card.post=sample(b-f*.10+up*.16,personnel);
+        for (unsigned n=0; n<500; ++n) {
+            card.envelope.add(400,327,1./135);
+            card.envelope.add(490,360,1./117);
+        }
+        const unsigned mask=(1u<<14)-1;
+        assert(sable::fit(card,mask,true,pose));
+        assert(pose.hull==Hull::Sable && pose.view.units==2 && pose.up.y>.999);
+        assert((pose.forward-f).length()<.001);
+        assert((pose.world(0,sable::height,-sable::nozzle)-b).length()<.14);
+        assert(!sable::fit(card,mask,false,pose));
+        for (int k=0; k<10; ++k) assert(!sable::fit(card,mask^(1u<<k),true,pose));
+        card.drive={};
+        assert(sable::fit(card,mask^(1u<<10),true,pose));
+        card.pod=card.nose;
+        assert(!sable::fit(card,mask,true,pose));
+    }
+    // The hangar camera moves from the far end of the apron to the front quarter.
+    for (double d: {98.,84.,72.,54.,38.,32.}) {
+        Candidate dock{};
+        dock.palette=sable::berth;
+        dock.batches=14;
+        const Vec f{.6,0,.8}, u{0,1,0};
+        const Vec b=Vec{-1.9,0,-d}-f*3;
+        dock.nose=sample(b+f*6.33);
+        dock.drive=sample(b);
+        dock.post=sample(b+u*.2);
+        dock.brace=sample(b+f*6.45);
+        dock.pod=sample(b+f*4.11-u*1.36);
+        for (int n=0;n<540;++n) {
+            dock.envelope.add(262,190,1/(d+5));
+            dock.envelope.add(374,302,1/(d-4));
+        }
+        const unsigned mask=0x7fff^(1u<<11);
+        assert(sable::fit(dock,mask,false,pose));
+        assert(pose.hull==Hull::Sable && !pose.support);
+        assert(!sable::fit(dock,mask,true,pose));
+        dock.palette=sable::flight;
+        assert(!sable::fit(dock,mask,false,pose));
+    }
+    Candidate view{};
+    view.palette=sable::flight;
+    view.batches=13;
+    const unsigned mask=(1u<<13)-1;
+    const Vec b{0,-.265,-6.47}, f{0,.19,-.98178}, up{0,.98178,.19};
+    view.nose=sample(b+f*6.28);
+    view.pod=sample(b+f*4.10-up*1.42);
+    view.brace=sample(b+f*6.47);
+    view.drive=sample(b);
+    view.post=sample(b-f*.14+up*.11);
+    for (int i=0;i<430;++i) {
+        view.envelope.add(152,162,1./14.5);
+        view.envelope.add(484,403,1./5.5);
+    }
+    assert(sable::fit(view,mask,false,pose));
+    assert(pose.hull==Hull::Sable && (pose.support&Chase));
+    assert(!sable::fit(view,mask,true,pose));
+    view.envelope.edge=true;
+    assert(!sable::fit(view,mask,false,pose));
+    view.envelope.edge=false;
+    view.envelope.q0=1./46;
+    assert(!sable::fit(view,mask,false,pose));
+    view.envelope.q0=1./14.5;
+    view.nose.batches=2;
+    assert(!sable::fit(view,mask,false,pose));
+    unsigned seen=0;
+    for (const auto& p:sable::patches) {
+        const materials::Key good{p.tag,sable::berth,p.w,p.h,5};
+        const unsigned field=sable::bit(good);
+        assert(field && !(seen&field));
+        seen|=field;
+        assert(!sable::bit({p.tag,1,p.w,p.h,5}));
+        assert(!sable::bit({p.tag,sable::berth,p.w*2,p.h,5}));
+        assert(!sable::bit({p.tag,sable::flight,p.w,p.h,11}));
+    }
+    assert(seen==(1u<<15)-1);
+}
+
 int main() {
+    singleDriveStudy();
     softContact();
     passage();
     chaseView();

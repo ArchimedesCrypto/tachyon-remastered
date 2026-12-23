@@ -67,11 +67,14 @@ struct Region {
     }
 };
 
+enum class Hull { Kite, Sable };
+
 struct Frame {
     Vec origin, across, up, forward;
     double scale, error;
     unsigned support;
     View view{};
+    Hull hull = Hull::Kite;
     Vec world(double x, double y, double z) const {
         return origin + (across*x + up*y + forward*z) * scale;
     }

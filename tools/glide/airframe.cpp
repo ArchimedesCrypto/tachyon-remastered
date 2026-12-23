@@ -54,10 +54,17 @@ struct Asset {
     uint32_t threshold;
     float minimum[3], maximum[3];
 };
-Asset asset = {};
-bool tried = false, ready = false;
-int previousLevel = -1;
-unsigned samples[2] = {};
+struct Study {
+    const char* label;
+    const char* path;
+    Asset asset{};
+    bool tried=false, ready=false;
+    int previous=-1;
+    unsigned samples[2]={};
+};
+Study kite{"Kite 07","LabShape.pack"};
+Study sable{"Sable 18","LabSable.pack"};
+unsigned contactMap=0;
 
 struct Bindings {
     GLint array, buffer, program;
@@ -75,7 +82,7 @@ struct Bindings {
     }
 };
 
-void discard() {
+void discard(Asset& asset) {
     if (asset.program) api.deleteProgram(asset.program);
     for (auto& level : asset.levels) {
         for (unsigned i = 0; i < level.count; ++i) {
@@ -87,7 +94,6 @@ void discard() {
     for (GLuint id : asset.maps) if (id) glDeleteTextures(1, &id);
     if (asset.footprint) glDeleteTextures(1,&asset.footprint);
     asset = {};
-    ready = false;
 }
 
 bool uploadImage(GLuint& id, const shape::Map& data) {
@@ -128,7 +134,7 @@ void input(GLint slot, int width, size_t offset) {
     gpu.input(slot, width, GL_FLOAT, GL_FALSE, sizeof(shape::Vertex), reinterpret_cast<const void*>(offset));
 }
 
-bool uploadPart(Part& part, const shape::Part& data) {
+bool uploadPart(const Asset& asset, Part& part, const shape::Part& data) {
     part.material = data.surface;
     gpu.arrays(1, &part.array);
     gpu.buffers(2, part.buffers);
@@ -142,7 +148,7 @@ bool uploadPart(Part& part, const shape::Part& data) {
     return true;
 }
 
-bool compile() {
+bool compile(Asset& asset) {
     const GLuint p = api.program(shading::vertex, shading::fragment);
     if (!p) return false;
     asset.program = p;
@@ -167,17 +173,18 @@ bool compile() {
     return true;
 }
 
-bool upload(const shape::Model& model) {
+bool upload(Study& study, const shape::Model& model) {
+    auto& asset=study.asset;
     if (!gpu.load()) return false;
     Bindings bindings;
-    if (!compile()) return false;
+    if (!compile(asset)) return false;
     api.activeTexture(GL_TEXTURE0);
     for (unsigned i = 0; i < model.maps.size(); ++i)
         if (!uploadImage(asset.maps[i+1], model.maps[i])) return false;
     for (unsigned i = 0; i < 2; ++i) {
         Level& level = asset.levels[i];
         for (const auto& p : model.levels[i].parts) {
-            if (!uploadPart(level.parts[level.count++], p)) return false;
+            if (!uploadPart(asset, level.parts[level.count++], p)) return false;
             if (!i) for (const auto& v : p.vertices) {
                 for (int axis = 0; axis < 3; ++axis) {
                     if (v.position[axis] < asset.minimum[axis]) asset.minimum[axis] = v.position[axis];
@@ -199,13 +206,13 @@ bool upload(const shape::Model& model) {
         asset.footprint=0;
     }
     GlideMsg("Contact: mask=%u\n",unsigned(asset.footprint!=0));
-    GlideMsg("Model: Kite 07 SHP1 %08x ready, triangles=%u/%u maps=%u threshold=%u\n",
-             model.crc, model.levels[0].triangles, model.levels[1].triangles,
+    GlideMsg("Model: %s SHP1 %08x ready, triangles=%u/%u maps=%u threshold=%u\n",
+             study.label, model.crc, model.levels[0].triangles, model.levels[1].triangles,
              unsigned(model.maps.size()), model.threshold);
     return true;
 }
 
-bool load(FILE* file) {
+bool load(Study& study, FILE* file) {
     if (std::fseek(file, 0, SEEK_END)) return false;
     const long n = std::ftell(file);
     if (n < 12 || size_t(n) > sizeof(shape::Header)+shape::limit || std::fseek(file, 0, SEEK_SET))
@@ -216,33 +223,33 @@ bool load(FILE* file) {
         if (std::fread(bytes.data(), 1, bytes.size(), file) != bytes.size() ||
             !shape::parse(bytes.data(), bytes.size(), model)) return false;
     }
-    return upload(model);
+    return upload(study, model);
 }
 
-void prepare() {
-    tried = true;
-    FILE* file = std::fopen("LabShape.pack", "rb");
+void prepare(Study& study) {
+    study.tried = true;
+    FILE* file = std::fopen(study.path, "rb");
     if (file) {
-        try { ready = load(file); } catch (...) { ready = false; }
+        try { study.ready = load(study,file); } catch (...) { study.ready = false; }
         std::fclose(file);
     }
-    if (!ready) {
-        discard();
-        GlideMsg("Model: unavailable, retaining original geometry\n");
+    if (!study.ready) {
+        discard(study.asset);
+        GlideMsg("Model: %s unavailable, retaining original geometry\n",study.label);
     }
 }
 
-void map(unsigned unit, uint32_t index) {
+void map(const Asset& asset, unsigned unit, uint32_t index) {
     api.activeTexture(GL_TEXTURE0 + unit);
     glBindTexture(GL_TEXTURE_2D, asset.maps[index]);
 }
 
-void render(const Part& part) {
+void render(const Asset& asset, const Part& part) {
     const shape::Surface& m = part.material;
     gpu.activate(part.array);
-    map(0, m.colorMap);
-    map(1, m.metalMap);
-    map(2, m.lightMap);
+    map(asset, 0, m.colorMap);
+    map(asset, 1, m.metalMap);
+    map(asset, 2, m.lightMap);
     api.setVector(asset.enabled, float(m.colorMap != 0), float(m.metalMap != 0), float(m.lightMap != 0));
     api.setColor(asset.tint, m.tint[0], m.tint[1], m.tint[2], m.tint[3]);
     api.setVector(asset.emission, m.emission[0], m.emission[1], m.emission[2]);
@@ -257,7 +264,7 @@ void column(GLfloat* out, Vec v, float w) {
     out[3] = w;
 }
 
-double projectedHeight(const registration::Frame& at, Vec origin, double scale,
+double projectedHeight(const Asset& asset, const registration::Frame& at, Vec origin, double scale,
                        const registration::DepthGrid& background) {
     registration::Box bounds;
     for (unsigned i = 0; i < 8; ++i) {
@@ -273,17 +280,20 @@ double projectedHeight(const registration::Frame& at, Vec origin, double scale,
 }
 } // namespace
 
-bool available() { return ready; }
-unsigned footprint() { return ready ? asset.footprint : 0; }
+bool available() { return kite.ready || sable.ready; }
+unsigned footprint() { return contactMap; }
 
 bool draw(const registration::Frame& at, const registration::DepthGrid& background) {
-    if (!tried) prepare();
-    if (!ready) return false;
-    // Keep the twin nozzle midpoint at the drive landmark. The body is deliberately original.
-    const double scale = drive::modelScale;
-    const Vec exhaust = at.world(0,0,-6.75);
-    const Vec origin = exhaust + (at.forward*6.75 - at.up*.04)*scale;
-    if (!(origin.z < -12)) return false;
+    const bool single=at.hull==registration::Hull::Sable;
+    auto& study=single ? sable : kite;
+    if (!study.tried) prepare(study);
+    if (!study.ready) { contactMap=0; return false; }
+    const auto& asset=study.asset;
+    // Sable uses a center socket in the authoring frame. Kite uses the twin midpoint.
+    const double scale = single ? at.scale : drive::modelScale;
+    const Vec origin = single ? at.origin :
+        at.world(0,0,-6.75) + (at.forward*6.75 - at.up*.04)*scale;
+    if (!(origin.z < (single ? -8.5 : -12))) return false;
     GLfloat matrix[16];
     const double size = scale*at.view.units;
     column(matrix, at.across*size, 0);
@@ -291,13 +301,15 @@ bool draw(const registration::Frame& at, const registration::DepthGrid& backgrou
     column(matrix+8, at.forward*size, 0);
     column(matrix+12, origin*at.view.units, 1);
 
-    const double height = projectedHeight(at, origin, scale, background);
+    const double height = projectedHeight(asset, at, origin, scale, background);
     if (!(height > 0)) return false;
-    const double boundary = asset.threshold * (previousLevel == 0 ? .90 : 1.0);
+    const double boundary = asset.threshold * (study.previous == 0 ? .90 : 1.0);
     const int index = height >= boundary ? 0 : 1;
-    if (!samples[index]) GlideMsg("Model: drawing %s at %.1f px\n", index ? "far" : "near", height);
-    previousLevel = index;
-    ++samples[index];
+    if (!study.samples[index])
+        GlideMsg("Model: drawing %s at %.1f px with %s\n",index ? "far" : "near",height,study.label);
+    study.previous=index;
+    ++study.samples[index];
+    if (at.view.units==1) contactMap=asset.footprint;
 
     Bindings bindings;
     glDisable(GL_FOG);
@@ -317,21 +329,23 @@ bool draw(const registration::Frame& at, const registration::DepthGrid& backgrou
     api.setMatrix(asset.transform, 1, GL_FALSE, matrix);
     const Level& level = asset.levels[index];
     for (unsigned i = 0; i < level.count; ++i)
-        if (!level.parts[i].material.blend) render(level.parts[i]);
+        if (!level.parts[i].material.blend) render(asset, level.parts[i]);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
     for (unsigned i = 0; i < level.count; ++i)
-        if (level.parts[i].material.blend) render(level.parts[i]);
+        if (level.parts[i].material.blend) render(asset, level.parts[i]);
     return true;
 }
 
 void release() {
-    if (ready) GlideMsg("Model: submitted near=%u far=%u\n", samples[0], samples[1]);
-    discard();
+    for (Study* study : {&kite,&sable}) {
+        if (study->ready) GlideMsg("Model: submitted near=%u far=%u with %s\n",
+            study->samples[0],study->samples[1],study->label);
+        discard(study->asset);
+        *study=Study{study->label,study->path};
+    }
+    contactMap=0;
     gpu = {};
-    tried = false;
-    previousLevel = -1;
-    samples[0] = samples[1] = 0;
 }
 } // namespace airframe
