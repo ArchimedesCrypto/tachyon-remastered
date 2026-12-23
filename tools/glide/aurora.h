@@ -255,7 +255,46 @@ vec3 wavefront(vec2 p,bool shell) {
     return fade*(heat*wall+vec3(1.16,.76,.37)*rim);
 }
 
+// A pair of channel rails with bolted chevrons and amber clearance lamps.
+// The vertical chart repeats, including across negative tile boundaries.
+vec4 truss(vec2 uv) {
+    float x=uv.x;
+    float y=fract(uv.y*2.);
+    float aa=clamp(length(fwidth(vec2(x,uv.y*2.))),.001,.04);
+    float rail=abs(abs(x-.5)-.436);
+    float brace=abs(abs(x-.5)-.405*abs(2.*y-1.))*.75;
+    float strap=min(y,1.-y);
+    float seam=abs(y-.5);
+    float joint=min(max(abs(x-.5)-.114,seam-.095),max(rail-.106,strap-.083));
+    float edge=min(min(rail-.056,strap-.038),min(brace-.042,joint));
+    float a=1.-smoothstep(-aa*.6,aa*.6,edge);
+    if (a<.04) discard;
+    vec3 plate=vec3(.25,.35,.42)+vec3(.24,.29,.29)*smoothstep(-.025,-.008,edge);
+    plate+=vec3(.19,.27,.31)*spot(rail-.037,.011);
+    plate*=1.-.64*spot(rail,.017);
+    float rivet=length(vec2(abs(x-.5)-.072,seam-.047));
+    plate+=vec3(.28,.33,.35)*spot(rivet,.016);
+    vec3 metal=plate*(.24+1.62*tint.rgb);
+    float lamp=spot(abs(x-.5),.058)*spot(y-.5,.019);
+    metal+=vec3(1.54,.67,.09)*lamp;
+    return vec4(metal,a*tint.a);
+}
+
 void main() {
+    if (optic.x>20.5) {
+        vec2 uv=chart.xy/max(chart.z,1.0e-10);
+        if (optic.x>21.5) {
+            gl_FragColor=truss(uv);
+        } else {
+            vec2 p=(uv-vec2(.5,.5))*vec2(1.,.94);
+            float r=length(p);
+            float a=.84*spot(r,.118)+.19*spot(r,.231);
+            if (a<.04) discard;
+            vec3 dust=mix(vec3(.42,.72,1.08),vec3(1.45,1.53,1.61),spot(r,.109));
+            gl_FragColor=vec4(dust*tint.rgb,a*tint.a);
+        }
+        return;
+    }
     if (optic.x>18.5) {
         vec3 glow=wavefront((screen-optic.yz)/max(1.,optic.w),optic.x<19.5);
         gl_FragColor=vec4(.5*glow*tint.rgb*tint.a,0.);

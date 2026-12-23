@@ -795,16 +795,39 @@ void phases(const uint64_t (&keys)[N], aperture::Pass pass, unsigned palette, un
     }
 }
 
-void passage() {
+void maskedSurfaces() {
     using light::Overlay;
     materials::Key particle{0xb1b0fc5c182a03a6ULL,0,16,16,11};
     materials::Key gantry{0xca3747489ab2480bULL,0,128,256,11};
     assert(light::overlay(particle)==Overlay::Particle);
     assert(light::overlay(gantry)==Overlay::Gantry);
+    assert(aperture::identify(particle,1,true,true).pass==aperture::Grain);
+    assert(aperture::identify(gantry,24,true,true).pass==aperture::Girder);
+    assert(!aperture::identify(particle,4,true,true).pass);
+    assert(!aperture::identify(particle,1,false,true).pass);
+    assert(!aperture::identify(particle,1,true,false).pass);
+    assert(!aperture::identify(gantry,97,true,true).pass);
+    assert(!aperture::identify(gantry,0,true,true).pass);
+    assert(!aperture::identify(gantry,24,true,false).pass);
+    assert(aperture::canHold(aperture::Grain) && aperture::canHold(aperture::Girder));
+    assert(!aperture::masked(aperture::Mote) && !aperture::masked(aperture::Spark));
+    light::Bounds dust;
+    assert(dust.add(303,219,.1,0,-.145,1,.37,.37,.37,1));
+    assert(dust.add(308,224,.1,.999,.854,1,.37,.37,.37,1));
+    assert(aperture::chartFits(aperture::Grain,dust));
+    dust.dx.add(3.);
+    assert(!aperture::chartFits(aperture::Grain,dust));
+    dust.v.add(-7.56);
+    assert(aperture::chartFits(aperture::Girder,dust));
+    dust.v.add(-32.1);
+    assert(!aperture::chartFits(aperture::Girder,dust));
     ++gantry.palette;
     ++particle.height;
     assert(light::overlay(gantry)==Overlay::Unknown);
     assert(light::overlay(particle)==Overlay::Unknown);
+}
+void passage() {
+    maskedSurfaces();
     bool found[architecture::RoleCount]={};
     for (const auto& s : architecture::gate) {
         materials::Key k{s.tag,0xf43f6dde,s.w,s.h,5};

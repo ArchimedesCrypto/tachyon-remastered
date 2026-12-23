@@ -144,8 +144,7 @@ def integrate(directory):
         return;
     }
     if (cabin == canopy::Original && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
-        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && !Glide.State.DepthBufferWritting &&
-        placement::collectingHull() &&
+        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && placement::collectingHull() &&
         aperture::hold(materials::selected(), OGLRender.TVertex, OGLRender.TColor,
                        OGLRender.TTexture, OGLRender.NumberOfTriangles))
     {
@@ -165,8 +164,9 @@ def integrate(directory):
         return;
     }
     if (cabin == canopy::Original && OpenGL.Texture && !use_two_tex &&
-        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && !Glide.State.DepthBufferWritting &&
-        ((OpenGL.Blend && architecture::shadow(materials::selected(), OGLRender.TVertex,
+        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
+        ((!Glide.State.DepthBufferWritting && OpenGL.Blend &&
+          architecture::shadow(materials::selected(), OGLRender.TVertex,
                       OGLRender.TColor, OGLRender.TTexture, OGLRender.NumberOfTriangles)) ||
          aperture::draw(materials::selected(), OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture,
                         OGLRender.NumberOfTriangles)))

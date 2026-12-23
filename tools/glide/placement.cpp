@@ -309,8 +309,8 @@ void flush() {
             ++restored;
         }
     }
-    // Only the authored jump lights can be held. Both the original hull and
-    // its replacement now participate in their per-pixel depth test.
+    // Resolve the queued lights, dust and gantry against whichever hull
+    // actually reached the back buffer, including on a failed fit.
     aperture::finish();
     staged = false;
     rejected = true; // at most one complete, opaque group per display frame

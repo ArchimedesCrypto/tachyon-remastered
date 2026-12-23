@@ -52,6 +52,7 @@ bool valid(Effect& fx,const TVertexStruct* v,const TColorStruct* c,const TTextur
     }
     if (!box.collect(v,c,uv,count) || !(box.q.hi<.85 && box.u.width()>0 && box.v.width()>0))
         return false;
+    if (masked(fx.pass)) return chartFits(fx.pass,box);
     if ((fx.pass==Shell || fx.pass==Front) &&
         !radial(fx,box.x.lo,box.y.lo,box.x.hi,box.y.hi,-box.dz.hi,-box.dz.lo,box.edges))
         return false;
@@ -68,9 +69,24 @@ bool targetReady() {
     return !current && !framebuffer && target==GL_BACK && prepare();
 }
 
+void coverage(Pass p) {
+    if (masked(p)) {
+        glDepthMask(GL_TRUE);
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+    } else {
+        glDepthMask(GL_FALSE);
+        glBlendFunc(GL_ONE,GL_ONE);
+    }
+}
+
+bool blendMatches(Pass p) {
+    return p==Sun || (OpenGL.SrcBlend==GL_SRC_ALPHA &&
+                      OpenGL.DstBlend==(masked(p) ? GL_ONE_MINUS_SRC_ALPHA : GL_ONE));
+}
+
 void start(Effect fx) {
-    // Keep the current depth test, scissor and draw order. Add only emitted
-    // light, leaving the space outside the disk completely transparent.
+    // Keep the current depth test, scissor and draw order. The two masked
+    // materials discard outside their contour before writing depth.
     glPushAttrib(GL_ALL_ATTRIB_BITS);
     glDisable(GL_FOG);
     glDisable(GL_LIGHTING);
@@ -78,9 +94,8 @@ void start(Effect fx) {
     glDisable(GL_ALPHA_TEST);
     glDisable(GL_CULL_FACE);
     glDisable(GL_POLYGON_OFFSET_FILL);
-    glDepthMask(GL_FALSE);
     glEnable(GL_BLEND);
-    glBlendFunc(GL_ONE,GL_ONE);
+    coverage(fx.pass);
     api.use(program);
     if (fx.radius>0)
         api.setColor(settings,float(fx.pass),fx.centerX,fx.centerY,fx.radius);
@@ -121,11 +136,10 @@ bool supported() {
 
 bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
           const TTextureStruct* uv,long count) {
-    const Effect fx=identify(k,count,OpenGL.Blend!=0);
+    const Effect fx=identify(k,count,OpenGL.Blend!=0,Glide.State.DepthBufferWritting!=0);
     const Pass p=fx.pass;
     if (!p || !supported()) return false;
-    const bool blend=p==Sun || (OpenGL.SrcBlend==GL_SRC_ALPHA && OpenGL.DstBlend==GL_ONE);
-    const bool ok=blend && submit(fx,v,c,uv,count);
+    const bool ok=blendMatches(p) && submit(fx,v,c,uv,count);
     if (ok) ++drawn[p]; else ++rejected[p];
     const unsigned seen=drawn[p]+rejected[p];
     if (seen==1 || (ok && drawn[p]==1) || (!ok && rejected[p]==1) || seen%1000==0) {
@@ -135,14 +149,13 @@ bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
     return ok;
 }
 
-// Additive light sometimes arrives between two parts of the same hull.
-// Queue only our texture-free light commands, for this opaque group only.
+// Additive light and alpha cutouts can arrive between parts of the same hull.
+// Queue only our texture-free commands, for this opaque group only.
 // The active OpenGL context owns the command lists and depth buffer.
 bool hold(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
           const TTextureStruct* uv,long count) {
-    Effect fx=identify(k,count,OpenGL.Blend!=0);
-    if (!canHold(fx.pass) || !supported() ||
-        OpenGL.SrcBlend!=GL_SRC_ALPHA || OpenGL.DstBlend!=GL_ONE ||
+    Effect fx=identify(k,count,OpenGL.Blend!=0,Glide.State.DepthBufferWritting!=0);
+    if (!canHold(fx.pass) || !supported() || !blendMatches(fx.pass) ||
         !valid(fx,v,c,uv,count) || !targetReady() || !glIsEnabled(GL_DEPTH_TEST)) return false;
     if (pending>=capacity) {
         if (!overflow++) GlideMsg("Lights: limit of %d reached, using normal order\n",capacity);
@@ -194,6 +207,7 @@ void finish() {
     start(queued[0]);
     for (int i=0;i<pending;++i) {
         const Effect fx=queued[i];
+        if (i && masked(fx.pass)!=masked(queued[i-1].pass)) coverage(fx.pass);
         if (i && (fx.pass!=queued[i-1].pass || fx.phase!=queued[i-1].phase))
             api.setColor(settings,float(fx.pass),fx.phase,0,0);
         glCallList(lists+i);
@@ -212,9 +226,9 @@ void finish() {
     const bool record=pending>highWater;
     if (record) highWater=pending;
     if (batches==1 || batches%60==0 || (record && highWater>128))
-        GlideMsg("Lights: after_hull=%u total=%u motes=%u dust=%u gate=%u tunnel=%u peak=%d overflow=%u\n",
+        GlideMsg("Lights: after_hull=%u total=%u motes=%u dust=%u gate=%u tunnel=%u peak=%d overflow=%u grain=%u girder=%u\n",
                  batches,resolved,held[Mote],held[Drift],held[Veil]+held[Glint]+held[Beacon],
-                 held[Tunnel]+held[Wake],highWater,overflow);
+                 held[Tunnel]+held[Wake],highWater,overflow,held[Grain],held[Girder]);
     pending=0;
 }
 

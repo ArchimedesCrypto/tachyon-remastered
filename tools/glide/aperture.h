@@ -3,11 +3,13 @@
 // The live frame selects the phase, including while paused or in a cutaway.
 #pragma once
 #include "plates.h"
+#include "light.h"
 struct TColorStruct;
 
 namespace aperture {
 enum Pass { Other, Veil, Beacon, Glint, Mote, Sun, Corona, Tunnel, Wake, Drift,
-            Blast, Shock, Flash, Jet, Cinder, Spark, Stream, Fleck, Halo, Shell, Front, Count };
+            Blast, Shock, Flash, Jet, Cinder, Spark, Stream, Fleck, Halo, Shell, Front,
+            Grain, Girder, Count };
 struct Effect {
     Pass pass=Other;
     float phase=0;
@@ -105,7 +107,23 @@ inline Effect cycle(Pass pass,uint64_t tag,const uint64_t (&frames)[N]) {
         if (tag==frames[i]) return {pass,6.28318530718f*i/N};
     return {};
 }
-inline Effect identify(const materials::Key& k,long n,bool blended) {
+inline bool masked(Pass p) { return p==Grain || p==Girder; }
+inline bool chartFits(Pass p,const light::Bounds& b) {
+    if (!(b.q.hi<.85 && b.u.width()>0 && b.v.width()>0 &&
+          b.u.lo>=-.01 && b.u.hi<=1.01 && b.a.lo>.98)) return false;
+    if (p==Grain)
+        return b.v.lo>=-.16 && b.v.hi<=1.01 && b.dz.width()<.01 &&
+               b.dx.width()<=.18 && b.dy.width()<=.18;
+    return p==Girder && b.v.lo>=-32 && b.v.hi<=32;
+}
+inline Effect identify(const materials::Key& k,long n,bool blended,bool depthWrite=false) {
+    if (depthWrite) {
+        if (!blended || n<1 || n>96) return {};
+        const auto key=light::overlay(k);
+        if (key==light::Overlay::Particle && n<=3) return {Grain};
+        if (key==light::Overlay::Gantry) return {Girder};
+        return {};
+    }
     if (k.format!=5 || n<=0 || n>256) return {};
     if (k.palette==0x24057737 && k.width==128 && k.height==128 && n<=12) {
         if (!blended && k.tag==0x3cb6df30f3075f98ULL) return {Sun};
@@ -147,7 +165,7 @@ inline Effect identify(const materials::Key& k,long n,bool blended) {
 }
 inline bool canHold(Pass pass) {
     return pass==Mote || pass==Drift || pass==Veil || pass==Beacon || pass==Glint ||
-           pass==Tunnel || pass==Wake;
+           pass==Tunnel || pass==Wake || masked(pass);
 }
 bool draw(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c,
           const TTextureStruct* uv,long count);
