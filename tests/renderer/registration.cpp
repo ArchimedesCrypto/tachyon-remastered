@@ -51,8 +51,21 @@ int main() {
         assert((pose.world(0,0,8.2) - c.nose.estimate()).length() < 1e-8);
     }
     Candidate c = triangle(0);
-    c.backgroundQ = 1.0/120;
+    assert(!Candidate{}.separated(.02, false));
+    assert(!c.separated(-1, false));
+    assert(!c.separated(std::numeric_limits<double>::infinity(), true));
+    assert(!c.separated(c.envelope.q0, false));
+    assert(!c.separated(c.envelope.q1, true));
+    assert(c.separated(1.0/120, false));
+    assert(c.separated(1.0/150, false));
+    assert(c.backgroundQ == 1.0/120);
+    assert(c.separated(c.envelope.q1*1.01, true));
+    assert(c.separated(1.0, true));
+    assert(c.foregroundQ == c.envelope.q1*1.01);
     assert(c.fit(pose));
+    c.envelope.add(320, 240, c.foregroundQ);
+    assert(!c.fit(pose));
+    c = triangle(0);
     c.backgroundQ = 1.0/60;
     assert(!c.fit(pose));
     c = triangle(0);

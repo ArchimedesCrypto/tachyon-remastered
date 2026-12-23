@@ -106,33 +106,26 @@ void add(Region& region, const TVertexStruct* v, long count) {
     }
 }
 
-// These small effects are submitted between the main and forward surfaces in flight.
-// They keep drawing on the live scene. Never redirect a blended batch into the hull.
+// Background structures and near particles may occur between the main and forward
+// surfaces. All of them still draw on the live scene, never into the hull layer.
 bool intervening(const materials::Key& k, const TVertexStruct* v, long count) {
-    if (!candidate.batches || !OpenGL.Texture || !OpenGL.Blend ||
+    if (!candidate.batches ||
         Glide.State.DepthBufferMode != GR_DEPTHBUFFER_WBUFFER || !v || count < 1) return false;
     const bool write = Glide.State.DepthBufferWritting != 0;
-    const bool streak = k.tag == 0x2ea1c6c1a6015fe8ULL && k.palette == 0x85d20256 &&
+    // The Luna gate includes untextured, depth-writing background polygons.
+    // With textures disabled the cached material key is stale.
+    const bool flat = !OpenGL.Texture && !OpenGL.Blend && write;
+    if (!flat && (!OpenGL.Texture || !OpenGL.Blend ||
+                  k.palette == candidate.palette || !k.tag)) return false;
+    const bool streak = !flat && k.tag == 0x2ea1c6c1a6015fe8ULL && k.palette == 0x85d20256 &&
         k.format == 5 && k.width == 8 && k.height == 32 && !write;
-    const bool point = k.tag == 0xb1b0fc5c182a03a6ULL && !k.palette &&
+    const bool point = !flat && k.tag == 0xb1b0fc5c182a03a6ULL && !k.palette &&
         k.format == 11 && k.width == 16 && k.height == 16 && write;
-    if (k.palette == candidate.palette || !k.tag) return false;
-    double closest = 0;
     for (long i = 0; i < count; ++i) {
         for (float z : {v[i].az, v[i].bz, v[i].cz}) {
-            if (!(z > 0 && std::isfinite(z))) return false;
-            if (streak || point) {
-                // Near-clipped flight particles can reach the near plane.
-                if (z <= candidate.envelope.q1) return false;
-            } else {
-                if (z >= candidate.envelope.q0) return false;
-                if (z > closest) closest = z;
-            }
+            if (!candidate.separated(z, streak || point)) return false;
         }
     }
-    // Keep all intervening effects on the original target. Check their depth again
-    // against the complete group, including all surfaces submitted after this gap.
-    if (closest > candidate.backgroundQ) candidate.backgroundQ = closest;
     return true;
 }
 } // namespace

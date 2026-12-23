@@ -65,6 +65,21 @@ struct Candidate {
     unsigned batches = 0;
     uint32_t palette = 0;
     double backgroundQ = 0;
+    double foregroundQ = 0;
+
+    // Only buffer depth extrema for work kept on the real render target.
+    // Check both limits again when the full envelope is available.
+    bool separated(double q, bool foreground) {
+        if (!(q > 0 && std::isfinite(q)) || !envelope.points) return false;
+        if (foreground) {
+            if (q <= envelope.q1) return false;
+            if (!foregroundQ || q < foregroundQ) foregroundQ = q;
+        } else {
+            if (q >= envelope.q0) return false;
+            if (q > backgroundQ) backgroundQ = q;
+        }
+        return true;
+    }
 
     Region* region(uint64_t tag) {
         switch (tag) {
@@ -102,6 +117,7 @@ struct Candidate {
         // Longest complete-view extremum in the calibration sample was 13.60 units.
         if (!(d > 16 && 1/envelope.q0 < d + 15 && 1/envelope.q1 > d - 15)) return false;
         if (backgroundQ >= envelope.q0 || backgroundQ * (d + 12) >= 1.0) return false;
+        if (foregroundQ && foregroundQ <= envelope.q1) return false;
         const double x = centerX + out.origin.x*focal/d, y = centerY - out.origin.y*focal/d;
         const double radius = 15*focal/(d-15);
         return envelope.x0 > x-radius && envelope.x1 < x+radius &&

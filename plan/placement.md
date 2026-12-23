@@ -58,3 +58,16 @@ The next 640 × 480 run displayed the new object on the launch ramp and during u
 - **kite-bad** used the same opt-in setup at 640 × 480, with byte 1,950 changed to `0x58` in the disposable pack before starting Wine. The driver reported `Model: unavailable, retaining original geometry`. The original exterior appeared in the hangar and in F2. Through frame 2,400 the driver reported 1,631 groups, 1,422 numerical fits, 1,631 restorations and no replacements. This covers a damaged model pack independently of the [damaged equipment plate](plate-tests.md).
 - **kite-c** added the third palette (`a6e066fb`) for matching tag and dimensions only. A blended background layer may cross a partially observed group if it is behind the entire final depth range and more than 12 units behind the origin. Two known near-camera particle passes also tolerate near-plane clipping. No intervening effect goes into the private hull target.
 - At 640 × 480, cumulative replacements rose from 825 to 2,145 between frames 1,800 and 3,120 in a moving external view. The count of restorations stayed at 207 throughout those 1,320 frames. Earlier in launch, groups still arrived incomplete or clipped. Frame counts describe decisions inside the renderer. They do not measure frame rate or validate every displayed pixel.
+
+### Separating background structures
+
+The `kite-c` control exposed a failure on arrival at Luna and Venus. A distant gate submitted untextured, opaque draws with depth writes between hull surfaces. The measured 27 opaque material groups for the visible ship included all three landmarks, yet the driver had already resolved the layer before the last landmark. The former exterior remained visible despite a complete view.
+
+The `kite-d` trial accepts an untextured depth-writing interruption only behind the candidate. It ignores stale texture identifiers in that case. Final checks cover the closest background and the farthest allowed foreground particle against the completed hull. Synthetic tests include exact ties, invalid depth and later expansion into a previously separated particle.
+
+| Scene at 640 × 480 | Frames | Additional replacements | Additional restorations |
+| --- | ---: | ---: | ---: |
+| Luna, gate in background | 6,120 to 6,600 | 480 | 0 |
+| Venus, gate in background | 8,280 to 9,600 | 1,320 | 0 |
+
+The new ship appeared in both views. During travel itself, the first jump still recorded 301 restorations and the second 296. Some views clipped the ship at a screen edge and some omitted multiple landmarks. The experiment does not establish reliable placement through a gate or across any arbitrary intervening object. The saved observations are private. The test setup used `--glide --study enamel --survey --shape kite`.
