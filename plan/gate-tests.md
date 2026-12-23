@@ -28,3 +28,15 @@ These are counts of matched requests, including repeated views and more than one
 In `gate-hd` with the same driver, a fresh pilot watched the introduction and used A for the first travel to Luna. Both the gate camera and tunnel covered a 2880 × 2160 image on the 3840 × 2160 desktop. The field, beacon, glint, particles and both layers reported their first successful draw. The particles reached 4,000 requests with no reversions. The objective advanced to one remaining jump to Venus Training. The sky and station after arrival are only partially covered.
 
 From renderer frames 1,560 through 1,680 the candidate count rose from 286 to 406 and the replacement count from 283 to 390. The remaining 13 groups reverted. Six were incomplete, five clipped and two failed at the model stage. The depth guard flagged seven overlaps. These counters can describe the same frame. In a sample at 6.23 seconds after requesting travel, the earlier exterior appeared close to the camera. Repeat this pass after changes to particle and near-plane handling.
+
+## Lighting order across the hull
+
+In `trail-hd` driver `622c4decc581b243e0db5640fbf7a0526bc4a17afe956f4d668b401745124716`, from frame 1,320 through 1,560, 113 of 132 candidate groups drew the new hull. The renderer kept 19 originals. This pass deferred only the new dust particles. The material survey then showed that the gate field and streaks can arrive before the last forward surface.
+
+In `wake-hd` driver `e6b5dc14f8091c3c0f1a882120453c74a70b2ffa6ba4b76d6d015f412200133c` the renderer held up to 128 recognized additive light requests within one opaque group. These are OpenGL commands for the new procedural effects, without a texture dependency. It submitted them after choosing the hull, with each request's original depth test, viewport, scissor and projection. The gate lights and both tunnel phases kept their own ordering. No work was carried into the next frame.
+
+The pilot reached Luna at centered 2160p. Across frames 1,440–1,800, 148 of 163 candidate groups drew the new hull. Of 15 restorations, seven clipped, six were incomplete, and two failed at the model stage. The last six incomplete groups arrived at frames 1,692–1,697 with 91–108 additional particle batches per group. At the 60th group with deferred light, the renderer had replayed 2,615 particle, two gate and 114 tunnel requests. Sampling frequency and number of frames vary with load. These are observations from two runs, not a controlled timing comparison.
+
+### Wrong-destination control
+
+During Instructor Training two fresh 640 × 480 pilots targeted **Kuiper** while the objective explicitly requested **Luna**. Both pilots waited for the gate cutaway to finish and stopped. The control and study ranges were 2.76 and 2.78. The close approaches measured 0.90 and 0.92. Both pilots struck the structure and returned to the hangar. In the study pressing Pause during the loss camera held that view until Pause was pressed again. This test establishes neither a successful Kuiper transit nor a locked gate. Use Security Breach to check Kuiper arrival.

@@ -13,11 +13,14 @@ GLuint program=0;
 GLint settings=-1;
 bool tried=false;
 unsigned drawn[Count]={},rejected[Count]={};
-constexpr int capacity=128;
+// A single tunnel view can interleave over 230 small lights with one hull.
+// Keep an absolute limit even if another build emits many more than this.
+constexpr int capacity=320;
 Effect queued[capacity]={};
 GLuint lists=0;
 int pending=0;
-unsigned resolved=0,batches=0,held[Count]={};
+unsigned resolved=0,batches=0,held[Count]={},overflow=0;
+int highWater=0;
 
 bool prepare() {
     if (tried) return program!=0;
@@ -133,9 +136,13 @@ bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
 bool hold(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
           const TTextureStruct* uv,long count) {
     const Effect fx=identify(k,count,OpenGL.Blend!=0);
-    if (!canHold(fx.pass) || pending>=capacity || !supported() ||
+    if (!canHold(fx.pass) || !supported() ||
         OpenGL.SrcBlend!=GL_SRC_ALPHA || OpenGL.DstBlend!=GL_ONE ||
         !valid(fx,v,c,uv,count) || !targetReady() || !glIsEnabled(GL_DEPTH_TEST)) return false;
+    if (pending>=capacity) {
+        if (!overflow++) GlideMsg("Lights: limit of %d reached, using normal order\n",capacity);
+        return false;
+    }
     GLint func=0,list=0,rect[4],view[4];
     GLdouble range[2],projection[16],model[16];
     GLboolean mask[4];
@@ -197,17 +204,19 @@ void finish() {
     lists=0;
     resolved+=pending;
     ++batches;
-    if (batches==1 || batches%60==0)
-        GlideMsg("Lights: after_hull=%u total=%u motes=%u dust=%u gate=%u tunnel=%u\n",
+    const bool record=pending>highWater;
+    if (record) highWater=pending;
+    if (batches==1 || batches%60==0 || (record && highWater>128))
+        GlideMsg("Lights: after_hull=%u total=%u motes=%u dust=%u gate=%u tunnel=%u peak=%d overflow=%u\n",
                  batches,resolved,held[Mote],held[Drift],held[Veil]+held[Glint]+held[Beacon],
-                 held[Tunnel]+held[Wake]);
+                 held[Tunnel]+held[Wake],highWater,overflow);
     pending=0;
 }
 
 void release() {
     if (lists) glDeleteLists(lists,capacity);
-    lists=resolved=batches=0;
-    pending=0;
+    lists=resolved=batches=overflow=0;
+    pending=highWater=0;
     if (program) api.deleteProgram(program);
     program=0;
     settings=-1;
