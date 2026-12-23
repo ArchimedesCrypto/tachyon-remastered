@@ -51,6 +51,8 @@ constexpr Key set_84e3470c[]={
 };
 constexpr Key set_3991728c[]={
     // Additional freighter surfaces seen on the Venetian near Farpost.
+    {0x9e27d9b71c536758ULL,128,64,Freight},
+    {0x069ca8961b59fb57ULL,128,64,Coupler},
     {0x3efb5649f4cabd67ULL,128,64,Freight},
     {0x88e702923a121365ULL,64,128,Freight},
     {0x995483344b1b0263ULL,64,64,Freight},
@@ -374,6 +376,7 @@ constexpr Key set_daf5d3c7[]={
 // Scrap Yards light on the Venetian. Keep the same coatings for the matching
 // parts and retain the smaller set of observed surfaces for this sector.
 constexpr Key set_c142eaa9[]={
+    {0xf430d6a826b9a1b2ULL,64,64,Armor},
     {0x6f58f5b0944f6b0dULL,8,16,Service},
     {0x09f1b1cb2888b8e7ULL,16,16,Armor},
     {0xa98f387dd604e460ULL,16,16,Armor},
@@ -385,6 +388,8 @@ constexpr Key set_c142eaa9[]={
     {0x9b800add5b4a9332ULL,32,16,Promenade},
     {0x5ac71b9eeaa98cf8ULL,16,8,Promenade},
     {0x5a2e0ae72a5e5898ULL,16,8,Promenade},
+    {0x9e27d9b71c536758ULL,128,64,Freight},
+    {0x069ca8961b59fb57ULL,128,64,Coupler},
     {0x3efb5649f4cabd67ULL,128,64,Freight},
     {0x88e702923a121365ULL,64,128,Freight},
     {0x995483344b1b0263ULL,64,64,Freight},
