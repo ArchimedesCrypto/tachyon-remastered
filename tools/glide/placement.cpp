@@ -2,6 +2,7 @@
 // Test placement within the driver's normal scene pass, with the application's depth buffer.
 #include <initializer_list>
 #include "registration.h"
+#include "drive.h"
 #include "airframe.h"
 #include "placement.h"
 #include "GlOgl.h"
@@ -13,6 +14,8 @@ namespace placement {
 namespace {
 using namespace registration;
 Candidate candidate;
+Frame live{};
+unsigned livePalette = 0, seen = 0, observed = 0;
 unsigned frameNumber = 0;
 unsigned appeared = 0, accepted = 0, clusters = 0, largest = 0;
 unsigned fitted = 0;
@@ -164,6 +167,32 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
 
 void end() { if (staged) scene::end(); }
 
+bool effect(const materials::Key& key, const TVertexStruct* v, const TColorStruct* color, long count) {
+    if (!livePalette || !v || !color) return false;
+    const auto pass = drive::identify(key, livePalette, count);
+    if (!pass || (seen & pass)) return false;
+    drive::Sample s;
+    for (long i = 0; i < count; ++i) {
+        const auto& t = v[i];
+        const auto& c = color[i];
+        if (!s.add(live, t.ax, t.ay, t.az, c.ar, c.ag, c.ab, c.aa) ||
+            !s.add(live, t.bx, t.by, t.bz, c.br, c.bg, c.bb, c.ba) ||
+            !s.add(live, t.cx, t.cy, t.cz, c.cr, c.cg, c.cb, c.ca)) return false;
+    }
+    if (!s.belongs(pass) || OpenGL.SrcBlend != GL_SRC_ALPHA || OpenGL.DstBlend != GL_ONE)
+        return false;
+    seen |= pass;
+    static const bool study = GetFileAttributesA("LabSurvey.enabled") != INVALID_FILE_ATTRIBUTES;
+    if (study && (!(observed & pass) || frameNumber % 120 == 0)) {
+        observed |= pass;
+        const Vec mean = s.rgb * (1.0/s.points);
+        GlideMsg("Drive: frame=%u pass=%u blend=%x/%x span=%.2f..%.2f axial=%.2f..%.2f radius=%.2f rgba=%.3f,%.3f,%.3f,%.3f\n",
+            frameNumber, unsigned(pass), OpenGL.SrcBlend, OpenGL.DstBlend,
+            s.closest, s.farthest, s.start, s.end, s.radius, mean.x, mean.y, mean.z, s.alpha/s.points);
+    }
+    return drive::draw(live, pass, s.power());
+}
+
 void flush() {
     if (!candidate.batches) return;
     end();
@@ -189,6 +218,8 @@ void flush() {
             marker(result, true);
             ++replaced;
         } else if (fit && mode() == Kite && airframe::draw(result)) {
+            live = result;
+            livePalette = candidate.palette;
             ++replaced;
         } else {
             if (fit && mode() == Kite) ++misses.unsupported;
@@ -218,14 +249,17 @@ void present() {
         }
     }
     rejected = false;
+    livePalette = seen = 0;
     nextMaterial = 0;
     clusters = largest = fitted = interleaved = effects = 0;
     worst = 0;
 }
 
 void release() {
+    livePalette = seen = observed = 0;
     nextMaterial = 0;
     misses = {};
+    drive::release();
     airframe::release();
     scene::release();
     restored = replaced = interleaved = effects = 0;

@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+#include <initializer_list>
+#include "drive.h"
+#include "plasma.h"
+#include "scene.h"
+
+namespace drive {
+namespace {
+using scene::api;
+GLuint program = 0;
+GLint source, axis, lens, settings;
+bool tried = false;
+unsigned drawn[5] = {};
+
+bool prepare() {
+    if (tried) return program != 0;
+    tried = true;
+    program = api.program(plasma::vertex, plasma::fragment);
+    if (!program) return false;
+    source = api.uniform(program, "source");
+    axis = api.uniform(program, "axis");
+    lens = api.uniform(program, "lens");
+    settings = api.uniform(program, "settings");
+    if (source < 0 || axis < 0 || lens < 0 || settings < 0) {
+        api.deleteProgram(program);
+        program = 0;
+        return false;
+    }
+    return true;
+}
+
+// Conservative screen bounds of a sphere swept along each nozzle axis.
+struct Bounds {
+    double x0 = 640, y0 = 480, x1 = 0, y1 = 0;
+    bool include(Vec p, double radius) {
+        using namespace registration;
+        if (!(p.z < -1.0-radius)) return false;
+        for (int i = 0; i < 8; ++i) {
+            const double scale = focal / (-p.z + ((i&1) ? radius : -radius));
+            const double x = centerX + (p.x + ((i&2) ? radius : -radius))*scale;
+            const double y = centerY - (p.y + ((i&4) ? radius : -radius))*scale;
+            if (x < x0) x0 = x;
+            if (x > x1) x1 = x;
+            if (y < y0) y0 = y;
+            if (y > y1) y1 = y;
+        }
+        return true;
+    }
+    void emit() const {
+        glBegin(GL_QUADS);
+        glVertex2d(x0,y0);
+        glVertex2d(x1,y0);
+        glVertex2d(x1,y1);
+        glVertex2d(x0,y1);
+        glEnd();
+    }
+};
+
+void set(GLint id, Vec v) {
+    api.setVector(id, GLfloat(v.x), GLfloat(v.y), GLfloat(v.z));
+}
+} // namespace
+
+bool draw(const Frame& at, Pass pass, double power) {
+    if (!(power > .001 && power <= 1.001) ||
+        (pass != Halo && pass != Diffuser && pass != Jet)) return false;
+    const Vec mouths[] = {socket(at, -1), socket(at, 1)};
+    const Vec aft = at.forward*(-1);
+    const double length = 1.75 + 6.1*power;
+    const double gain = 1.78*std::sqrt(power);
+    const double radius = pass == Jet ? .91 : (pass == Halo ? 2.0 : .76);
+    Bounds bounds[2];
+    for (unsigned i = 0; i < 2; ++i) {
+        if (!bounds[i].include(mouths[i], radius) ||
+            (pass == Jet && !bounds[i].include(mouths[i] + aft*length, radius))) return false;
+    }
+    GLint current = 0, framebuffer = 0, buffer = 0;
+    glGetIntegerv(GL_CURRENT_PROGRAM, &current);
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &framebuffer);
+    glGetIntegerv(GL_DRAW_BUFFER, &buffer);
+    if (current || framebuffer || buffer != GL_BACK || !prepare()) return false;
+
+    glPushAttrib(GL_ALL_ATTRIB_BITS);
+    glDisable(GL_TEXTURE_2D);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_FOG);
+    glDisable(GL_ALPHA_TEST);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_COLOR_SUM);
+    glDisable(GL_POLYGON_OFFSET_FILL);
+    glEnable(GL_DEPTH_TEST);
+    glDepthMask(GL_FALSE);
+    glDepthFunc(GL_LEQUAL);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE);
+    api.use(program);
+    set(axis, aft);
+    set(lens, {registration::centerX,registration::centerY,registration::focal});
+    set(settings, {length, gain, double(pass)});
+    for (unsigned i = 0; i < 2; ++i) {
+        set(source, mouths[i]);
+        bounds[i].emit();
+    }
+    api.use(0);
+    glPopAttrib();
+    if (!drawn[pass]++)
+        GlideMsg("Drive: twin emitters active pass=%u power=%.3f\n", unsigned(pass), power);
+    return true;
+}
+
+void release() {
+    if (program) api.deleteProgram(program);
+    if (tried) GlideMsg("Drive: submitted halo=%u diffuser=%u jet=%u\n", drawn[Halo], drawn[Diffuser], drawn[Jet]);
+    for (auto& count : drawn) count = 0;
+    tried = false;
+    program = 0;
+}
+} // namespace drive

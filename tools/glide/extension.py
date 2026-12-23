@@ -11,6 +11,9 @@ SOURCES = (
     "plates.h",
     "plates.cpp",
     "registration.h",
+    "drive.h",
+    "drive.cpp",
+    "plasma.h",
     "placement.h",
     "placement.cpp",
     "scene.h",
@@ -108,6 +111,14 @@ def integrate(directory):
     placement::batch(materials::selected(), OGLRender.TVertex, OGLRender.NumberOfTriangles,
         OpenGL.Texture && !use_two_tex && Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
         Glide.State.DepthBufferWritting && !OpenGL.Blend);
+    if (OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
+        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && !Glide.State.DepthBufferWritting &&
+        placement::effect(materials::selected(), OGLRender.TVertex,
+            OGLRender.TColor, OGLRender.NumberOfTriangles))
+    {
+        OGLRender.NumberOfTriangles = 0;
+        return;
+    }
     if (OpenGL.Texture && !use_two_tex && (placement::paint() || OpenGL.Blend))
         plates::begin(materials::selected(), OGLRender.TVertex, OGLRender.TTexture,
             OGLRender.NumberOfTriangles, Glide.State.DepthBufferMode,

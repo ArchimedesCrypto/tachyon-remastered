@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstddef>
 #include "airframe.h"
+#include "drive.h"
 #include "shape.h"
 #include "shading.h"
 #include "scene.h"
@@ -263,7 +264,7 @@ bool draw(const registration::Frame& at) {
     if (!tried) prepare();
     if (!ready) return false;
     // Keep the twin nozzle midpoint at the drive landmark. The body is deliberately original.
-    const double scale = .94;
+    const double scale = drive::modelScale;
     const Vec exhaust = at.world(0,0,-6.75);
     const Vec origin = exhaust + (at.forward*6.75 - at.up*.04)*scale;
     if (!(origin.z < -12)) return false;

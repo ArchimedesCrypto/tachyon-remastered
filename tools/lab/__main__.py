@@ -122,6 +122,8 @@ def main(argv=None):
             if test -f OpenGLid.log; then
                 grep -E '^(ColorBits|DepthBits|Renderer:|Version:)' OpenGLid.log | tail -4
                 grep -E '^(Scene|Model):' OpenGLid.log | tail -5
+                grep -E '^Drive: twin emitters active' OpenGLid.log | tail -3
+                grep -E '^Drive: frame=' OpenGLid.log | tail -3
                 grep -E '^Fallback:' OpenGLid.log | tail -1
                 grep -E '^Placement:' OpenGLid.log | tail -1
             fi

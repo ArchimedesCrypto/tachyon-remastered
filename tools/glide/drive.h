@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+#pragma once
+#include "registration.h"
+#include "plates.h"
+
+// Independent drive effects may follow a successful model draw in the same frame.
+// Use a material, state and distance test. Keep only extrema and color averages.
+namespace drive {
+using registration::Vec;
+using registration::Frame;
+
+enum Pass { None = 0, Halo = 1, Diffuser = 2, Jet = 4 };
+
+// The two engine mouths in the authored Kite model, in tools/studio/wings.py.
+constexpr double modelScale = .94;
+inline Vec socket(const Frame& at, double side) {
+    return at.world(0,0,-6.75) + at.across * (side * 2.12 * modelScale);
+}
+
+inline Pass identify(const materials::Key& k, unsigned palette, long count) {
+    if (!palette || palette != k.palette || k.format != 5 || k.width != k.height) return None;
+    if (k.width == 64 && count == 16 && k.tag == 0x79babb1c74271c2eULL) return Halo;
+    if (k.width == 32 && count == 24 && k.tag == 0x36b58b65c19a3e25ULL) return Diffuser;
+    if (k.width == 64 && count == 32 && k.tag == 0x8d91e5450354201cULL) return Jet;
+    return None;
+}
+
+struct Sample {
+    Vec rgb{};
+    double alpha = 0;
+    double closest = 1e6, farthest = 0;
+    double start = 1e6, end = -1e6, radius = 0;
+    unsigned points = 0;
+
+    bool add(const Frame& at, double x, double y, double q, double r, double g, double b, double a) {
+        using namespace registration;
+        if (!(q > .0001 && q < 1 && x >= 1 && x <= 639 && y >= 1 && y <= 479 &&
+              r >= 0 && r <= 1.001 && g >= 0 && g <= 1.001 && b >= 0 && b <= 1.001 &&
+              a >= .999 && a <= 1.001 && std::fabs(r-g) < .01 && std::fabs(g-b) < .01)) return false;
+        const Vec p = {(x-centerX)/(focal*q), (centerY-y)/(focal*q), -1/q};
+        const Vec offset = p - at.world(0,0,-6.75);
+        const double d = offset.length();
+        const double axial = -(offset.x*at.forward.x+offset.y*at.forward.y+offset.z*at.forward.z);
+        const double side = offset.cross(at.forward).length();
+        if (!std::isfinite(d) || !std::isfinite(axial) || !std::isfinite(side)) return false;
+        if (d < closest) closest = d;
+        if (d > farthest) farthest = d;
+        if (axial < start) start = axial;
+        if (axial > end) end = axial;
+        if (side > radius) radius = side;
+        rgb = rgb + Vec{r,g,b};
+        alpha += a;
+        ++points;
+        return true;
+    }
+
+    bool belongs(Pass pass) const {
+        if (!points || closest > 1.35 || start < -2.25 || start > .82) return false;
+        switch (pass) {
+        case Halo:
+            return points == 48 && radius > 1.2 && radius < 3.2 && farthest < 3.8;
+        case Diffuser:
+            return points == 72 && radius > .6 && radius < 1.8 && farthest < 2 && end < 1.55;
+        case Jet:
+            return points == 96 && radius > .55 && radius < 2 && farthest < 6.9 &&
+                   start > -.8 && end > 4.35 && end < 6.65;
+        default:
+            return false;
+        }
+    }
+    double power() const { return points ? (rgb.x + rgb.y + rgb.z) / (3*points) : 0; }
+};
+
+bool draw(const Frame& at, Pass pass, double power);
+void release();
+} // namespace drive

@@ -3,6 +3,7 @@
 #include <cmath>
 #include <limits>
 #include "registration.h"
+#include "drive.h"
 
 using namespace registration;
 
@@ -38,12 +39,56 @@ Candidate triangle(double angle) {
     return c;
 }
 
+void exhaust(const Frame& pose) {
+    const Vec base = pose.world(0, 0, -6.75);
+    const Vec port = drive::socket(pose, -1), starboard = drive::socket(pose, 1);
+    assert(((port+starboard)*.5-base).length() < 1e-9);
+    assert(std::fabs((port-starboard).length()-4.24*drive::modelScale) < 1e-9);
+    materials::Key tag{0x8d91e5450354201cULL, 1, 64, 64, 5};
+    assert(drive::identify(tag, 1, 32) == drive::Jet);
+    assert(!drive::identify(tag, 0, 32));
+    assert(!drive::identify(tag, 2, 32));
+    assert(!drive::identify(tag, 1, 31));
+    tag.width = 32;
+    assert(!drive::identify(tag, 1, 32));
+    tag = {0x36b58b65c19a3e25ULL, 1, 32, 32, 5};
+    assert(drive::identify(tag, 1, 24) == drive::Diffuser);
+    tag = {0x79babb1c74271c2eULL, 1, 64, 64, 5};
+    assert(drive::identify(tag, 1, 16) == drive::Halo);
+    drive::Sample s;
+    assert(!s.belongs(drive::Jet));
+    assert(!s.add(pose, 10, 10, 0, 0, 0, 0, 1));
+    assert(!s.add(pose, 10, 10, .03, 0, 1, 0, 1));
+    assert(!s.add(pose, 10, 10, .03, 0, 0, 0, std::numeric_limits<double>::quiet_NaN()));
+    assert(!s.add(pose, 10, 10, .03, INFINITY, 0, 0, 1));
+    for (int i = 0; i < 96; ++i) {
+        const Vec p = base - pose.forward*(i%2 ? 5.5 : 0.0) + pose.across*(i%3 ? .7 : 1.1);
+        const double q = -1/p.z;
+        assert(s.add(pose, centerX+focal*p.x*q, centerY-focal*p.y*q, q, .4, .4, .4, 1));
+    }
+    assert(std::fabs(s.power()-.4) < 1e-8);
+    assert(s.belongs(drive::Jet));
+    assert(!s.belongs(drive::Halo) && !s.belongs(drive::Diffuser));
+    s.end = 1;
+    assert(!s.belongs(drive::Jet));
+    s.points = 72;
+    s.farthest = 1.3;
+    assert(s.belongs(drive::Diffuser));
+    s.points = 48;
+    s.radius = 2.3;
+    s.farthest = 2.6;
+    assert(s.belongs(drive::Halo));
+    s.closest = 4;
+    assert(!s.belongs(drive::Halo));
+}
+
 int main() {
     Frame pose = {};
     for (int i = 0; i < 80; ++i) {
         const double angle = i * .08;
         Candidate c = triangle(angle);
         assert(c.fit(pose));
+        exhaust(pose);
         assert(pose.error < 1e-8);
         assert(std::fabs(pose.up.y - 1) < 1e-8);
         assert(std::fabs(pose.forward.x - std::sin(angle)) < 1e-8);

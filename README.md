@@ -6,7 +6,7 @@ A 4K visual add-on project for an installed copy of *Tachyon: The Fringe*. The o
 
 [GitHub roadmap](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/1) · [All issue links](plan/issues.md) · [Live flight test](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/3) · [Orion design review](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/20)
 
-**Current milestone** · A [removable 3D experiment](plan/placement.md) draws the independently designed Kite 07 in the opening hangar and in exterior flight. It runs in the installed game's original simulation on an isolated Wine desktop, at 640 × 480 or centered 4:3 inside 3840 × 2160. [Try the lab](docs/glide.md#kite-07-flight-study) or compare the earlier [equipment image](plan/plate-tests.md#live-equipment-image) and [exterior paint](plan/surface-trials.md). Several views fall back to the original. Hardware performance, camera and gameplay parity, visual approval and the [E02 decision](docs/flight-test.md) remain open.
+**Current milestone** · A [removable 3D experiment](plan/placement.md) draws the independently designed Kite 07 in the opening hangar and in exterior flight. Its [twin exhausts](plan/drive-tests.md) respond to the game's engine power. It runs in the installed game's original simulation on an isolated Wine desktop, at 640 × 480 or centered 4:3 inside 3840 × 2160. [Try the lab](docs/glide.md#kite-07-flight-study) or compare the earlier [equipment image](plan/plate-tests.md#live-equipment-image) and [exterior paint](plan/surface-trials.md). Several views fall back to the original. Hardware performance, camera and gameplay parity, visual approval and the [E02 decision](docs/flight-test.md) remain open.
 
 ## Project map
 
