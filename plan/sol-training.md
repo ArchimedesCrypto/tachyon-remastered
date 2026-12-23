@@ -71,3 +71,11 @@ Visual defects in this flight included a visible square around the sun on the ne
 ### Escort reward after a second full refresh
 
 A normal quit and `relaunch --refresh-art` installed 14 components from visual bundle `a58b5bf9f72415275ec8f2b95148d536f28a6796f5ae687162a6ef29c5e33d18` in the same desktop. Select the existing pilot, Play and Personnel File. All statistics and the current ship label agreed with the previous session. The same 439,900-pixel statistics region had **zero differing RGB pixels**. Over the entire desktop only 62,357 pixels changed, confined to the animated ship preview at x 2,221–2,853 and y 1,407–1,591. No save file was imported or manually altered.
+
+## Security Breach retry and loadout
+
+The `kite-b` pilot accepted Security Breach on the AGT job board. In Configure Ship the pilot spent 8,700 for a Flare medium laser, 12 Tigers, 8 Sunspots and a Combat Scanner. The second laser slot still showed a Glint. After the first loss near Griffon 1 the game returned to the hangar. Both launcher counts were back to 12 and 8. The equipment was still fitted.
+
+The pilot exited normally. A full refresh to visual bundle `14cca270dbe27d07d8da288692c3d76f232b58df91997a82476876d97cba85cd` opened the same private profile. Personnel File showed an Orion, two completed jobs, 28 kills, 2,871 laser shots and 1,310 hits, zero missiles fired or hit, zero courses and **3,600 credits**. The job board offered Continue Job at 4,200. Configure Ship showed the same two laser slots and 12 and 8 rounds. This checks a retry from a paid loadout across a renderer change.
+
+The second attempt reached the probes and fighter encounters in Kuiper, then returned to the hangar after another loss near the frigate. Neither loss counts as a completed job. The scanner, new weapons, changing targets and multiple simultaneous enemies provide useful coverage that the first tutorial lacks.
