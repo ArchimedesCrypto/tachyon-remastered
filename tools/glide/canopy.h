@@ -126,11 +126,17 @@ struct Motion {
                 std::fabs(upper+y-kickY)<.12 && std::fabs(y-.925*kickY)<.12;
             proposed=proposed && std::fabs(t-kickY)<.31 && !partial &&
                 (extended ? kickY<=-2 : kickY>=-2);
-            if ((!settled || partial) && !proposed) {
+            if (!proposed) {
                 // During sustained pitch, estimate the common step from
                 // the difference in vertical parallax of the two bands.
                 const double step=std::round(-lower/.482);
-                if ((!partial || step==0 || step==-2) && std::fabs(step)<=6 && std::fabs(y-.925*step)<5.4 &&
+                // The top can look settled when a pitch of one unit
+                // offsets a jolt. Require the two estimates to be adjacent
+                // and both bands to support the alternate displacement.
+                const bool adjacent=std::fabs(step-kickY)==1 &&
+                    std::fabs(lower+.482*step)<.065 && std::fabs(upper-.075*step)<.06;
+                if ((!settled || partial || adjacent) &&
+                    (!partial || step==0 || step==-2) && std::fabs(step)<=6 && std::fabs(y-.925*step)<5.4 &&
                     std::fabs(lower+.482*step)<(step==0 ? .13 : .17) &&
                     std::fabs(upper-.075*step)<.14) {
                     proposed=true;

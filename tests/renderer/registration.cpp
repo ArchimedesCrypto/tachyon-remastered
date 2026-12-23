@@ -985,6 +985,13 @@ void forwardView() {
     assert(m.partial && m.kick && m.kickX==2 && m.kickY==-2);
     assert(m.topology(Foot,6,3) && m.observe(Foot,1.9,-.03,-112,0));
     assert(m.observe(Window,0,0,0,-2.58));
+    // A 4-unit kick can resemble 3 at the top during simultaneous pitch.
+    assert(m.observe(Overhead,.564,0,11.612,2.987));
+    assert(m.topology(Sill,4,4) && m.observe(Sill,0,3.475,0,0));
+    assert(m.observe(Console,6.04,3.45,6.04,0) && m.kick);
+    assert(m.kickX==6 && m.kickY==4);
+    assert(m.observe(Window,0,0,0,1.58));
+    assert(!m.observe(Window,0,0,0,2.58));
     // A bank can also appear to move both console ends to the right.
     assert(m.observe(Overhead,5.2,0,-1.1,-1.4));
     assert(m.observe(Sill,0,-1,0,0));
