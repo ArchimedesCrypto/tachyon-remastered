@@ -53,6 +53,13 @@ def main(argv=None):
             sub.add_argument("--blender", type=Path)
         if operation == "build":
             sub.add_argument(
+                "--repeat",
+                action="append",
+                metavar="FINISH=RATE",
+                default=[],
+                help="Tiles per metre for a procedural finish. May be repeated.",
+            )
+            sub.add_argument(
                 "--source",
                 type=Path,
                 help="Manually revised .blend. The default rebuilds the original recipe.",
@@ -135,7 +142,7 @@ def main(argv=None):
         elif args.action == "select":
             print(select(spec, args.token))
         elif args.action == "build":
-            show(spec, *build(spec, source=args.source, path=args.blender))
+            show(spec, *build(spec, source=args.source, path=args.blender, repeats=args.repeat))
         elif args.action == "render":
             if args.token:
                 token = args.token

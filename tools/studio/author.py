@@ -20,7 +20,7 @@ def item(name, mesh, collection, parent=None):
     return obj
 
 
-def part_mesh(name, body, material):
+def part_mesh(name, body, material, repeat):
     data = bpy.data.meshes.new(name)
     data.from_pydata(body.points, [], body.faces)
     data.materials.append(material)
@@ -35,7 +35,7 @@ def part_mesh(name, body, material):
         u, v = [(1, 2), (0, 2), (0, 1)][axis]
         for loop in face.loops:
             point = loop.vert.co
-            loop[layer].uv = (point[u] * side * 0.37, point[v] * 0.37)
+            loop[layer].uv = (point[u] * side * repeat, point[v] * repeat)
         face.smooth = True
     bm.to_mesh(data)
     bm.free()
@@ -53,7 +53,7 @@ def normals(obj):
     modifier.weight = 75
 
 
-def make_source(design, assemble):
+def make_source(design, assemble, repeats):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.unit_settings.system = "METRIC"
@@ -77,7 +77,9 @@ def make_source(design, assemble):
         scene.collection.children.link(group)
         for (assembly, finish, radius), body in kits[index].bodies.items():
             name = f"{assembly} | {finish} | {level['id']}"
-            obj = item(name, part_mesh(name, body, materials[finish]), group, root)
+            obj = item(
+                name, part_mesh(name, body, materials[finish], repeats.get(finish, 0.37)), group, root
+            )
             if radius:
                 bevel = obj.modifiers.new("Edge radius", "BEVEL")
                 bevel.width = radius
@@ -158,7 +160,7 @@ def export_level(design, level, path):
         bpy.data.objects.remove(obj, do_unlink=True)
 
 
-def main(design_path, directory, mode="create"):
+def main(design_path, directory, mode="create", tiling="{}"):
     if not bpy.app.background or "--factory-startup" not in sys.argv:
         raise RuntimeError("Use the studio command to author a model")
     folder = Path(directory)
@@ -172,11 +174,13 @@ def main(design_path, directory, mode="create"):
             raise FileExistsError(folder / target)
     if mode == "create":
         build = {"kite": kite.build, "relay": relay.build, "sable": sable.build}
-        make_source(design, build[design["id"]])
+        make_source(design, build[design["id"]], json.loads(tiling))
     elif mode != "export":
         raise ValueError("Unknown author action")
     if bpy.data.libraries or bpy.data.texts or any(img.packed_file is None for img in bpy.data.images):
-        raise RuntimeError("Use a self-contained study with packed maps and no linked libraries or scripts")
+        raise RuntimeError(
+            "Use a self-contained study with packed maps and no linked libraries or scripts"
+        )
     bpy.context.preferences.filepaths.save_version = 0
     result = bpy.ops.wm.save_as_mainfile(filepath=str(folder / "source.blend"), compress=True)
     if "FINISHED" not in result:

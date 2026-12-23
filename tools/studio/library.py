@@ -123,7 +123,28 @@ def blender(script, params, log, *, path=None, source=None, timeout=240):
         raise AssetError("Blender failed\n" + "\n".join(tail))
 
 
-def build(spec, *, source=None, path=None):
+def tiling(spec, overrides):
+    """Validate UV repeats per metre and resolve each material once."""
+    tiles = {}
+    for entry in overrides:
+        key, _, value = entry.partition("=")
+        check(key in spec["required_materials"], f"Specify a finish used by {spec['id']}: {key}")
+        check(key not in tiles, f"Duplicate scale for {key}")
+        # These paints have authored, repeating UV0 maps. Applying this to
+        # a solid color makes the controls appear to work without any effect.
+        check(
+            key in {"Ceramic", "Lagoon", "Titanium", "Brass", "Ochre", "Drive", "Signal"},
+            f"{key} has no tiled finish",
+        )
+        rate = float(value)
+        check(0.01 <= rate <= 16, f"{key}: choose 0.01 to 16 tiles per metre")
+        tiles[key] = rate
+    return tiles
+
+
+def build(spec, *, source=None, path=None, repeats=()):
+    check(not (source and repeats), "Edit UVs in Blender when using a manual source")
+    tiles = tiling(spec, repeats)
     key = spec["id"]
     root = CACHE / key
     root.mkdir(parents=True, exist_ok=True)
@@ -133,7 +154,12 @@ def build(spec, *, source=None, path=None):
         tmp = Path(stage)
         blender(
             "author.py",
-            [ROOT / "art" / (key + ".json"), tmp, "export" if source else "create"],
+            [
+                ROOT / "art" / (key + ".json"),
+                tmp,
+                "export" if source else "create",
+                json.dumps(tiles, sort_keys=True),
+            ],
             tmp / "export.log",
             path=path,
             source=source,
@@ -147,6 +173,7 @@ def build(spec, *, source=None, path=None):
             "token": token,
             "models": stats,
             "source": "manual Blender edit" if source else "procedural recipe",
+            "repeat_overrides": tiles,
             "review": "pending",
             "flight": "untested",
         }

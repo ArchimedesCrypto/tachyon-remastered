@@ -27,6 +27,33 @@ class RevisionTests(unittest.TestCase):
         for name in ("source.blend", "near.glb", "far.glb"):
             shutil.copyfile(self.bundled / name, output / name)
 
+    def test_uv_repeat_changes_only_the_requested_recipe(self):
+        with patch.object(lib, "blender", side_effect=self.copy_example) as author:
+            token, folder, stats = lib.build(self.spec, repeats=["Titanium=.58", "Ceramic=.43"])
+        rates = {"Titanium": 0.58, "Ceramic": 0.43}
+        self.assertEqual(json.loads(author.call_args.args[1][-1]), rates)
+        self.assertEqual(json.loads((folder / "record.json").read_text())["repeat_overrides"], rates)
+        self.assertEqual(lib.audited(self.spec, token), (folder, stats))
+        self.assertFalse(self.pointer.exists())
+
+    def test_bad_repeat_never_builds_or_selects(self):
+        with patch.object(lib, "blender") as author:
+            for values in (
+                ["Unknown=.7"],
+                ["Glass=1"],
+                ["Ceramic=0"],
+                ["Titanium=nan"],
+                ["Titanium=.1", "Titanium=.2"],
+                ["Lagoon=inf"],
+                ["Lagoon"],
+            ):
+                with self.subTest(values=values), self.assertRaises(ValueError):
+                    lib.build(self.spec, repeats=values)
+            with self.assertRaisesRegex(ValueError, "manual"):
+                lib.build(self.spec, source=self.bundled / "source.blend", repeats=["Titanium=.4"])
+        author.assert_not_called()
+        self.assertFalse(self.pointer.exists())
+
     def test_damage_falls_back_and_reselect_repairs_pointer(self):
         with patch.object(lib, "blender", side_effect=self.copy_example):
             first, _, stats = lib.build(self.spec)

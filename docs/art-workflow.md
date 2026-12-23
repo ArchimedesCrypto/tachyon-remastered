@@ -97,3 +97,15 @@ python -m tools.studio coverage sable --token REVISION --json
 Each line reports the viewing direction with the lowest fifth percentile for that texture, level and framing. For example, a value of 1.2 means that at least 95% of the projected area has 1.2 or more source texels per screen pixel in its least detailed direction. The last column is the percentage below one in that view. The JSON report includes all five views, projected dimensions, medians, collapsed UV area, level hashes and the selected revision. A light grid that intentionally shows individual cells needs a separate visual decision.
 
 The camera looks from the front, rear, side, above and a three-quarter angle with the same lens as the live study. Each level uses the same combined bounding box. The switch framing fits the nominal threshold on approach. The live renderer has a smaller return threshold while receding. Close framing fits the box within 90% of the 4:3 viewport width and 80% of its height. The check differentiates perspective projection at triangle centroids, measures the smaller singular value of the screen-to-texel transform, and weights results by projected triangle area. It counts front faces even when another part hides them. Back faces, filtering, the content of the material and lighting are outside the estimate. Use it to identify surfaces to inspect, then review a render in motion.
+
+### Testing smaller surface features
+
+Change the number of texture repeats per metre on both exports of one material. The default is 0.37. A higher number gives finer grain. It also repeats scratches more often, so review the whole ship before selecting a revision.
+
+```powershell
+python -m tools.studio build sable --repeat Titanium=0.58 --repeat Brass=0.54
+python -m tools.studio coverage sable --token REVISION
+python -m tools.studio render sable --token REVISION --view rear --width 3840
+```
+
+`REVISION` is the token printed by the build. The material must be a named, textured finish in that design. Each override is stored in `record.json`. Both detail levels receive the same rate. These options apply to the procedural builder. Manual sources keep their existing UVs and can be edited in Blender. A build alone leaves the active art unchanged.
