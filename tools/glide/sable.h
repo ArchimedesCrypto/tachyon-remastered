@@ -9,11 +9,12 @@ namespace sable {
 using namespace registration;
 constexpr unsigned berth = 0x1e80a029;
 constexpr unsigned flight = 0xef4e72ef;
+constexpr unsigned salvage = 0x3e254e04;
 constexpr double size = .485;
 constexpr double nozzle = 6.32;
 constexpr double height = .11;
 
-inline bool family(unsigned palette) { return palette == berth || palette == flight; }
+inline bool family(unsigned palette) { return palette == berth || palette == flight || palette == salvage; }
 
 struct Patch { uint64_t tag; unsigned w, h; };
 constexpr Patch patches[] = {
@@ -66,7 +67,7 @@ inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out)
     const bool dock = input.palette==berth;
     const bool chase = !preview && !dock;
     if (preview) {
-        if (dock || input.backgroundQ || input.foregroundQ || !centered(env,379,514,318,369) ||
+        if (input.palette!=flight || input.backgroundQ || input.foregroundQ || !centered(env,379,514,318,369) ||
             env.q0<=1./150 || env.q1>=1./100) return false;
     } else if (dock) {
         if (!centered(env,227,416,149,340) || env.q0<=1./112 || env.q1>=1./21 ||

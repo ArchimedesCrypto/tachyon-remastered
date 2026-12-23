@@ -579,9 +579,8 @@ void flightLetters() {
     assert(!g.read(*digits,v,c,uv));
 }
 
-void courierCabin() {
+void courierCabin(unsigned palette) {
     using namespace canopy;
-    constexpr auto palette=Courier::palette;
     const materials::Key shelf{Courier::first,palette,64,64,5};
     const materials::Key trim{0xb812df04b351e2c7ULL,palette,64,64,5};
     const materials::Key window{0xc6e6683b63ddb32eULL,palette,64,64,5};
@@ -593,6 +592,9 @@ void courierCabin() {
         assert(!c.accept(shelf,27,false,true,edges));
         assert(!c.accept({Courier::first,0x4d118319,64,64,5},27,true,false,edges));
         assert(c.accept(shelf,27,true,false,edges));
+        unsigned other=palette==Courier::palette ? Courier::salvage : Courier::palette;
+        assert(!c.accept({0x1e27f185a142e0c0ULL,other,32,32,5},45,true,false,
+                         {1,1,639,453.7+1.28*y+.41*x}));
         assert(std::fabs(c.x-x)<1.e-5 && std::fabs(c.y-y)<1.e-5);
         assert(!c.accept(trim,3,true,false,{270,1,331,2.8}));
         assert(c.accept({0x1e27f185a142e0c0ULL,palette,32,32,5},45,true,false,
@@ -1224,12 +1226,19 @@ void singleDriveStudy() {
         view.envelope.add(152,162,1./14.5);
         view.envelope.add(484,403,1./5.5);
     }
+    view.palette=sable::salvage;
+    assert(sable::fit(view,mask,false,pose));
+    view.palette=sable::flight;
     assert(sable::fit(view,mask,false,pose));
     assert(pose.hull==Hull::Sable && (pose.support&Chase));
     assert((drive::socket(pose,-1)-drive::socket(pose,1)).length()==0);
     materials::Key flare{0x54a4f32953fa5df2ULL,sable::flight,32,32,5};
     assert(drive::identify(flare,sable::flight,12,true)==drive::Halo);
     assert(!drive::identify(flare,sable::flight,4,true));
+    flare.palette=sable::salvage;
+    assert(drive::identify(flare,sable::salvage,12,true)==drive::Halo);
+    assert(!drive::identify(flare,sable::flight,12,true));
+    flare.palette=sable::flight;
     assert(!drive::identify(flare,sable::berth,12,true));
     flare.tag=0xe79f86553aef16c8ULL;
     assert(drive::identify(flare,sable::flight,12,true)==drive::Jet);
@@ -1275,7 +1284,8 @@ void singleDriveStudy() {
 
 int main() {
     singleDriveStudy();
-    courierCabin();
+    courierCabin(canopy::Courier::palette);
+    courierCabin(canopy::Courier::salvage);
     softContact();
     passage();
     chaseView();

@@ -5,7 +5,13 @@
 
 namespace canopy {
 struct Courier {
-    static constexpr unsigned palette=0xa18b0eb8;
+    static constexpr unsigned palette=0xa18b0eb8, salvage=0x48d4bd97;
+    // Scrap Yards tints all panels together. Reject mixed lighting within
+    // one cabin, then forget the sector at the end of the current frame.
+    unsigned lighting=0;
+    bool compatible(unsigned sample) const {
+        return lighting ? sample==lighting : (sample==palette || sample==salvage);
+    }
     static constexpr uint64_t first=0x7a274029181759d9ULL;
     enum Phase { Empty, Shelf, Frame, Spar, Lip, Glass, Base };
     Phase phase=Empty;
@@ -13,7 +19,7 @@ struct Courier {
     bool moving() const { return std::fabs(x)>.17 || std::fabs(y)>.17; }
 
     bool accept(const materials::Key& k, long n, bool write, bool blend, Extent e) {
-        if (k.palette!=palette || k.format!=5 || write==blend) return false;
+        if (!compatible(k.palette) || k.format!=5 || write==blend) return false;
         const auto near=[](double v, double ref, double limit=.14) {
             return std::fabs(v-ref)<limit;
         };
@@ -27,6 +33,7 @@ struct Courier {
             // Horizontal span and vertical travel covary under pitch.
             if (std::fabs(x)>7.1 || std::fabs(y)>5.95 ||
                 !near((e.r-e.l)*.5-256.,-1.75*y,.68)) return false;
+            lighting=k.palette;
             phase=Shelf;
             return true;
         case Shelf:
@@ -73,7 +80,7 @@ struct Courier {
     template<class Triangle>
     bool match(const materials::Key& k,const Triangle* triangles,long count,bool write,bool blend) {
         Extent e;
-        return k.palette==palette && e.measure(triangles,count) && accept(k,count,write,blend,e);
+        return compatible(k.palette) && e.measure(triangles,count) && accept(k,count,write,blend,e);
     }
 };
 }
