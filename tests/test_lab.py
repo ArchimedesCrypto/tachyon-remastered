@@ -130,6 +130,19 @@ class IsolationTests(unittest.TestCase):
             self.assertEqual(summary, session.draw_formats.SUMMARY)
 
     @patch("tools.lab.session.local_docker", return_value=["docker"])
+    def test_startup_window_disappears_during_focus(self, _docker):
+        desk = session.Desktop("case")
+        with patch.object(desk, "run", side_effect=[RuntimeError("X Error: BadWindow"), ""]) as run:
+            desk.focus_input()
+            self.assertEqual(run.call_count, 2)
+            self.assertEqual(run.call_args.args[-3:], ("--name", "^Tachyon:", "windowfocus"))
+        for message in ("Docker stopped", "X Error: BadAccess", "timed out"):
+            with patch.object(desk, "run", side_effect=RuntimeError(message)) as run:
+                with self.assertRaisesRegex(RuntimeError, message):
+                    desk.focus_input()
+                run.assert_called_once()
+
+    @patch("tools.lab.session.local_docker", return_value=["docker"])
     def test_relaunch_waits_for_quit_and_rechecks_glide(self, _docker):
         desk = session.Desktop("case")
         with self.assertRaisesRegex(ValueError, "Connect"):

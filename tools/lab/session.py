@@ -400,20 +400,20 @@ class Desktop:
         cmd = "trap 'rmdir /tmp/flight-active' EXIT; WINEDEBUG=+loaddll wine ./space.exe > /tmp/flight.log 2>&1"
         script = [draw_formats.COMMAND, "formats", draw_formats.SUMMARY] if formats else [cmd]
         call([*self.docker, "exec", "-d", self.id, "sh", "-c", *script])
-        self.run(
-            "timeout",
-            "30",
-            "xdotool",
-            "search",
-            "--sync",
-            "--onlyvisible",
-            "--class",
-            "^space[.]exe$",
-            "windowfocus",
-            timeout=35,
-        )
+        self.focus_input()
         if self.run("sh", "-c", "if test -f Glide2x.dll; then echo glide; fi").strip():
             self.check_glide()
+
+    def focus_input(self):
+        # A Wine startup window can disappear between search and focus.
+        # Re-select the titled game client only on that specific X11 race.
+        find = ("timeout", "30", "xdotool", "search", "--sync", "--onlyvisible")
+        try:
+            self.run(*find, "--class", "^space[.]exe$", "windowfocus", timeout=35)
+        except RuntimeError as exc:
+            if "BadWindow" not in str(exc):
+                raise
+            self.run(*find, "--name", "^Tachyon:", "windowfocus", timeout=35)
 
     def check_glide(self):
         screen = self.run("xdotool", "getdisplaygeometry").strip()
@@ -434,7 +434,7 @@ class Desktop:
             """,
             )
             if ready.strip() == "ready":
-                geometry = self.run(*target, "^Tachyon:", "getwindowgeometry", "--shell")
+                geometry = self.run(*target, "^Tachyon:", "windowfocus", "getwindowgeometry", "--shell")
                 require("X=0\nY=0\nWIDTH=640\nHEIGHT=480\n" in geometry, "Input window is misaligned")
                 x = (UHD[0] - width) // 2 if uhd else 0
                 if uhd:
