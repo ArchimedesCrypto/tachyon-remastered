@@ -555,7 +555,7 @@ void flightLetters() {
             assert(p.columns[i] && p.columns[i] < p.width);
             assert(!i || p.columns[i] > p.columns[i-1]);
             assert(p.at(p.columns[i]) == p.chars[i]);
-            assert(p.chars[i] >= 33 && p.chars[i] <= 126);
+            assert(p.chars[i] >= 32 && p.chars[i] <= 126);
         }
         assert(page({p.tag,0,p.width,16,2}) == &p);
         assert(!page({p.tag,1,p.width,16,2}));
@@ -575,6 +575,10 @@ void flightLetters() {
         for (int i=0;i<8 && p.chars[i];++i)
             assert(p.at(p.columns[i])==p.chars[i]);
     }
+    const Page* semicolon=page({0x203eba1023957fe6ULL,0,64,16,2});
+    const Page* apostrophe=page({0x31db39b440d25272ULL,0,64,16,2});
+    assert(semicolon && semicolon->at(18)==';' && semicolon->at(15)==':');
+    assert(apostrophe && apostrophe->at(46)==39 && apostrophe->at(1)==' ' && !apostrophe->at(2));
     const Page* weapon=page({0xf7b73bcf3bd0cdbfULL,0,64,16,2});
     assert(weapon && weapon->at(6)=='I' && weapon->at(19)=='L' && weapon->at(31)=='N');
     assert(weapon->validBox({420,366,4,7},true) && weapon->validBox({420,426,4,7},true));
@@ -1581,7 +1585,7 @@ void alphaDeck() {
     assert(!frame.complete());
     for (unsigned i=deck::Hangar;i<deck::Count;++i) {
         const auto& r=deck::alpha[i];
-        assert(r.phases==(i<=deck::Board ? 2u : i<deck::Lamp ? 8u : 1u));
+        assert(r.phases==(i<deck::Lamp ? 8u : 1u));
         auto k=key(r);
         ++k.palette;
         assert(frame.identify(k,r.rect,phase)==deck::Count);

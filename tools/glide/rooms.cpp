@@ -25,6 +25,11 @@ unsigned shown=0, complete=0, focused=0, animations=0;
 unsigned panels=0, typeCells=0, rejected=0, cursors=0;
 bool legend=false, pointer=false;
 int focusY=0;
+double focusStrength=0;
+
+Paint mix(Paint a, Paint b, double t) {
+    return {a.r+(b.r-a.r)*t,a.g+(b.g-a.g)*t,a.b+(b.b-a.b)*t};
+}
 
 struct Draw {
     Draw() {
@@ -90,24 +95,23 @@ void border(double x, double y, double w, double h, double s) {
     }
 }
 
-void glass(double x, double y, double w, double h, bool lit=false) {
-    const Paint light=lit ? sand : sea;
+void glass(double x, double y, double w, double h, double lit=0) {
+    const Paint light=mix(sea,sand,lit);
     color(midnight,.924);
     tile(x-w/2,y-h/2,w,h);
-    shimmer(x,y+.245*h,.59*w,.58*h,light,lit ? .57 : .136);
-    color(light,lit ? 1 : .66);
-    border(x,y,w-1.8,h-1.8,lit ? 1.2 : .42);
+    shimmer(x,y+.245*h,.59*w,.58*h,light,.136+.434*lit);
+    color(light,.66+.34*lit);
+    border(x,y,w-1.8,h-1.8,.42+.78*lit);
     for (int s : {-1,1}) {
         color(light,.71);
         tile(x+s*(w*.5-1.15)-.52,y-h*.21,1.04,.42*h);
         if (lit) {
-            color(sand,.25);
-            shimmer(x+s*w*.5,y,12,h*.78,sand,.45);
+            shimmer(x+s*w*.5,y,12,h*.78,sand,.45*lit);
         }
     }
 }
 
-void terminal(Region id, bool lit) {
+void terminal(Region id, double lit) {
     const bool pilot=id==deck::File, jobs=id==deck::Board;
     const bool news=id==deck::News;
     const double x=pilot ? 598 : jobs ? 508 : news ? 91 : 32;
@@ -115,7 +119,7 @@ void terminal(Region id, bool lit) {
     const double w=pilot ? 71 : jobs ? 69 : news ? 36 : 43;
     const double h=pilot ? 58 : jobs ? 55 : 37;
     const double cy=y-h*.087;
-    const Paint ink=lit ? sand : ice;
+    const Paint ink=mix(ice,sand,lit);
     glass(x,y,w,h,lit);
     color(ink);
     if (pilot) {
@@ -158,38 +162,38 @@ void terminal(Region id, bool lit) {
             arc(u,v,2.06,2.06,0,360,1.1);
         }
     }
-    color(lit ? white : ink);
+    color(mix(ink,white,lit));
     caption(pilot ? "PILOT FILE" : jobs ? "JOB BOARD" : news ? "NEWS" : "OPTIONS",
             x,y+.338*h,pilot || jobs ? 6.21 : 4.02,w-7);
 }
 
-void hatch(bool hangar, bool lit) {
+void hatch(bool hangar, double lit) {
     const double x=hangar ? 494 : 148;
-    const Paint lamp=lit ? white : hangar ? ice : sand;
-    shimmer(x,174,34,9,lamp,lit ? .99 : .42);
+    const Paint lamp=mix(hangar ? ice : sand,white,lit);
+    shimmer(x,174,34,9,lamp,.42+.57*lit);
     if (!lit) return;
-    shimmer(x,233,69,68,sand,.31);
+    shimmer(x,233,69,68,sand,.31*lit);
     for (int s : {-1,1}) {
         const double edge=x+s*47;
-        color(sand,.31);
+        color(sand,.31*lit);
         line(edge,264,edge,207,3.1);
-        color(sand);
+        color(sand,lit);
         line(edge,264,edge,207,1.12);
         line(edge,207,edge-18*s,190,1.12);
         line(edge-18*s,190,x+s*6,190,1.12);
         line(x+18*s,217,x+10*s,225,2);
         line(x+18*s,233,x+10*s,225,2);
     }
-    color(midnight,.94);
+    color(midnight,.94*lit);
     tile(x-32,249,64,14);
-    color(sand);
+    color(sand,lit);
     border(x,256,64,14,.76);
     caption(hangar ? "HANGAR" : "EXIT GAME",x,256,6.94,55);
 }
 
-void chart(bool lit) {
+void chart(double lit) {
     constexpr double x=294, y=215, r=39.25;
-    const Paint ink=lit ? sand : ice;
+    const Paint ink=mix(ice,sand,lit);
     // The ring on the physical desk emits a transparent chart. A dark rim keeps
     // the meridians legible against both the bright planet and the window frame.
     glBegin(GL_TRIANGLES);
@@ -197,10 +201,10 @@ void chart(bool lit) {
     color(ink,0); glVertex2d(x-r-6,y-23); glVertex2d(x+r+6,y-23);
     glEnd();
     shimmer(x,274,67,14,ink,.64);
-    shimmer(x,y,72,67,ink,lit ? .44 : .29);
+    shimmer(x,y,72,67,ink,.29+.15*lit);
     color(midnight,.86);
     disk(x,y,r,r);
-    shimmer(x-12,y-7,r+10,r+10,lit ? sand : sea,lit ? .27 : .42);
+    shimmer(x-12,y-7,r+10,r+10,mix(sea,sand,lit),.42-.15*lit);
     color(ink,.52);
     arc(x,y,r,r,0,360,.74);
     for (int i : {13,26,35}) arc(x,y,i,r,0,360,.32);
@@ -209,7 +213,7 @@ void chart(bool lit) {
         arc(x,y-r*.94*std::sin(a),r*std::cos(a),r*.31*std::cos(a),0,360,.33);
     }
     color(ink,.91);
-    for (int i=0;i<4;++i) arc(x,y,r+3,r+3,i*90+25,i*90+75,lit ? 1.4 : .75);
+    for (int i=0;i<4;++i) arc(x,y,r+3,r+3,i*90+25,i*90+75,.75+.65*lit);
     ticks(x,y,r+6,r+6,60,0,360);
     glPushMatrix();
     glTranslated(x,y,0);
@@ -224,7 +228,7 @@ void chart(bool lit) {
         const auto a=route[i-1], b=route[i];
         color(midnight);
         line(a.x,a.y,b.x,b.y,2.84);
-        color(lit ? ice : sand);
+        color(mix(sand,ice,lit));
         line(a.x,a.y,b.x,b.y,1);
     }
     for (auto a : route) {
@@ -327,8 +331,10 @@ void displayPhase(Region id, int phase) {
 }
 
 void overlay(Region id, int phase) {
-    const bool lit=phase==1;
-    if (lit && id<=deck::Board) {
+    // The game drives both directions, including abandoned transitions.
+    const double lit=phase/7.0;
+    if (id<=deck::Board && lit>focusStrength) {
+        focusStrength=lit;
         constexpr int rows[]={398,458,378,438,338,358,318};
         focusY=rows[id-deck::Hangar];
         ++focused;
@@ -365,9 +371,9 @@ void directory() {
     tile(10,417,158,.43);
     for (int i=0;i<4;++i) tile(137+i*8,469,5,.68);
     if (focusY) {
-        color(sand,.109);
+        color(sand,.109*focusStrength);
         tile(2,focusY-9,173,18);
-        color(sand);
+        color(sand,focusStrength);
         tile(3,focusY-7.56,2.25,15.12);
         line(169,focusY-3,172,focusY,.89);
         line(169,focusY+3,172,focusY,.89);
@@ -464,6 +470,7 @@ void present() {
     }
     legend=pointer=false;
     focusY=0;
+    focusStrength=0;
     frame={};
 }
 
@@ -474,5 +481,6 @@ void release() {
     panels=typeCells=rejected=cursors=0;
     legend=pointer=false;
     focusY=0;
+    focusStrength=0;
 }
 } // namespace rooms

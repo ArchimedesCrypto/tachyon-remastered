@@ -65,16 +65,19 @@ void point(double x, double y, double s, double t) {
 void letter(const Glyph& glyph, Style style, bool shadow) {
     const auto& box = glyph.field.box;
     const bool station=style==Concourse;
-    if (station && glyph.code==' ') return;
+    if (glyph.code==' ') return;
     const unsigned id = static_cast<unsigned char>(glyph.code);
     const unsigned char* m = metrics[id];
     const double cap = box.height*(station ? .68 : style == Weapon ? .87 : (style == Speed ? .67 : .63));
     const double sy = cap/36.0;
     const double inkWidth = m[2]-m[0];
     double sx = sy;
-    const double room = box.width-.65;
+    // Subsystem prompts use very narrow punctuation cells. Let each mark
+    // occupy its two logical pixels and keep the game's baseline.
+    const bool symbol=style==Small && box.width==2 && (id==';' || id==39);
+    const double room = symbol ? box.width : box.width-.65;
     if (station) sx=(box.width-(glyph.code=='_' ? .26 : 1.97))/inkWidth;
-    else if (inkWidth*sx > room) sx = room/inkWidth;
+    else if (symbol || inkWidth*sx > room) sx = room/inkWidth;
     const double left = box.left+(box.width-inkWidth*sx)*.5+(shadow ? .31 : 0);
     const double base = box.top+box.height*(style == Weapon ? .93 : .81)+(shadow ? .69 : 0);
     const double x0 = left-sx, x1 = left+sx*(inkWidth+1);

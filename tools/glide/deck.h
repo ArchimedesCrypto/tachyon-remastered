@@ -22,8 +22,8 @@ struct RegionKey {
 };
 
 // Keys are material identifiers and hit regions. All visible artwork is independent.
-// Each control has idle and focused states. The monitor entries follow the phase
-// order observed across several cycles, including pauses at phase zero.
+// The seven controls are ordered from idle to focused. The monitors cycle
+// through eight states, including variable pauses at phase zero.
 constexpr RegionKey alpha[] = {
     // Wall1
     {{0,0,256,256},256,256,1,{0xeb30d65a171bd455ULL}},
@@ -38,19 +38,26 @@ constexpr RegionKey alpha[] = {
     // Wall6
     {{512,256,128,224},128,256,1,{0xc2c585e9bbdcdd34ULL}},
     // Hangar
-    {{411,188,163,97},256,128,2,{0x7513119c0b822f9eULL,0xa580a46faf670c96ULL}},
+    {{411,188,163,97},256,128,8,{0x7513119c0b822f9eULL,0xeeca1680cca91c0cULL,0x20f3be871a26d535ULL,0x8cdad36fb9d3a9eeULL,
+      0xf6d5deb9b9775215ULL,0x78396507b9bca9b9ULL,0x77c482c428bea5d6ULL,0xa580a46faf670c96ULL}},
     // Transit
-    {{61,174,145,120},256,128,2,{0xa0ae7210c602537aULL,0xe9d3c7bc74d77df3ULL}},
+    {{61,174,145,120},256,128,8,{0xa0ae7210c602537aULL,0x367e448e5a1b9931ULL,0x1a38fee30c52ac85ULL,0x72635039d4db93f4ULL,
+      0x222e25186a869422ULL,0xaf936e333ccfd817ULL,0x9c6feeff21014e6fULL,0xe9d3c7bc74d77df3ULL}},
     // File
-    {{555,327,85,86},128,128,2,{0xddaa116392a1f2caULL,0xe4f3b6a1f3cf8696ULL}},
+    {{555,327,85,86},128,128,8,{0xddaa116392a1f2caULL,0x7990fbed45921d29ULL,0xf899d82cc4646f43ULL,0x2b88557a01a72f9eULL,
+      0xe19c88b774219b96ULL,0x2fe82498f816bb1aULL,0xb198c2721365ec43ULL,0xe4f3b6a1f3cf8696ULL}},
     // Options
-    {{0,199,65,57},128,64,2,{0xa029ccc9e4373ac0ULL,0x8bfc63a3954b0cdaULL}},
+    {{0,199,65,57},128,64,8,{0xa029ccc9e4373ac0ULL,0x5ddbbc1c198c2133ULL,0x3e0b1295f37b0907ULL,0x23568bc45e7c1c3eULL,
+      0xf59dbed4b63b0359ULL,0xb909c0e798045f04ULL,0xffcf00942155af8dULL,0x8bfc63a3954b0cdaULL}},
     // News
-    {{70,202,44,48},64,64,2,{0x13bdc72546d7f6edULL,0x9ca59c424f103ea7ULL}},
+    {{70,202,44,48},64,64,8,{0x13bdc72546d7f6edULL,0x8c141a468fea1bd1ULL,0x2304c71a9af384f2ULL,0xb227a8a989c2b129ULL,
+      0x2951730614fec4c8ULL,0x0951e93bb3ffd878ULL,0xa03c04a39b7bd6a2ULL,0x9ca59c424f103ea7ULL}},
     // Chart
-    {{223,153,142,128},256,128,2,{0x6ca8bdd6b7525e6dULL,0x36487f0fb94b1f9eULL}},
+    {{223,153,142,128},256,128,8,{0x6ca8bdd6b7525e6dULL,0x5162caf4d6d68d87ULL,0xe6c618a31540e547ULL,0x618d369fbe9a3485ULL,
+      0xcc3352eb1fa40210ULL,0x56babd6d48e1a872ULL,0x749a2d17a2505dacULL,0x36487f0fb94b1f9eULL}},
     // Board
-    {{466,320,85,78},128,128,2,{0xc3b96710534abf1bULL,0x1d68708651333831ULL}},
+    {{466,320,85,78},128,128,8,{0xc3b96710534abf1bULL,0xb02d5ae67b00b92fULL,0x8b9500a31676a78bULL,0x38de9f5980c7de53ULL,
+      0xef505149d1e411fcULL,0xe398ac10a89a7e27ULL,0x484f5109752f79efULL,0x1d68708651333831ULL}},
     // Signal
     {{266,287,76,53},128,64,8,{0x1102330bd31a33c4ULL,0x99dd3c3aba73ad1aULL,0xdfe0471117dc3f92ULL,0x039f42c709ea1e40ULL,
       0x09becf3a8308e728ULL,0xc2622a51fb3b039aULL,0xd3a9baa44d39aef8ULL,0x7c024256b6e420b1ULL}},
