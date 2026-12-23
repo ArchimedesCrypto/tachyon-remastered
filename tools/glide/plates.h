@@ -14,6 +14,7 @@ struct Key {
 
 namespace plates {
 bool requested();
+bool mapped(const materials::Key& key);
 void present();
 void release();
 void begin(const materials::Key& key, const TVertexStruct* triangles, TTextureStruct* uv,

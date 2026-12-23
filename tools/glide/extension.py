@@ -5,7 +5,15 @@ from pathlib import Path
 import shutil
 
 HERE = Path(__file__).resolve().parent
-SOURCES = ("materials.h", "materials.cpp", "plates.h", "plates.cpp")
+SOURCES = (
+    "materials.h",
+    "materials.cpp",
+    "plates.h",
+    "plates.cpp",
+    "registration.h",
+    "placement.h",
+    "placement.cpp",
+)
 INPUTS = ("presentation.h", "extension.py", *SOURCES)
 
 
@@ -45,7 +53,7 @@ def integrate(directory):
         shutil.copyfile(HERE / name, directory / name)
     for name in ("PGTexture.cpp", "GLRender.cpp", "grguBuffer.cpp", "grguSstGlide.cpp"):
         path = directory / name
-        source = '#include "materials.h"\n' + path.read_text("latin1")
+        source = '#include "materials.h"\n#include "placement.h"\n' + path.read_text("latin1")
         if name == "PGTexture.cpp":
             anchor = "glBindTexture( GL_TEXTURE_2D, texNum );\n        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S,"
             head, sep, body = source.partition("bool PGTexture::MakeReady( void )")
@@ -82,6 +90,9 @@ def integrate(directory):
                     anchor,
                     """materials::batch(OGLRender.TVertex, OGLRender.NumberOfTriangles,
         OpenGL.Texture, Glide.State.DepthBufferMode, Glide.State.DepthBufferWritting, OpenGL.Blend);
+    placement::batch(materials::selected(), OGLRender.TVertex, OGLRender.NumberOfTriangles,
+        OpenGL.Texture && !use_two_tex && Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
+        Glide.State.DepthBufferWritting && !OpenGL.Blend);
     if (OpenGL.Texture && !use_two_tex)
         plates::begin(materials::selected(), OGLRender.TVertex, OGLRender.TTexture,
             OGLRender.NumberOfTriangles, Glide.State.DepthBufferMode,
@@ -97,9 +108,13 @@ def integrate(directory):
             source = substitute(source, anchor, "    plates::end();\n" + anchor)
         elif name == "grguSstGlide.cpp":
             anchor = "    FinaliseOpenGLWindow( );"
-            source = substitute(source, anchor, "    materials::release();\n" + anchor)
+            source = substitute(
+                source, anchor, "    placement::release();\n    materials::release();\n" + anchor
+            )
         else:
             source = substitute(
-                source, "    SwapBuffers( );", "    materials::present();\n    SwapBuffers( );"
+                source,
+                "    SwapBuffers( );",
+                "    placement::present();\n    materials::present();\n    SwapBuffers( );",
             )
         path.write_text(source, encoding="latin1", newline="\n")

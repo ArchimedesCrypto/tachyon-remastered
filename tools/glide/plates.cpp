@@ -220,10 +220,8 @@ void release() {
     active = false;
 }
 
-void begin(const materials::Key& key, const TVertexStruct* tri, TTextureStruct* uv,
-           long count, int depth, bool write, bool blend) {
-    if (!active || count < 1 || !write || !tri || !uv ||
-        Glide.WindowWidth != 640 || Glide.WindowHeight != 480 || bound) return;
+static Plate* lookup(const materials::Key& key, int depth, bool blend) {
+    if (!active) return nullptr;
     unsigned alias = 0;
     if (!blend && key.format == 5) {
         for (unsigned j = 0; j < aliases; ++j) {
@@ -241,6 +239,22 @@ void begin(const materials::Key& key, const TVertexStruct* tri, TTextureStruct* 
             key.width == r.originalW && key.height == r.originalH;
         if ((!primary && alias != r.id) || key.format != r.format || depth != r.depth ||
             blend != (r.flags == 3)) continue;
+        return &plate;
+    }
+    return nullptr;
+}
+
+bool mapped(const materials::Key& key) {
+    return lookup(key, 2, false) != nullptr;
+}
+
+void begin(const materials::Key& key, const TVertexStruct* tri, TTextureStruct* uv,
+           long count, int depth, bool write, bool blend) {
+    if (!active || count < 1 || !write || !tri || !uv ||
+        Glide.WindowWidth != 640 || Glide.WindowHeight != 480 || bound) return;
+    if (Plate* match = lookup(key, depth, blend)) {
+        Plate& plate = *match;
+        const Record& r = plate.spec;
         if (r.flags == 1) {
             for (long j = 0; j < count; ++j) {
                 const auto& t = tri[j];

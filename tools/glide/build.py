@@ -74,7 +74,9 @@ def compile_library(directory):
         command, cwd=directory, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=180
     )
     if result.returncode:
-        raise RuntimeError(result.stdout.decode(errors="replace")[-1600:])
+        output = result.stdout.decode(errors="replace")
+        errors = [line for line in output.splitlines() if "error " in line.lower()]
+        raise RuntimeError("\n".join(errors)[:3200] or output[-1600:])
     check_driver((directory / DRIVER).read_bytes())
     return [Path(compiler).name, *command[1:]]
 

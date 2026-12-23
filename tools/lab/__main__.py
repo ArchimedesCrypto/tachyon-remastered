@@ -5,7 +5,8 @@ from pathlib import Path
 import subprocess
 import sys
 from tools.glide.plates import STUDIES
-from .session import Desktop
+from .session import Desktop, SHAPES
+from .optics import calibrate
 from .markers import PLATES, stage_plate
 from .survey import survey
 from .compare import compare
@@ -23,6 +24,7 @@ def main(argv=None):
     start.add_argument(
         "--survey", action="store_true", help="Allow single-frame material summaries in Glide"
     )
+    start.add_argument("--shape", choices=SHAPES, help="Opt into the enamel placement test")
     render = start.add_mutually_exclusive_group()
     render.add_argument("--software", action="store_true", help="Request the built-in software renderer")
     render.add_argument("--glide", action="store_true", help="Use the locally built OpenGLide driver")
@@ -49,6 +51,10 @@ def main(argv=None):
         "survey", help="Save a private one-frame table of aggregate material use"
     )
     sample.add_argument("title")
+    optics = actions.add_parser(
+        "calibrate", help="Estimate the 640 x 480 projection from private surveys"
+    )
+    optics.add_argument("reports", type=Path, nargs="+")
     for command in ("move", "click"):
         command_parser = actions.add_parser(command, help=f"Send a mouse {command} inside this lab only")
         command_parser.add_argument("x", type=int)
@@ -58,6 +64,18 @@ def main(argv=None):
     key.add_argument("--hold", type=int, default=120, help="Time held in milliseconds (10-3000)")
     args = parser.parse_args(argv)
     try:
+        if args.action == "calibrate":
+            result = calibrate(args.reports)
+            print(
+                f"{result.count} of {len(args.reports)} views used. Estimated focal length {result.focal:.2f} px."
+            )
+            for pair, focal, length, error in zip(
+                ("01", "02", "12"), result.individual, result.lengths, result.deviation
+            ):
+                print(
+                    f"Pair {pair}  {focal:.2f} px  mean distance {length:.4f}  maximum deviation {error:.2%}"
+                )
+            return 0
         if args.action == "compare":
             changed, other = compare(args.session, args.before, args.after, args.study)
             print(f"Changed pixels inside study: {changed:,}. Outside: {other:,}.")
@@ -72,6 +90,7 @@ def main(argv=None):
                 uhd=args.uhd,
                 survey=args.survey,
                 study=args.study,
+                shape=args.shape,
             )
             return 0
         desk.connect()
@@ -90,7 +109,10 @@ def main(argv=None):
                     r"""if test -f /tmp/flight.log; then
                 grep -Ei '(loaded|unloaded) .*(space\.exe|hw_d3d|hw_3dfx|d3dim|ddraw|d3dimm|glide2x|opengl32)\b|ChangeDisplaySettings' /tmp/flight.log | tail -20
             fi
-            if test -f OpenGLid.log; then grep -E '^(ColorBits|DepthBits|Renderer:|Version:)' OpenGLid.log | tail -4; fi
+            if test -f OpenGLid.log; then
+                grep -E '^(ColorBits|DepthBits|Renderer:|Version:)' OpenGLid.log | tail -4
+                grep -E '^Placement:' OpenGLid.log | tail -1
+            fi
             find . -maxdepth 1 -iname '*.sav' -printf 'Private test save (%s bytes)\n'""",
                 ).strip()
             )

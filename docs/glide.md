@@ -79,3 +79,22 @@ Run `python -m tools.studio finishes r02` to generate the second study under the
 Use `start --glide --uhd --study enamel` to test the second version. Omit `--uhd` for the 640 × 480 control. The [binding table](../art/surface-bindings.csv) gives each measured texture identifier, source dimensions and the palettes on which it has been seen. Each row binds an entire surface. A palette match alone does nothing. PLT3 adds a bounded list of alternate material keys for a checked map so multiple panels can share the same upload. The seven finishes cover only the mapped opaque surfaces. The equipment image is the same optional Kite 07 used in the single-plate trial.
 
 Inspect the log with `art status`. A ready image may have no matching draw in the current scene. The first use of each texture is logged once per context. Toggle `art off` before comparing with the original. No changes to flight controls, weapons, collision, AI or sound are part of this profile.
+
+## Placement marker
+
+Rebuild the 32-bit driver with `python -m tools.glide build` after any renderer source change. With the [offline lab](compatibility-lab.md) prepared, run the following in PowerShell and follow the normal route to the hangar. The marker requires the enamel study. Omit `--shape` for paint alone.
+
+```powershell
+python -m tools.lab --session pose start --glide --study enamel --shape marker --survey
+python -m tools.lab --session pose launch
+python -m tools.lab --session pose info
+python -m tools.lab --session pose survey hangar
+```
+
+Continue to flight. Press F2 twice for orbit. Move the camera between several `survey` commands with unique labels. Include different angles, front and back and different distances. Inspect the most recent placement counters using `info`. Toggle both paint and marker with `art off` and `art on`. Finish with `python -m tools.lab --session pose stop`.
+
+The following offline command needs three or more suitable, distinct surveys. Keep the same logical resolution. The 2160p display also uses 640 × 480 projection coordinates. See [the measured sample and failure cases](../plan/placement.md).
+
+```powershell
+python -m tools.lab calibrate (Get-ChildItem -Path .local/lab/ttf-lab-pose/*.tsv).FullName
+```

@@ -20,6 +20,7 @@ CAPTURES = ROOT / ".local" / "lab"
 WIDTH, HEIGHT = 640, 480
 UHD = (3840, 2160)
 UHD_VIEW = (2880, 2160)
+SHAPES = ("marker",)
 # Never expose the whole Steam directory, player data, user config or account files.
 # The other inputs come only from the checked resource register.
 RUNTIME = frozenset(
@@ -218,11 +219,24 @@ class Desktop:
         return call([*self.docker, "exec", "-i", self.id, *args], **kwargs)
 
     def start(
-        self, game=None, hardware=True, resolution=0, *, glide=False, uhd=False, survey=False, study=None
+        self,
+        game=None,
+        hardware=True,
+        resolution=0,
+        *,
+        glide=False,
+        uhd=False,
+        survey=False,
+        study=None,
+        shape=None,
     ):
         require(not survey or glide, "A frame survey requires --glide")
         require(
             study is None or (glide and study in plates.STUDIES), "Choose a known study with --glide"
+        )
+        require(
+            shape is None or (shape in SHAPES and study == "enamel"),
+            "The placement test requires --glide --study enamel",
         )
         cfg = video_settings(hardware, resolution, glide, uhd)
         driver = renderer.load_build() if glide else None
@@ -250,6 +264,8 @@ class Desktop:
                     )
                 if survey:
                     self.run("sh", "-ec", "set -C; : > LabSurvey.enabled")
+                if shape:
+                    self.run("sh", "-ec", f"set -C; : > LabShape.{shape}")
                 self.run("sh", "-ec", "set -C; cat > Glide2x.dll", input_data=driver[renderer.DRIVER])
                 self.run(
                     "sh",
