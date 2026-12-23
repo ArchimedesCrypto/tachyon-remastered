@@ -8,6 +8,7 @@ HERE = Path(__file__).resolve().parent
 SOURCES = (
     "materials.h",
     "materials.cpp",
+    "instruments.h",
     "plates.h",
     "plates.cpp",
     "registration.h",
@@ -107,7 +108,7 @@ def integrate(directory):
                 substitute(
                     head,
                     anchor,
-                    """materials::batch(OGLRender.TVertex, OGLRender.NumberOfTriangles,
+                    """materials::batch(OGLRender.TVertex, OGLRender.TColor, OGLRender.NumberOfTriangles,
         OpenGL.Texture, Glide.State.DepthBufferMode, Glide.State.DepthBufferWritting, OpenGL.Blend);
     placement::batch(materials::selected(), OGLRender.TVertex, OGLRender.NumberOfTriangles,
         OpenGL.Texture && !use_two_tex && Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&

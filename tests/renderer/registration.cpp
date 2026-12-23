@@ -5,6 +5,7 @@
 #include "registration.h"
 #include "depth_grid.h"
 #include "drive.h"
+#include "instruments.h"
 
 using namespace registration;
 
@@ -237,7 +238,34 @@ void fileWindow(double angle) {
     assert(!c.inset(p));
 }
 
+void instrumentsInFlight() {
+    using namespace instruments;
+    struct Triangle { double ax,ay,az,bx,by,bz,cx,cy,cz; };
+    Triangle t[] = {{10,10,0, 20,10,0, 10,25,0}, {20,10,0, 20,25,0, 10,25,0}};
+    Rect r;
+    assert(rectangle(t,r));
+    assert(r.left == 10 && r.top == 10 && r.right() == 20 && r.bottom() == 25);
+    t[1].bz = .01;
+    assert(!rectangle(t,r));
+    t[1].bz = 0;
+    t[1].bx = 19;
+    assert(!rectangle(t,r));
+    t[1].bx = NAN;
+    assert(!rectangle(t,r));
+    t[1] = t[0];
+    assert(!rectangle(t,r));
+    materials::Key k{0xab5fbcbbfff3ed7aULL,0,128,128,2};
+    assert(sheet(k) == Ship);
+    k.palette = 1;
+    assert(sheet(k) == None);
+    k = {0x43f45f8b53b8e995ULL,0,256,256,2};
+    assert(sheet(k) == Corners);
+    k.width = 128;
+    assert(sheet(k) == None);
+}
+
 int main() {
+    instrumentsInFlight();
     depthLimits();
     Frame pose = {};
     for (int i = 0; i < 80; ++i) {

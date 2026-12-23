@@ -8,6 +8,7 @@
 #include "GLRender.h"
 #include "materials.h"
 #include "plates.h"
+#include "instruments.h"
 
 namespace materials {
 namespace {
@@ -40,6 +41,7 @@ Key current = {};
 bool collecting = false;
 Group groups[768];
 unsigned used = 0;
+unsigned panels = 0;
 bool overflow = false;
 
 bool same(const Key& a, const Key& b) {
@@ -89,7 +91,7 @@ void select(unsigned texture) {
     current = it == identifiers.end() ? Key{} : it->second;
 }
 
-void batch(const TVertexStruct* triangles, long count, bool textured, int depthMode,
+void batch(const TVertexStruct* triangles, const TColorStruct* colors, long count, bool textured, int depthMode,
            bool depthWrite, bool blended) {
     if (!collecting || !triangles || count < 1) return;
     const Key key = textured ? current : Key{};
@@ -108,6 +110,18 @@ void batch(const TVertexStruct* triangles, long count, bool textured, int depthM
     }
     Group& g = groups[i];
     ++g.batches;
+    const auto sheet = instruments::sheet(key);
+    if (colors && sheet && depthWrite && blended && depthMode == 2 && count % 2 == 0) {
+        for (long j = 0; j < count && panels < 96; j += 2) {
+            instruments::Rect box;
+            if (!instruments::rectangle(triangles+j, box)) continue;
+            const auto& c = colors[j];
+            GlideMsg("Instrument: sheet=%u batch=%u part=%ld/%ld box=%d,%d,%d,%d color=%.2f,%.2f,%.2f,%.2f blend=%x/%x\n",
+                     unsigned(sheet), g.batches, 1+j/2, count/2, box.left, box.top, box.width, box.height,
+                     c.ar,c.ag,c.ab,c.aa,OpenGL.SrcBlend,OpenGL.DstBlend);
+            ++panels;
+        }
+    }
     g.triangles += unsigned(count);
     for (long index = 0; index < count; ++index) {
         const auto& t = triangles[index];
@@ -137,6 +151,7 @@ void present() {
     if (GetFileAttributesA("LabSurvey.request") != INVALID_FILE_ATTRIBUTES &&
         DeleteFileA("LabSurvey.request")) {
         used = 0;
+        panels = 0;
         overflow = false;
         collecting = true;
     }
