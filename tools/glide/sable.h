@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Calibrated to the high-detail hangar, personnel card and close exterior view.
-// Distant traffic and partial draws retain the game's original appearance.
+// Keep the berth, personnel card, chase and letterboxed exterior views distinct.
 #pragma once
 #include "plates.h"
 #include "registration.h"
@@ -37,8 +36,51 @@ inline unsigned bit(const materials::Key& k) {
     return 0;
 }
 
+// The departure camera has two additional detail levels. Neither is accepted
+// by the normal flight, pilot card or berth paths. Reserve disjoint bits so a
+// partial draw cannot borrow a missing surface from another detail level.
+constexpr Patch outlying[] = {
+    {0x44ede53c51f349c3ULL,32,32}, {0x1bbf003ec546b614ULL,32,32},
+    {0x50450a5149636a4aULL,16,16}, {0xa0f44c2aa07b6dd9ULL,16,16},
+    {0x3512cdf615eb0c67ULL,16,32}, {0xc806429bad2c95efULL,16,16},
+    {0xe27d4e70fd40b530ULL,32,32}, {0xe22260d77b3266ccULL,32,64},
+    {0xbda8104a7481c118ULL,16,8}, {0xc8fc1f0594280f77ULL,16,16},
+    {0x0e59442050789b33ULL,32,16}
+};
+constexpr unsigned farMask=0xffu<<16, middleMask=0x7fbu<<16;
+inline unsigned outlyingBit(const materials::Key& k) {
+    if (k.format!=5 || k.palette!=flight) return 0;
+    for (unsigned i=0; i<sizeof(outlying)/sizeof(Patch); ++i) {
+        const auto& p=outlying[i];
+        if (k.tag==p.tag && k.width==p.w && k.height==p.h) return 1u<<(16+i);
+    }
+    return 0;
+}
+
+// Observe the unobstructed sky interval once per frame, before any candidate.
+// A normal flight sky extends to the top and bottom of the 480-line viewport.
+struct Bars {
+    double top=480, bottom=0, left=640, right=0;
+    bool add(double x,double y,double q) {
+        if (!(x>=.875 && x<=639.125 && y>=60 && y<=420 && q==0)) return false;
+        left=std::fmin(x,left);
+        right=std::fmax(x,right);
+        top=std::fmin(y,top);
+        bottom=std::fmax(y,bottom);
+        return true;
+    }
+    bool valid() const {
+        return right-left>145 && top<=69 && bottom>=411 && std::fabs(top+bottom-480)<.45;
+    }
+};
+
 inline Region* region(Candidate& c, unsigned mask) {
     switch (mask) {
+    case 1u<<16: return &c.brace;
+    case 1u<<17: return &c.post;
+    case 1u<<21: return &c.drive;
+    case 1u<<22: return &c.nose;
+    case 1u<<23: return &c.pod;
     case 1u<<0: return &c.brace;
     case 1u<<2: return &c.pod;
     case 1u<<6: return &c.post;
@@ -52,7 +94,42 @@ inline bool centered(const Region& r, double left, double right, double top, dou
     return r.x0>=left && r.x1<=right && r.y0>=top && r.y1<=bottom;
 }
 
-inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out) {
+inline bool distant(const Candidate& input, unsigned mask, Frame& out) {
+    const bool farLevel=mask==farMask;
+    if ((!farLevel && mask!=middleMask) || input.palette!=flight ||
+        input.batches!=(farLevel ? 8u : 10u)) return false;
+    const Region& env=input.envelope;
+    if (env.invalid || env.edge || !centered(env,204,365,212,274) ||
+        !(env.q0>1./385 && env.q0<env.q1 && env.q1<1./73) ||
+        (farLevel ? (env.points<435 || env.points>564) : (env.points<585 || env.points>708)) ||
+        input.backgroundQ>=env.q0 || (input.foregroundQ && input.foregroundQ<=env.q1))
+        return false;
+    const Region* references[]={&input.nose,&input.drive,&input.pod,&input.brace,&input.post};
+    for (const auto* r:references) if (r->batches!=1 || !r->complete()) return false;
+    const Vec a=input.nose.estimate(), b=input.drive.estimate(), c=input.pod.estimate();
+    const double span=(a-b).length(), bow=(a-c).length(), aft=(b-c).length();
+    if (!(span>6.02 && span<6.49 && bow>2.43 && bow<4.14 && aft>2.74 && aft<4.72))
+        return false;
+    const Vec forward=(a-b)*(1/span), normal=forward.cross(b-c);
+    const double separation=normal.length();
+    if (!(separation>1.17 && separation<1.92)) return false;
+    const Vec across=normal*(-1/separation), up=forward.cross(across);
+    const Vec origin=b+forward*(nozzle*size-.08)-up*(height*size+.081);
+    const Vec brace=input.brace.estimate(), post=input.post.estimate();
+    const double d=-origin.z;
+    if (!(up.y>.76 && d>(farLevel ? 145 : 79) && d<(farLevel ? 370 : 176) &&
+          origin.x> -9.5 && origin.x<1.4 && std::fabs(origin.y)<1.65 &&
+          1/env.q0<d+6.65 && 1/env.q1>d-6.65 &&
+          (origin-brace).length()<1.65 && (origin-post).length()<1.75 &&
+          (a-post).length()>1.65 && (a-post).length()<2.7 &&
+          (b-brace).length()>3.08 && (b-brace).length()<4.44)) return false;
+    out={origin,across,up,forward,size,std::fabs(span/6.26-1),0u,{},Hull::Sable};
+    return true;
+}
+
+inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out, bool bars=false) {
+    const bool cinematic=bars && !preview && input.palette!=berth;
+    if (cinematic && (mask>>16)) return distant(input,mask,out);
     if (!family(input.palette) || (mask & required)!=required || mask>=1u<<15 ||
         input.batches<12 || input.batches>15 || input.nose.batches!=1 ||
         input.drive.batches>1 || input.pod.batches!=1 || input.post.batches!=1 ||
@@ -65,13 +142,16 @@ inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out)
     if (input.backgroundQ>=env.q0 || (input.foregroundQ && input.foregroundQ<=env.q1))
         return false;
     const bool dock = input.palette==berth;
-    const bool chase = !preview && !dock;
+    const bool chase = !preview && !dock && !cinematic;
     if (preview) {
         if (input.palette!=flight || input.backgroundQ || input.foregroundQ || !centered(env,379,514,318,369) ||
             env.q0<=1./150 || env.q1>=1./100) return false;
     } else if (dock) {
         if (!centered(env,227,416,149,340) || env.q0<=1./112 || env.q1>=1./21 ||
             env.points<935 || input.batches!=14) return false;
+    } else if (cinematic) {
+        if (input.batches<13 || !centered(env,98,544,74,406) ||
+            !(env.q0>1./115 && env.q1<1./8)) return false;
     } else {
         // A matched paint family can also occur on distant actors in story scenes.
         // The rear camera sits within a narrow distance band over the player.
@@ -98,10 +178,19 @@ inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out)
     const Vec socket=backup ? b-up*.189 : b-forward*.08-up*.081;
     const Vec origin=socket+(forward*nozzle-up*height)*size;
     const double d=-origin.z;
-    if (std::fabs(origin.x)>(dock ? 3.15 : 1.6) || std::fabs(origin.y)>.99 ||
+    if (std::fabs(origin.x)>(cinematic ? 10. : dock ? 3.15 : 1.6) || std::fabs(origin.y)>.99 ||
         !(1/(env.q0*view.units)<d+6.65 && 1/(env.q1*view.units)>d-6.65)) return false;
     if (preview && !(d>60 && d<65 && up.y>.96)) return false;
     if (dock && !(d>28 && d<106 && forward.z>.65)) return false;
+    if (cinematic) {
+        // The passing launch camera is off axis. The close loss camera stays
+        // centered. Neither provides a stable player identity outside its shot.
+        const bool launch=input.palette==flight && d>40 && d<100 && up.y>.94 &&
+            forward.x<-.24 && forward.z<-.28 && origin.x<.8 && (mask & (1u<<11));
+        const bool loss=d>13 && d<28 && std::fabs(origin.x)<.85 &&
+            std::fabs(origin.y)<.75 && env.points>=900 && input.batches>=14;
+        if (!launch && !loss) return false;
+    }
     if (chase && !(d>8.5 && d<11.5 && forward.z<-.85 && std::fabs(origin.x)<.65)) return false;
     out={origin,across,up,forward,size,error,chase ? unsigned(Chase) : 0u,view,Hull::Sable};
     return true;

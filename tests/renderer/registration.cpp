@@ -1203,6 +1203,79 @@ void singleDriveStudy() {
         card.pod=card.nose;
         assert(!sable::fit(card,mask,true,pose));
     }
+    {
+        sable::Bars bars;
+        assert(!bars.valid());
+        assert(bars.add(1,61,0) && bars.add(638,419,0) && bars.valid());
+        assert(!bars.add(319,0,0) && !bars.add(32,92,.01));
+        sable::Bars narrow;
+        assert(narrow.add(101,61,0) && narrow.add(148,419,0) && !narrow.valid());
+        unsigned seen=0;
+        for (const auto& p:sable::outlying) {
+            const materials::Key k{p.tag,sable::flight,p.w,p.h,5};
+            const unsigned field=sable::outlyingBit(k);
+            assert(field && !(seen&field) && !sable::bit(k));
+            assert(!sable::outlyingBit({p.tag,sable::berth,p.w,p.h,5}));
+            assert(!sable::outlyingBit({p.tag,sable::flight,p.w,p.h,11}));
+            seen|=field;
+        }
+        assert(seen==(0x7ffu<<16));
+        for (bool farLevel: {false,true}) {
+            const unsigned mask=farLevel ? sable::farMask : sable::middleMask;
+            const double d=farLevel ? 200 : 115;
+            const Vec f{-.6,0,-.8}, u{0,1,0}, b=Vec{-3,.48,-d}-f*3;
+            Candidate c{};
+            c.batches=farLevel ? 8 : 10;
+            c.palette=sable::flight;
+            c.nose=sample(b+f*6.28);
+            c.drive=sample(b);
+            c.pod=sample(b+f*3.4-u*1.49);
+            c.post=sample(b+f*4.12);
+            c.brace=sample(b+f*3.97);
+            for (int i=0;i<(farLevel ? 250 : 320);++i) {
+                c.envelope.add(240,222,1/(d+4));
+                c.envelope.add(330,256,1/(d-4));
+            }
+            assert(!sable::fit(c,mask,false,pose));
+            assert(!sable::fit(c,mask,true,pose,true));
+            assert(sable::fit(c,mask,false,pose,true));
+            assert(pose.hull==Hull::Sable && pose.up.y>.99 && !pose.support);
+            assert(!sable::fit(c,mask|4,false,pose,true));
+            for (unsigned i=16;i<27;++i) assert(!sable::fit(c,mask^(1u<<i),false,pose,true));
+            c.backgroundQ=1/d;
+            assert(!sable::fit(c,mask,false,pose,true));
+            c.backgroundQ=0;
+            c.pod=c.post;
+            assert(!sable::fit(c,mask,false,pose,true));
+        }
+        const materials::Key low{0x9db0e7769d6d25f9ULL,sable::flight,16,16,5};
+        assert(drive::identify(low,sable::flight,6)==drive::Halo);
+        assert(!drive::identify(low,sable::flight,6,true));
+        assert(!drive::identify(low,sable::flight,12));
+    }
+    for (bool departing: {false,true}) {
+        Candidate cut{};
+        cut.palette=departing ? sable::flight : sable::salvage;
+        cut.batches=14;
+        const double d=departing ? 55 : 16;
+        const Vec f=departing ? Vec{-.8,0,-.6} : Vec{.6,0,.8};
+        const Vec u{0,1,0}, b=Vec{departing ? -6.5 : .1,0,-d}-f*3;
+        cut.nose=sample(b+f*6.33);
+        cut.drive=sample(b);
+        cut.post=sample(b+u*.2);
+        cut.brace=sample(b+f*6.45);
+        cut.pod=sample(b+f*4.11-u*1.36);
+        for (int i=0;i<490;++i) {
+            cut.envelope.add(198,156,1/(d+5));
+            cut.envelope.add(442,321,1/(d-4));
+        }
+        const unsigned fields=(1u<<14)-1;
+        assert(!sable::fit(cut,fields,false,pose));
+        assert(sable::fit(cut,fields,false,pose,true));
+        assert(pose.hull==Hull::Sable && !pose.support && pose.up.y>.99);
+        cut.envelope.edge=true;
+        assert(!sable::fit(cut,fields,false,pose,true));
+    }
     // The hangar camera moves from the far end of the apron to the front quarter.
     for (double d: {98.,84.,72.,54.,38.,32.}) {
         Candidate dock{};

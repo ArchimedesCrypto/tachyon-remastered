@@ -22,6 +22,8 @@ namespace {
 using namespace registration;
 Candidate candidate;
 unsigned sablePatches=0;
+bool bars=false;
+unsigned fullShots=0, middleShots=0, farShots=0;
 DepthGrid background;
 unsigned backgrounds = 0, overlaps = 0, unresolved = 0;
 unsigned filePanels = 0, previews = 0;
@@ -186,6 +188,20 @@ bool collectingHull() {
 void batch(const materials::Key& key, const TVertexStruct* v, long count, bool eligible) {
     if (mode() == Disabled || rejected) return;
     nextMaterial = OpenGL.Texture ? key.tag : 0;
+    if (!bars && !candidate.batches && mode()==Kite && v && count>=2 && count<=48 &&
+        !OpenGL.Blend && !Glide.State.DepthBufferWritting &&
+        Glide.State.DepthBufferMode==GR_DEPTHBUFFER_WBUFFER &&
+        Glide.WindowWidth==640 && Glide.WindowHeight==480 &&
+        Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT) {
+        sable::Bars bounds;
+        bool ok=true;
+        for (long i=0;ok && i<count;++i) {
+            const auto& t=v[i];
+            ok=bounds.add(t.ax,t.ay,t.az) && bounds.add(t.bx,t.by,t.bz) &&
+               bounds.add(t.cx,t.cy,t.cz);
+        }
+        bars=ok && bounds.valid();
+    }
     if (!candidate.batches && mode() == Kite && OpenGL.Texture && OpenGL.Blend &&
         Glide.State.DepthBufferWritting && Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
         key.width == 256 && key.height == 256 && !key.palette && key.format == 11 && count == 2 && v) {
@@ -208,7 +224,8 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
         return;
     }
     const bool second = mode()==Kite && plates::enabled() && sable::family(key.palette);
-    const unsigned patch = second ? sable::bit(key) : 0;
+    unsigned patch = second ? sable::bit(key) : 0;
+    if (bars && second && !patch) patch=sable::outlyingBit(key);
     // Ignore other quality levels and shared palettes until the first known surface.
     if (second && !candidate.batches && !patch) return;
     if (key.format != 5 || (!second && key.palette != 0x4d118319 && key.palette != 0x031d2a4e &&
@@ -271,7 +288,7 @@ void flush() {
     Frame result = {};
     const bool preview = filePanels == 7;
     const bool pose = !rejected && (sablePatches ?
-        sable::fit(candidate,sablePatches,preview,result) :
+        sable::fit(candidate,sablePatches,preview,result,bars) :
         (preview ? candidate.inset(result) : candidate.fit(result)));
     const bool clear = background.behind(candidate.envelope);
     const bool fit = pose && clear;
@@ -297,6 +314,11 @@ void flush() {
             live = result;
             livePalette = preview ? 0 : candidate.palette;
             if (preview) ++previews;
+            if (bars && sablePatches && !preview && candidate.palette!=sable::berth) {
+                if (sablePatches==sable::farMask) ++farShots;
+                else if (sablePatches==sable::middleMask) ++middleShots;
+                else ++fullShots;
+            }
             if (background.active) ++backgrounds;
             ++replaced;
         } else {
@@ -351,6 +373,11 @@ void present() {
                      frameNumber, backgrounds, overlaps, unresolved, directDepth);
             backgrounds = overlaps = unresolved = directDepth = 0;
         }
+        if (fullShots || middleShots || farShots) {
+            GlideMsg("Cinema: through=%u full=%u middle=%u far=%u\n",
+                frameNumber,fullShots,middleShots,farShots);
+            fullShots=middleShots=farShots=0;
+        }
         if (previews) {
             GlideMsg("Personnel: through=%u drawn=%u\n", frameNumber, previews);
             previews = 0;
@@ -363,6 +390,7 @@ void present() {
         }
     }
     rejected = false;
+    bars=false;
     filePanels = 0;
     livePalette = seen = 0;
     nextMaterial = 0;
@@ -377,6 +405,8 @@ void release() {
     aperture::release();
     architecture::release();
     filePanels = previews = 0;
+    bars=false;
+    fullShots=middleShots=farShots=0;
     livePalette = seen = observed = 0;
     briefs=guardedMotes=guardedFlat=0;
     nextMaterial = 0;

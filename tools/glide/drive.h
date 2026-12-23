@@ -22,6 +22,10 @@ inline Vec socket(const Frame& at, double side) {
 inline Pass identify(const materials::Key& k, unsigned palette, long count, bool chase=false) {
     if (!palette || palette != k.palette || k.format != 5 || k.width != k.height) return None;
     if (sable::family(palette)) {
+        if (!chase && palette==sable::flight && k.width==16) {
+            if (k.tag==0x9db0e7769d6d25f9ULL && count==6) return Halo;
+            if (k.tag==0xa1863b2f1a93c97cULL && count==12) return Jet;
+        }
         if (k.width!=32) return None;
         if (k.tag==0x54a4f32953fa5df2ULL && (count==12 || (!chase && count==4))) return Halo;
         if (k.tag==0xe79f86553aef16c8ULL && count==12) return Jet;
@@ -70,7 +74,7 @@ struct Sample {
     bool belongs(Pass pass, bool chase=false, bool single=false) const {
         if (single) {
             if (edges || closest>1.1 || start<-.9 || start>.88 || radius>1.25) return false;
-            if (pass==Halo) return (points==36 || (!chase && points==12)) &&
+            if (pass==Halo) return (points==36 || (!chase && (points==12 || points==18))) &&
                 radius>.19 && farthest<1.62 && end<1.45;
             return pass==Jet && points==36 && radius>.11 &&
                 farthest<4.65 && end>1.5 && end<4.55;
