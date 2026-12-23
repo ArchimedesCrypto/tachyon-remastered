@@ -28,3 +28,11 @@ At 2160p the violet trail occupied a distinct draw with an observed length of 21
 In the 2160p `kite-b` run of [Security Breach](world-tests.md#kuiper-flight-at-centered-2160p), `third-crossfire` included four amber bolts and two green bolts during a blue hit flash. Switching the study off and on at Banshee 1 range 1.87 showed the new amber light on the original trajectory. At the first 1,000 requests the amber pass totals were 999 long groups, 1,000 caps and 999 halos drawn. One long group and one halo retained their original appearance. The first rejected long group spanned only 4.857 × 2.987 × 6.559 camera units. The same shot cannot establish whether all clipped cases revert correctly.
 
 That build did not draw new violet or green shots. The green observation supplied a distinct group of three keys, a cap measuring 0.904 × 0.911 × 0.454 in one orientation and a halo 2.046 units wide. The new profile has independent dimension checks. Check it alongside the violet bank and the heavier red shots in the next flight.
+
+### All five colours in flight
+
+The third Security Breach run provided a paired view of a heavy red shot when targeting Griffon 1's power plant at range 5.97. At 3,000 requests per pass, the renderer accepted 2,988 long groups, 2,778 caps and 2,999 halos. Some grazing views still keep the earlier caps.
+
+The fourth run used `c59f9a585b28824db759282d936771769031d960d68ac528d64431d31a2df3ea` with the same loadout. The `both-f4` survey again contained the mixed Glint and Flare bank. A paused `f4-lasers` switch showed the violet core, with the closest cropped light shots still on the original path. In `green-f4` the renderer handled incoming green shots during the Banshee encounter. Each of the three violet passes reached 53,000 and each green pass reached 2,000 with zero logged reversions by those milestones. The green long group measured 18.925 camera units along Z in the final sample.
+
+The two Banshees and all Libra probes were destroyed using lasers in the fourth attempt. These outcomes show that combat remained playable during this test. Paused redraws dominate the totals. The test does not establish identical damage or timing.

@@ -40,3 +40,9 @@ The pilot reached Luna at centered 2160p. Across frames 1,440–1,800, 148 of 16
 ### Wrong-destination control
 
 During Instructor Training two fresh 640 × 480 pilots targeted **Kuiper** while the objective explicitly requested **Luna**. Both pilots waited for the gate cutaway to finish and stopped. The control and study ranges were 2.76 and 2.78. The close approaches measured 0.90 and 0.92. Both pilots struck the structure and returned to the hangar. In the study pressing Pause during the loss camera held that view until Pause was pressed again. This test establishes neither a successful Kuiper transit nor a locked gate. Use Security Breach to check Kuiper arrival.
+
+## Gate casing at 640 × 480
+
+The [surface table](../tools/glide/architecture.h) identifies 12 material roles using the complete material key and a bounded draw size. The [procedural finish](../tools/glide/foundry.h) supplies ceramic panels, warm fittings and recessed illumination using the existing UV coordinates, vertex lighting and triangle depth. The original gate still supplies geometry and movement. The first `crown-a` draft was too bright in direct light. The `crown-b` trial reduced the highlights.
+
+At range 1.47 both `gate-hard` images retained the same target and distance. The second approach and `late-7` and `late-13` shots showed the new structure during movement. Driver `c59f9a585b28824db759282d936771769031d960d68ac528d64431d31a2df3ea` logged **5,000 successful draws per role with zero fallback** at that milestone. Pauses repeat draws. The run cannot establish every gate variant or a continuous transition at every level of detail.
