@@ -78,6 +78,27 @@ def substitute(source, anchor, replacement):
     return source.replace(anchor, replacement)
 
 
+def verify_triangle_order(source):
+    """Check the active driver's state update precedes every placement decision."""
+    _, found, triangles = source.partition("void RenderDrawTriangles( void )")
+    order = [
+        "if ( OpenGL.Blend )",
+        "glEnable( GL_BLEND );",
+        "glDisable( GL_BLEND );",
+        "placement::collectLight(",
+        "placement::batch(",
+        "// Alpha Fix",
+    ]
+    if not found:
+        raise ValueError("Missing OpenGLide triangle renderer")
+    if any(triangles.count(call) != 1 for call in ("placement::collectLight(", "placement::batch(")):
+        raise ValueError("Unexpected OpenGLide blend order or duplicate submission")
+    for stage in order:
+        _, seen, triangles = triangles.partition(stage)
+        if not seen:
+            raise ValueError("Unexpected OpenGLide blend order before " + stage)
+
+
 def integrate(directory):
     shutil.copyfile(HERE / "presentation.h", directory / "platform/windows/presentation.h")
     path = directory / "platform/windows/window.cpp"
@@ -142,7 +163,10 @@ def integrate(directory):
                 '#include "plates.h"\n#include "dials.h"\n#include "canopy.h"\n#include "worlds.h"\n'
                 '#include "bolts.h"\n#include "aperture.h"\n#include "architecture.h"\n' + source
             )
-            anchor = "if ( OpenGL.Blend )\n    {"
+            # A depth decision must see the new draw's blend state. In a
+            # formation, a plume can immediately precede an opaque surface.
+            # Retain the driver's update for every path including early exits.
+            anchor = "// Alpha Fix\n    if ( Glide.State.AlphaOther != GR_COMBINE_OTHER_TEXTURE )"
             # Instrument triangle batches separately from map lines and individual points.
             head, sep, tail = source.partition("void RenderAddTriangle(")
             if not sep:
@@ -255,6 +279,7 @@ def integrate(directory):
                 + sep
                 + tail
             )
+            verify_triangle_order(source.partition(sep)[0])
             anchor = "    OGLRender.NumberOfTriangles = 0;\n}"
             source = substitute(
                 source,

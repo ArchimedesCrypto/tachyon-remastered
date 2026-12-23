@@ -109,6 +109,22 @@ class GlideTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build.settings(ini + b"Resolution=3", False)
 
+    def test_submissions_use_the_current_triangles_blend_state(self):
+        start = "void RenderDrawTriangles( void )"
+        state = "if ( OpenGL.Blend ) glEnable( GL_BLEND ); else glDisable( GL_BLEND );"
+        checks = "placement::collectLight(); placement::batch();"
+        end = "// Alpha Fix"
+        extension.verify_triangle_order(start + state + checks + end)
+        for wrong in (
+            checks + state + end,
+            state + end + checks,
+            state + checks,
+            checks + end,
+            checks + state + checks + end,
+        ):
+            with self.assertRaisesRegex(ValueError, "blend order"):
+                extension.verify_triangle_order(start + wrong)
+
     def test_integration_requires_an_unambiguous_pinned_source(self):
         self.assertEqual(extension.substitute("start end", "end", "new"), "start new")
         for text in ("start", "start end end"):
