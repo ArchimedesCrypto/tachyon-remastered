@@ -112,7 +112,11 @@ def encode(spec, directory, stats):
     return HEADER.pack(b"SHP1", len(out), zlib.crc32(out)) + out
 
 
-def pack(key):
+def pack(key, token=None):
+    """Explicit review revisions must load exactly or fail before staging."""
     spec = library.specification(key)
-    token, directory, stats = library.selection(spec)
+    if token is None:
+        token, directory, stats = library.selection(spec)
+    else:
+        directory, stats = library.audited(spec, token)
     return token, encode(spec, directory, stats)

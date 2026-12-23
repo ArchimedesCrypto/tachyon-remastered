@@ -63,6 +63,20 @@ class RevisionTests(unittest.TestCase):
         author.assert_not_called()
         self.assertFalse(self.pointer.exists())
 
+    def test_exact_model_pack_does_not_change_selection_or_fall_back(self):
+        from tools.glide import model
+
+        with patch.object(lib, "blender", side_effect=self.copy_example):
+            token, folder, _ = lib.build(self.spec)
+        with patch.object(lib, "selection", side_effect=AssertionError("implicit fallback")):
+            ident, data = model.pack("relay", token)
+            self.assertEqual(ident, token)
+            self.assertTrue(data.startswith(b"SHP1"))
+            (folder / "far.glb").write_bytes(b"broken")
+            with self.assertRaises(ValueError):
+                model.pack("relay", token)
+            self.assertFalse(self.pointer.exists())
+
     def test_damage_falls_back_and_reselect_repairs_pointer(self):
         with patch.object(lib, "blender", side_effect=self.copy_example):
             first, _, stats = lib.build(self.spec)

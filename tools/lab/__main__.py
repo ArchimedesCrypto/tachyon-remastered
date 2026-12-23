@@ -52,6 +52,13 @@ def main(argv=None):
     restart = actions.add_parser(
         "relaunch", help="After a normal quit, reopen the same temporary pilot desktop"
     )
+    for command in (start, restart):
+        for study in ("kite", "sable"):
+            command.add_argument(
+                f"--{study}-revision",
+                metavar="TOKEN",
+                help=f"Load this checked {study} revision for this lab only (or bundled)",
+            )
     refresh = restart.add_mutually_exclusive_group()
     refresh.add_argument(
         "--refresh-driver",
@@ -137,6 +144,8 @@ def main(argv=None):
                 survey=args.survey,
                 study=args.study,
                 shape=args.shape,
+                kite_revision=args.kite_revision,
+                sable_revision=args.sable_revision,
                 viewer=args.viewer,
                 gpu=args.gpu,
             )
@@ -153,7 +162,13 @@ def main(argv=None):
                 raise ValueError("No previous pilot checkpoint for this name")
             print(f"Restored {path.name} to the empty desktop.")
         elif args.action == "relaunch":
-            desk.launch(resume=True, refresh_driver=args.refresh_driver, refresh_art=args.refresh_art)
+            desk.launch(
+                resume=True,
+                refresh_driver=args.refresh_driver,
+                refresh_art=args.refresh_art,
+                kite_revision=args.kite_revision,
+                sable_revision=args.sable_revision,
+            )
         elif args.action == "plate":
             stage_plate(desk, args.slot)
         elif args.action == "art":

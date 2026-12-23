@@ -109,3 +109,14 @@ python -m tools.studio render sable --token REVISION --view rear --width 3840
 ```
 
 `REVISION` is the token printed by the build. The material must be a named, textured finish in that design. Each override is stored in `record.json`. Both detail levels receive the same rate. These options apply to the procedural builder. Manual sources keep their existing UVs and can be edited in Blender. A build alone leaves the active art unchanged.
+
+### Fly one revision without changing the launcher
+
+Use a new lab name and replace `TOKEN` with the build identifier. The first command stages both levels in an isolated desktop. The second starts the game. Omit `--gpu` on the software OpenGL image.
+
+```powershell
+python -m tools.lab --session finish-test start --glide --gpu --uhd --study enamel --shape kite --kite-revision TOKEN --sable-revision bundled
+python -m tools.lab --session finish-test launch
+```
+
+After quitting normally you can update that same lab with `python -m tools.lab --session finish-test relaunch --refresh-art --kite-revision bundled --sable-revision TOKEN`. These are local study identifiers. A missing or broken explicit revision stops the update. Omitting an option resolves the corresponding current selection. A plain relaunch without an art refresh preserves the previously staged packs. The relay remains an offline study. Neither option updates the studio selection.

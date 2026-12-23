@@ -270,6 +270,8 @@ class Desktop:
         survey=False,
         study=None,
         shape=None,
+        kite_revision=None,
+        sable_revision=None,
         viewer=False,
         gpu=False,
     ):
@@ -283,18 +285,22 @@ class Desktop:
             shape is None or (shape in SHAPES and study == "enamel"),
             "The placement test requires --glide --study enamel",
         )
+        if kite_revision is not None or sable_revision is not None:
+            require(shape == "kite", "Choose --shape kite to test ship revisions")
         cfg = video_settings(hardware, resolution, glide, uhd)
         driver = renderer.load_build(playback=viewer) if glide else None
         images = plates.pack(plates.study(study)) if study else None
         mesh = sable = None
         forward = courier = None
         if shape == "kite":
-            token, mesh = model.pack(shape)
+            token, mesh = model.pack(shape, kite_revision)
             print(f"Kite 07 revision {token}, {len(mesh):,} bytes including both levels.")
             try:
-                token, sable = model.pack("sable")
+                token, sable = model.pack("sable", sable_revision)
                 print(f"Sable 18 revision {token}, {len(sable):,} bytes including both levels.")
             except (OSError, ValueError) as exc:
+                if sable_revision is not None:
+                    raise
                 print(f"Keeping the game's Mako ({exc})")
             try:
                 forward = cabin.pack()
@@ -390,11 +396,22 @@ class Desktop:
             """,
         )
 
-    def launch(self, *, resume=False, refresh_driver=False, refresh_art=False, formats=False):
+    def launch(
+        self,
+        *,
+        resume=False,
+        refresh_driver=False,
+        refresh_art=False,
+        formats=False,
+        kite_revision=None,
+        sable_revision=None,
+    ):
         """Start a fresh session or reopen the same private desktop after a normal quit."""
         require(self.id, "Connect to the test desktop first")
         require(resume or not (refresh_driver or refresh_art), "Use relaunch to refresh the lab")
         require(not (refresh_driver and refresh_art), "An art refresh includes the driver")
+        if kite_revision is not None or sable_revision is not None:
+            require(refresh_art, "Ship revisions on relaunch require --refresh-art")
         if formats:
             require(not resume and not self.viewer, "Use a fresh Direct3D control without the viewer")
             settings = self.run("cat", "Tachyon.cfg").splitlines()
@@ -404,7 +421,11 @@ class Desktop:
             )
         payload, digest, extra = None, "", ()
         if refresh_art:
-            payload, checksum = revisions.bundle(revisions.artwork(self.viewer))
+            payload, checksum = revisions.bundle(
+                revisions.artwork(
+                    self.viewer, kite_revision=kite_revision, sable_revision=sable_revision
+                )
+            )
             extra = (checksum, *revisions.FILES)
         elif refresh_driver:
             payload = renderer.load_build(playback=self.viewer)[renderer.DRIVER]

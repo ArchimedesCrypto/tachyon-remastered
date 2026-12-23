@@ -13,6 +13,27 @@ class RevisionTests(TestCase):
     def setUp(self):
         self.records = [(name, f"demo {i}".encode()) for i, name in enumerate(revisions.FILES)]
 
+    @patch("tools.lab.session.local_docker", return_value=["docker"])
+    def test_pinned_revision_must_load_before_touching_the_desktop(self, _docker):
+        d = session.Desktop("sample")
+        d.id = "a" * 64
+        with patch.object(d, "run") as command, patch.object(session, "call") as setup:
+            with self.assertRaisesRegex(ValueError, "shape"):
+                d.start(kite_revision="bundled")
+            with self.assertRaisesRegex(ValueError, "refresh-art"):
+                d.launch(resume=True, sable_revision="bundled")
+            with patch.object(revisions, "artwork", side_effect=ValueError("bad mesh")) as art:
+                with self.assertRaisesRegex(ValueError, "bad mesh"):
+                    d.launch(
+                        resume=True,
+                        refresh_art=True,
+                        kite_revision="bundled",
+                        sable_revision="candidate",
+                    )
+                art.assert_called_once_with(False, kite_revision="bundled", sable_revision="candidate")
+            command.assert_not_called()
+            setup.assert_not_called()
+
     def test_bundle_is_deterministic_and_flat(self):
         data, digest = revisions.bundle(iter(self.records))
         self.assertEqual(revisions.bundle(self.records), (data, digest))
@@ -70,7 +91,7 @@ class RevisionTests(TestCase):
             guard.assert_not_called()
             with self.assertRaisesRegex(RuntimeError, "busy"):
                 d.launch(resume=True, refresh_art=True)
-            art.assert_called_once_with(True)
+            art.assert_called_once_with(True, kite_revision=None, sable_revision=None)
             args = guard.call_args.args
             archive = guard.call_args.kwargs["input_data"]
             self.assertEqual(args[4:7], ("resume", "", sha256(archive).hexdigest()))

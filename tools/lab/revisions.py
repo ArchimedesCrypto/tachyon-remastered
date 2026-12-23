@@ -7,12 +7,12 @@ from tarfile import TarFile, TarInfo
 from tools.glide import build, cabin, model, plates, rooms, worlds
 
 
-def artwork(viewer):
+def artwork(viewer, *, kite_revision=None, sable_revision=None):
     """Require every new input for an update. Never silently discard an existing map."""
     yield "Glide2x.dll", build.load_build(playback=viewer)[build.DRIVER]
     yield "LabArt.pack", plates.pack(plates.study("enamel"))
-    yield "LabShape.pack", model.pack("kite")[1]
-    yield "LabSable.pack", model.pack("sable")[1]
+    yield "LabShape.pack", model.pack("kite", kite_revision)[1]
+    yield "LabSable.pack", model.pack("sable", sable_revision)[1]
     yield "LabCabin.pack", cabin.pack()
     yield "LabSableCabin.pack", cabin.pack(cabin.SABLE)
     for index in rooms.ROOMS:
