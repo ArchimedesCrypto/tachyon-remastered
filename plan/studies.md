@@ -57,3 +57,24 @@ Sable’s matching rear 3840 × 2160 OptiX renders at 32 samples show finer tool
 ### Scope of reuse
 
 All parts in the component record were created for this project. The current use is confined to the named studies and reversible local tests. The shared plate, vent, ring, glass, numeral, trim, tool-mark shader and luminous materials may be combined in these internal studies. The fixture mounts, spine profiles and body proportions belong to the individual design. Their use on another ship needs an attachment and silhouette check. The position, orientation, texture and lighting entries for the production fleet remain unapproved. The relay is an offline asset only. This review adds no human artist hours.
+
+## Revision and dependency log
+
+All versions in this table remain open for review. “None” means the artist has yet to approve a version. Selecting a model to test in the lab does not grant approval. The two identifiers per row are the first 16 digits of the SHA-256 for near and far GLB. Use the exact files and the [rebuild settings](#projected-detail-at-2160p) to identify candidate art independently of the date on a local working copy.
+
+| Design and variant | Near and far | Additional dependencies | Evidence and next change | Approved version | Human hours |
+| --- | --- | --- | --- | --- | ---: |
+| Kite 07 r01 | `306488d5107bbe87` · `77e2d921a16d6a8a` | `kite`, `wings`, `maintenance`, seven mounts in [kite.json](../art/kite.json) | [Orion](orion.md). Review the nose and canopy before choosing a silhouette. | None | 0 |
+| Kite 07 fine | `bd78b29d47b3f010` · `91e8fe5431a7c78a` | Same geometry, three UV changes | [Two live poses](placement.md#two-independent-replacements-in-kuiper). Assess fine lines in a moving profile. Check the clipped jet. | None | 0 |
+| Sable 18 r01 | `dc6b7a627e405a2e` · `35056ebd56e3f7c9` | `sable`, [single bell and pods](../art/sable.json) | [Handoff and first exterior](mako.md). Check the bell diameter against the pilot's preferred silhouette. | None | 0 |
+| Sable 18 fine | `dc740a4acf65f152` · `50903decd95b2902` | Same geometry, two UV changes | `rtx-review` private `sable-aft` comparison. Check the brass finish at close range and the first exterior switch. | None | 0 |
+| Relay 12 r01 | `4d5926bdc78ab189` · `631adda0717a6dc1` | `relay` and [beacon mounts](../art/relay.json) | Offline Blender and GLB. Review hoop and arm thickness. | None | 0 |
+| Relay 12 fine | `4f2c03c4208d530b` · `d3d56a7de85ee6a1` | Same geometry, three UV changes | Offline [projected coverage](#projected-detail-at-2160p). Test the flashing cells at a distance before use. | None | 0 |
+
+All six use `parts` and `finishes` in [the study tools](../tools/studio), the Blender exporter and profile 1. The packer and lab installation are separate from the Blender files. A cockpit, station, sky, engine or interface change has its own review. Recheck the views in which the edited components can appear.
+
+### Clean change of one study
+
+The isolated `rtx-review` desktop used `70e7a90` for the renderer and `1a501cb` for the [paired review tool](../docs/art-workflow.md#compare-a-paused-game-view). The initial display loaded the fine versions of both models. The title, Alpha deck and hangar opened on a restored copy of the first Mako checkpoint. The Alpha deck comparison started and ended with the study on. The aft flight comparison started and ended with the study off. A simulated capture error after enabling the art restored the off request, received a new off acknowledgment, and left no review folder.
+
+After returning to the Alpha hangar and exiting normally, checkpoint 1 contained 24,827 bytes. A fresh `relaunch --refresh-art` kept Kite pinned to its fine study and requested `bundled` for Sable. The graphics bundle was `dfe3dd4c2ccb93e57f336b7f1d19f5708e1f6d36ec3a64d107431d75012ba6a7`. Of 26 installed digests, only `LabSable.pack` changed. It went from `00ffe2b08e4d69e60801855d8f674fab3b1354ded03c7b418aecdc16983836f1` to `b9b26aadf47850cb27d82985c6257473ef2aab706194ce961759ef7df89d4a66`. Both launcher selections and every pilot file still matched the pre-update bytes. The pilot returned to the Alpha deck with the Hangar shortcut, and the Mako berth reopened. These are local workflow tests. No decision about the production art has been made.

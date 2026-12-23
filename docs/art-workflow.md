@@ -120,3 +120,17 @@ python -m tools.lab --session finish-test launch
 ```
 
 After quitting normally you can update that same lab with `python -m tools.lab --session finish-test relaunch --refresh-art --kite-revision bundled --sable-revision TOKEN`. These are local study identifiers. A missing or broken explicit revision stops the update. Omitting an option resolves the corresponding current selection. A plain relaunch without an art refresh preserves the previously staged packs. The relay remains an offline study. Neither option updates the studio selection.
+
+## Compare a paused game view
+
+After testing a study with the installed game, use the same lab name in a second shell. Pause the simulation and let the camera settle first. The orbit and some lighting can continue to move during pause. The renderer must include the frame acknowledgment in `70e7a90` or later. The tool sends no key presses and never assumes that a pilot can safely pause.
+
+```powershell
+python -m tools.lab --session finish-test pair left-bank
+```
+
+Open the printed `index.html` in a local browser. Keep the four files together. **Side by side** shows both pictures at the same scale. **Wipe** puts them under one slider. Zoom in and drag one picture to compare the same region in both. **Fit** returns to the full 4:3 image. **1:1** matches the capture pixels to the display pixels. The two PNGs include the original black side bars where applicable.
+
+The tool waits for the driver to complete a frame in the other setting, captures the isolated display, switches back and waits for the original setting before the second capture. It restores the incoming request if a capture fails. Use one session at a time for the comparison and leave Ctrl+R alone while it runs. A missing acknowledgment, invalid frame, conflicting display setting, changed display size or a changed set of loaded files stops the comparison. A prior result with the same name is never overwritten.
+
+The record gives the UTC start time, display size, initial setting and SHA-256 digests for both unmodified captures and the installed study components. Compare the pack digest with the revision under review. Retain the review ID and decision in the [study log](../plan/studies.md). The page, pilot and pictures are private, under `.local/lab/`. Equal pictures do not establish that the replacement drew. A changed picture can include moving effects. Inspect the frame and the driver counters together.

@@ -83,7 +83,7 @@ Start with **the Orion in Sol**. Test the **Mako after exile** as the second cra
 - [ ] E04.1 Agree on pilot views, silhouette constraints, scale, origin, axes, texture budgets, material response and faction differences. Keep source files editable in Blender or another compatible tool.
 - [x] E04.2 Define a versioned GLB export contract for geometry, UVs, normals, glass, emissive maps, named anchors and distance variants. Reject broken inputs with asset-specific diagnostics. [Profile 1](../docs/art-workflow.md#static-profile-1)
 - [x] E04.3 Create reusable plating, windows, trim, machinery, markings and lights. Record each component's provenance and its approved uses. Size maps for screen coverage. [Component record and 4K sizing tests](studies.md#component-record) · Internal studies only. Production approvals remain under E04.1.
-- [ ] E04.4 Provide rebuild, preview, reload and original-view comparison. Log artist hours, review notes, approved version and dependencies per asset.
+- [x] E04.4 Provide rebuild, preview, reload and original-view comparison. Log artist hours, review notes, approved version and dependencies per asset. [Workflow and comparison](../docs/art-workflow.md#compare-a-paused-game-view) · [Six study records and clean swap](studies.md#revision-and-dependency-log)
 
 **Exit.** A second original test asset imports with no custom code and keeps its orientation, material slots and anchors. A failed revision leaves the last accepted asset usable.
 
