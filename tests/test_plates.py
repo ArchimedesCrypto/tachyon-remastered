@@ -23,7 +23,7 @@ class PlateTests(unittest.TestCase):
         rgba = b"\x01\x02\x03\x04\x05\x06\x07\x08"
         with patch.object(plates, "rgba", return_value=rgba):
             payload = plates.pack((plate,))
-        self.assertEqual(plates.HEADER.unpack_from(payload), (b"PLT1", 1))
+        self.assertEqual(plates.HEADER.unpack_from(payload), (b"PLT2", 1))
         self.assertEqual(plates.ENTRY.size, 40)
         self.assertEqual(
             plates.ENTRY.unpack_from(payload, 8),
@@ -54,6 +54,26 @@ class PlateTests(unittest.TestCase):
         self.assertEqual(plates.ENTRY.unpack_from(data, 8)[-1], zlib.crc32(data[48:]))
         self.assertEqual(min(data[51::4]), 0)
         self.assertEqual(max(data[51::4]), 255)
+
+    @unittest.skipUnless(find_spec("PIL"), "Lab image transport needs Pillow")
+    def test_panels_mix_one_flat_study_with_three_opaque_surfaces(self):
+        data = plates.pack(plates.STUDIES["panels"])
+        self.assertEqual(plates.HEADER.unpack_from(data), (b"PLT2", 4))
+        cursor = plates.HEADER.size
+        for item in plates.STUDIES["panels"]:
+            header = plates.ENTRY.unpack_from(data, cursor)
+            self.assertEqual(header[0], item.slot)
+            self.assertEqual(header[7], 1 if item.surface else 3)
+            cursor += plates.ENTRY.size + 4 * item.size[0] * item.size[1]
+        self.assertEqual(len(data), cursor)
+
+    def test_surface_has_no_screen_rect_and_rejects_transparency(self):
+        surface = replace(plates.PANELS[0], size=(1, 1))
+        with patch.object(plates, "rgba", return_value=bytes([0, 0, 0, 100])):
+            with self.assertRaisesRegex(ValueError, "opaque"):
+                plates.pack((surface,))
+            with self.assertRaisesRegex(ValueError, "binding"):
+                plates.pack((replace(surface, moves=True),))
 
     @patch("tools.lab.session.local_docker", return_value=["docker"])
     def test_disabled_by_default_and_restricted_to_driver(self, _docker):

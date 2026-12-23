@@ -26,6 +26,7 @@ class Plate:
     size: tuple[int, int]
     path: str
     moves: bool = False
+    surface: bool = False
 
 
 KITE = Plate(
@@ -38,7 +39,28 @@ KITE = Plate(
     (780, 1195),
     "studies/kite/r01/loadout.png",
 )
-STUDIES = {"kite": (KITE,)}
+
+
+def panel(slot, tag, name, source, size):
+    return Plate(
+        slot,
+        tag,
+        0x4D118319,
+        source,
+        5,
+        (0, 0, 0, 0),
+        size,
+        f"studies/surfaces/r01/{name}.png",
+        surface=True,
+    )
+
+
+PANELS = (
+    panel(11, 0xF999D9DE015F294D, "lagoon", (128, 256), (512, 1024)),
+    panel(12, 0x6B2D59C002CDDCB9, "ceramic", (256, 128), (1024, 512)),
+    panel(13, 0xEB6837404713FDAA, "copper", (64, 32), (1024, 512)),
+)
+STUDIES = {"kite": (KITE,), "panels": (KITE, *PANELS)}
 
 
 def rgba(path, size):
@@ -58,7 +80,7 @@ def pack(plates):
     check(1 <= len(plates) <= 32, "Expected 1 to 32 plates")
     ids = set()
     matches = set()
-    data = bytearray(HEADER.pack(b"PLT1", len(plates)))
+    data = bytearray(HEADER.pack(b"PLT2", len(plates)))
     for plate in plates:
         check(plate.slot not in ids and plate.tag not in matches, "Duplicate plate")
         ids.add(plate.slot)
@@ -73,7 +95,15 @@ def pack(plates):
         check(path.is_relative_to(ASSETS.resolve()), "Plate outside project assets")
         pixels = rgba(path, plate.size)
         check(len(pixels) == width * height * 4, "Incomplete plate")
-        # This profile permits only a conventional alpha-blended two-triangle interface image.
+        if plate.surface:
+            check(
+                not plate.moves
+                and not any(plate.region)
+                and plate.texture_format == 5
+                and plate.palette,
+                "Invalid surface binding",
+            )
+            check(min(pixels[3::4]) == 255, "Expected an opaque surface")
         data.extend(
             ENTRY.pack(
                 plate.slot,
@@ -82,7 +112,7 @@ def pack(plates):
                 *plate.source_size,
                 plate.texture_format,
                 2,
-                3,
+                1 if plate.surface else 3,
                 int(plate.moves),
                 *plate.region,
                 width,

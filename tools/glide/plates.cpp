@@ -36,6 +36,7 @@ unsigned size = 0;
 bool loaded = false;
 bool active = false;
 GLint previous = 0;
+bool bound = false;
 TTextureStruct* changed = nullptr;
 TTextureStruct saved[2];
 
@@ -50,11 +51,14 @@ uint32_t crc32(const std::vector<unsigned char>& pixels) {
 }
 
 bool valid(const Record& r) {
-    if (!r.id || !r.tag || r.depth != 2 || r.flags != 3 || r.movable > 1 ||
+    if (!r.id || !r.tag || r.depth != 2 || (r.flags != 3 && r.flags != 1) || r.movable > 1 ||
         r.format > 15 || !r.originalW || !r.originalH || r.originalW > 256 || r.originalH > 256 ||
-        !r.w || !r.h || r.x < 0 || r.y < 0 || r.x + r.w > 640 || r.y + r.h > 480 ||
         !r.width || !r.height || r.width > 4096 || r.height > 4096 ||
         unsigned(r.width) * r.height > 4194304U) return false;
+    if (r.flags == 1) {
+        if (r.format != 5 || !r.palette || r.movable || r.x || r.y || r.w || r.h) return false;
+    } else if (!r.w || !r.h || r.x < 0 || r.y < 0 || r.x + r.w > 640 || r.y + r.h > 480)
+        return false;
     for (unsigned i = 0; i < size; ++i)
         if (r.id == items[i].spec.id || r.tag == items[i].spec.tag) return false;
     return true;
@@ -71,6 +75,7 @@ GLuint texture(const Record& r, const std::vector<unsigned char>& pixels) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    if (r.flags == 1) glTexParameteri(GL_TEXTURE_2D, GL_GENERATE_MIPMAP, GL_TRUE);
     glPushClientAttrib(GL_CLIENT_PIXEL_STORE_BIT);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
@@ -82,6 +87,11 @@ GLuint texture(const Record& r, const std::vector<unsigned char>& pixels) {
     GLint width = 0, height = 0;
     glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &width);
     glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_HEIGHT, &height);
+    if (r.flags == 1) {
+        GLint next = 0;
+        glGetTexLevelParameteriv(GL_TEXTURE_2D, 1, GL_TEXTURE_WIDTH, &next);
+        if (next > 0) glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    }
     glBindTexture(GL_TEXTURE_2D, GLuint(before));
     if (width == r.width && height == r.height) return name;
     glDeleteTextures(1, &name);
@@ -94,7 +104,7 @@ bool read(FILE* input) {
     if (length < 8 || length > 32 * 1024 * 1024 || fseek(input, 0, SEEK_SET) != 0) return false;
     char magic[4];
     uint32_t count = 0;
-    if (fread(magic, 4, 1, input) != 1 || memcmp(magic, "PLT1", 4) ||
+    if (fread(magic, 4, 1, input) != 1 || memcmp(magic, "PLT2", 4) ||
         fread(&count, 4, 1, input) != 1 || count == 0 || count > 32) return false;
     std::vector<unsigned char> pixels;
     for (unsigned i = 0; i < count; ++i) {
@@ -185,13 +195,32 @@ void release() {
 
 void begin(const materials::Key& key, const TVertexStruct* tri, TTextureStruct* uv,
            long count, int depth, bool write, bool blend) {
-    if (!active || count != 2 || !write || !blend || !tri || !uv ||
-        Glide.WindowWidth != 640 || Glide.WindowHeight != 480 || changed) return;
+    if (!active || count < 1 || !write || !tri || !uv ||
+        Glide.WindowWidth != 640 || Glide.WindowHeight != 480 || bound) return;
     for (unsigned i = 0; i < size; ++i) {
         Plate& plate = items[i];
         const Record& r = plate.spec;
         if (r.tag != key.tag || r.palette != key.palette || key.width != r.originalW ||
-            key.height != r.originalH || key.format != r.format || depth != r.depth) continue;
+            key.height != r.originalH || key.format != r.format || depth != r.depth ||
+            blend != (r.flags == 3)) continue;
+        if (r.flags == 1) {
+            for (long j = 0; j < count; ++j) {
+                const auto& t = tri[j];
+                if (!(t.az > 0 && t.az < 1 && t.bz > 0 && t.bz < 1 && t.cz > 0 && t.cz < 1)) return;
+            }
+            if (!glIsTexture(plate.texture)) return;
+            glGetIntegerv(GL_TEXTURE_BINDING_2D, &previous);
+            glBindTexture(GL_TEXTURE_2D, plate.texture);
+            bound = true;
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode);
+            if (!plate.reported) {
+                GlideMsg("Art: drawing surface %u (%ux%u)\n", r.id, unsigned(r.width), unsigned(r.height));
+                plate.reported = true;
+            }
+            return;
+        }
+        if (count != 2) return;
         for (int j = 0; j < 2; ++j)
             if (tri[j].az != 0 || tri[j].bz != 0 || tri[j].cz != 0) return;
         float left, top;
@@ -199,6 +228,7 @@ void begin(const materials::Key& key, const TVertexStruct* tri, TTextureStruct* 
 
         glGetIntegerv(GL_TEXTURE_BINDING_2D, &previous);
         glBindTexture(GL_TEXTURE_2D, plate.texture);
+        bound = true;
         changed = uv;
         for (int j = 0; j < 2; ++j) {
             saved[j] = uv[j];
@@ -216,8 +246,10 @@ void begin(const materials::Key& key, const TVertexStruct* tri, TTextureStruct* 
 }
 
 void end() {
-    if (!changed) return;
+    if (!bound) return;
     glBindTexture(GL_TEXTURE_2D, GLuint(previous));
+    bound = false;
+    if (!changed) return;
     changed[0] = saved[0];
     changed[1] = saved[1];
     changed = nullptr;
