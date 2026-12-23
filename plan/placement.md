@@ -127,3 +127,24 @@ In [Security Breach](sol-training.md#security-breach-completed-at-2160p) at 2160
 In F2, `wing-formation-off` and `wing-formation-on` showed a foreground Orion and two smaller contacts toward the upper right. In the desktop rectangle `[2890,3070) × [455,610)` containing the distant pair, five of 27,900 pixels changed, by no more than 18 levels per channel. The central region `[1200,2460) × [720,1310)` changed at 240,862 pixels. During the interval ending at frame 26,640, all 120 candidates drew the study. A further F3 pair showed the foreground study with the frigate behind. The orbit camera and drives can move through pause.
 
 **Remaining risk.** The study can replace one opaque group per frame. It cannot yet distinguish a nearby pair of equally detailed models drawn together. The small changes above did not establish an identity for each distant contact or independently registered replacement transforms. The next test needs separate well-resolved hulls, crossing in both depth orders, with the target monitor excluded.
+
+## Two Orions in Kuiper
+
+The `eu3` test used Security Breach, a private copy of the active job with 3,600 credits. After clearing the Libra and Banshee groups, fire at Griffon 1 until the two Saber fighters arrive. Immediately turn away from the frigate and use afterburner. The flight of allied Orions appears shortly afterward. Use O for the nearest friendly. This route avoids waiting beside the frigate, where the first test pilot was lost.
+
+### What was visible
+
+- `eu3-k99` had Crow 2 at range 16.89. The target screen showed aircraft materials, even though no well-resolved ship was in front of the pilot.
+- `eu3-c4` had two visible exterior contacts plus the monitor. In `eu3-c6` Crow 2 was 1.61 away. Twenty-one materials had two submissions each. The drive had four. These aggregates crossed the target monitor and the exterior. The program cannot get a stable identity by grouping a frame by material.
+- F2 initially showed a distant view before moving toward the player. During the change to F3, `eu3-pair-00` through `eu3-pair-23` sampled both ships. `eu3-closest` had 777 opaque triangles across 32 materials with the same palette. The projected camera depths for some shared materials went from about 33 to 182. The foreground group alone spanned about 33 to 52. Two low-detail surfaces were farther still, at roughly 449 to 465. These are renderer units. They do not measure distance on the HUD.
+- The first opaque surface in F3 belonged to a lower-detail hull. In `eu3` that unknown surface disabled further attempts for this frame. The placement count stayed at 4,115 while 120 more display frames passed. The paused picture retained the older foreground hull.
+
+### Proposed separation
+
+`e46254f` recognizes three distinct lower-detail surfaces with checked dimensions, palette and format. When present, a complete submission at 110 units or farther can stay on the original depth buffer. The foreground must be within 84 units, remain separated from the nearest excluded surface and pass the existing pose, support, size and clipping checks. The gap between limits is intentional. Intersecting both limits, leaving the verified depth state, an unexpected material or an ambiguous duplicate can force the original drawing back. This test only considers one foreground replacement per frame. It cannot identify an owner or provide two stable transforms when the ships are close together.
+
+### First replay with Crow 1
+
+The `fc1` pilot intercepted Crow 1 at 1.75 with a second Orion in view. After a short F3 approach, `fc1-pair` showed three depth bands. The target filled the center, another ship was below and to the left, and a much more distant contact was near the gate. Their respective camera depths were approximately 34–53, 156–174 and 433–450. The first separation change kept 25 distant opaque submissions per frame. Across 120 consecutive frames ending at frame 17,880 it saw 120 separate foreground groups, no ambiguous group and **zero** replacements.
+
+The first engine halo arrived while the foreground still had 24 opaque submissions, both side supports and the drive. The nose came later. The pilot saw the original ships with both settings of the art switch. Only the sky and other supported layers changed. A small rotation (`fc1-orb`) then showed two fully detailed contacts, 25 materials in duplicate and four drive submissions. Without one of the three lower-detail tags, the first change accumulated 57 submissions and declined the view. This is a failed visual test and a successful preservation check.
