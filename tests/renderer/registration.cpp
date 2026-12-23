@@ -968,6 +968,16 @@ void forwardView() {
     assert(m.observe(Sill,0,0,0,0));
     assert(m.observe(Console,-1.4,.1,-1.5,0) && !m.kick);
     assert(m.observe(Window,0,0,0,1.4));
+    // Lateral movement exactly when a corner of trim crosses the bottom.
+    assert(m.observe(Overhead,11.31,0,-2.76,-3.45));
+    assert(m.topology(Sill,4,6) && m.observe(Sill,0,-1.90,0,0));
+    Motion clipped=m;
+    assert(m.topology(Console,13,13) && m.observe(Console,4.05,-1.862,4.075,0));
+    assert(m.partial && m.kick && m.kickX==4 && m.kickY==0);
+    assert(m.topology(Foot,6,3) && m.observe(Foot,4.1,-.05,-150,0));
+    assert(m.observe(Window,0,0,0,-3.71));
+    clipped.y=-4.;
+    assert(!clipped.observe(Console,4.05,-2.1,4.075,0));
     // A bank can also appear to move both console ends to the right.
     assert(m.observe(Overhead,5.2,0,-1.1,-1.4));
     assert(m.observe(Sill,0,-1,0,0));

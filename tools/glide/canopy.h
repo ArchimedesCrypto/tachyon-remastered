@@ -64,12 +64,16 @@ struct Motion {
     // 1.9 pixels per unit of screen shake and 2.05 per unit of pitch.
     // Require the sill, both console ends and the bottom seam to agree.
     bool translated(double l, double t, double r, double b) {
-        if (!proposed || partial) return false;
+        if (!proposed) return false;
         const double pitch=y-.925*kickY;
         const double horizontal=x-kickX;
         const double bank=horizontal-1.91*((l+r)*.5-kickX);
         const double level=.53*pitch+kickY;
         const double edge=2.085+.615*pitch+kickY;
+        // A sliver of trim can first appear during a lateral boost. Only
+        // accept that partial strip when the predicted seam is on the clip
+        // plane. A vertical kick still requires the complete strip.
+        if (partial && (kickY!=0 || std::fabs(edge)>.10 || std::fabs(b)>.08)) return false;
         if (std::fabs(bank)>.42 || std::fabs(l-r)>.23 ||
             std::fabs(t-level)>.19 || std::fabs(upper-.075*kickY-.093*std::fabs(bank))>.18 ||
             std::fabs(lower+.482*kickY-.157*std::fabs(bank))>.19 ||
@@ -121,11 +125,11 @@ struct Motion {
                 std::fabs(upper+y-kickY)<.12 && std::fabs(y-.925*kickY)<.12;
             proposed=proposed && std::fabs(t-kickY)<.31 && !partial &&
                 (extended ? kickY<=-2 : kickY>=-2);
-            if (!settled && !proposed && !partial) {
+            if (!settled && !proposed) {
                 // During sustained pitch, estimate the common step from
                 // the difference in vertical parallax of the two bands.
                 const double step=std::round(-lower/.482);
-                if (std::fabs(step)<=6 && std::fabs(y-.925*step)<5.4 &&
+                if ((!partial || step==0) && std::fabs(step)<=6 && std::fabs(y-.925*step)<5.4 &&
                     std::fabs(lower+.482*step)<(step==0 ? .13 : .17) &&
                     std::fabs(upper-.075*step)<.14) {
                     proposed=true;
