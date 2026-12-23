@@ -1,6 +1,6 @@
 # First live flight test
 
-**Decision pending.** E01 exercised our own renderer in isolation. [E02 on GitHub](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/3) needs evidence from a real launch in Sol before we commit to an integration method or a finished ship. All live tests below are open.
+**Decision pending.** The [first control runs](../plan/sol-control.md) reached the opening cockpit and exterior through the [disposable flight lab](compatibility-lab.md). [E02 on GitHub](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/3) still needs a live 3D replacement and restoration test.
 
 ## The question that decides the project
 

@@ -8,7 +8,7 @@
 
 | Question | Candidate evidence on this installation | Required observation |
 | --- | --- | --- |
-| Which ship is the player flying? | `AGT_ORION` and `GALSPAN_ORION` appear in base sector tables. `ORIONAGT.DES` and two versions of `ORION.DES` exist. | Confirm in a fresh campaign and compare to a purchased or encountered GalSpan example. Determine the effective resource where possible. |
+| Which ship is the player flying? | Two [fresh campaigns](sol-control.md) confirmed the opening Orion from the Instructor Training contract through launch. | Compare with a purchased or encountered GalSpan example. Determine which of the candidate resources supplies each version. |
 | What is the visible exterior? | `ORION.PAK` has four detail levels. The first has 14 parts and 14 hardpoint records. | Confirm the visible hierarchy and transitions through a camera orbit. Identify firing, engine and effect positions using observation. |
 | Which parts move with the pilot? | `ORN_VC.PAK` and `ORIONGLS.PAK` are candidates for cockpit and glass. `ORISHDW.PAK` may be a shadow. | Compare F1 with and without the cockpit, then F2. Check whether transparency and shadow are separate draws. |
 | Which art follows the display? | `ORION.HUD`, `ORIOSHLD.PCX`, `ORION.PCX`, `A_ORION.PCX`, `B_ORION.PCX`, `ORION.PAL` and `ORN_VC.PAL` | Identify the actual screens, state changes and lighting where each resource appears. |
@@ -30,7 +30,7 @@ Use `python -m tachyon find E06` for the current assignments. A name is a lead u
 
 | Revision | Scope | Evidence or decision | Active artist hours |
 | --- | --- | --- | ---: |
-| Research | Candidate list | [E01 measurements](../docs/baseline.md). Awaiting live identification. | — |
+| Research | Candidate list | [E01 measurements](../docs/baseline.md) and [live flight evidence](sol-control.md) for the opening ship. | — |
 | Concept 01 | 2D visual study | [Concept image](../docs/concepts/orion-concept-01.png) and [generation notes](../docs/concepts/orion-concept-01-prompt.md). No production model, artist sign-off or flight test yet. | — |
 
 The exterior, cockpit and flight results have separate fields in the fleet register. A passing export or a nice still image cannot close a flight test.

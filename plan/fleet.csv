@@ -1,5 +1,5 @@
 id,name,checkpoint,epic,exterior,cockpit,flight,revision,evidence
-ship.orion,Orion,Sol opening and later GalSpan variant,E06,research,research,pending,,
+ship.orion,Orion,Sol opening and later GalSpan variant,E06,research,research,research,,plan/sol-control.md
 ship.mako,Mako,After exile to the Fringe,E07,pending,pending,pending,,
 ship.poseidon,Poseidon,GalSpan,E08,pending,pending,pending,,
 ship.pegasus,Pegasus,GalSpan,E08,pending,pending,pending,,

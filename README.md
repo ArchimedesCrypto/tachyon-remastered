@@ -6,7 +6,7 @@ A 4K visual add-on project for an installed copy of *Tachyon: The Fringe*. The o
 
 [GitHub roadmap](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/1) · [All issue links](plan/issues.md) · [Live flight test](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/3) · [Orion design review](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/20)
 
-**Current milestone** · [E01](docs/baseline.md) established a repeatable inventory and a standalone Blender-to-4K rendering test. [E02](docs/flight-test.md) will determine whether the original game can display one replacement in motion. There is no playable mod yet.
+**Current milestone** · [Two control runs](plan/sol-control.md) confirmed the opening Orion in the hangar, cockpit and external camera under Wine. [E02](docs/flight-test.md) is testing whether the game can display a removable replacement in motion. The 4K render test is still standalone.
 
 ## Project map
 
@@ -18,6 +18,7 @@ A 4K visual add-on project for an installed copy of *Tachyon: The Fringe*. The o
 | [Orion review sheet](plan/orion.md) and [revision process](plan/reviews.md) | The first exterior, cockpit, surfaces and in-flight decisions |
 | [Fleet](plan/fleet.csv) · [Objects](plan/objects.csv) · [Resources](plan/resources.csv) | 11 flyable designs, 239 sector labels and 4,825 candidate resource names |
 | [Comparison tests](plan/coverage.csv) and [flight protocol](docs/flight-test.md) | Original behavior, 4K framing, control response, audio, timing and rollback |
+| [Disposable flight lab](docs/compatibility-lab.md) | Repeat the Sol opening with a fresh profile and read-only game files |
 | [Editable estimate](Tachyon-4K-estimate.xlsx) and [pace calculator](work/tachyon-effort.html) | 13,536 person-hours in the working case. The first playable demonstration accounts for 540 of those hours. |
 
 ## Check the plan
