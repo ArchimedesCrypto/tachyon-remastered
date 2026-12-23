@@ -53,6 +53,7 @@ constexpr Patch outlying[] = {
     {0x0e59442050789b33ULL,32,16}
 };
 constexpr unsigned farMask=0xffu<<16, middleMask=0x7fbu<<16;
+constexpr unsigned approaching=0x1ffu<<16, crossing=0x3ffu<<16;
 inline unsigned outlyingBit(const materials::Key& k) {
     if (k.format!=5 || (k.palette!=flight && k.palette!=passage)) return 0;
     for (unsigned i=0; i<sizeof(outlying)/sizeof(Patch); ++i) {
@@ -113,12 +114,14 @@ inline bool centered(const Region& r, double left, double right, double top, dou
 
 inline bool distant(const Candidate& input, unsigned mask, Frame& out) {
     const bool farLevel=mask==farMask;
-    if ((!farLevel && mask!=middleMask) || input.palette!=flight ||
-        input.batches!=(farLevel ? 8u : 10u)) return false;
+    const bool toward=mask==approaching || mask==crossing;
+    if ((!farLevel && !toward && mask!=middleMask) || input.palette!=flight ||
+        input.batches!=(farLevel ? 8u : mask==approaching ? 9u : 10u)) return false;
     const Region& env=input.envelope;
     if (env.invalid || env.edge || !centered(env,204,365,212,274) ||
         !(env.q0>1./385 && env.q0<env.q1 && env.q1<1./73) ||
-        (farLevel ? (env.points<435 || env.points>564) : (env.points<585 || env.points>708)) ||
+        (farLevel ? (env.points<435 || env.points>564) :
+          toward ? (env.points<720 || env.points>828) : (env.points<585 || env.points>708)) ||
         input.backgroundQ>=env.q0 || (input.foregroundQ && input.foregroundQ<=env.q1))
         return false;
     const Region* references[]={&input.nose,&input.drive,&input.pod,&input.brace,&input.post};
@@ -134,6 +137,13 @@ inline bool distant(const Candidate& input, unsigned mask, Frame& out) {
     const Vec origin=b+forward*(nozzle*size-.08)-up*(height*size+.081);
     const Vec brace=input.brace.estimate(), post=input.post.estimate();
     const double d=-origin.z;
+    // The forward view of the gate approach introduces two intermediate
+    // sets of surfaces before the full detail exterior rolls past the camera.
+    if (toward && !(centered(env,294,350,224,258) && up.y>.94 &&
+          origin.x>-.67 && origin.x<-.19 && origin.y>.19 && origin.y<.82 &&
+          forward.x>.19 && forward.x<.59 && forward.y>-.16 && forward.y<.04 &&
+          forward.z>.79 && d>90 && d<175 && span>6.24 && separation<1.63 &&
+          (origin-post).length()<1.67 && (origin-brace).length()<1.55)) return false;
     if (!(up.y>.76 && d>(farLevel ? 145 : 79) && d<(farLevel ? 370 : 176) &&
           origin.x> -9.5 && origin.x<1.4 && std::fabs(origin.y)<1.65 &&
           1/env.q0<d+6.65 && 1/env.q1>d-6.65 &&
@@ -148,13 +158,14 @@ inline bool distant(const Candidate& input, unsigned mask, Frame& out) {
 // the camera it can be clipped or completely offscreen. Wait for a complete
 // group on the far side. A queued tunnel wall is required by the caller.
 inline bool transit(const Candidate& input,unsigned mask,Frame& out) {
-    const bool distant=mask==middleMask;
+    const bool end=mask==farMask;
+    const bool distant=end || mask==middleMask;
     const bool bow=mask==0x73ff || mask==0x77ff;
     const bool rear=mask==0x1fff;
     const auto& env=input.envelope;
     if (input.palette!=passage || (!bow && !rear && !distant) || env.invalid || env.edge ||
-        input.batches!=(distant ? 10u : mask==0x77ff ? 14u : 13u) ||
-        !(env.q0>1./185 && env.q1<1./8 && env.q0<env.q1) ||
+        input.batches!=(end ? 8u : distant ? 10u : mask==0x77ff ? 14u : 13u) ||
+        !(env.q0>1./208 && env.q1<1./8 && env.q0<env.q1) ||
         input.backgroundQ>=env.q0 || (input.foregroundQ && input.foregroundQ<=env.q1))
         return false;
     const bool hidden=mask==0x73ff;
@@ -166,7 +177,7 @@ inline bool transit(const Candidate& input,unsigned mask,Frame& out) {
     const auto& drive=input.drive;
     const bool sliver=mask==0x77ff && drive.points==3 && !drive.invalid && !drive.edge &&
         drive.x1-drive.x0>9 && drive.x1-drive.x0<16 && drive.y1-drive.y0>1 &&
-        drive.y1-drive.y0<4 && drive.q0>1./36 && drive.q1<1./29 && drive.q1<drive.q0*1.03;
+        drive.y1-drive.y0<4 && drive.q0>1./36 && drive.q1<1./24 && drive.q1<drive.q0*1.03;
     if (!hidden && (drive.batches!=1 || (!sliver && !drive.complete()))) return false;
     if (hidden && (input.drive.batches || input.drive.points || input.drive.invalid)) return false;
     const Vec a=input.nose.estimate(), b=(hidden ? input.post : drive).estimate(), c=input.pod.estimate();
@@ -183,9 +194,11 @@ inline bool transit(const Candidate& input,unsigned mask,Frame& out) {
     if (!(up.y>.88 && std::fabs(up.x)<.23 && forward.x>.02 && forward.x<.87 &&
           1./env.q0<d+6.4 && 1./env.q1>d-6.4)) return false;
     if (distant) {
-        if (!(env.points>=612 && env.points<=720 && d>86 && d<176 &&
-              centered(env,298,411,195,267) && origin.x>.64 && origin.x<14.2 &&
-              origin.y>.12 && origin.y<6.6 && up.y>.97 && forward.z<-.96 &&
+        if (end && !(env.points>=435 && env.points<=507 && d>157 && d<200 &&
+                     origin.x>9.5 && origin.y>4.0)) return false;
+        if (!end && !(env.points>=612 && env.points<=720 && d>86 && d<176)) return false;
+        if (!(centered(env,298,411,195,267) && origin.x>.64 && origin.x<17.1 &&
+              origin.y>.12 && origin.y<7.4 && up.y>.97 && forward.z<-.96 &&
               span<6.29 && bowSpan>3.53 && bowSpan<4.02 && tailSpan>2.71 && tailSpan<3.19 &&
               (origin-brace).length()<1.17 && (origin-post).length()<1.22 &&
               w>4.44 && w<5.18 && h>2.31 && h<2.98)) return false;
@@ -193,10 +206,15 @@ inline bool transit(const Candidate& input,unsigned mask,Frame& out) {
         if (!(bowSpan>2.32 && bowSpan<2.76 && tailSpan>4.11 && tailSpan<4.79 &&
               (a-brace).length()<.52 && (b-post).length()<.64)) return false;
         if (bow) {
+            const bool inbound=centered(env,176,475,167,386) && std::fabs(origin.x)<.41 &&
+                origin.y>.17 && origin.y<.59 && w>4.57 && w<5.57 && h>3.03 && h<4.11;
+            const bool crossingCamera=!hidden && centered(env,250,626,178,417) &&
+                origin.x>.05 && origin.x<3.35 && origin.y>-.76 && origin.y<.58 &&
+                forward.x>.26 && forward.x<.49 && forward.y>-.31 &&
+                w>4.62 && w<5.92 && h>3.23 && h<4.93 && d>13;
             if (!(env.points>=996 && env.points<=1125 && d>12.6 && d<32 &&
-                  centered(env,176,475,167,386) && std::fabs(origin.x)<.41 &&
-                  origin.y>.17 && origin.y<.59 && forward.z>.88 && forward.y<-.06 &&
-                  span>6.22 && w>4.57 && w<5.57 && h>3.03 && h<4.11)) return false;
+                  forward.z>.84 && forward.y<-.06 && span>6.22 &&
+                  (inbound || crossingCamera))) return false;
         } else if (!(env.points>=900 && env.points<=1011 && d>20 && d<96 &&
                      centered(env,296,638,166,316) && origin.x>.68 && origin.x<12 &&
                      origin.y>.08 && origin.y<1.35 && forward.z<-.53 &&
@@ -315,7 +333,12 @@ inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out,
         input.drive.batches==1 && input.drive.x1-input.drive.x0>.1 &&
         input.drive.y1-input.drive.y0>.1 && input.drive.q1<1.3*input.drive.q0 &&
         input.post.complete();
-    const bool backup = !input.drive.complete() && !sliver;
+    const bool narrow=cinematic && input.palette==flight && mask==0x77ff &&
+        input.drive.batches==1 && input.drive.points>=6 && input.drive.points<=12 &&
+        input.drive.x1>input.drive.x0 && input.drive.y1-input.drive.y0>1. &&
+        input.drive.q0>1./105 && input.drive.q1<1./79 &&
+        input.drive.q1<input.drive.q0*1.015 && input.post.complete();
+    const bool backup = !input.drive.complete() && !sliver && !narrow;
     if (backup && !preview && !(spinning && mask==0x73ff && !input.drive.batches)) return false;
     const Vec a=point(input.nose), b=point(backup ? input.post : input.drive), c=point(input.pod);
     if ((a-point(input.brace)).length()>.53 || (b-point(input.post)).length()>.68) return false;
@@ -345,7 +368,13 @@ inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out,
             forward.x<-.24 && forward.z<-.28 && origin.x<.8 && (mask & (1u<<11));
         const bool loss=d>13 && d<28 && std::fabs(origin.x)<.85 &&
             std::fabs(origin.y)<.75 && env.points>=900 && input.batches>=14;
-        if (!launch && !loss) return false;
+        const bool arrival=input.palette==flight && d>39 && d<102 && up.y>.94 &&
+            (mask==0x77ff || mask==0x7fff || mask==0x3fff || mask==0x1fff) &&
+            centered(env,226,416,209,277) && env.points>=897 && env.points<=1191 &&
+            forward.x>.39 && forward.y>-.11 && forward.y<.12 &&
+            origin.x>-.85 && origin.x<-.11 && origin.y>.07 && origin.y<.61 &&
+            separation>1.20 && separation<1.5 && span>6.10 && span<6.55;
+        if (!launch && !arrival && !loss) return false;
     }
     const bool transition=spinning && !(error<normalLimit && orbitView(env,origin,up,forward));
     if (transition && !(leaving && error<.079 && !backup &&

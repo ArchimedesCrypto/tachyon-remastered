@@ -1293,6 +1293,38 @@ void softContact() {
     assert(map.rgba==initial);
 }
 
+void beforeTunnel() {
+    Frame pose{};
+    for (unsigned mask:{sable::approaching,sable::crossing,0x77ffu,0x7fffu,0x3fffu,0x1fffu}) {
+        const bool wide=mask>=0x10000;
+        const double d=wide ? 120 : 72;
+        const Vec f=orbit::normalized(wide ? Vec{.35,-.05,.94} : Vec{.64,.04,-.77});
+        const Vec up=orbit::normalized(f.cross(Vec{0,1,0}.cross(f)));
+        const Vec b=Vec{-.46,wide ? .53 : .3,-d}-f*(sable::size*sable::nozzle-.08)+
+                    up*(sable::size*sable::height+.081);
+        Candidate c{};
+        c.palette=sable::flight;
+        c.batches=wide ? (mask==sable::approaching ? 9 : 10) :
+                  mask==0x7fff ? 15 : mask==0x1fff ? 13 : 14;
+        c.nose=sample(b+f*(wide ? 6.45 : 6.31));
+        c.drive=sample(b);
+        c.post=sample(b+f*(wide ? 4.4 : .21));
+        c.brace=sample(b+f*(wide ? 3.92 : 6.39));
+        c.pod=sample(b+f*(wide ? 3.82 : 4.16)-up*1.36);
+        for (unsigned j=0;j<(wide ? 390u : 477u);++j) {
+            c.envelope.add(wide ? 304 : 277,233,1./(d+4));
+            c.envelope.add(wide ? 333 : 360,248,1./(d-4));
+        }
+        assert(sable::fit(c,mask,false,pose,true));
+        assert(pose.hull==Hull::Sable && (pose.forward-f).length()<.0001);
+        assert(!sable::fit(c,mask,false,pose));
+        assert(!sable::fit(c,mask,true,pose,true));
+        assert(!sable::fit(c,mask^1,false,pose,true));
+        c.post={};
+        assert(!sable::fit(c,mask,false,pose,true));
+    }
+}
+
 void throughTunnel() {
     Frame pose{};
     for (const unsigned mask:{0x73ffu,0x77ffu,0x1fffu,sable::middleMask}) {
@@ -1349,6 +1381,7 @@ void throughTunnel() {
 }
 
 void singleDriveStudy() {
+    beforeTunnel();
     throughTunnel();
     // A fictitious turntable with a central lamp, pilot mark and low support.
     Frame pose{};
