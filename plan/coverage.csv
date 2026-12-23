@@ -25,6 +25,8 @@ Twelve opaque casing roles and a close gate switch at 640 by 480,E10,passed,plan
 Docking launch clearance and approach cues,E10,pending,
 Turbines turrets and destructible modules,E09,pending,
 Visual handoff into exile and Mako,E07,pending,
+Mako cockpit tracks pitch and bank through two recorded steering sequences and a live retest,E07,passed,plan/mako.md (rtx-sable)
+First Fringe hangar applies seven new finishes and a ship-specific shadow,E10,passed,plan/yard-tests.md (rtx-sable)
 Exile changes the active ship and retains test pilot statistics across a full art refresh,E07,passed,plan/mako.md (rtx-a checkpoint 3)
 Neutral jobs and optional missions,E16,pending,
 GalSpan campaign including ending,E16,pending,

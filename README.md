@@ -18,6 +18,8 @@ The [Sol flight display](plan/instruments.md) adds an independently drawn sight,
 
 On the prepared Windows machine, open **[Play-Tachyon.cmd](Play-Tachyon.cmd)** with Docker Desktop running. Read the [controls and setup](docs/play.md) before launching. Use **Ctrl+M** for mouse steering, **Ctrl+R** to switch the art and **Ctrl+Enter** for a borderless window. Exit from the title screen to [retain the local pilot](docs/play.md#inspect-or-recover-a-checkpoint). The viewer carries the game's own sound. [Playback checks](plan/viewer-tests.md) used virtual devices.
 
+The [Mako study after exile](plan/mako.md#live-exterior-berth-and-cockpit-trials) adds Sable 18, with a single central drive, outboard pods, a dedicated cockpit and an equipment image. The [Fringe repair berth](plan/yard-tests.md#first-fringe-hangar) has its own finishes. The [Orion](plan/orion.md) and Mako designs still need individual review.
+
 The [Europa hangar and approach](plan/yard-tests.md) now have new surface finishes and a soft shadow projected from the new model. [Four paid jobs through Investigate Mine Field](plan/sol-training.md) verified rewards and pilot reloads. [The exile test](plan/mako.md) reached the Mako, preserved its new balance on restart and reopened the first Fringe job board. The [graphics interface test](plan/graphics-paths.md) explains why placement remains approximate and where the study falls back to the installed visuals.
 
 ## Project map
@@ -32,7 +34,7 @@ The [Europa hangar and approach](plan/yard-tests.md) now have new surface finish
 | [Comparison tests](plan/coverage.csv) and [flight protocol](docs/flight-test.md) | Original behavior, 4K framing, control response, audio, timing and rollback |
 | [Disposable flight lab](docs/compatibility-lab.md) | Repeat the Sol opening with a fresh profile and read-only game files |
 | [Local Glide renderer](docs/glide.md) | Compile a pinned 32-bit OpenGLide driver and verify it in the lab |
-| [Blender workflow](docs/art-workflow.md) · [Study reviews](plan/studies.md) | Edit, validate, render and roll back two independent 3D designs |
+| [Blender workflow](docs/art-workflow.md) · [Study reviews](plan/studies.md) | Edit, validate, render and roll back three independent 3D designs |
 | [Editable estimate](Tachyon-4K-estimate.xlsx) and [pace calculator](work/tachyon-effort.html) | 13,536 person-hours in the working case. The first playable demonstration accounts for 540 of those hours. |
 
 ## Check the plan

@@ -19,3 +19,7 @@ The display add-on paints new surface details on opaque draws submitted by the i
 The [contact mask](../tools/glide/contact.h) projects the new model onto a 320 × 320 grid once when the driver loads the model. Short and broad blurs give the shadow a dark center and a softer outer edge. The driver uses the game's existing placement of the shadow surface. This approximation does not follow individual landing lights or account for adjacent machinery.
 
 At presentation 23,520 in the first GPU flight, 5,489 of 5,640 candidate ship groups had switched. Some hulls reverted briefly at the gantry. Those remaining 151 groups, the last three finish roles and other stations need separate checks. See [device measurements](../docs/gpu.md) and [the saved pilot trial](sol-training.md#investigate-mine-field).
+
+## First Fringe hangar
+
+Relaunch the [Hub Escort checkpoint](mako.md#checkpoint-4-and-sable-18) on the `rtx-sable` desktop. Enter the hangar from the new control room and switch the art off and on before launching. The first berth uses a different set of floor tiles, bulkheads, rails, hazard stripes and lamps. [Yard](../tools/glide/yard.h) checks 22 surface keys against palette `84e3470c` and the expected sampling state. All seven new finish roles appeared in `sable3-yard`. The shadow used a local plan projection of Sable 18. The hangar drew the model on 413 of 413 recorded placements in this run. This observation covers the spinning preview. The departure, next station and shadows under other models need separate checks.

@@ -36,3 +36,17 @@ The 3D preview used a different material family from the Orion. A matching famil
 Accept Hub Escort. In the hangar open Configure Ship, buy two Glint Light Lasers and one Lead Target Assistant, then drag the purchases from Unmounted Stores to the two forward weapon slots and first system slot. Keep 2,500 credits. Exit from the control room and retain a separate checkpoint. Relaunch confirmed the new Hangar button, the available lasers and the targeting assistant initialization message.
 
 [Sable 18](studies.md) is a separate, editable [design](../art/sable.json). The flight study uses a central flywheel drive and an open frame with removable utility pods. The pilot and muzzle locations come from this model. The installed game owns weapon origins, targeting, collision, mission logic, audio and pilot state. Review the [4K frame](../assets/studies/sable/r01/review.png), chase and underside before accepting the exterior. Approval is still open.
+
+### Live exterior, berth and cockpit trials
+
+Use a separate copy of checkpoint 4 in the offline GPU desktop. Launch the game, load the pilot, visit the hangar and open Configure Ship. In `rtx-sable` the hangar replaced 403 of 403 placements during the second run, including close views. The new equipment image pointed toward the top of the screen. The third run added the [repair berth](yard-tests.md#first-fringe-hangar) and a shadow derived from the new hull. In F2 the broad utility pods and single central drive appeared in place of the game exterior. The game still draws the distant ship during parts of launch and other unverified views.
+
+In the forward view the Mako submits a different cockpit from the Orion. The [registration test](../tools/glide/courier.h) checks its drawing order, dimensions, rendering state, depth and projected bounds. The overhead lip can go out of frame. The lower trim draws after the windshield. Only a complete cockpit can enable the new instruments. The independently rendered 376-part cabin fits a 2880 × 2160 viewport with 1,188 clear middle rows.
+
+| Trial | Observation |
+| --- | --- |
+| `sable3-slew` and `sable3-full` | Replayed all 124 ordinary and 150 large steering observations through the C++ layout check. All 274 matched. |
+| `sable4-swing` | Replayed a further 124 samples, all accepted. At the 3,360-frame live checkpoint the renderer had drawn the cockpit 3,360 times, including 85 readings with visible motion. Zero rejected sequences or failed draws. |
+| `sable5-look` | Fire both Glints and select Alpha Starbase. Switch the art off and on while paused. The target, range, weapons and radar contacts stayed in place. A missing small type style and the offset of the aiming point required another pass. |
+
+Repeated paused frames count toward these totals. They do not measure the number of independent poses. The observations cover this pilot and setup. The driver has no reliable ownership flag for nearby ships with similar surfaces, and does not apply this hull to arbitrary groups sharing a palette.
