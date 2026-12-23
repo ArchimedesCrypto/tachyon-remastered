@@ -11,6 +11,7 @@ import bpy
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.studio import kite, relay, sable
 from tools.studio.finishes import finishes
+from tools.studio.parts import finish_set
 
 
 def item(name, mesh, collection, parent=None):
@@ -59,7 +60,7 @@ def make_source(design, assemble, repeats):
     scene.unit_settings.system = "METRIC"
     scene.unit_settings.scale_length = 1
     kits = [assemble(index == 0) for index in range(len(design["levels"]))]
-    materials = finishes({name for kit in kits for _, name, _ in kit.bodies})
+    materials = finishes(finish_set(kits, repeats))
     root = item(design["id"], None, scene.collection)
     root["contract"] = design["schema"]
     root["revision"] = design["revision"]

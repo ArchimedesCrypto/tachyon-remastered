@@ -204,3 +204,15 @@ class Kit:
                     0,
                     yaw,
                 )
+
+
+def finish_set(kits, repeats):
+    """A provisional paint can be present without being mandatory on import."""
+    used = set()
+    for index, kit in enumerate(kits):
+        names = {name for _, name, _ in kit.bodies}
+        missing = sorted(set(repeats) - names)
+        if missing:
+            raise ValueError(f"Level {index} has no finish " + ", ".join(missing))
+        used.update(names)
+    return used

@@ -36,6 +36,15 @@ class RevisionTests(unittest.TestCase):
         self.assertEqual(lib.audited(self.spec, token), (folder, stats))
         self.assertFalse(self.pointer.exists())
 
+    def test_tiling_optional_materials_must_exist_in_both_assemblies(self):
+        from tools.studio import relay, sable
+        from tools.studio.parts import finish_set
+
+        tiles = lib.tiling(["Lagoon=.42"])
+        self.assertIn("Lagoon", finish_set([relay.build(True), relay.build(False)], tiles))
+        with self.assertRaisesRegex(ValueError, "Level 1 has no finish Lagoon"):
+            finish_set([relay.build(False), sable.build(False)], tiles)
+
     def test_bad_repeat_never_builds_or_selects(self):
         with patch.object(lib, "blender") as author:
             for values in (

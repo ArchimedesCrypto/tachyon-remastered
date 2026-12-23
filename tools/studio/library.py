@@ -123,12 +123,11 @@ def blender(script, params, log, *, path=None, source=None, timeout=240):
         raise AssetError("Blender failed\n" + "\n".join(tail))
 
 
-def tiling(spec, overrides):
+def tiling(overrides):
     """Validate UV repeats per metre and resolve each material once."""
     tiles = {}
     for entry in overrides:
         key, _, value = entry.partition("=")
-        check(key in spec["required_materials"], f"Specify a finish used by {spec['id']}: {key}")
         check(key not in tiles, f"Duplicate scale for {key}")
         # These paints have authored, repeating UV0 maps. Applying this to
         # a solid color makes the controls appear to work without any effect.
@@ -144,7 +143,7 @@ def tiling(spec, overrides):
 
 def build(spec, *, source=None, path=None, repeats=()):
     check(not (source and repeats), "Edit UVs in Blender when using a manual source")
-    tiles = tiling(spec, repeats)
+    tiles = tiling(repeats)
     key = spec["id"]
     root = CACHE / key
     root.mkdir(parents=True, exist_ok=True)
