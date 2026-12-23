@@ -50,6 +50,7 @@ Training courses and time-limited objectives,E16,pending,
 Every hangar ship purchase and loadout,E13,pending,
 Front end profiles options controls and credits,E13,pending,
 Mako first shipyard thumbnail and plan switch with unchanged labels and bars at 2160p,E13,passed,plan/plate-tests.md (s13-plan)
+Alpha observation deck with all eight hover phases and contract-dependent hangar availability,E13,passed,plan/room-tests.md (od6-room and od8)
 Maps job board news and debrief states,E13,pending,
 All observed portraits information panels and stills,E14,pending,
 Nebulae dust and dense asteroid sectors,E11,pending,

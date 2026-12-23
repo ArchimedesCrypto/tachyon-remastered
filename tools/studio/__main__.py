@@ -21,6 +21,12 @@ def show(spec, token, folder, stats):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, prog="python -m tools.studio")
     actions = parser.add_subparsers(dest="action", required=True)
+    room = actions.add_parser("room", help="Build an editable station set and a 4:3 Cycles plate")
+    room.add_argument("name", choices=("alpha",))
+    room.add_argument("--blender", type=Path)
+    room.add_argument("--device", choices=("CPU", "CUDA", "OPTIX"), default="CPU")
+    room.add_argument("--width", type=int, choices=(960, 1280, 1920, 2880, 3840), default=2880)
+    room.add_argument("--samples", type=int, choices=(8, 16, 32, 64, 128, 192, 256), default=192)
     surfaces = actions.add_parser(
         "finishes", help="Rebuild a flight-study paint set from scratch in Blender"
     )
@@ -69,6 +75,24 @@ def main(argv=None):
             sub.add_argument("--device", choices=("CPU", "CUDA", "OPTIX"), default="CPU")
     args = parser.parse_args(argv)
     try:
+        if args.action == "room":
+            out = ROOT / ".local" / "studio" / "station" / args.name / stamp()
+            out.mkdir(parents=True, exist_ok=False)
+            dest = out / (args.name + ".png")
+            blender(
+                "stage.py",
+                [dest, args.width, args.samples, args.device],
+                out / "render.log",
+                path=args.blender,
+                timeout=4600,
+            )
+            check(dest.with_suffix(".blend").is_file(), "Missing editable room")
+            check(
+                png_size(dest.read_bytes(), 4096) == (args.width, args.width * 3 // 4),
+                "Unexpected room plate size",
+            )
+            print(dest)
+            return 0
         if args.action == "finishes":
             from tools.glide.plates import FINISHES
 
