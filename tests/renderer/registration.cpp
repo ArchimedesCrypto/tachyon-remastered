@@ -9,6 +9,7 @@
 #include "sable.h"
 #include "light.h"
 #include "instruments.h"
+#include "courier_dials.h"
 #include "glyphs.h"
 #include "canopy.h"
 #include "courier.h"
@@ -429,6 +430,105 @@ void instrumentsInFlight() {
         assert(meter(bar) < 0);
 }
 
+void courierInstruments() {
+    using namespace instruments;
+    using namespace instruments::courier;
+    auto sheetFor=[](uint64_t tag) { return materials::Key{tag,0,256,256,2}; };
+    const Paint green{0,.498,.035};
+    const unsigned radar=1u<<Backing, panel=radar|(1u<<Port), ready=panel|(1u<<Fields);
+    Offset shift;
+    Panel base{{150,361,129,87},{}};
+    assert(courier::identify(sheetFor(display),&base,1,shift,0)==Backing);
+    assert(courier::identify(sheetFor(display),&base,1,shift,radar)==Skip);
+    for (auto bad : {materials::Key{display,1,256,256,2}, materials::Key{display,0,128,256,2},
+                     materials::Key{display,0,256,128,2}, materials::Key{display,0,256,256,5},
+                     sheetFor(legend),sheetFor(0)}) {
+        assert(courier::identify(bad,&base,1,shift,0)==Skip);
+    }
+    Panel backing[] = {{{25,338,256,128},green},{{281,338,256,128},green}};
+    assert(courier::identify(sheetFor(legend),backing,2,shift,0)==Skip);
+    assert(courier::identify(sheetFor(legend),backing,2,shift,radar)==Port);
+    for (int x=-7;x<=7;++x) for (int y=-7;y<=7;++y) {
+        Panel b{{150+x,361+y,129,87},{}};
+        Panel twins[]={{{25+x,338+y,256,128},green},{{281+x,338+y,256,128},green}};
+        assert(courier::identify(sheetFor(display),&b,1,shift,0)==Backing);
+        assert(shift.x==x && shift.y==y);
+        assert(courier::identify(sheetFor(legend),twins,2,shift,radar)==Port);
+        assert(twins[1].box.at(281,338,256,128));
+    }
+    shift={};
+    for (Panel b : {Panel{{158,361,129,87},{}},Panel{{150,353,129,87},{}},
+                    Panel{{150,361,129,87},green},Panel{{150,361,128,87},{}}})
+        assert(courier::identify(sheetFor(display),&b,1,shift,0)==Skip && !shift.moved());
+    Panel in[]={
+        {{537,346,96,120},green},{{240,340,41,12},{}},{{143,452,41,12},{}},
+        {{25,382,103,7},{}},{{25,396,103,7},{}},{{25,410,103,7},{}},{{25,424,103,7},{}},
+        {{392,362,121,26},{}},{{392,422,121,26},{}},{{288,340,83,13},{}},
+        {{288,356,83,13},{}},{{288,437,83,13},{}},{{288,453,83,13},{}},{{539,348,92,116},{}}
+    };
+    auto inserts=[&](int n,unsigned state) {
+        return courier::identify(sheetFor(display),in,n,shift,state);
+    };
+    assert(inserts(14,panel)==Fields && inserts(14,radar)==Skip);
+    assert(inserts(13,panel)==Skip && inserts(15,panel)==Skip);
+    for (auto& p:in) {
+        p.box.top++;
+        assert(inserts(14,panel)==Skip);
+        p.box.top--;
+        p.signal.r=.3;
+        assert(inserts(14,panel)==Skip);
+        p.signal.r=0;
+    }
+    struct T { double ax,ay,az,bx,by,bz,cx,cy,cz; };
+    for (int work : {47,128}) {
+        double x=work+2;
+        T v[]={{x,461,0,x,464,0,x,464,0},{x,461,0,x,464,0,x,461,0}};
+        assert(courier::idle(v,{2,-1}) && !courier::idle(v,{}));
+        v[1].ay=NAN;
+        assert(!courier::idle(v,{2,-1}));
+        v[1].ay=461; v[1].bx=x+.01;
+        assert(!courier::idle(v,{2,-1}));
+        v[1].bx=x; v[0].cz=.01;
+        assert(!courier::idle(v,{2,-1}));
+    }
+    Panel aiming[]={
+        {{296,218,51,48},green},{{190,431,86,32},{}},{{25,400,51,3},{}},
+        {{25,414,51,3},{}},{{25,428,103,3},{}},{{47,462,81,3},{}}
+    };
+    assert(courier::identify(sheetFor(display),aiming,6,shift,ready)==Sight);
+    assert(courier::identify(sheetFor(display),aiming,1,shift,ready)==Sight);
+    aiming[1].box={220,431,56,32};
+    assert(courier::identify(sheetFor(display),aiming,6,shift,ready)==Sight);
+    aiming[1].box.left++;
+    assert(courier::identify(sheetFor(display),aiming,6,shift,ready)==Skip);
+    aiming[1].box=aiming[2].box;
+    assert(courier::identify(sheetFor(display),aiming,6,shift,ready)==Skip);
+    aiming[0].box.top++;
+    assert(courier::identify(sheetFor(display),aiming,1,shift,ready)==Skip);
+    Panel hull[]={{{313,379,46,36},{0,.5,0}},{{286,373,84,26},{.5,.21,0}},{{290,394,96,38},{.4,0,0}}};
+    assert(courier::identify(sheetFor(profile),hull,3,shift,panel)==Skip);
+    assert(courier::identify(sheetFor(profile),hull,3,shift,ready)==Shields);
+    assert(courier::identify(sheetFor(profile),hull,2,shift,ready)==Skip);
+    Panel bars[]={{{392,385,1,3},green},{{392,445,121,3},green},{{519,368,5,61},{.498,0,0}}};
+    assert(courier::identify(sheetFor(display),bars,3,shift,ready)==Meters);
+    assert(courier::identify(sheetFor(display),bars,2,shift,ready)==Meters);
+    bars[2].signal=green;
+    assert(courier::identify(sheetFor(display),bars,3,shift,ready)==Skip);
+    bars[2].signal={.498,0,0};
+    for (int bad: {0,122}) {
+        bars->box.width=bad;
+        assert(courier::identify(sheetFor(display),bars,3,shift,ready)==Skip);
+    }
+    Panel pair[]={{{498,362,5,5},green},{{498,422,5,5},green}};
+    assert(courier::identify(sheetFor(lamps),pair,2,shift,ready)==Starboard);
+    assert(courier::identify(sheetFor(display),pair,2,shift,ready)==Skip);
+    Paint grey{.039,.039,.039};
+    Panel trim[]={{{266,357,15,15},grey},{{143,432,15,15},grey}};
+    assert(courier::identify(sheetFor(corners),trim,2,shift,ready)==Rims);
+    trim[0].signal.r=.1;
+    assert(courier::identify(sheetFor(corners),trim,2,shift,ready)==Skip);
+}
+
 void flightLetters() {
     using namespace lettering;
     for (const Page& p : pages) {
@@ -443,10 +543,18 @@ void flightLetters() {
         assert(!page({p.tag,1,p.width,16,2}));
         assert(!page({p.tag,0,p.width,32,2}));
     }
+    const Page* weapon=page({0xf7b73bcf3bd0cdbfULL,0,64,16,2});
+    assert(weapon && weapon->at(6)=='I' && weapon->at(19)=='L' && weapon->at(31)=='N');
+    assert(weapon->validBox({420,366,4,7},true) && weapon->validBox({420,426,4,7},true));
+    assert(!weapon->validBox({420,366,4,7}) && !weapon->validBox({420,367,4,7},true));
+    assert(!weapon->validBox({392,366,4,8},true) && !weapon->validBox({510,366,4,7},true));
     const Page* digits = page({0x9dde73d0c421b51cULL,0,64,16,2});
     assert(digits && digits->at(1) == '0' && digits->at(29) == '4');
     assert(digits->at(50) == '7' && !digits->at(51));
     assert(digits->validBox({426,362,6,14}) && !digits->validBox({426,363,6,14}));
+    assert(digits->validBox({275,340,6,14},true) && digits->validBox({160,452,6,14},true));
+    assert(!digits->validBox({275,340,6,14}) && !digits->validBox({426,362,6,14},true));
+    assert(!digits->validBox({276,340,6,14},true) && !digits->validBox({159,451,6,14},true));
     assert(!digits->validBox({426,362,7,14}) && !digits->validBox({226,362,6,14}));
     struct Tri { double ax,ay,az,bx,by,bz,cx,cy,cz; };
     struct Tex { double as,at,aoow,bs,bt,boow,cs,ct,coow; };
@@ -1176,6 +1284,7 @@ int main() {
     forwardView();
     flightLetters();
     instrumentsInFlight();
+    courierInstruments();
     depthLimits();
     Frame pose = {};
     for (int i = 0; i < 80; ++i) {

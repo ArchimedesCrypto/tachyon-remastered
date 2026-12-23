@@ -7,7 +7,7 @@ namespace materials { struct Key; }
 namespace instruments { struct Offset; }
 namespace lettering {
 bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
-          const TTextureStruct* uv, long count, const instruments::Offset& offset);
+          const TTextureStruct* uv, long count, const instruments::Offset& offset, bool courier);
 void present();
 void release();
 }

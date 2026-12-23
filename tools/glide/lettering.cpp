@@ -66,14 +66,14 @@ void letter(const Glyph& glyph, Style style, bool shadow) {
     const auto& box = glyph.field.box;
     const unsigned id = static_cast<unsigned char>(glyph.code);
     const unsigned char* m = metrics[id];
-    const double cap = box.height*(style == Speed ? .67 : .63);
+    const double cap = box.height*(style == Weapon ? .87 : (style == Speed ? .67 : .63));
     const double sy = cap/36.0;
     const double inkWidth = m[2]-m[0];
     double sx = sy;
     const double room = box.width-.65;
     if (inkWidth*sx > room) sx = room/inkWidth;
     const double left = box.left+(box.width-inkWidth*sx)*.5+(shadow ? .31 : 0);
-    const double base = box.top+box.height*.81+(shadow ? .69 : 0);
+    const double base = box.top+box.height*(style == Weapon ? .93 : .81)+(shadow ? .69 : 0);
     const double x0 = left-sx, x1 = left+sx*(inkWidth+1);
     const double y0 = base+sy*(m[1]-48), y1 = base+sy*(m[3]-46);
     const double s0 = 64*(id%16)+m[0]-1, t0 = 64*(id/16)+m[1]-1;
@@ -87,13 +87,13 @@ void letter(const Glyph& glyph, Style style, bool shadow) {
 } // namespace
 
 bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
-          const TTextureStruct* uv, long count, const instruments::Offset& offset) {
+          const TTextureStruct* uv, long count, const instruments::Offset& offset, bool courier) {
     const Page* p = page(key);
     if (!p || !v || !c || !uv || count < 2 || count > 384 || count % 2) return false;
     Glyph run[192];
     uses += unsigned(count/2);
     for (int i = 0; i < count/2; ++i) {
-        if (!run[i].read(*p,v+2*i,c+2*i,uv+2*i,offset)) {
+        if (!run[i].read(*p,v+2*i,c+2*i,uv+2*i,offset,courier)) {
             original += unsigned(count/2);
             return false;
         }
