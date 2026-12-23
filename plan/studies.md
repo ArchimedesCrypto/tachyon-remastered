@@ -1,19 +1,21 @@
 # Original studies · 2026-12-23 UTC
 
-These designs exercise the [art workflow](../docs/art-workflow.md) for [E04](epics.md#e04). Both were authored in code for this repository by Codex in Blender 3.3.1. Each has a packed, editable source, a matched pair of GLBs and a 3840 × 2160 Cycles review frame from the exported geometry. Neither project uses the game's models, textures or audio.
+These designs exercise the [art workflow](../docs/art-workflow.md) for [E04](epics.md#e04). All were authored in code for this repository by Codex in Blender 3.3.1. Each has a packed, editable source, a matched pair of GLBs and a 3840 × 2160 Cycles review frame from the exported geometry. None of the designs use the game's models, textures or audio.
 
 | Study and revision | Review observations | Artist decision | Flight result | Human artist hours |
 | --- | --- | --- | --- | ---: |
 | [Kite 07 r01](../assets/studies/kite/r01/review.png) · [source](../assets/studies/kite/r01/source.blend) | Front, orbit, side, aft and underside checks. Revised the underside with a battery bay, service hatches and two sensors. Reduced key exposure and removed a doubled seam. The near and far exports have 95,951 and 4,808 triangles. | Pending | Unassigned | 0 |
+| [Sable 18 r01](../assets/studies/sable/r01/review.png) · [source](../assets/studies/sable/r01/source.blend) | Front, overhead, chase, rear and belly checks. Adjusted serial placement, wore the enamel, added access panels and two pairs of landing pads. Near and far have 100,624 and 5,592 triangles. | Pending | [Mako trial](mako.md) | 0 |
 | [Relay 12 r01](../assets/studies/relay/r01/review.png) · [source](../assets/studies/relay/r01/source.blend) | Front, rear and distant checks. Adjusted the upper braces and retained more segments around the hoop in the far version. The near and far exports have 60,920 and 3,006 triangles. | Pending | Unassigned | 0 |
 
-The development pass from initial recipes to both review renders ran from about 07:51 to 08:02 UTC. Machine elapsed time includes code generation, GPU rendering and inspection. No human review has been recorded and production hours have not been re-estimated. Both studies remain available to revise. No production design or faction has been selected.
+The original Kite and relay development pass ran from about 07:51 to 08:02 UTC. Machine elapsed time includes code generation, GPU rendering and inspection. No human review has been recorded and production hours have not been re-estimated. All studies remain available to revise. No production design or faction has been selected.
 
 ## Component record
 
 | Part | Project source | Current use and dependency |
 | --- | --- | --- |
 | Plate, tapered hull, brace, vent, ring, lathe and numeral | [Procedural geometry](../tools/studio/parts.py) | Metre-scale studies. Near bevels and inspection marks simplify at distance. |
+| Sable outriggers, pressure vessel and single drive | [Sable](../tools/studio/sable.py) · [Ochre and Brass](../tools/studio/finishes.py) | Replaceable pods, taxi pads, side emitters and a central luminous bell. Procedural coating with local chips, rubbed surfaces and exposed metal. |
 | Window and paint | [Glass, Ceramic, Pearl, Lagoon, Ink](../tools/studio/finishes.py) | Canopy, sensor lenses, structural trim, panel finishes. Color balance and opacity still need an artist decision. |
 | Metal and orange trim | [Titanium and Copper](../tools/studio/finishes.py) | Nozzles, collars and exposed machinery. Titanium combines a color map with roughness in green and metallic in blue. |
 | Luminous materials | [Drive and Signal](../tools/studio/finishes.py) | Optics, drive exit, stripes and marker lights. Intensity and bloom are provisional. |

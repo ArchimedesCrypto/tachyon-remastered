@@ -9,7 +9,7 @@ import bmesh
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tools.studio import kite, relay
+from tools.studio import kite, relay, sable
 from tools.studio.finishes import finishes
 
 
@@ -58,7 +58,8 @@ def make_source(design, assemble):
     scene = bpy.context.scene
     scene.unit_settings.system = "METRIC"
     scene.unit_settings.scale_length = 1
-    materials = finishes()
+    kits = [assemble(index == 0) for index in range(len(design["levels"]))]
+    materials = finishes({name for kit in kits for _, name, _ in kit.bodies})
     root = item(design["id"], None, scene.collection)
     root["contract"] = design["schema"]
     root["revision"] = design["revision"]
@@ -74,7 +75,7 @@ def make_source(design, assemble):
     for index, level in enumerate(design["levels"]):
         group = bpy.data.collections.new(level["id"])
         scene.collection.children.link(group)
-        for (assembly, finish, radius), body in assemble(index == 0).bodies.items():
+        for (assembly, finish, radius), body in kits[index].bodies.items():
             name = f"{assembly} | {finish} | {level['id']}"
             obj = item(name, part_mesh(name, body, materials[finish]), group, root)
             if radius:
@@ -170,7 +171,7 @@ def main(design_path, directory, mode="create"):
         if (folder / target).exists():
             raise FileExistsError(folder / target)
     if mode == "create":
-        build = {"kite": kite.build, "relay": relay.build}
+        build = {"kite": kite.build, "relay": relay.build, "sable": sable.build}
         make_source(design, build[design["id"]])
     elif mode != "export":
         raise ValueError("Unknown author action")

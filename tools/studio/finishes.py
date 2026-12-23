@@ -11,6 +11,8 @@ FINISHES = {
     "Lagoon": ("176178", 0.46, 0.29),
     "Titanium": ("8d98a0", 0.86, 0.38),
     "Copper": ("f26625", 0.48, 0.30),
+    "Ochre": ("c48028", 0.43, 0.414),
+    "Brass": ("b08450", 0.83, 0.365),
     "Glass": ("184154", 0.59, 0.128),
     "Drive": ("73f6ff", 0.15, 0.24),
     "Signal": ("ff8130", 0.19, 0.24),
@@ -66,10 +68,48 @@ def brushed(size):
     return (mill + grain + blemish)[:, :, None]
 
 
-def finishes():
+def freight_paint(hexcode):
+    """Tileable baked enamel, scuffed to dull metal along fine tool marks."""
+    size = 1024
+    rng = np.random.default_rng(18023)
+    grit = brushed(size)
+    stain = np.zeros_like(grit)
+    # A sum of periodic low harmonics gives broad patches of oxide beneath the fine dust.
+    axis = np.arange(size) * (2 * np.pi / size)
+    for n in (3, 5, 8, 13, 21, 34, 55, 89):
+        phase = rng.uniform(0, 2 * np.pi, 2)
+        strength = 1 / n**0.35
+        stain[:, :, 0] += (
+            strength
+            * np.sin(axis[None, :] * n + phase[0] + 0.84 * np.sin(axis[:, None] * 2))
+            * np.cos(axis[:, None] * (n + 2) + phase[1] + 0.75 * np.sin(axis[None, :] * 3))
+        )
+    cut = np.zeros_like(stain)
+    for _ in range(560):
+        x, y = rng.integers(0, size, 2)
+        # Local chips and dragged scratches. Wrap at all four borders.
+        angle = rng.uniform(0, 2 * np.pi)
+        length = max(2, int(min(rng.exponential(8), 69)))
+        run = np.arange(length)
+        u = (x + np.rint(run * np.cos(angle)).astype(int)) % size
+        v = (y + np.rint(run * np.sin(angle)).astype(int)) % size
+        cut[v, u, 0] = rng.uniform(0.38, 0.97) * rng.uniform(0.51, 1, length)
+    chips = np.clip((0.96 * grit + stain * 0.78 - 1.32) * 2.8, 0, 0.95)
+    exposed = np.maximum(cut, chips)
+    coat = np.array(rgb(hexcode)) * (1 + grit * 0.115 - np.abs(stain) * 0.094)
+    metal = np.array([0.34, 0.31, 0.275]) * (1 + grit * 0.135)
+    albedo = (1 - exposed) * coat + exposed * metal
+    roughness = 0.414 + grit * 0.134 + stain * 0.063 - exposed * 0.104
+    metallic = 0.43 + exposed * 0.48
+    return albedo, np.concatenate([np.ones_like(grit), roughness, metallic], axis=2)
+
+
+def finishes(names):
     base = brushed(512)
     paints = {}
     for key, (hexcode, metal, rough) in FINISHES.items():
+        if key not in names:
+            continue
         mat = bpy.data.materials.new(key)
         mat.use_nodes = True
         mat.use_backface_culling = True
@@ -81,18 +121,24 @@ def finishes():
         shader.inputs["Base Color"].default_value = (*color, 1)
         shader.inputs["Metallic"].default_value = metal
         shader.inputs["Roughness"].default_value = rough
-        if key in {"Ceramic", "Lagoon", "Titanium"}:
+        if key in {"Ceramic", "Lagoon", "Titanium", "Ochre", "Brass"}:
             diffuse = nodes.new("ShaderNodeTexImage")
             diffuse.location = (-560, 300)
             amount = 0.093 if key == "Titanium" else 0.048
-            diffuse.image = texture(key + " base", np.array(rgb(hexcode)) * (1 + base * amount))
+            if key == "Ochre":
+                colour, wear = freight_paint(hexcode)
+            else:
+                colour = np.array(rgb(hexcode)) * (1 + base * amount)
+            diffuse.image = texture(key + " base", colour)
             links.new(diffuse.outputs["Color"], shader.inputs["Base Color"])
-            if key == "Titanium":
+            if key in {"Titanium", "Ochre"}:
                 mr = nodes.new("ShaderNodeTexImage")
                 mr.location = (-840, -55)
                 mr.image = texture(
-                    "Rolled alloy MR",
-                    np.concatenate([base * 0 + 1, rough + base * 0.114, metal + base * 0.03], axis=2),
+                    "Freight enamel MR" if key == "Ochre" else "Rolled alloy MR",
+                    wear
+                    if key == "Ochre"
+                    else np.concatenate([base * 0 + 1, rough + base * 0.114, metal + base * 0.03], axis=2),
                     color=False,
                 )
                 channels = nodes.new("ShaderNodeSeparateRGB")

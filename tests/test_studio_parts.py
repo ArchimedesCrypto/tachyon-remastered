@@ -6,11 +6,11 @@ import math
 from pathlib import Path
 import unittest
 
-from tools.studio import kite, relay
+from tools.studio import kite, relay, sable
 from tools.studio.parts import Kit
 
 ART = Path(__file__).resolve().parents[1] / "art"
-STUDIES = {"kite": kite, "relay": relay}
+STUDIES = {"kite": kite, "relay": relay, "sable": sable}
 
 
 class ConstructionTests(unittest.TestCase):

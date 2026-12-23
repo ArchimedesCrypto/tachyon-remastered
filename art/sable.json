@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "sable",
+  "revision": "r01",
+  "label": "Sable 18",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 158, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [12.8, 5.2, 15.6],
+  "max_texture": 1024,
+  "required_materials": ["Ochre", "Ink", "Pearl", "Brass", "Titanium", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "bow": [0, -6.92, -0.14],
+    "pilot": [0, -2.61, 1.28],
+    "muzzle.port": [2.46, -4.39, -0.39],
+    "muzzle.starboard": [-2.46, -4.39, -0.39],
+    "exhaust.center": [0, 6.32, 0.11],
+    "marker": [0, 0, 2.23]
+  }
+}

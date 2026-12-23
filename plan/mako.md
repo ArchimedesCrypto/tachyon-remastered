@@ -30,3 +30,9 @@ The player spent 8,500 credits before departure. There was no ordinary fifth-job
 A clean quit retained a 24,827-byte local pilot packet. Relaunching with `--refresh-art` transferred 16 components in a 173,056,000-byte archive (`f6fd9b1e609f74723aadcf766a9ac93d44672955d3836bc8c4830a54da7b1ce9`). All 439,900 pixels of the statistics region agreed between `exile-paid` and `exile-after`. The Mako label and three visible offers persisted. Pilot selection, control room, portrait, story and mission outcomes remain the responsibility of the installed game.
 
 The 3D preview used a different material family from the Orion. A matching family also appeared among other craft during Quarantine Compromised, so a match by itself cannot prove ownership. Keep checkpoint 3 before accepting the first Fringe job. For a subsequent test use Hub Escort, which asks the pilot to escort the Venetian freighter to Independence Base.
+
+### Checkpoint 4 and Sable 18
+
+Accept Hub Escort. In the hangar open Configure Ship, buy two Glint Light Lasers and one Lead Target Assistant, then drag the purchases from Unmounted Stores to the two forward weapon slots and first system slot. Keep 2,500 credits. Exit from the control room and retain a separate checkpoint. Relaunch confirmed the new Hangar button, the available lasers and the targeting assistant initialization message.
+
+[Sable 18](studies.md) is a separate, editable [design](../art/sable.json). The flight study uses a central flywheel drive and an open frame with removable utility pods. The pilot and muzzle locations come from this model. The installed game owns weapon origins, targeting, collision, mission logic, audio and pilot state. Review the [4K frame](../assets/studies/sable/r01/review.png), chase and underside before accepting the exterior. Approval is still open.

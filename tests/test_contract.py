@@ -32,11 +32,11 @@ class StaticProfileTests(unittest.TestCase):
         cls.doc, cls.blob = unpack_glb((cls.folder / "far.glb").read_bytes())
 
     def test_committed_pairs_and_review_resolution(self):
-        for name in ("kite", "relay"):
+        for name, batches in (("kite", 9), ("relay", 9), ("sable", 8)):
             spec = read_design(ROOT / f"art/{name}.json")
             folder = ROOT / "assets/studies" / name / spec["revision"]
             stats = verify_pair(folder, spec)
-            self.assertTrue(all(level["batches"] == 9 for level in stats.values()))
+            self.assertTrue(all(level["batches"] == batches for level in stats.values()))
             self.assertEqual(png_size((folder / "review.png").read_bytes(), 4096), (3840, 2160))
             self.assertGreater((folder / "source.blend").stat().st_size, 0)
 

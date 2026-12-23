@@ -87,15 +87,15 @@ class ShapeTests(unittest.TestCase):
                 self.load(packet(changed), False)
 
     @unittest.skipUnless(find_spec("PIL"), "Embedded studio maps need Pillow")
-    def test_both_studies_survive_the_32_bit_transport(self):
+    def test_studies_survive_the_32_bit_transport(self):
         with patch.object(library, "CACHE", self.root / "unselected"):
-            for key in ("kite", "relay"):
+            for key, maps in (("kite", 6), ("relay", 6), ("sable", 7)):
                 spec = library.specification(key)
                 token, folder, stats = library.selection(spec)
                 self.assertEqual(token, "bundled")
                 data = model.encode(spec, folder, stats)
                 numbers = (
-                    6,
+                    maps,
                     spec["levels"][0]["min_height_px"],
                     stats["near"]["triangles"],
                     stats["far"]["triangles"],
