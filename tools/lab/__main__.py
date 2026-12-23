@@ -14,7 +14,12 @@ def main(argv=None):
     actions = parser.add_subparsers(dest="action", required=True)
     start = actions.add_parser("start", help="Create an offline desktop with a fresh profile")
     start.add_argument("--game", type=Path)
-    start.add_argument("--software", action="store_true", help="Request the built-in software renderer")
+    render = start.add_mutually_exclusive_group()
+    render.add_argument("--software", action="store_true", help="Request the built-in software renderer")
+    render.add_argument("--glide", action="store_true", help="Use the locally built OpenGLide driver")
+    start.add_argument(
+        "--uhd", action="store_true", help="Center the 4:3 Glide view on a 3840 x 2160 screen"
+    )
     start.add_argument("--resolution", type=int, choices=[0, 1, 2], default=0)
     actions.add_parser("launch", help="Start space.exe in this desktop")
     marker = actions.add_parser("plate", help="Stage one original PCX marker before launch")
@@ -34,7 +39,7 @@ def main(argv=None):
     try:
         desk = Desktop(args.session)
         if args.action == "start":
-            desk.start(args.game, not args.software, args.resolution)
+            desk.start(args.game, not args.software, args.resolution, glide=args.glide, uhd=args.uhd)
             return 0
         desk.connect()
         if args.action == "launch":
@@ -48,8 +53,9 @@ def main(argv=None):
                     "sh",
                     "-c",
                     r"""if test -f /tmp/flight.log; then
-                grep -Ei '(loaded|unloaded) .*(space\.exe|hw_d3d|hw_3dfx|d3dim|ddraw|d3dimm|glide|opengl32)\b|ChangeDisplaySettings' /tmp/flight.log | tail -20
+                grep -Ei '(loaded|unloaded) .*(space\.exe|hw_d3d|hw_3dfx|d3dim|ddraw|d3dimm|glide2x|opengl32)\b|ChangeDisplaySettings' /tmp/flight.log | tail -20
             fi
+            if test -f OpenGLid.log; then grep -E '^(ColorBits|DepthBits|Renderer:|Version:)' OpenGLid.log | tail -4; fi
             find . -maxdepth 1 -iname '*.sav' -printf 'Private test save (%s bytes)\n'""",
                 ).strip()
             )

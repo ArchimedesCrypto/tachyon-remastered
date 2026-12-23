@@ -64,6 +64,37 @@ class IsolationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Private"):
             session.pick_files(self.game, self.inv)
 
+    def test_uhd_only_applies_to_the_glide_control(self):
+        args = session.start_args(["docker"], self.name, self.files, True, True)
+        self.assertIn("3840x2160x24", args)
+        self.assertIn("--cap-drop=ALL", args)
+        self.assertIn(b"HW_TYPE=1\r\n", session.video_settings(True, 0, True, True))
+        self.assertIn(b"HW_TYPE=2\r\n", session.video_settings(True, 0, False, False))
+        self.assertIn(b"USE_HARDWARE=0\r\n", session.video_settings(False, 0, False, False))
+        for options in [(True, 0, False, True), (False, 0, True, False), (True, 1, True, True)]:
+            with self.assertRaises(ValueError):
+                session.video_settings(*options)
+
+    @patch("tools.lab.session.local_docker", return_value=["docker"])
+    def test_glide_verification_checks_actual_stage_and_size(self, _docker):
+        desk = session.Desktop("case")
+        initial = "WINDOW=99\nX=0\nY=0\nWIDTH=2880\nHEIGHT=2160\nSCREEN=0\n"
+        centered = initial.replace("X=0", "X=480")
+        with patch.object(desk, "run", side_effect=["3840 2160", "ready", initial, "", centered]) as cmd:
+            with patch("sys.stdout", io.StringIO()):
+                desk.check_glide()
+            self.assertEqual(cmd.call_args_list[3].args[-4:], ("windowmove", "--sync", "480", "0"))
+        with patch.object(desk, "run", side_effect=["3840 2160", "ready", initial, "", initial]):
+            with self.assertRaisesRegex(ValueError, "misaligned"):
+                desk.check_glide()
+        with (
+            patch.object(desk, "run", side_effect=["640 480", ""]),
+            patch("tools.lab.session.monotonic", side_effect=[1, 2, 32]),
+            patch("tools.lab.session.sleep"),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "active renderer"):
+                desk.check_glide()
+
     def test_refuse_writable_or_foreign_desktop(self):
         for edit in (
             lambda d: d["HostConfig"].update(NetworkMode="bridge"),

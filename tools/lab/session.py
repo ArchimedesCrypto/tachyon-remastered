@@ -10,12 +10,15 @@ from time import monotonic, sleep
 
 from tachyon.inventory import locate, scan
 from tachyon.tracker import check_installation, check_plan, ROOT
+from tools.glide import build as renderer
 
 IMAGE = "tachyon-lab:wine32"
 DESKTOP = "/home/pilot"
 LABEL = "org.tachyon-remastered.offline-flight"
 CAPTURES = ROOT / ".local" / "lab"
 WIDTH, HEIGHT = 640, 480
+UHD = (3840, 2160)
+UHD_VIEW = (2880, 2160)
 # Never expose the whole Steam directory, player data, user config or account files.
 # The other inputs come only from the checked resource register.
 RUNTIME = frozenset(
@@ -36,7 +39,7 @@ WINDOWED=0
 USE_HARDWARE={hardware}
 NO_VSYNC=0
 RES={res}
-HW_TYPE=2
+HW_TYPE={driver}
 DEVICE=1
 DEF_GAMMA=100
 DEF_BRIGHT=70
@@ -143,7 +146,15 @@ def call(args, *, timeout=60, input_data=None, binary=False):
     return result.stdout if binary else result.stdout.decode(errors="replace")
 
 
-def start_args(docker, name, files, hardware=True):
+def video_settings(hardware, resolution, glide, uhd):
+    require(resolution in (0, 1, 2), "Choose an original resolution preset")
+    require(not uhd or glide, "The UHD lab display requires --glide")
+    require(not glide or (hardware and resolution == 0), "Glide needs the hardware path and preset 0")
+    text = VIDEO.format(hardware=int(hardware), res=resolution, driver=1 if glide else 2)
+    return text.replace("\n", "\r\n").encode("ascii")
+
+
+def start_args(docker, name, files, hardware=True, uhd=False):
     args = [
         *docker,
         "run",
@@ -168,6 +179,7 @@ def start_args(docker, name, files, hardware=True):
         args.extend(["--mount", f"type=bind,src={source},dst={target},ro"])
     # Xvfb depth 24 provides Wine's 32-bit Direct3D display. Software needs 16.
     depth = 24 if hardware else 16
+    width, height = UHD if uhd else (WIDTH, HEIGHT)
     args.extend(
         [
             IMAGE,
@@ -175,7 +187,7 @@ def start_args(docker, name, files, hardware=True):
             ":81",
             "-screen",
             "0",
-            f"{WIDTH}x{HEIGHT}x{depth}",
+            f"{width}x{height}x{depth}",
             "-nolisten",
             "tcp",
             "-noreset",
@@ -204,14 +216,15 @@ class Desktop:
         require(self.id, "Connect to the test desktop first")
         return call([*self.docker, "exec", "-i", self.id, *args], **kwargs)
 
-    def start(self, game=None, hardware=True, resolution=0):
+    def start(self, game=None, hardware=True, resolution=0, *, glide=False, uhd=False):
+        cfg = video_settings(hardware, resolution, glide, uhd)
+        driver = renderer.load_build() if glide else None
         root = locate(game)
         report = scan(root)
         _, tables, baseline = check_plan()
         check_installation(report, tables, baseline)
         files = pick_files(root, report)
-        require(resolution in (0, 1, 2), "Choose an original resolution preset")
-        identifier = call(start_args(self.docker, self.name, files, hardware), timeout=150).strip()
+        identifier = call(start_args(self.docker, self.name, files, hardware, uhd), timeout=150).strip()
         require(re.fullmatch("[a-f0-9]{64}", identifier), "No test container ID")
         try:
             self.connect(files)
@@ -221,8 +234,15 @@ class Desktop:
                 require(monotonic() < limit, "Xvfb did not start")
                 sleep(0.2)
             self.run("sh", "-c", "printf 'pcm.!default { type null }\\n' > .asoundrc")
-            cfg = VIDEO.format(hardware=int(hardware), res=resolution).replace("\n", "\r\n")
-            self.run("sh", "-c", "cat > Tachyon.cfg", input_data=cfg.encode("ascii"))
+            self.run("sh", "-ec", "set -C; cat > Tachyon.cfg", input_data=cfg)
+            if driver:
+                self.run("sh", "-ec", "set -C; cat > Glide2x.dll", input_data=driver[renderer.DRIVER])
+                self.run(
+                    "sh",
+                    "-ec",
+                    "set -C; cat > OpenGLid.ini",
+                    input_data=renderer.settings(driver[renderer.SETTINGS], uhd),
+                )
             self.run("sh", "-c", "wineboot --init > /tmp/startup.log 2>&1", timeout=90)
             print(f"Isolated {self.name} with {len(files)} read-only inputs and no network.")
         except BaseException:
@@ -249,6 +269,45 @@ class Desktop:
             "^space[.]exe$",
             "windowfocus",
             timeout=35,
+        )
+        if self.run("sh", "-c", "if test -f Glide2x.dll; then echo glide; fi").strip():
+            self.check_glide()
+
+    def check_glide(self):
+        screen = self.run("xdotool", "getdisplaygeometry").strip()
+        require(screen in {"640 480", "3840 2160"}, "Unexpected lab display")
+        uhd = screen == "3840 2160"
+        width, height = UHD_VIEW if uhd else (WIDTH, HEIGHT)
+        target = ("xdotool", "search", "--onlyvisible", "--class", "^space[.]exe$")
+        # Wine can show a temporary 640 x 480 window before the driver starts.
+        limit = monotonic() + 30
+        while monotonic() < limit:
+            ready = self.run(
+                "sh",
+                "-c",
+                r"""
+                if grep -iq 'loaddll.*loaded.*glide2x\.dll' /tmp/flight.log &&
+                   grep -q '^Renderer:' OpenGLid.log 2>/dev/null; then echo ready; fi
+            """,
+            )
+            if ready.strip() == "ready":
+                geometry = self.run(*target, "getwindowgeometry", "--shell")
+                if f"WIDTH={width}\nHEIGHT={height}\n" in geometry:
+                    x = (UHD[0] - width) // 2 if uhd else 0
+                    if x:
+                        self.run(*target, "windowmove", "--sync", str(x), "0", timeout=6)
+                    geometry = self.run(*target, "getwindowgeometry", "--shell")
+                    require(
+                        f"X={x}\nY=0\nWIDTH={width}\nHEIGHT={height}\n" in geometry,
+                        "Game window is misaligned",
+                    )
+                    print(
+                        f"OpenGLide active. {width} x {height} at ({x}, 0) on {screen.replace(' ', ' x ')}."
+                    )
+                    return
+            sleep(0.25)
+        raise RuntimeError(
+            "Glide did not report an active renderer and expected window. Check lab info."
         )
 
     def mouse(self, x, y, click):

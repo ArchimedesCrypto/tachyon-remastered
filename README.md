@@ -6,7 +6,7 @@ A 4K visual add-on project for an installed copy of *Tachyon: The Fringe*. The o
 
 [GitHub roadmap](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/1) · [All issue links](plan/issues.md) · [Live flight test](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/3) · [Orion design review](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/20)
 
-**Current milestone** · [Two control runs](plan/sol-control.md) confirmed the opening Orion in the hangar, cockpit and external camera under Wine. [E02](docs/flight-test.md) is testing whether the game can display a removable replacement in motion. The 4K render test is still standalone.
+**Current milestone** · [Control runs](plan/sol-control.md) confirmed the opening Orion in the hangar, cockpit and external camera under Wine. [Glide tests](plan/glide-control.md) reached 2160p with the original 4:3 framing and exposed a steering fault. [E02](docs/flight-test.md) is testing whether the game can display a removable replacement in motion.
 
 ## Project map
 
@@ -19,6 +19,7 @@ A 4K visual add-on project for an installed copy of *Tachyon: The Fringe*. The o
 | [Fleet](plan/fleet.csv) · [Objects](plan/objects.csv) · [Resources](plan/resources.csv) | 11 flyable designs, 239 sector labels and 4,825 candidate resource names |
 | [Comparison tests](plan/coverage.csv) and [flight protocol](docs/flight-test.md) | Original behavior, 4K framing, control response, audio, timing and rollback |
 | [Disposable flight lab](docs/compatibility-lab.md) | Repeat the Sol opening with a fresh profile and read-only game files |
+| [Local Glide renderer](docs/glide.md) | Compile a pinned 32-bit OpenGLide driver and verify it in the lab |
 | [Blender workflow](docs/art-workflow.md) · [Study reviews](plan/studies.md) | Edit, validate, render and roll back two independent 3D designs |
 | [Editable estimate](Tachyon-4K-estimate.xlsx) and [pace calculator](work/tachyon-effort.html) | 13,536 person-hours in the working case. The first playable demonstration accounts for 540 of those hours. |
 

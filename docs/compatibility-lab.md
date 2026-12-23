@@ -15,13 +15,15 @@ python -m tools.lab --session sol info
 python -m tools.lab --session sol snap menu
 ```
 
-The startup scan must match the measured reference. `start --game PATH` selects a non-default location. `start --software` selects the original software renderer. Use preset 0 for both. The virtual display is fixed at 640 × 480. Presets 1 and 2 are experimental and can give a black screen. The game may still be loading when `launch` returns. Use a fresh capture label if you take another look.
+The startup scan must match the measured reference. `start --game PATH` selects a non-default location. `start --software` selects the original software renderer. Both use a 640 × 480 display. Presets 1 and 2 are experimental and can give a black screen. Use preset 0. The game may still be loading when `launch` returns. Use a fresh capture label if you take another look.
+
+To run the 3dfx control, [build OpenGLide](glide.md) and use `start --glide`. The optional `start --glide --uhd` experiment centers a 2880 × 2160 view on a 3840 × 2160 desktop. Follow the [flight observations](../plan/glide-control.md) before interpreting the results. The unmodified high-resolution renderer has a reproducible steering fault. The lab rejects fallback rendering and unexpected window geometry during the Glide startup check.
 
 Docker sees only individual [read-only bind mounts](https://docs.docker.com/engine/storage/bind-mounts/#use-a-read-only-bind-mount) from the installation. The selection includes runtime components and the registered loose resources. The lab checks the image name, user, isolation flags and complete mount list on startup. The test desktop has no network adapter to the outside, host display, host input device, Steam profile, personal settings, cloud sync or personal saves. A new configuration, Wine prefix and all test saves live in this container. The ALSA null device discards sound. Audio quality, timing, native Windows support, GPU performance and multiplayer remain untested.
 
 ## Repeat the opening
 
-Run one action at a time after checking the previous screen. All coordinates refer to the lab display. A fresh first slot allows a new test pilot.
+Run one action at a time after checking the previous screen. All coordinates refer to the 640 × 480 input area, including in the UHD test. A fresh first slot allows a new test pilot.
 
 ```powershell
 function Invoke-TachyonLab { python -m tools.lab --session sol @args }
