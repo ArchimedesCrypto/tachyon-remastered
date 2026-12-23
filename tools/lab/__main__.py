@@ -37,7 +37,10 @@ def main(argv=None):
         "--uhd", action="store_true", help="Center the 4:3 Glide view on a 3840 x 2160 screen"
     )
     start.add_argument("--resolution", type=int, choices=[0, 1, 2], default=0)
-    actions.add_parser("launch", help="Start space.exe in this desktop")
+    launch = actions.add_parser("launch", help="Start space.exe in this desktop")
+    launch.add_argument(
+        "--formats", action="store_true", help="Count Direct3D draw formats in the Wine control"
+    )
     actions.add_parser("checkpoint", help="Save the isolated pilot slots locally after a clean quit")
     actions.add_parser("history", help="List locally retained pilot checkpoints for this desktop")
     restore = actions.add_parser(
@@ -138,7 +141,7 @@ def main(argv=None):
             return 0
         desk.connect()
         if args.action == "launch":
-            desk.launch()
+            desk.launch(formats=args.formats)
         elif args.action == "checkpoint":
             path = pilots.checkpoint(desk)
             print(f"Retained {path.name}" if path else "No occupied pilot slot to save.")
@@ -161,6 +164,7 @@ def main(argv=None):
                     "-c",
                     r"""if test -f /tmp/flight.log; then
                 grep -Ei '(loaded|unloaded) .*(space\.exe|hw_d3d|hw_3dfx|d3dim|ddraw|d3dimm|glide2x|opengl32)\b|ChangeDisplaySettings' /tmp/flight.log | tail -20
+                grep -E '^(Formats|Module):' /tmp/flight.log | tail -5
             fi
             if test -f OpenGLid.log; then
                 grep -E '^(ColorBits|DepthBits|Renderer:|Version:)' OpenGLid.log | tail -4

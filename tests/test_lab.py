@@ -105,6 +105,31 @@ class IsolationTests(unittest.TestCase):
                 session.video_settings(*options)
 
     @patch("tools.lab.session.local_docker", return_value=["docker"])
+    def test_format_probe_runs_in_fresh_direct3d_desktop_only(self, _docker):
+        desk = session.Desktop("case")
+        desk.id = "a" * 64
+        with patch.object(desk, "run") as run, patch.object(session, "call") as spawn:
+            for hardware, glide in ((False, False), (True, True)):
+                run.return_value = session.video_settings(hardware, 0, glide, False).decode("ascii")
+                with self.assertRaisesRegex(ValueError, "Direct3D"):
+                    desk.launch(formats=True)
+            with self.assertRaisesRegex(ValueError, "fresh"):
+                desk.launch(formats=True, resume=True)
+            desk.viewer = True
+            with self.assertRaisesRegex(ValueError, "fresh"):
+                desk.launch(formats=True)
+            spawn.assert_not_called()
+            desk.viewer = False
+            cfg = session.video_settings(True, 0, False, False).decode("ascii")
+            run.side_effect = [cfg, "", "", ""]
+            desk.launch(formats=True)
+            command, label, summary = spawn.call_args.args[0][-3:]
+            self.assertIn("trace+ddraw", command)
+            self.assertIn('awk "$1"', command)
+            self.assertEqual(label, "formats")
+            self.assertEqual(summary, session.draw_formats.SUMMARY)
+
+    @patch("tools.lab.session.local_docker", return_value=["docker"])
     def test_relaunch_waits_for_quit_and_rechecks_glide(self, _docker):
         desk = session.Desktop("case")
         with self.assertRaisesRegex(ValueError, "Connect"):

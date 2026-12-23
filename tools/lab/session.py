@@ -13,7 +13,7 @@ from tachyon.inventory import locate, scan
 from tachyon.tracker import check_installation, check_plan, ROOT
 from tools.glide import build as renderer
 from tools.glide import cabin, model, plates, worlds
-from . import revisions
+from . import draw_formats, revisions
 
 IMAGE = "tachyon-lab:wine32"
 VIEWER_IMAGE = "tachyon-lab:viewer"
@@ -330,11 +330,18 @@ class Desktop:
             """,
         )
 
-    def launch(self, *, resume=False, refresh_driver=False, refresh_art=False):
+    def launch(self, *, resume=False, refresh_driver=False, refresh_art=False, formats=False):
         """Start a fresh session or reopen the same private desktop after a normal quit."""
         require(self.id, "Connect to the test desktop first")
         require(resume or not (refresh_driver or refresh_art), "Use relaunch to refresh the lab")
         require(not (refresh_driver and refresh_art), "An art refresh includes the driver")
+        if formats:
+            require(not resume and not self.viewer, "Use a fresh Direct3D control without the viewer")
+            settings = self.run("cat", "Tachyon.cfg").splitlines()
+            require(
+                "HW_TYPE=2" in settings and "USE_HARDWARE=1" in settings,
+                "Draw format counts require a Direct3D control",
+            )
         payload, digest, extra = None, "", ()
         if refresh_art:
             payload, checksum = revisions.bundle(revisions.artwork(self.viewer))
@@ -391,7 +398,8 @@ class Desktop:
         if refresh_driver:
             print(f"Refreshed lab OpenGLide SHA-256 {digest}")
         cmd = "trap 'rmdir /tmp/flight-active' EXIT; WINEDEBUG=+loaddll wine ./space.exe > /tmp/flight.log 2>&1"
-        call([*self.docker, "exec", "-d", self.id, "sh", "-c", cmd])
+        script = [draw_formats.COMMAND, "formats", draw_formats.SUMMARY] if formats else [cmd]
+        call([*self.docker, "exec", "-d", self.id, "sh", "-c", *script])
         self.run(
             "timeout",
             "30",

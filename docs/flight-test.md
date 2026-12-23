@@ -1,6 +1,6 @@
 # First live flight test
 
-**Decision pending.** The [control runs](../plan/sol-control.md) reached the opening cockpit and exterior through the [disposable flight lab](compatibility-lab.md). The [3D flight trials](../plan/placement.md) demonstrate a switchable model in selected views. [E02 on GitHub](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/3) still needs continuous coverage, reliable identity, depth, gameplay and restoration evidence.
+**Investigate.** The [Direct3D and Glide comparison](../plan/graphics-paths.md) found only projected draws on both paths. The [control runs](../plan/sol-control.md) reached the opening cockpit and exterior through the [disposable flight lab](compatibility-lab.md). The [3D trials](../plan/placement.md) show a switchable model in selected views and [two paid flights](../plan/sol-training.md) retained rewards. [E02 on GitHub](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/3) still needs continuous coverage, reliable identity, depth, gameplay and restoration evidence.
 
 ## The question that decides the project
 
