@@ -295,7 +295,9 @@ bool draw(const registration::Frame& at, const registration::DepthGrid& backgrou
     const double scale = single ? at.scale : drive::modelScale;
     const Vec origin = single ? at.origin :
         at.world(0,0,-6.75) + (at.forward*6.75 - at.up*.04)*scale;
-    if (!(origin.z < (single ? -8.5 : -12))) return false;
+    // A close orbit can bring Sable slightly nearer than the rear chase.
+    // projectedHeight still tests all eight transformed corners before drawing.
+    if (!(origin.z < (single ? -8.1 : -12))) return false;
     GLfloat matrix[16];
     const double size = scale*at.view.units;
     column(matrix, at.across*size, 0);
