@@ -58,3 +58,11 @@ At Earth, `terra-off` and `terra-on` in `rtx-a` showed the same Argoso 914 escor
 | 12 | `cobalt.png`, 2048 × 2048 | Sky over Halley Station in the Neptune sector | Blue and violet dust and a scattered star field |
 
 The former `slate` and `pearl` studies remain available as unused art. Geography for Earth uses [Natural Earth land polygons](../art/geography/README.md), kept in the project for offline rebuilds. The clouds, relief and Moon are artistic interpretations. The [Earth generator](../tools/studio/terra.py) has a separate land test on both hemispheres and the Atlantic and Pacific. Build any of the three maps with `python -m tools.studio.atmosphere earth .local/worlds/earth-review.png --width 4096`, substituting the name, output and width in the table. Choose a new output file each time.
+
+### Quarantine replay
+
+The `rtx-earth` desktop loaded a copy of `rtx-a` checkpoint 2 with driver `f4f1d8aac1c29b846c3d1d0ef9eef9620ea88b5acdd6207722f0c3f4443cb1fd`. Launch, use autopilot to Luna and then Earth. Slow down and turn toward the Neptune gate. In `earth-pair-off` and `earth-pair-on` the camera and escort objective remained fixed. Africa appeared upright with the Mediterranean and Red Sea in view and a separate grey Moon to the upper right. The foreground station and gate stayed visible. The new cobalt sky appeared over Halley Station on arrival in Neptune. The replay ended paused there.
+
+At 4,800 Earth requests the renderer had switched 4,495 and reverted 305. This includes cutaways, narrow arcs and repeated views. After 960 requests all 305 misses had already occurred. The 3,840 following requests added none. The first 720 Moon requests all succeeded. At frame 8,640 the ship renderer had accepted 1,696 of 1,754 groups. The hangar and launch missed four. The three jumps added 18, 19 and 17 clipped groups. No material rejection appeared in the gap report. The [additional transit palette](../art/surface-bindings.csv) addresses the launch surface that interrupted the earlier flight.
+
+There are still untextured sky spans in Luna and independently keyed planets in later sectors. The dark area at the Luna approach has no sky coordinates in the reported draw, so reusing a texture from a neighboring section would need a separate camera alignment check.
