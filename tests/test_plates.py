@@ -16,9 +16,9 @@ class PlateTests(unittest.TestCase):
         kite, *records = plates.study("enamel")
         self.assertEqual(kite, plates.KITE)
         self.assertEqual(len(records), 7)
-        self.assertEqual(sum(1 + len(record.aliases) for record in records), 88)
+        self.assertEqual(sum(1 + len(record.aliases) for record in records), 89)
         launch = [key for r in records for key in r.aliases if key[0] == 0xEB18788D1ED4C0AB]
-        self.assertEqual(launch, [(0xEB18788D1ED4C0AB, 0x4D118319, 16, 16)])
+        self.assertEqual(launch, [(0xEB18788D1ED4C0AB, p, 16, 16) for p in (0x4D118319, 0xA6E066FB)])
         self.assertEqual(plates.ALIAS.size, 20)
         with tempfile.TemporaryDirectory() as work:
             path = Path(work) / "table.csv"
@@ -39,8 +39,8 @@ class PlateTests(unittest.TestCase):
         data = plates.pack(group)
         self.assertEqual(plates.HEADER.unpack_from(data), (b"PLT3", 8))
         size = 8 + sum(plates.ENTRY.size + 4 * p.size[0] * p.size[1] for p in group)
-        self.assertEqual(int.from_bytes(data[size : size + 4], "little"), 81)
-        self.assertEqual(len(data), size + 4 + 81 * 20)
+        self.assertEqual(int.from_bytes(data[size : size + 4], "little"), 82)
+        self.assertEqual(len(data), size + 4 + 82 * 20)
         self.assertEqual(plates.ALIAS.unpack_from(data, size + 4), (group[1].slot, *group[1].aliases[0]))
 
     def test_half_open_screen_rectangles(self):
