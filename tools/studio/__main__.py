@@ -1,0 +1,92 @@
+"""Build, check, select and render local study revisions."""
+
+import argparse
+from pathlib import Path
+import subprocess
+import sys
+
+from .contract import check, png_size
+from .library import BUNDLED, ROOT, audited, blender, build, select, selection, specification, stamp
+
+
+def show(spec, token, folder, stats):
+    print(f"{spec['label']} {spec['revision']} / {token}")
+    for key, row in stats.items():
+        print(
+            f"  {key:<5} {row['triangles']:>7,} triangles  {row['batches']} batches  {len(row['textures'])} maps"
+        )
+    print(folder)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, prog="python -m tools.studio")
+    actions = parser.add_subparsers(dest="action", required=True)
+    for operation, help_text in [
+        ("check", "Check the two bundled GLBs"),
+        ("build", "Create a new validated candidate without changing the selected revision"),
+        ("current", "Show the selected local revision or a working fallback"),
+        ("select", "Choose a checked local revision for review"),
+        ("render", "Render a fresh PNG of a verified exported model"),
+    ]:
+        sub = actions.add_parser(operation, help=help_text)
+        sub.add_argument("study", help="Name of an art specification, e.g. kite or relay")
+        if operation == "select":
+            sub.add_argument("token", help="Revision printed by build, or bundled")
+        if operation in ("build", "render"):
+            sub.add_argument("--blender", type=Path)
+        if operation == "build":
+            sub.add_argument(
+                "--source",
+                type=Path,
+                help="Manually revised .blend. The default rebuilds the original recipe.",
+            )
+        if operation == "render":
+            sub.add_argument("--token", help="Override selection for this render only")
+            sub.add_argument(
+                "--view", choices=("front", "top", "side", "belly", "rear", "chase", "relay")
+            )
+            sub.add_argument("--width", type=int, choices=(960, 1280, 1920, 3840), default=1920)
+            sub.add_argument("--samples", type=int, choices=(8, 16, 32, 48, 64, 128), default=32)
+            sub.add_argument("--level", choices=("near", "far"), default="near")
+            sub.add_argument("--device", choices=("CPU", "CUDA", "OPTIX"), default="CPU")
+    args = parser.parse_args(argv)
+    try:
+        spec = specification(args.study)
+        if args.action == "check":
+            show(spec, BUNDLED, *audited(spec, BUNDLED))
+        elif args.action == "current":
+            show(spec, *selection(spec))
+        elif args.action == "select":
+            print(select(spec, args.token))
+        elif args.action == "build":
+            show(spec, *build(spec, source=args.source, path=args.blender))
+        elif args.action == "render":
+            if args.token:
+                token = args.token
+                directory, _ = audited(spec, token)
+            else:
+                token, directory, _ = selection(spec)
+            view = args.view or ("relay" if spec["type"] == "navigation-study" else "front")
+            out = ROOT / ".local" / "studio" / "renders" / spec["id"] / token / stamp()
+            out.mkdir(parents=True, exist_ok=False)
+            dest = out / (view + "-" + args.level + ".png")
+            blender(
+                "picture.py",
+                [directory / (args.level + ".glb"), dest, view, args.width, args.samples, args.device],
+                out / "render.log",
+                path=args.blender,
+                timeout=3600,
+            )
+            check(
+                png_size(dest.read_bytes(), 4096) == (args.width, args.width * 9 // 16),
+                "unexpected render size",
+            )
+            print(dest)
+        return 0
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+        print(f"Studio failed: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

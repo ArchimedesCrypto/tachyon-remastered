@@ -165,20 +165,21 @@ def main(design_path, directory, mode="create"):
     if [entry["id"] for entry in design["levels"]] != ["near", "far"]:
         raise ValueError("Expected two detail levels named near and far")
     products = ["near.glb", "far.glb"]
-    if mode == "create":
-        products.append("source.blend")
+    products.append("source.blend")
     for target in products:
         if (folder / target).exists():
             raise FileExistsError(folder / target)
     if mode == "create":
         build = {"kite": kite.build, "relay": relay.build}
         make_source(design, build[design["id"]])
-        bpy.context.preferences.filepaths.save_version = 0
-        result = bpy.ops.wm.save_as_mainfile(filepath=str(folder / "source.blend"), compress=True)
-        if "FINISHED" not in result:
-            raise RuntimeError("Cannot save source")
     elif mode != "export":
         raise ValueError("Unknown author action")
+    if bpy.data.libraries or bpy.data.texts or any(img.packed_file is None for img in bpy.data.images):
+        raise RuntimeError("Use a self-contained study with packed maps and no linked libraries or scripts")
+    bpy.context.preferences.filepaths.save_version = 0
+    result = bpy.ops.wm.save_as_mainfile(filepath=str(folder / "source.blend"), compress=True)
+    if "FINISHED" not in result:
+        raise RuntimeError("Cannot save source")
     for entry in design["levels"]:
         export_level(design, entry["id"], folder / (entry["id"] + ".glb"))
 

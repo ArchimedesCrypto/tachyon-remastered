@@ -59,7 +59,7 @@ Start with **the Orion in Sol**. Test the **Mako after exile** as the second cra
 
 **Deliverable.** A documented go, investigate or stop decision for the installed version. Use the [live test protocol](../docs/flight-test.md). Keep the existing installation and personal saves untouched.
 
-- [ ] E02.1 Establish a disposable profile and clean rollback. Record the actual edition, loose file behavior, active graphics path, display settings and input method. Capture the original Sol launch in cockpit and external views.
+- [x] E02.1 Establish a disposable profile and clean rollback. Record the actual edition, loose file behavior, active graphics path, display settings and input method. Capture the original Sol launch in cockpit and external views. [Control flights](sol-control.md) · [Loose image trials](plate-tests.md)
 - [ ] E02.2 Determine whether a permitted rendering interface provides stable instance and part identity, camera, projection, transform and visibility before screen-space drawing. Compare native Direct3D and Glide evidence separately.
 - [ ] E02.3 Draw a plain test object in place of one visible hull. Hide only the matching original draw. Verify occlusion by original geometry, two similar craft, repeated frames, camera switches, slide, zoom and level-of-detail changes.
 - [ ] E02.4 Toggle to the original visuals, restart and compare aim, hits, timing, dialogue, docking, mission credit and save reload. Record failures and time spent.
@@ -81,7 +81,7 @@ Start with **the Orion in Sol**. Test the **Mako after exile** as the second cra
 ## E04. Art pipeline, materials and reusable parts
 
 - [ ] E04.1 Agree on pilot views, silhouette constraints, scale, origin, axes, texture budgets, material response and faction differences. Keep source files editable in Blender or another compatible tool.
-- [ ] E04.2 Define a versioned GLB export contract for geometry, UVs, normals, glass, emissive maps, named anchors and distance variants. Reject broken inputs with asset-specific diagnostics.
+- [x] E04.2 Define a versioned GLB export contract for geometry, UVs, normals, glass, emissive maps, named anchors and distance variants. Reject broken inputs with asset-specific diagnostics. [Profile 1](../docs/art-workflow.md#static-profile-1)
 - [ ] E04.3 Create reusable plating, windows, trim, machinery, markings and lights. Record each component's provenance and its approved uses. Size maps for screen coverage.
 - [ ] E04.4 Provide rebuild, preview, reload and original-view comparison. Log artist hours, review notes, approved version and dependencies per asset.
 
