@@ -8,6 +8,10 @@ A 4K visual add-on project for an installed copy of *Tachyon: The Fringe*. The o
 
 **Current milestone** · A [removable 3D experiment](plan/placement.md) draws the independently designed Kite 07 in the opening hangar and in exterior flight. Its [twin exhausts](plan/drive-tests.md) respond to the game's engine power. It runs in the installed game's original simulation on an isolated Wine desktop, at 640 × 480 or centered 4:3 inside 3840 × 2160. [Try the lab](docs/glide.md#kite-07-flight-study) or compare the earlier [equipment image](plan/plate-tests.md#live-equipment-image) and [exterior paint](plan/surface-trials.md). Several views fall back to the original. Hardware performance, camera and gameplay parity, visual approval and the [E02 decision](docs/flight-test.md) remain open.
 
+## Fly the local study
+
+On the prepared Windows machine, open **[Play-Tachyon.cmd](Play-Tachyon.cmd)** with Docker Desktop running. Read the [controls and setup](docs/play.md) before launching. Use **Ctrl+M** for mouse steering, **Ctrl+R** to switch the art and **Ctrl+Enter** for a borderless window. The pilot is temporary. The optional viewer carries the game's own sound. [Playback checks](plan/viewer-tests.md) used virtual devices. A separate [Instructor Training test](plan/sol-training.md) verified the payment and the saved pilot after a visual rollback.
+
 ## Project map
 
 | Start here | What it covers |

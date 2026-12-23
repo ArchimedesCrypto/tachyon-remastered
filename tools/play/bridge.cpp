@@ -13,6 +13,7 @@
 #include <X11/extensions/XShm.h>
 #include <sys/ipc.h>
 #include <sys/shm.h>
+#include <unistd.h>
 
 namespace {
 struct DisplayBuffer {
@@ -144,6 +145,12 @@ int run(Display *d) {
     while (std::fgets(line,sizeof(line),stdin)) {
         if (!std::strchr(line,'\n')) return 3;
         if (!std::strcmp(line,"frame\n")) {
+            if (access("/tmp/flight-active", F_OK) != 0) {
+                const uint32_t end[3]{};
+                std::fwrite(end,sizeof(end),1,stdout);
+                std::fflush(stdout);
+                break;
+            }
             if (!screen.emit()) return 4;
         } else if (!std::strcmp(line,"close\n")) break;
         else if (!controls.input(line)) return 5;

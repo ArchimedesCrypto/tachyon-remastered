@@ -39,6 +39,7 @@ Base Wars visuals,E16,pending,
 Mouse keyboard and joystick coordinate agreement,E05,pending,
 4K 16:9 and 4:3 reference projection,E05,pending,
 Focus loss repeated travel memory pressure and reload,E17,pending,
+Interactive lab launch and input at two display sizes with stereo monitor and dummy SDL output,E17,passed,plan/viewer-tests.md (view-a and view-b)
 Secondary hardware and fallback settings,E17,pending,
 Unsupported game version recovery,E18,pending,
 Distribution provenance and clean uninstall,E18,pending,
