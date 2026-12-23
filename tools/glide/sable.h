@@ -77,6 +77,18 @@ struct Bars {
     }
 };
 
+// An external camera can see different fragments of the sky in separate
+// draws. Require world-depth zero at both vertical limits of the viewport.
+struct OpenSky {
+    bool top=false, bottom=false;
+    void sample(double x,double y,double q) {
+        if (!(x>=.875 && x<=639.125 && q==0)) return;
+        top|=y>=.875 && y<=1.125;
+        bottom|=y>=478.875 && y<=479.125;
+    }
+    bool full() const { return top && bottom; }
+};
+
 inline Region* region(Candidate& c, unsigned mask) {
     switch (mask) {
     case 1u<<16: return &c.brace;
@@ -130,22 +142,55 @@ inline bool distant(const Candidate& input, unsigned mask, Frame& out) {
     return true;
 }
 
-inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out, bool bars=false) {
+inline bool orbitSet(unsigned mask,unsigned batches) {
+    switch (mask) {
+    case 0x1fff: case 0x73ff: case 0x37ff: return batches==13;
+    case 0x3fff: case 0x77ff: return batches==14;
+    case 0x7fff: return batches==15;
+    default: return false;
+    }
+}
+
+// Check the camera framing in depth-scaled units, independent of zoom.
+// The near orbit can clip the aft post while both drive and brace remain
+// visible. Never infer a missing drive from a clipped post.
+inline bool orbitView(const Region& env,Vec origin,Vec up,Vec forward) {
+    const double d=-origin.z;
+    const double scale=d/focal;
+    const double x=(.5*(env.x0+env.x1)-centerX)*scale;
+    const double y=(.5*(env.y0+env.y1)-centerY)*scale;
+    const double w=(env.x1-env.x0)*scale, h=(env.y1-env.y0)*scale;
+    const double fore=d-1/env.q1, aft=1/env.q0-d;
+    return d>8.1 && d<95 && std::fabs(origin.x)<1.27 &&
+           origin.y>-.04 && origin.y<.94 && up.y>.90 && up.z>.09 && up.z<.43 &&
+           std::fabs(up.x)<.12 && std::fabs(forward.y)<.44 &&
+           std::fabs(x)<1.23 && y>-.23 && y<1.33 &&
+           w>4.15 && w<9.52 && h>2.53 && h<5.25 &&
+           fore>1.56 && fore<5.37 && aft>2.22 && aft<5.65 &&
+           (!env.edge || (d<12.2 && env.y0>95));
+}
+
+inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out, bool bars=false,
+                bool fullSky=false) {
     const bool cinematic=bars && !preview && input.palette!=berth;
+    const bool spinning=fullSky && !bars && !preview && input.palette!=berth &&
+                        orbitSet(mask,input.batches);
+    const bool clippedPost=spinning && input.envelope.edge && input.post.edge &&
+        input.drive.complete() && input.post.points>=6 && !input.post.invalid;
     if (cinematic && (mask>>16)) return distant(input,mask,out);
     if (!family(input.palette) || (mask & required)!=required || mask>=1u<<15 ||
         input.batches<12 || input.batches>15 || input.nose.batches!=1 ||
         input.drive.batches>1 || input.pod.batches!=1 || input.post.batches!=1 ||
         input.brace.batches!=1 || input.drive.invalid || input.drive.edge ||
-        !input.nose.complete() || !input.post.complete() || !input.pod.complete() ||
+        !input.nose.complete() || (!input.post.complete() && !clippedPost) || !input.pod.complete() ||
         !input.brace.complete()) return false;
     const Region& env = input.envelope;
-    if (env.invalid || env.edge || env.points<765 || env.points>1260 ||
+    if (env.invalid || (env.edge && !spinning) || env.points<765 || env.points>1260 ||
         !(env.q0>0 && env.q0<env.q1 && env.q1<.25)) return false;
     if (input.backgroundQ>=env.q0 || (input.foregroundQ && input.foregroundQ<=env.q1))
         return false;
     const bool dock = input.palette==berth;
-    const bool chase = !preview && !dock && !cinematic;
+    const bool chase = !preview && !dock && !cinematic && !spinning;
     if (preview) {
         if (input.palette!=flight || input.backgroundQ || input.foregroundQ || !centered(env,379,514,318,369) ||
             env.q0<=1./150 || env.q1>=1./100) return false;
@@ -155,6 +200,8 @@ inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out,
     } else if (cinematic) {
         if (input.batches<13 || !centered(env,98,544,74,406) ||
             !(env.q0>1./115 && env.q1<1./8)) return false;
+    } else if (spinning) {
+        if (env.points<830 || env.points>1170 || env.q0<1./102 || env.q1>=1./4) return false;
     } else {
         // A matched paint family can also occur on distant actors in story scenes.
         // The rear camera sits within a narrow distance band over the player.
@@ -163,14 +210,20 @@ inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out,
     }
     const View view = preview ? personnel : View{};
     auto point = [view](const Region& r) { return r.local(view).estimate(); };
-    const bool backup = !input.drive.complete();
-    if (backup && !preview) return false;
+    // A glancing view can leave only one triangle on the drive face.
+    // Its measured center must still agree with a complete independent post.
+    const bool sliver=spinning && mask==0x77ff && input.drive.points==3 &&
+        input.drive.batches==1 && input.drive.x1-input.drive.x0>.1 &&
+        input.drive.y1-input.drive.y0>.1 && input.drive.q1<1.3*input.drive.q0 &&
+        input.post.complete();
+    const bool backup = !input.drive.complete() && !sliver;
+    if (backup && !preview && !(spinning && mask==0x73ff && !input.drive.batches)) return false;
     const Vec a=point(input.nose), b=point(backup ? input.post : input.drive), c=point(input.pod);
     if ((a-point(input.brace)).length()>.53 || (b-point(input.post)).length()>.68) return false;
     const double span=(a-b).length(), bow=(a-c).length(), aft=(b-c).length();
     const double error=std::fmax(std::fabs(span/6.34-1),
         std::fmax(std::fabs(bow/2.55-1), std::fabs(aft/4.40-1)));
-    if (!(error<(preview ? .078 : .053))) return false;
+    if (!(error<(preview ? .078 : spinning && env.q1>.085 ? .096 : .053))) return false;
     const Vec forward=(a-b)*(1/span);
     const Vec normal=forward.cross(b-c);
     const double separation=normal.length();
@@ -194,8 +247,12 @@ inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out,
             std::fabs(origin.y)<.75 && env.points>=900 && input.batches>=14;
         if (!launch && !loss) return false;
     }
+    if (spinning && (!orbitView(env,origin,up,forward) || separation<1.26 ||
+        separation>1.66 || !(span>6.17 && span<6.59))) return false;
     if (chase && !(d>8.5 && d<11.5 && forward.z<-.85 && std::fabs(origin.x)<.65)) return false;
-    out={origin,across,up,forward,size,error,chase ? unsigned(Chase) : 0u,view,Hull::Sable};
+    const unsigned support=chase ? unsigned(Chase) :
+        spinning ? ((backup ? unsigned(WithoutDrive) : 0u) | (env.edge ? unsigned(Edge) : 0u)) : 0u;
+    out={origin,across,up,forward,size,error,support,view,Hull::Sable};
     return true;
 }
 } // namespace sable

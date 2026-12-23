@@ -1271,6 +1271,17 @@ void singleDriveStudy() {
         assert(!sable::fit(card,mask,true,pose));
     }
     {
+        sable::OpenSky sky;
+        sky.sample(300,1,0);
+        sky.sample(300,479,.03);
+        sky.sample(640,479,0);
+        assert(!sky.full());
+        sky.sample(439,479,0);
+        assert(sky.full());
+        sky={};
+        sky.sample(1,61,0);
+        sky.sample(638,419,0);
+        assert(!sky.full());
         sable::Bars bars;
         assert(!bars.valid());
         assert(bars.add(1,61,0) && bars.add(638,419,0) && bars.valid());
@@ -1368,6 +1379,48 @@ void singleDriveStudy() {
         assert(!sable::fit(dock,mask,true,pose));
         dock.palette=sable::flight;
         assert(!sable::fit(dock,mask,false,pose));
+    }
+    // The same profile at the side of an F2 orbit. The rear camera,
+    // personnel, hangar and letterbox predicates must reject this angle.
+    {
+        Candidate side{};
+        side.palette=sable::independence;
+        side.batches=14;
+        const Vec f{1,0,0}, u{0,.9797959,.2}, b{-2.45,.35,-34};
+        side.nose=sample(b+f*6.31);
+        side.drive=sample(b);
+        side.post=sample(b+u*.19);
+        side.brace=sample(b+f*6.51);
+        side.pod=sample(b+f*4.19-u*1.36);
+        for (int n=0;n<480;++n) {
+            side.envelope.add(249,218,1./37.7);
+            side.envelope.add(393,277,1./30.5);
+        }
+        auto orbit=[&](unsigned m=0x77ff) {
+            return sable::fit(side,m,false,pose,false,true);
+        };
+        assert(!sable::fit(side,0x77ff,false,pose));
+        assert(!sable::fit(side,0x77ff,true,pose,false,true));
+        assert(!sable::fit(side,0x77ff,false,pose,true,true));
+        assert(orbit() && pose.hull==Hull::Sable && pose.forward.x>.99);
+        assert(!orbit(0x7fff) && !orbit(0x7bfd));
+        side.envelope.y1+=60;
+        assert(!orbit());
+        side.envelope.y1-=60;
+        side.foregroundQ=side.envelope.q1;
+        assert(!orbit());
+        side.foregroundQ=0;
+        side.drive.points=3;
+        assert(orbit());
+        side.post.edge=true;
+        assert(!orbit());
+        side.post.edge=false;
+        side.drive={};
+        assert(!orbit());
+        side.batches=13;
+        assert(orbit(0x73ff) && (pose.support&WithoutDrive));
+        side.post.invalid=true;
+        assert(!orbit(0x73ff));
     }
     Candidate view{};
     view.palette=sable::flight;

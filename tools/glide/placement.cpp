@@ -23,6 +23,7 @@ using namespace registration;
 Candidate candidate;
 unsigned sablePatches=0;
 bool bars=false;
+sable::OpenSky sky;
 GLfloat shotBias=0;
 unsigned fullShots=0, middleShots=0, farShots=0;
 DepthGrid background;
@@ -196,9 +197,12 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
         Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT) {
         sable::Bars bounds;
         bool ok=true;
-        for (long i=0;ok && i<count;++i) {
+        for (long i=0;i<count;++i) {
             const auto& t=v[i];
-            ok=bounds.add(t.ax,t.ay,t.az) && bounds.add(t.bx,t.by,t.bz) &&
+            sky.sample(t.ax,t.ay,t.az);
+            sky.sample(t.bx,t.by,t.bz);
+            sky.sample(t.cx,t.cy,t.cz);
+            ok=ok && bounds.add(t.ax,t.ay,t.az) && bounds.add(t.bx,t.by,t.bz) &&
                bounds.add(t.cx,t.cy,t.cz);
         }
         bars=ok && bounds.valid();
@@ -294,7 +298,9 @@ void flush() {
     Frame result = {};
     const bool preview = filePanels == 7;
     const bool pose = !rejected && (sablePatches ?
-        sable::fit(candidate,sablePatches,preview,result,bars) :
+        (sable::fit(candidate,sablePatches,preview,result,bars) ||
+         (sky.full() && !bars && !preview && candidate.palette!=sable::berth &&
+          sable::fit(candidate,sablePatches,false,result,false,true))) :
         (preview ? candidate.inset(result) : candidate.fit(result)));
     const bool clear = background.behind(candidate.envelope);
     if (pose && !preview && result.hull==Hull::Sable) result.biasUnits=shotBias;
@@ -398,6 +404,7 @@ void present() {
     }
     rejected = false;
     bars=false;
+    sky={};
     filePanels = 0;
     livePalette = seen = 0;
     nextMaterial = 0;
@@ -413,6 +420,7 @@ void release() {
     architecture::release();
     filePanels = previews = 0;
     bars=false;
+    sky={};
     fullShots=middleShots=farShots=0;
     livePalette = seen = observed = 0;
     briefs=guardedMotes=guardedFlat=0;
