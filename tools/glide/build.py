@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 
 from tools.probe import compiler_environment
+from . import extension
 from .sources import PINS, ROOT, prepare
 
 DRIVER = "glide2x.dll"
@@ -56,6 +57,7 @@ def check_driver(data):
 
 
 def compile_library(directory):
+    extension.integrate(directory)
     env = compiler_environment()
     compiler = shutil.which("cl", path=env["PATH"])
     if not compiler:
@@ -88,7 +90,13 @@ def build(fetch=False):
         prepare(source, fetch)
         command = compile_library(source)
         files = {name: digest((source / name).read_bytes()) for name in OUTPUTS}
-        report = {"format": 1, "sources": PINS, "files": files, "command": command}
+        report = {
+            "format": 2,
+            "sources": PINS,
+            "files": files,
+            "command": command,
+            "extension": extension.revision(),
+        }
         info = json.dumps(report, sort_keys=True, indent=2).encode("utf8")
         tag = digest(info)
         target = ROOT / tag
@@ -118,7 +126,11 @@ def load_build(tag=None):
     if digest(info) != tag:
         raise ValueError("Changed build record")
     record = json.loads(info)
-    if record.get("format") != 1 or record.get("sources") != PINS:
+    if (
+        record.get("format") != 2
+        or record.get("sources") != PINS
+        or record.get("extension") != extension.revision()
+    ):
         raise ValueError("Rebuild with the pinned OpenGLide inputs")
     outputs = {name: (folder / name).read_bytes() for name in OUTPUTS}
     if record.get("files") != {name: digest(data) for name, data in outputs.items()}:

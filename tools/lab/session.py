@@ -278,8 +278,8 @@ class Desktop:
         require(screen in {"640 480", "3840 2160"}, "Unexpected lab display")
         uhd = screen == "3840 2160"
         width, height = UHD_VIEW if uhd else (WIDTH, HEIGHT)
-        target = ("xdotool", "search", "--onlyvisible", "--class", "^space[.]exe$")
-        # Wine can show a temporary 640 x 480 window before the driver starts.
+        target = ("xdotool", "search", "--onlyvisible", "--name")
+        # Wine can show the input client before the driver creates its presentation surface.
         limit = monotonic() + 30
         while monotonic() < limit:
             ready = self.run(
@@ -291,20 +291,17 @@ class Desktop:
             """,
             )
             if ready.strip() == "ready":
-                geometry = self.run(*target, "getwindowgeometry", "--shell")
-                if f"WIDTH={width}\nHEIGHT={height}\n" in geometry:
-                    x = (UHD[0] - width) // 2 if uhd else 0
-                    if x:
-                        self.run(*target, "windowmove", "--sync", str(x), "0", timeout=6)
-                    geometry = self.run(*target, "getwindowgeometry", "--shell")
-                    require(
-                        f"X={x}\nY=0\nWIDTH={width}\nHEIGHT={height}\n" in geometry,
-                        "Game window is misaligned",
-                    )
-                    print(
-                        f"OpenGLide active. {width} x {height} at ({x}, 0) on {screen.replace(' ', ' x ')}."
-                    )
-                    return
+                geometry = self.run(*target, "^Tachyon:", "getwindowgeometry", "--shell")
+                require("X=0\nY=0\nWIDTH=640\nHEIGHT=480\n" in geometry, "Input window is misaligned")
+                x = (UHD[0] - width) // 2 if uhd else 0
+                if uhd:
+                    backdrop = self.run(*target, "^Glide presentation$", "getwindowgeometry", "--shell")
+                    require("X=0\nY=0\nWIDTH=3840\nHEIGHT=2160\n" in backdrop, "Invalid backdrop")
+                    self.run("grep", "-q", f"^Presentation: {width}x{height}+{x}+0", "OpenGLid.log")
+                print(
+                    f"OpenGLide active. {width} x {height} at ({x}, 0) on {screen.replace(' ', ' x ')}."
+                )
+                return
             sleep(0.25)
         raise RuntimeError(
             "Glide did not report an active renderer and expected window. Check lab info."

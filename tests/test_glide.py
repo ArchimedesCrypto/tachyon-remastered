@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tools.glide import build, sources
+from tools.glide import build, extension, sources
 
 
 def library():
@@ -92,6 +92,12 @@ class GlideTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build.settings(ini + b"Resolution=3", False)
 
+    def test_integration_requires_an_unambiguous_pinned_source(self):
+        self.assertEqual(extension.substitute("start end", "end", "new"), "start new")
+        for text in ("start", "start end end"):
+            with self.assertRaisesRegex(ValueError, "Unexpected OpenGLide"):
+                extension.substitute(text, "end", "new")
+
     def test_staging_and_failure_preserve_selected_build(self):
         def prepare(path, fetch):
             path.mkdir()
@@ -113,6 +119,9 @@ class GlideTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 build.build()
             self.assertEqual(build.load_build()[build.DRIVER], library())
+            with patch.object(extension, "revision", return_value={}):
+                with self.assertRaisesRegex(ValueError, "Rebuild"):
+                    build.load_build()
             with self.assertRaises(ValueError):
                 build.load_build("../other")
             (folder / build.DRIVER).write_bytes(library() + b"changed")

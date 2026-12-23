@@ -59,7 +59,7 @@ Start with **the Orion in Sol**. Test the **Mako after exile** as the second cra
 
 **Deliverable.** A documented go, investigate or stop decision for the installed version. Use the [live test protocol](../docs/flight-test.md). Keep the existing installation and personal saves untouched.
 
-- [x] E02.1 Establish a disposable profile and clean rollback. Record the actual edition, loose file behavior, active graphics path, display settings and input method. Capture the original Sol launch in cockpit and external views. [Control flights](sol-control.md) · [Loose image trials](plate-tests.md)
+- [x] E02.1 Establish a disposable profile and clean rollback. Record the actual edition, loose file behavior, active graphics path, display settings and input method. Capture the original Sol launch in cockpit and external views. [Control flights](sol-control.md) · [Loose image trials](plate-tests.md) · [2160p control](glide-control.md)
 - [ ] E02.2 Determine whether a permitted rendering interface provides stable instance and part identity, camera, projection, transform and visibility before screen-space drawing. Compare native Direct3D and Glide evidence separately.
 - [ ] E02.3 Draw a plain test object in place of one visible hull. Hide only the matching original draw. Verify occlusion by original geometry, two similar craft, repeated frames, camera switches, slide, zoom and level-of-detail changes.
 - [ ] E02.4 Toggle to the original visuals, restart and compare aim, hits, timing, dialogue, docking, mission credit and save reload. Record failures and time spent.

@@ -78,14 +78,17 @@ class IsolationTests(unittest.TestCase):
     @patch("tools.lab.session.local_docker", return_value=["docker"])
     def test_glide_verification_checks_actual_stage_and_size(self, _docker):
         desk = session.Desktop("case")
-        initial = "WINDOW=99\nX=0\nY=0\nWIDTH=2880\nHEIGHT=2160\nSCREEN=0\n"
-        centered = initial.replace("X=0", "X=480")
-        with patch.object(desk, "run", side_effect=["3840 2160", "ready", initial, "", centered]) as cmd:
+        logical = "WINDOW=99\nX=0\nY=0\nWIDTH=640\nHEIGHT=480\nSCREEN=0\n"
+        desktop = "WINDOW=10\nX=0\nY=0\nWIDTH=3840\nHEIGHT=2160\nSCREEN=0\n"
+        with patch.object(desk, "run", side_effect=["3840 2160", "ready", logical, desktop, ""]) as cmd:
             with patch("sys.stdout", io.StringIO()):
                 desk.check_glide()
-            self.assertEqual(cmd.call_args_list[3].args[-4:], ("windowmove", "--sync", "480", "0"))
-        with patch.object(desk, "run", side_effect=["3840 2160", "ready", initial, "", initial]):
+            self.assertIn("^Presentation: 2880x2160+480+0", cmd.call_args_list[-1].args)
+        with patch.object(desk, "run", side_effect=["3840 2160", "ready", desktop]):
             with self.assertRaisesRegex(ValueError, "misaligned"):
+                desk.check_glide()
+        with patch.object(desk, "run", side_effect=["3840 2160", "ready", logical, logical]):
+            with self.assertRaisesRegex(ValueError, "backdrop"):
                 desk.check_glide()
         with (
             patch.object(desk, "run", side_effect=["640 480", ""]),

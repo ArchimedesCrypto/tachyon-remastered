@@ -15,3 +15,11 @@ Same Steam 19321 edition, job, loadout, Wine image, fresh pilots, keyboard and v
 The UHD viewport is 4:3 with 480 pixels on either side. OpenGLide changes the viewport resolution. The existing art and HUD retain their original detail. The test does not establish a wider field of view. Captures remain in the ignored lab directory. No user profile or game file was changed. The controls and the first renderer checks took about 25 minutes of elapsed lab work.
 
 **Investigate.** Keep the game's input window at the original size and test a separate drawable. Recheck straight flight, menu alignment, an intentional turn, F1 and F2 before accepting any high-resolution control. The failed variant cannot count as a passing flight. A working control still requires separate testing of live asset substitution, camera identity, depth, audio and mission parity.
+
+## Corrected UHD control
+
+Two fresh launches, `canvas-uhd` and `verify-uhd`, retained the game input window at 640 × 480 and presented the full 2880 × 2160 viewport within a separate 3840 × 2160 surface. Both departed the station, pointer at (320, 240), planet ahead and velocity about 540. The second used the [automated window checks](../tools/lab/session.py). Full-resolution private captures measured 3840 × 2160 including the two black bars.
+
+The first run also exercised F1 trim, F2 exterior, Delete and Home orbit, F1 return and a deliberate mouse turn. Eight moves from the logical center to (356, 240) at 160 ms intervals moved the planet left relative to the stationary reticle. After release, the pointer returned to center, and the view stayed on the new heading. Right arrow alone gave inconclusive movement. Both sessions were removed and the baseline passed again.
+
+**Pass for the 4:3 control only.** The experiment fixed the observed continuous turn. It leaves field of view, pixel-accurate aim, input latency, joystick, focus changes, audio, GPU performance and native Windows unverified. The captures still show original art. E02 remains under investigation.
