@@ -5,6 +5,7 @@ from struct import Struct
 from zlib import crc32
 
 SOURCE = Path(__file__).resolve().parents[2] / "assets/studies/cabin/r01/forward.png"
+SABLE = SOURCE.parents[2] / "sable" / "r01" / "cabin" / "forward.png"
 HEADER = Struct("<4s5I")
 WIDTH, HEIGHT, ABOVE, BELOW = 2880, 2160, 216, 1404
 

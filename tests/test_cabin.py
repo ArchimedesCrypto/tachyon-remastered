@@ -19,6 +19,13 @@ class CabinTests(TestCase):
         self.assertEqual(crc32(packet[24:]), check)
         self.assertTrue((cabin.SOURCE.parent / "source.blend").is_file())
 
+    def test_courier_console_is_distinct_and_keeps_the_same_clear_window(self):
+        packet = cabin.pack(cabin.SABLE)
+        self.assertTrue((cabin.SABLE.parent / "source.blend").is_file())
+        self.assertEqual(len(packet), 24 + 4 * 2880 * 972)
+        self.assertEqual(crc32(packet[24:]), cabin.HEADER.unpack_from(packet)[-1])
+        self.assertNotEqual(packet, cabin.pack())
+
     def test_invalid_study_never_occupies_the_flight_window(self):
         from PIL import Image
 

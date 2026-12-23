@@ -695,7 +695,7 @@ def area(name, color, pos, point, power, size, size_y=None):
     obj.rotation_euler = (Vector(point) - obj.location).to_track_quat("-Z", "Y").to_euler()
 
 
-def studio():
+def studio(label="Kite 07"):
     collection("06  |  Cabin illumination and camera")
     scene = bpy.context.scene
     world = bpy.data.worlds.new("Night flight")
@@ -705,7 +705,7 @@ def studio():
     bg.inputs["Color"].default_value = (0.088, 0.165, 0.236, 1)
     bg.inputs["Strength"].default_value = 0.45
     data = bpy.data.cameras.new("Pilot eye")
-    view = place("Kite 07  |  Forward", data)
+    view = place(label + "  |  Forward", data)
     scene.camera = view
     data.type = "PERSP"
     data.lens = 36 * FOCAL / 640
@@ -738,7 +738,7 @@ def studio():
     scene.render.resolution_y = 2160
 
 
-def render(folder, width=1280, samples=12, device="CPU", source=""):
+def render(folder, width=1280, samples=12, device="CPU", source="", *, builder=None):
     if not bpy.app.background or "--factory-startup" not in sys.argv:
         raise RuntimeError("Use background factory-startup Blender")
     width, samples = int(width), int(samples)
@@ -751,9 +751,12 @@ def render(folder, width=1280, samples=12, device="CPU", source=""):
     else:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         palette()
-        overhead()
-        console()
-        studio()
+        if builder:
+            builder()
+        else:
+            overhead()
+            console()
+            studio()
     scene = bpy.context.scene
     scene.render.filepath = "//forward.png"
     bpy.context.preferences.filepaths.save_version = 0
