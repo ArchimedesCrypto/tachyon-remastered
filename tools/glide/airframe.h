@@ -5,6 +5,7 @@
 namespace airframe {
 bool available();
 unsigned footprint(bool single);
-bool draw(const registration::Frame& pose, const registration::DepthGrid& background);
+bool draw(const registration::Frame& pose, const registration::DepthGrid& background,
+          bool distant=false);
 void release();
 }

@@ -59,7 +59,7 @@ struct Study {
     const char* path;
     Asset asset{};
     bool tried=false, ready=false;
-    int previous=-1;
+    int previous[2]={-1,-1};
     unsigned samples[2]={};
 };
 Study kite{"Kite 07","LabShape.pack"};
@@ -285,7 +285,7 @@ unsigned footprint(bool single) {
     return study.ready ? study.asset.footprint : 0;
 }
 
-bool draw(const registration::Frame& at, const registration::DepthGrid& background) {
+bool draw(const registration::Frame& at, const registration::DepthGrid& background, bool distant) {
     const bool single=at.hull==registration::Hull::Sable;
     auto& study=single ? sable : kite;
     if (!study.tried) prepare(study);
@@ -307,11 +307,12 @@ bool draw(const registration::Frame& at, const registration::DepthGrid& backgrou
 
     const double height = projectedHeight(asset, at, origin, scale, background);
     if (!(height > 0)) return false;
-    const double boundary = asset.threshold * (study.previous == 0 ? .90 : 1.0);
+    int& previous=study.previous[distant ? 1 : 0];
+    const double boundary = asset.threshold * (previous == 0 ? .90 : 1.0);
     const int index = height >= boundary ? 0 : 1;
     if (!study.samples[index])
         GlideMsg("Model: drawing %s at %.1f px with %s\n",index ? "far" : "near",height,study.label);
-    study.previous=index;
+    previous=index;
     ++study.samples[index];
 
     Bindings bindings;

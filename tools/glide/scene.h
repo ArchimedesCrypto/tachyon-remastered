@@ -58,9 +58,11 @@ struct Api {
 extern Api api;
 
 // Stage only candidate opaque draws. No scene image is ever transferred to the CPU.
-bool begin(bool first);
+bool begin(bool first, bool distant=false);
+// Exchange targets only when a wholly distant group arrived first.
+bool moveDistant();
 bool opaqueDepth();
 void end();
-void restore();
+void restore(bool distant=false);
 void release();
 } // namespace scene

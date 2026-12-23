@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include <stdint.h>
+#include <utility>
 #include "scene.h"
 
 namespace scene {
@@ -98,11 +99,12 @@ struct Layer {
     GLsizei width = 0, height = 0;
     GLenum compare = GL_LESS;
     GLboolean write[4] = {};
-    bool bound = false, tried = false, ready = false;
+    bool tried = false, ready = false;
 };
-Layer layer;
+Layer layers[2];
+bool bound=false;
 
-void attachment(int index, GLenum point, GLint format, GLenum channels) {
+void attachment(const Layer& layer, int index, GLenum point, GLint format, GLenum channels) {
     glBindTexture(GL_TEXTURE_2D, layer.images[index]);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -113,7 +115,7 @@ void attachment(int index, GLenum point, GLint format, GLenum channels) {
     api.attach(GL_DRAW_FRAMEBUFFER, point, GL_TEXTURE_2D, layer.images[index], 0);
 }
 
-bool setup() {
+bool setup(Layer& layer) {
     if (!api.load()) return false;
     GLint maxSize = 0, depth = 0, samples = 0, active = 0, target = 0;
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxSize);
@@ -144,8 +146,8 @@ bool setup() {
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &before);
     api.bindFramebuffer(GL_DRAW_FRAMEBUFFER, layer.target);
     glDrawBuffer(GL_COLOR_ATTACHMENT0);
-    attachment(0, GL_COLOR_ATTACHMENT0, GL_RGBA8, GL_RGBA);
-    attachment(1, GL_DEPTH_ATTACHMENT, depth == 16 ? GL_DEPTH_COMPONENT16 :
+    attachment(layer,0, GL_COLOR_ATTACHMENT0, GL_RGBA8, GL_RGBA);
+    attachment(layer,1, GL_DEPTH_ATTACHMENT, depth == 16 ? GL_DEPTH_COMPONENT16 :
                depth == 24 ? GL_DEPTH_COMPONENT24 : GL_DEPTH_COMPONENT32, GL_DEPTH_COMPONENT);
     glBindTexture(GL_TEXTURE_2D, before);
     const GLenum status = api.check(GL_DRAW_FRAMEBUFFER);
@@ -154,14 +156,25 @@ bool setup() {
 }
 } // namespace
 
-bool begin(bool first) {
+static bool available(Layer& layer) {
+    if (bound) return false;
     if (!layer.tried) {
         layer.tried = true;
-        layer.ready = setup();
+        layer.ready = setup(layer);
         GlideMsg("Scene: %s\n", layer.ready ? "opaque layer ready" : "unsupported, passing through");
     }
-    if (!layer.ready || layer.bound || OpenGL.WindowWidth != layer.width ||
-        OpenGL.WindowHeight != layer.height) return false;
+    return layer.ready && OpenGL.WindowWidth==layer.width && OpenGL.WindowHeight==layer.height;
+}
+
+bool moveDistant() {
+    if (!layers[0].ready || !available(layers[1])) return false;
+    std::swap(layers[0],layers[1]);
+    return true;
+}
+
+bool begin(bool first, bool distant) {
+    Layer& layer=layers[distant ? 1 : 0];
+    if (!available(layer)) return false;
     GLint target = 0, buffer = 0, func = 0;
     GLboolean write[4] = {}, depth = 0;
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &target);
@@ -177,7 +190,7 @@ bool begin(bool first) {
         for (int i = 0; i < 4; ++i) layer.write[i] = write[i];
     } else if (layer.compare != func || layer.write[3] != write[3]) return false;
     api.bindFramebuffer(GL_DRAW_FRAMEBUFFER, layer.target);
-    layer.bound = true;
+    bound = true;
     if (first) {
         glPushAttrib(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_SCISSOR_BIT);
         glDisable(GL_SCISSOR_TEST);
@@ -191,16 +204,17 @@ bool begin(bool first) {
 }
 
 void end() {
-    if (!layer.bound) return;
+    if (!bound) return;
     api.bindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
-    layer.bound = false;
+    bound = false;
 }
 
 // Ordinary opaque triangles already participate in the same hardware depth
 // test as the selected hull. Do not use this path for alpha, stencil, masks,
 // multisampling, a different target, or a changed depth convention.
 bool opaqueDepth() {
-    if (!layer.ready || layer.bound || OpenGL.WindowWidth!=layer.width ||
+    const Layer& layer=layers[0];
+    if (!layer.ready || bound || OpenGL.WindowWidth!=layer.width ||
         OpenGL.WindowHeight!=layer.height || !glIsEnabled(GL_DEPTH_TEST) ||
         glIsEnabled(GL_STENCIL_TEST) || glIsEnabled(GL_BLEND) ||
         glIsEnabled(GL_COLOR_LOGIC_OP)) return false;
@@ -216,7 +230,8 @@ bool opaqueDepth() {
            depth && write[0] && write[1] && write[2] && write[3]==layer.write[3];
 }
 
-void restore() {
+void restore(bool distant) {
+    const Layer& layer=layers[distant ? 1 : 0];
     if (!layer.ready) return;
     end();
     glPushAttrib(GL_ALL_ATTRIB_BITS);
@@ -248,10 +263,12 @@ void restore() {
 
 void release() {
     end();
-    if (layer.target) api.deleteFramebuffers(1, &layer.target);
-    if (layer.images[0] || layer.images[1]) glDeleteTextures(2, layer.images);
-    if (layer.transfer) api.deleteProgram(layer.transfer);
-    layer = {};
+    for (auto& layer : layers) {
+        if (layer.target) api.deleteFramebuffers(1, &layer.target);
+        if (layer.images[0] || layer.images[1]) glDeleteTextures(2, layer.images);
+        if (layer.transfer) api.deleteProgram(layer.transfer);
+        layer = {};
+    }
     api = {};
 }
 } // namespace scene
