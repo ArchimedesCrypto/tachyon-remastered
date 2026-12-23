@@ -98,3 +98,15 @@ The following offline command needs three or more suitable, distinct surveys. Ke
 ```powershell
 python -m tools.lab calibrate (Get-ChildItem -Path .local/lab/ttf-lab-pose/*.tsv).FullName
 ```
+
+## Opaque layer and solid gauge
+
+Use `--shape roundtrip` instead of `--shape marker` to submit candidate surfaces to a temporary color and depth target and restore them on top of the scene using their original depth. Use `--shape solid` to test a simple eight-triangle gauge in place of a sufficiently complete group. Both use the enamel register for identification, leave the opaque paint at stock settings and retain the existing optional equipment study. The renderer switches to ordinary drawing whenever `art off` is acknowledged. Omit `--study` and `--shape` for a session with the entire art system off.
+
+At each opaque group the [driver](../tools/glide/scene.cpp) checks for a compatible context, back buffer, depth and color writes, supported depth comparison and a complete single-sample target. It stages only matching surfaces on the GPU, draws the rest directly and resolves the group before effects or a buffer change. Missing support leaves the normal draw active. With 24-bit depth in a 32-bit allocation and RGBA8 color, the layer needs about 2.34 MiB at 640 × 480 or 47.46 MiB at 2880 × 2160, excluding driver overhead.
+
+Implementation references include Microsoft's [OpenGL context entry points](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-wglgetprocaddress), [draw framebuffer selection](https://docs.gl/gl4/glBindFramebuffer), [attachment completeness](https://docs.gl/gl4/glCheckFramebufferStatus) and [fragment depth](https://docs.gl/sl4/gl_FragDepth). Only the open-source graphics driver is built with this code. The game executable and both of its graphics modules are unchanged.
+
+### Comparing a paused view
+
+During a roundtrip flight, hold a stable exterior view using Pause. Record six `snap` images using one prefix and the suffixes `-a` through `-f`. Use `art off` for A, B and E, and `art on` for C, D and F. Allow the status to acknowledge every transition. Run `python -m tools.lab --session pose consistency aft` for a prefix of `aft`. This also works on the private captures after stopping. It reports differences at pixels that stayed constant across all three captures **within each state**, along with the number that moved and the half-open rectangle containing differences. The moving region still needs a separate review. There is no automatic pass threshold.

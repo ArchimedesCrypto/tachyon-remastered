@@ -20,7 +20,7 @@ CAPTURES = ROOT / ".local" / "lab"
 WIDTH, HEIGHT = 640, 480
 UHD = (3840, 2160)
 UHD_VIEW = (2880, 2160)
-SHAPES = ("marker",)
+SHAPES = ("marker", "roundtrip", "solid")
 # Never expose the whole Steam directory, player data, user config or account files.
 # The other inputs come only from the checked resource register.
 RUNTIME = frozenset(

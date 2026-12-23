@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Test placement within the driver's normal scene pass, with the application's depth buffer.
+#include <initializer_list>
 #include "registration.h"
 #include "placement.h"
 #include "GlOgl.h"
 #include <GL/glext.h>
 #include "GLRender.h"
+#include "scene.h"
 
 namespace placement {
 namespace {
@@ -13,10 +15,22 @@ Candidate candidate;
 unsigned frameNumber = 0;
 unsigned appeared = 0, accepted = 0, clusters = 0, largest = 0;
 unsigned fitted = 0;
+unsigned restored = 0, replaced = 0, interleaved = 0;
+unsigned effects = 0;
+bool staged = false, rejected = false;
 double worst = 0;
-bool enabled() {
-    static const bool marker = GetFileAttributesA("LabShape.marker") != INVALID_FILE_ATTRIBUTES;
-    return marker;
+enum Mode { Disabled, Marker, Roundtrip, Solid };
+
+Mode requested() {
+    if (GetFileAttributesA("LabShape.roundtrip") != INVALID_FILE_ATTRIBUTES) return Roundtrip;
+    if (GetFileAttributesA("LabShape.solid") != INVALID_FILE_ATTRIBUTES) return Solid;
+    if (GetFileAttributesA("LabShape.marker") != INVALID_FILE_ATTRIBUTES) return Marker;
+    return Disabled;
+}
+
+Mode mode() {
+    static const Mode m = requested();
+    return m;
 }
 
 void vertex(Vec v) {
@@ -24,13 +38,14 @@ void vertex(Vec v) {
     glVertex4d(centerX*w + v.x*focal, centerY*w - v.y*focal, 1.0, w);
 }
 
-void marker(const Frame& at) {
-    // An independent three-dimensional survey vane, raised off the craft's center.
-    const Vec front = at.world(0, 2.75, 5.50);
-    const Vec left = at.world(2.6, 2.75, -1.75);
-    const Vec right = at.world(-1.55, 2.75, -1.75);
-    const Vec ridge = at.world(0, 4.4, -1.20);
-    const Vec keel = at.world(0, .6, -1.20);
+void marker(const Frame& at, bool solid) {
+    // An independent asymmetric survey vane, or a full-length octahedral gauge.
+    const Vec front = solid ? at.world(0, 0, 8.2) : at.world(0, 2.75, 5.50);
+    const Vec left = solid ? at.world(5.9, 0, -2.0) : at.world(2.6, 2.75, -1.75);
+    const Vec right = solid ? at.world(-5.9, 0, -2.0) : at.world(-1.55, 2.75, -1.75);
+    const Vec ridge = solid ? at.world(0, 2.1, .5) : at.world(0, 4.4, -1.20);
+    const Vec keel = solid ? at.world(0, -1.7, .5) : at.world(0, .6, -1.20);
+    const Vec tail = at.world(0, 0, -6.75);
 
     glPushAttrib(GL_ALL_ATTRIB_BITS);
     glDisable(GL_TEXTURE_2D);
@@ -50,68 +65,143 @@ void marker(const Frame& at) {
     glColor3ub(255, 120, 32);
     vertex(front); vertex(right); vertex(ridge);
     glColor3ub(28, 96, 162);
-    vertex(left); vertex(right); vertex(ridge);
+    if (solid) {
+        vertex(left); vertex(tail); vertex(ridge);
+        glColor3ub(118, 165, 198);
+        vertex(right); vertex(tail); vertex(ridge);
+    } else {
+        vertex(left); vertex(right); vertex(ridge);
+    }
     glColor3ub(245, 231, 202);
     vertex(front); vertex(left); vertex(keel);
     glColor3ub(91, 57, 169);
     vertex(front); vertex(right); vertex(keel);
     glColor3ub(20, 59, 89);
-    vertex(left); vertex(right); vertex(keel);
+    if (solid) {
+        vertex(left); vertex(tail); vertex(keel);
+        glColor3ub(155, 51, 82);
+        vertex(right); vertex(tail); vertex(keel);
+    } else {
+        vertex(left); vertex(right); vertex(keel);
+    }
     glEnd();
     glPopAttrib();
 }
+
+void add(Region& region, const TVertexStruct* v, long count) {
+    ++region.batches;
+    for (long i = 0; i < count; ++i) {
+        const auto& t = v[i];
+        region.add(t.ax, t.ay, t.az);
+        region.add(t.bx, t.by, t.bz);
+        region.add(t.cx, t.cy, t.cz);
+    }
+}
+
+// These small effects are submitted between the main and forward surfaces in flight.
+// They keep drawing on the live scene. Never redirect a blended batch into the hull.
+bool intervening(const materials::Key& k, const TVertexStruct* v, long count) {
+    if (!candidate.batches || !OpenGL.Texture || !OpenGL.Blend ||
+        Glide.State.DepthBufferMode != GR_DEPTHBUFFER_WBUFFER || !v || count < 1) return false;
+    const bool write = Glide.State.DepthBufferWritting != 0;
+    const bool streak = k.tag == 0x2ea1c6c1a6015fe8ULL && k.palette == 0x85d20256 &&
+        k.format == 5 && k.width == 8 && k.height == 32 && !write;
+    const bool point = k.tag == 0xb1b0fc5c182a03a6ULL && !k.palette &&
+        k.format == 11 && k.width == 16 && k.height == 16 && write;
+    const bool background = k.palette == 0xf30cbfaf && k.format == 5 && !write &&
+        k.width == 128 && k.height == 64 &&
+        (k.tag == 0xa79e39f26b52cfb2ULL || k.tag == 0xeb594bdca6a14d2eULL);
+    const bool structure = !k.palette && k.format == 11 && write && k.width == 128 &&
+        k.height == 256 && k.tag == 0xca3747489ab2480bULL;
+    if (!(streak || point || background || structure)) return false;
+    for (long i = 0; i < count; ++i) {
+        for (float z : {v[i].az, v[i].bz, v[i].cz}) {
+            if (!(z > 0 && z < 1)) return false;
+            if ((streak || point) ? z <= candidate.envelope.q1 : z >= candidate.envelope.q0)
+                return false;
+        }
+    }
+    return true;
+}
 } // namespace
 
+bool paint() { return mode() == Disabled || mode() == Marker; }
+
 void batch(const materials::Key& key, const TVertexStruct* v, long count, bool eligible) {
-    if (!enabled()) return;
-    if (!eligible || !plates::mapped(key) || !v || count < 1 || Glide.WindowWidth != 640 ||
+    if (mode() == Disabled || rejected) return;
+    if (!eligible && intervening(key, v, count)) {
+        ++effects;
+        return;
+    }
+    if (!eligible || !v || count < 1 || Glide.WindowWidth != 640 ||
         Glide.WindowHeight != 480 || Glide.State.OriginInformation != GR_ORIGIN_UPPER_LEFT) {
         flush();
         return;
     }
-    if (candidate.batches && candidate.palette != key.palette) flush();
+    if (key.format != 5 || (key.palette != 0x4d118319 && key.palette != 0x031d2a4e)) {
+        if (candidate.batches) ++interleaved;
+        return;
+    }
+    if (!plates::mapped(key) || (candidate.batches && candidate.palette != key.palette) ||
+        (!paint() && !scene::begin(!candidate.batches))) {
+        rejected = true;
+        flush();
+        return;
+    }
+    staged = !paint();
     candidate.palette = key.palette;
     ++candidate.batches;
-    Region* region = candidate.region(key.tag);
-    if (region) {
-        ++region->batches;
-        for (long i = 0; i < count; ++i) {
-            const auto& t = v[i];
-            region->add(t.ax,t.ay,t.az);
-            region->add(t.bx,t.by,t.bz);
-            region->add(t.cx,t.cy,t.cz);
-        }
-    }
+    add(candidate.envelope, v, count);
+    if (Region* region = candidate.region(key.tag)) add(*region, v, count);
 }
+
+void end() { if (staged) scene::end(); }
 
 void flush() {
     if (!candidate.batches) return;
+    end();
     ++clusters;
     if (candidate.batches > largest) largest = candidate.batches;
     Frame result = {};
-    if (candidate.fit(result)) {
+    const bool fit = !rejected && candidate.fit(result);
+    if (fit) {
         ++fitted;
         if (result.error > worst) worst = result.error;
-        marker(result);
+        if (mode() == Marker) marker(result, false);
     }
+    if (staged) {
+        if (fit && mode() == Solid) {
+            marker(result, true);
+            ++replaced;
+        } else {
+            scene::restore();
+            ++restored;
+        }
+    }
+    staged = false;
+    rejected = true; // at most one complete, opaque group per display frame
     candidate = {};
 }
 
 void present() {
-    if (!enabled()) return;
+    if (mode() == Disabled) return;
     flush();
     ++frameNumber;
     if (clusters) ++appeared;
     if (fitted) ++accepted;
     if (frameNumber == 1 || (appeared == 1 && clusters) || (accepted == 1 && fitted) || frameNumber % 120 == 0) {
-        GlideMsg("Placement: frame=%u candidates=%u fitted=%u runs=%u longest=%u matches=%u error=%.4f\n",
-                 frameNumber, appeared, accepted, clusters, largest, fitted, worst);
+        GlideMsg("Placement: frame=%u candidates=%u fitted=%u batches=%u gaps=%u effects=%u matches=%u error=%.4f restored=%u replaced=%u\n",
+                 frameNumber, appeared, accepted, largest, interleaved, effects, fitted, worst, restored, replaced);
     }
-    clusters = largest = fitted = 0;
+    rejected = false;
+    clusters = largest = fitted = interleaved = effects = 0;
     worst = 0;
 }
 
 void release() {
+    scene::release();
+    restored = replaced = interleaved = effects = 0;
+    staged = rejected = false;
     frameNumber = appeared = accepted = clusters = largest = fitted = 0;
     candidate = {};
     worst = 0;

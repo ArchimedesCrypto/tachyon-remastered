@@ -118,3 +118,27 @@ class PlateTests(unittest.TestCase):
             run.assert_not_called()
             self.assertEqual(desk.artwork("off"), "Requested off")
             self.assertEqual(run.call_args.args[-1], "off")
+
+    @unittest.skipUnless(find_spec("PIL") and find_spec("numpy"), "Optional display analysis")
+    def test_static_comparison_excludes_motion_in_both_states_and_uses_signed_channels(self):
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as work:
+            paths = []
+            for i in range(6):
+                img = Image.new("RGB", (640, 480))
+                img.putpixel((1, 2), (40 if i in (0, 1, 4) else 41, 0, 0))
+                img.putpixel((12, 7), (0, 0 if i in (0, 1, 4) else 245, 0))
+                img.putpixel((22, 11), (0, 0, 245 if i == 3 else 0))
+                img.putpixel((34, 33), (0, 0, 245 if i == 1 else 0))
+                path = Path(work) / f"test-{i}.png"
+                img.save(path)
+                paths.append(path)
+            self.assertEqual(
+                compare.consistency(paths),
+                dict(stable=307198, moving=2, changed=2, peak=245, beyond_two=1, bounds=[1, 2, 13, 8]),
+            )
+            with self.assertRaisesRegex(ValueError, "six-frame"):
+                compare.consistency(paths[:-1])
+            with self.assertRaisesRegex(ValueError, "label"):
+                compare.compare_six("ctrl", "../test")

@@ -3,7 +3,9 @@
 #include "plates.h"
 
 namespace placement {
+bool paint();
 void batch(const materials::Key& key, const TVertexStruct* v, long count, bool eligible);
+void end();
 void flush();
 void present();
 void release();

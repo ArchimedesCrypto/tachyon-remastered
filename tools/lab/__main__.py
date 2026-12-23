@@ -1,6 +1,7 @@
 """Local tools for isolated Tachyon flight checks. No host display or input access."""
 
 import argparse
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -9,7 +10,7 @@ from .session import Desktop, SHAPES
 from .optics import calibrate
 from .markers import PLATES, stage_plate
 from .survey import survey
-from .compare import compare
+from .compare import compare, compare_six
 
 
 def main(argv=None):
@@ -43,6 +44,8 @@ def main(argv=None):
     check.add_argument("study", choices=sorted(STUDIES))
     check.add_argument("before")
     check.add_argument("after")
+    series = actions.add_parser("consistency", help="Measure stable pixels from a private six-frame set")
+    series.add_argument("label", help="Prefix for -a to -f, with art off, off, on, on, off, on")
     actions.add_parser("info", help="Display windows, graphics module events and test save sizes")
     actions.add_parser("stop", help="Close this disposable desktop and discard its test progress")
     shot = actions.add_parser("snap", help="Save a private PNG of the isolated virtual display")
@@ -64,6 +67,9 @@ def main(argv=None):
     key.add_argument("--hold", type=int, default=120, help="Time held in milliseconds (10-3000)")
     args = parser.parse_args(argv)
     try:
+        if args.action == "consistency":
+            print(json.dumps(compare_six(args.session, args.label)))
+            return 0
         if args.action == "calibrate":
             result = calibrate(args.reports)
             print(
@@ -111,6 +117,7 @@ def main(argv=None):
             fi
             if test -f OpenGLid.log; then
                 grep -E '^(ColorBits|DepthBits|Renderer:|Version:)' OpenGLid.log | tail -4
+                grep -E '^(Scene|Model):' OpenGLid.log | tail -5
                 grep -E '^Placement:' OpenGLid.log | tail -1
             fi
             find . -maxdepth 1 -iname '*.sav' -printf 'Private test save (%s bytes)\n'""",

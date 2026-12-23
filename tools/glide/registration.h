@@ -61,7 +61,7 @@ struct Frame {
 };
 
 struct Candidate {
-    Region nose, drive, pod;
+    Region nose, drive, pod, envelope;
     unsigned batches = 0;
     uint32_t palette = 0;
 
@@ -75,9 +75,10 @@ struct Candidate {
     }
 
     bool fit(Frame& out) const {
-        if (batches < 12 || batches > 55 || nose.batches != 1 || pod.batches != 1 ||
+        if (batches < 18 || batches > 32 || nose.batches != 1 || pod.batches != 1 ||
             !drive.batches || drive.batches > 2 ||
             !nose.complete() || !drive.complete() || !pod.complete()) return false;
+        if (envelope.invalid || envelope.points < 750 || envelope.points > 2200) return false;
         const Vec a = nose.estimate(), b = drive.estimate(), c = pod.estimate();
         const double span = (a-b).length();
         const double errors[] = {span/11.32 - 1, (b-c).length()/10.17 - 1,
@@ -95,7 +96,14 @@ struct Candidate {
         const Vec across = up.cross(forward);
         const double scale = span / 14.95;
         out = {b + forward*(scale*6.75), across, up, forward, scale, error};
-        return out.origin.z < -9;
+        // A second distant object must never disappear along with these surfaces.
+        const double d = -out.origin.z;
+        // Longest complete-view extremum in the calibration sample was 13.60 units.
+        if (!(d > 16 && 1/envelope.q0 < d + 15 && 1/envelope.q1 > d - 15)) return false;
+        const double x = centerX + out.origin.x*focal/d, y = centerY - out.origin.y*focal/d;
+        const double radius = 15*focal/(d-15);
+        return envelope.x0 > x-radius && envelope.x1 < x+radius &&
+               envelope.y0 > y-radius && envelope.y1 < y+radius;
     }
 };
 } // namespace registration

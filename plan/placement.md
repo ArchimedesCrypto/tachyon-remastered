@@ -26,3 +26,22 @@ The [six-triangle vane](../tools/glide/placement.cpp) uses homogeneous coordinat
 - The first sample preceded the new limits on repeated batches. The guard accepts at most one nose, one side region and two drive submissions. It cannot distinguish co-located instances inside one draw.
 
 Reproduce with [the lab instructions](../docs/glide.md#placement-marker). No original mesh or texture export, engine edits, file replacement in Steam, or player profile changes are involved.
+
+## Temporary opaque layer
+
+The marker experiment led to a separate color and depth target for the selected opaque surfaces. [Instructions and implementation notes](../docs/glide.md#opaque-layer-and-solid-gauge) cover the two controls. The first live test used 640 × 480, Wine, software OpenGL, a 32-bit color display, 24-bit depth and no multisampling. A plain rebuild without `--shape` bypasses this path.
+
+| Paused roundtrip | Stable pixels / 307,200 | Excluded for motion | Changed stable pixels | Maximum channel difference |
+| --- | ---: | ---: | ---: | ---: |
+| Aft | 302,756 | 4,444 | 33 | 2 / 255 |
+| Side with planets and intervening objects | 303,175 | 4,025 | 6 | 2 / 255 |
+
+Each row uses three enabled and three disabled frames. No difference over two levels survived the motion filter in these samples. Exact identity is unproven. The original game still animates parts of the image when paused.
+
+An initial spatial limit of 11 camera units rejected many otherwise complete views. Across the calibration set the largest observed absolute displacement from the provisional center along the viewing direction was about 13.60. The current trial limits each axis conservatively and rejects clipped groups, outlying depth, unexpected quantities, repeated landmarks and incompatible states. [The synthetic C++ test](../tests/renderer/registration.cpp) exercises a rigid triangle in 80 orientations and injects ambiguous, distant and non-finite data.
+
+The solid control replaces a coherent group with eight colored triangles. In the first trial the object appeared over the original hangar floor, then in paused rear, side, underside, dorsal and distant views. It kept the original exhaust. The original shadow still has the old silhouette. Close zoom clipped the observed limits and restored the original. A side view with 45 intervening opaque submissions also showed the new object. This does not establish foreground occlusion or identity with two similar craft.
+
+The first solid trial **failed live motion**. Unpausing introduced two interleaved types of moving particles before the final surface group. A launch sample also had intervening background and structure materials. Unknown ordering must retain the original. These observations motivated the narrowly scoped effect checks in [placement.cpp](../tools/glide/placement.cpp). The effects still draw directly. A foreground additive streak without depth writes might be covered by the later hull draw. Verify overlaps separately.
+
+The next 640 × 480 run displayed the new object on the launch ramp and during unpaused flight. In a steady external interval from frame 2,040 to 2,400, the replacement count rose from 885 to 1,236 and the restoration count from 343 to 352. That is 351 replacements and 9 restorations in 360 frames. A single released frame can visibly flicker. This is a diagnostic result only. The full launch still included rejected intervals. A moving scene, varied depths, full-resolution tests, controls and both modes of restoration remain under investigation.

@@ -13,6 +13,8 @@ SOURCES = (
     "registration.h",
     "placement.h",
     "placement.cpp",
+    "scene.h",
+    "scene.cpp",
 )
 INPUTS = ("presentation.h", "extension.py", *SOURCES)
 
@@ -51,7 +53,15 @@ def integrate(directory):
 
     for name in SOURCES:
         shutil.copyfile(HERE / name, directory / name)
-    for name in ("PGTexture.cpp", "GLRender.cpp", "grguBuffer.cpp", "grguSstGlide.cpp"):
+    for name in (
+        "PGTexture.cpp",
+        "GLRender.cpp",
+        "grguBuffer.cpp",
+        "grguSstGlide.cpp",
+        "grguLfb.cpp",
+        "grguMisc.cpp",
+        "grguDepth.cpp",
+    ):
         path = directory / name
         source = '#include "materials.h"\n#include "placement.h"\n' + path.read_text("latin1")
         if name == "PGTexture.cpp":
@@ -93,7 +103,7 @@ def integrate(directory):
     placement::batch(materials::selected(), OGLRender.TVertex, OGLRender.NumberOfTriangles,
         OpenGL.Texture && !use_two_tex && Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
         Glide.State.DepthBufferWritting && !OpenGL.Blend);
-    if (OpenGL.Texture && !use_two_tex)
+    if (OpenGL.Texture && !use_two_tex && (placement::paint() || OpenGL.Blend))
         plates::begin(materials::selected(), OGLRender.TVertex, OGLRender.TTexture,
             OGLRender.NumberOfTriangles, Glide.State.DepthBufferMode,
             Glide.State.DepthBufferWritting, OpenGL.Blend);
@@ -105,16 +115,39 @@ def integrate(directory):
                 + tail
             )
             anchor = "    OGLRender.NumberOfTriangles = 0;\n}"
-            source = substitute(source, anchor, "    plates::end();\n" + anchor)
+            source = substitute(source, anchor, "    plates::end();\n    placement::end();\n" + anchor)
+            for primitive in ("GL_LINES", "GL_POINTS"):
+                anchor = f"    glBegin( {primitive} );"
+                source = substitute(source, anchor, "    placement::flush();\n" + anchor)
         elif name == "grguSstGlide.cpp":
+            anchor = "    Glide.State.OriginInformation = origin;"
+            source = substitute(source, anchor, "    placement::flush();\n" + anchor)
             anchor = "    FinaliseOpenGLWindow( );"
             source = substitute(
                 source, anchor, "    placement::release();\n    materials::release();\n" + anchor
             )
-        else:
+        elif name == "grguBuffer.cpp":
+            if source.count("    RenderDrawTriangles( );") != 3:
+                raise ValueError("Unexpected OpenGLide buffer boundaries")
+            source = source.replace(
+                "    RenderDrawTriangles( );", "    RenderDrawTriangles( );\n    placement::flush();"
+            )
             source = substitute(
                 source,
                 "    SwapBuffers( );",
                 "    placement::present();\n    materials::present();\n    SwapBuffers( );",
+            )
+        elif name == "grguLfb.cpp":
+            anchor = "    RenderDrawTriangles( );"
+            source = substitute(source, anchor, anchor + "\n    placement::flush();")
+        elif name == "grguMisc.cpp":
+            anchor = "    Glide.State.ClipMinX = minx;"
+            source = substitute(source, anchor, "    placement::flush();\n" + anchor)
+        elif name == "grguDepth.cpp":
+            anchor = "    Glide.State.DepthBufferMode = mode;"
+            source = substitute(
+                source,
+                anchor,
+                "    if (Glide.State.DepthBufferMode != mode) placement::flush();\n" + anchor,
             )
         path.write_text(source, encoding="latin1", newline="\n")
