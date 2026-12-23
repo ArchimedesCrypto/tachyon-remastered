@@ -76,5 +76,7 @@ Use [checkpoint 4](mako.md#checkpoint-4-and-sable-18) on a separate pilot. Local
 | 13 | [spire](../assets/studies/orbit/r01/spire.png) | Alpha launch, sky beyond the outer door. The forward view sees the dark edge of a violet ribbon. |
 | 14 | [coronet](../assets/studies/orbit/r01/coronet.png) | Star Patrol Farpost, turn toward the Venetian to see the broken shell behind the freighter. The first 720 sky presentations all drew. |
 | 15 | [furnace](../assets/studies/orbit/r01/furnace.png) | On entering Scrap Yards, turn to the right and follow the freighter past the drifting machinery. The first 3,600 presentations all drew. |
+| 16 | [shoal](../assets/studies/orbit/r01/shoal.png) | Independence, two overlapping shells with a narrow front across them. See the [Hub Escort run](hub.md). |
+| 17 | [cinder](../assets/studies/orbit/r01/cinder.png) | Letzer Training Sector, seen behind the [training rings](letzer.md) on the approach to Course 1. |
 
 Compare the two art positions with the same camera paused at `hub2-alpha`, `hub2-farpost`, `hub2-coronet` and `hub2-scrap`. The station, sky, cockpit and target readings coexist at 4:3 in the UHD desktop. The placement counts include repeated views. Review rapid pans and the full game sky catalog separately.

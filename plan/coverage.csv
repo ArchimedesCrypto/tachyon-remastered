@@ -23,6 +23,11 @@ Opening light laser in paused cockpit and exterior views at two resolutions,E12,
 Mixed Glint and Flare bank plus amber red and green incoming fire at 2160p,E12,passed,plan/laser-tests.md (kite-b Security Breach)
 Kite twin drive response at idle and cruise with 2160p boost and rollback,E12,passed,plan/drive-tests.md (jets-a jets-b jets-c)
 Hypergate approach passage and arrival,E10,pending,
+Sable on the Alpha to Letzer approach before the tunnel wall,E07,passed,plan/letzer.md (tp3-hop)
+Mako close pass across the right edge in a jump tunnel,E07,failed,plan/letzer.md (tp3-hop)
+Letzer forward ring surfaces and active guidance at 2160p,E10,passed,plan/letzer.md (tp3-lit)
+Cinder over the first Letzer training course,E11,passed,plan/letzer.md (rtx-letzer)
+First Letzer course from ring 1 through score and Course 2 entry,E16,passed,plan/letzer.md (r1-finish and r2-course)
 Animated field and two jump layers during Luna travel and a manual Ganymede crossing,E10,passed,plan/gate-tests.md (gate-b)
 Twelve opaque casing roles and a close gate switch at 640 by 480,E10,passed,plan/gate-tests.md (crown-b)
 Docking launch clearance and approach cues,E10,pending,
