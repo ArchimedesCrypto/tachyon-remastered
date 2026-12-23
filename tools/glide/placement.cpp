@@ -3,6 +3,7 @@
 #include <initializer_list>
 #include "registration.h"
 #include "drive.h"
+#include "bolts.h"
 #include "airframe.h"
 #include "placement.h"
 #include "canopy.h"
@@ -321,6 +322,7 @@ void present() {
 void release() {
     canopy::release();
     worlds::release();
+    bolts::release();
     filePanels = previews = 0;
     livePalette = seen = observed = 0;
     nextMaterial = 0;

@@ -10,6 +10,7 @@
 #include "glyphs.h"
 #include "canopy.h"
 #include "orbit.h"
+#include "bolts.h"
 
 using namespace registration;
 
@@ -435,7 +436,63 @@ void roundWorld() {
     assert(identify({0xf3d629e48f19fe88ULL,0x0273f3c2,128,128,5}) == Night);
 }
 
+void pulses() {
+    const materials::Key beam{0x7436fd0bc4ef5490ULL,0x5281eb61,16,16,5};
+    assert(bolts::identify(beam,24)==bolts::Trail);
+    assert(bolts::identify(beam,23)==bolts::Other);
+    assert(bolts::identify({beam.tag,0,16,16,5},24)==bolts::Other);
+    assert(bolts::identify({0x3bfda4cd1bde431bULL,beam.palette,16,16,5},2)==bolts::Tip);
+    assert(bolts::identify({0x034753143388b413ULL,beam.palette,16,16,5},2)==bolts::Halo);
+    light::Bounds b;
+    assert(!b.add(120,13,0,.3,.4,1,1,1,1,1));
+    assert(!b.add(300,190,.03,.1,.4,0,1,1,1,1));
+    assert(!b.add(560,150,.03,.1,.4,1,1,1,NAN,1));
+    assert(b.add(1,419,.03,.2,.3,1,1,1,1,1) && b.edges==1);
+    assert(b.add(310,25,.02,.8,.9,1,1,1,1,1) && b.points==2);
+    assert(std::fabs(b.u.width()-.6)<1e-10 && b.x.midpoint()==155.5);
+    struct Triangle { double ax,ay,az,bx,by,bz,cx,cy,cz; };
+    Triangle triangles[24]{};
+    bolts::Segment s;
+    assert(!s.fit(triangles,24));
+    for (int i=0;i<36;++i) {
+        const double angle=.174532925199*i;
+        const Vec dir{std::sin(angle),0,std::cos(angle)};
+        const Vec right{dir.z,0,-dir.x}, up{0,1,0}, center{1.4,-3.1,-80-i*5.};
+        const auto a=bolts::project(center-right*.25-up*.25);
+        const auto b=bolts::project(center+right*.25-up*.25);
+        const auto c=bolts::project(center-right*.25+up*.25);
+        const auto d=bolts::project(center+right*.25+up*.25);
+        Triangle cap[]={{a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z},
+                        {c.x,c.y,c.z,b.x,b.y,b.z,d.x,d.y,d.z}};
+        assert(bolts::flare(bolts::Tip,cap,2));
+        assert(!bolts::flare(bolts::Halo,cap,2));
+        assert(!bolts::flare(bolts::Tip,cap,1));
+        cap[1]=Triangle{a.x,a.y,a.z,b.x,b.y,b.z,b.x,b.y,b.z};
+        assert(!bolts::flare(bolts::Tip,cap,2));
+        for (int j=0;j<24;++j) {
+            const double theta=j*.5235987755983;
+            const Vec offset=(right*std::cos(theta)+up*std::sin(theta))*.25;
+            Vec p=bolts::project(center+offset-dir*12);
+            Vec q=bolts::project(center+offset);
+            Vec r=bolts::project(center+offset+dir*12);
+            triangles[j]={p.x,p.y,p.z,q.x,q.y,q.z,r.x,r.y,r.z};
+        }
+        assert(!s.fit(triangles,23));
+        assert(s.fit(triangles,24));
+        const Vec first=bolts::camera(s.first.x,s.first.y,s.first.z);
+        const Vec last=bolts::camera(s.last.x,s.last.y,s.last.z);
+        assert(((first+last)*.5-center).length()<1e-6);
+        assert(std::fabs((last-first).length()-24)<1e-6);
+        assert((last-first).cross(dir).length()<1e-6);
+        // Y is perpendicular for all orientations in this sweep. An X offset
+        // could simply move a sample along the valid segment at 90 degrees.
+        triangles[4].ay+=140;
+        assert(!s.fit(triangles,24));
+    }
+}
+
 int main() {
+    pulses();
     roundWorld();
     forwardView();
     flightLetters();
