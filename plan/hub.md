@@ -25,3 +25,22 @@ This Windows host ran Wine 11 with D3D12 on an RTX 3090. The clean driver was se
 Compare the paired views at Farpost (`s7-hover`) and the close pass in Scrap Yards (`s7-shipyard`). At range 2.13, Farpost showed the new illuminated cabin windows and orange cargo panels. The distant representation changed to cooler panels at range 6.95 in Scrap Yards. At range 2.69, the renderer recognized 18 of 18 opaque material keys from that angle and at range 1.30 it recognized 23 of 23. The target screen can use the same finishes at a different distance. These are coverage counts for the observed view, including that screen.
 
 At range 0.40 two high-detail panels still had their original finishes. The 62 subsequent snapshots (`ven-sharp`) also revealed a third surface previously recognized only at Farpost. The revised table now covers the 22 distinct keys observed during that sequence. A synthetic test checks consistent assignment for both sector palettes. The new finishes use the existing freighter's geometry. A separate exterior design, distant colour consistency and moving-part checks are open.
+
+## Payment and reload
+
+Keep following the escort through Scrap Yards. The last hostile defeated here was a Piranha. Jump to Independence and stay with the Venetian until the objectives explicitly show **Contract Complete**. Return through Scrap Yards and Star Patrol Farpost, then dock at Alpha. On one arrival at Farpost the Mako stopped facing a mast at close range. Autopilot resumed after a manual turn and a short flight clear of the station.
+
+The offline desktop `rtx-sable` retained the same preflight pilot as `rtx-a` checkpoint 4. Its own checkpoint 2 was saved at the title screen after collecting the reward, before accepting the next contract. The debrief (`hubpaid-end`) and the subsequently reopened personnel file (`s12-return-stats`) agreed.
+
+| Check | Before departure | After debrief | After full restart |
+| --- | ---: | ---: | ---: |
+| Credits | 2,500 | 7,960 | 7,960 |
+| Completed jobs | 4 | 5 | 5 |
+| Enemy kills | 43 | 46 | 46 |
+| Current ship | Mako | Mako | Mako |
+
+The game paid 5,460 with no wingman deduction. Pixie Kerral appeared in the wingman list at 500 credits plus a 5% fee, both before and after the restart. This check did not hire her. The later screens showed 4,634 laser shots, 1,466 laser hits, 24 missiles fired and 18 hits. These are pilot totals.
+
+The restart replaced all 21 lab components, including the driver built from `2d3cf49`. The two visible job-board captures (`s11-paid-jobs` and `s12-return-jobs`) were byte-identical. The only RGB differences between the two personnel captures were within the rotating ship preview at x 2364–2651 and y 1466–1570 in the 3840 × 2160 frame. The job board showed The Blockade, GalSpan Escort and Hospital Emergency. Scrolling revealed Ring Training Course. In the separate Hospital Emergency preparation, the equipment screen showed the same two mounted lasers and Lead Target Assistant with the same credit balance. No original game files or captured frames are stored in Git.
+
+This route exercises real mission progression, save persistence and a change of graphics build. A paired run with the visual layer entirely disabled, dialogue timing, wingman behavior and later campaign branches remain open.
