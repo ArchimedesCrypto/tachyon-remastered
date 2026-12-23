@@ -5,12 +5,12 @@
 
 namespace canopy {
 struct Courier {
-    static constexpr unsigned palette=0xa18b0eb8, salvage=0x48d4bd97;
-    // Scrap Yards tints all panels together. Reject mixed lighting within
+    static constexpr unsigned palette=0xa18b0eb8, salvage=0x48d4bd97, independence=0xf06715d7;
+    // Each sector tints all panels together. Reject mixed lighting within
     // one cabin, then forget the sector at the end of the current frame.
     unsigned lighting=0;
     bool compatible(unsigned sample) const {
-        return lighting ? sample==lighting : (sample==palette || sample==salvage);
+        return lighting ? sample==lighting : (sample==palette || sample==salvage || sample==independence);
     }
     static constexpr uint64_t first=0x7a274029181759d9ULL;
     enum Phase { Empty, Shelf, Frame, Spar, Lip, Glass, Base };

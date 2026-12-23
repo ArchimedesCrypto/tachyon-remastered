@@ -9,11 +9,14 @@ using namespace registration;
 constexpr unsigned berth = 0x1e80a029;
 constexpr unsigned flight = 0xef4e72ef;
 constexpr unsigned salvage = 0x3e254e04;
+constexpr unsigned independence = 0x912da83c;
 constexpr double size = .485;
 constexpr double nozzle = 6.32;
 constexpr double height = .11;
 
-inline bool family(unsigned palette) { return palette == berth || palette == flight || palette == salvage; }
+inline bool family(unsigned palette) {
+    return palette==berth || palette==flight || palette==salvage || palette==independence;
+}
 
 struct Patch { uint64_t tag; unsigned w, h; };
 constexpr Patch patches[] = {

@@ -1335,6 +1335,8 @@ void singleDriveStudy() {
         view.envelope.add(152,162,1./14.5);
         view.envelope.add(484,403,1./5.5);
     }
+    view.palette=sable::independence;
+    assert(sable::fit(view,mask,false,pose));
     view.palette=sable::salvage;
     assert(sable::fit(view,mask,false,pose));
     view.palette=sable::flight;
@@ -1395,6 +1397,7 @@ int main() {
     singleDriveStudy();
     courierCabin(canopy::Courier::palette);
     courierCabin(canopy::Courier::salvage);
+    courierCabin(canopy::Courier::independence);
     softContact();
     passage();
     chaseView();
