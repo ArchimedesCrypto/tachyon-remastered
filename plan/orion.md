@@ -1,10 +1,10 @@
 # Orion · opening ship
 
-**Research in progress.** The first approval is for the Orion Jake flies in Sol. A later GalSpan Orion may share the design. Verify markings, equipment, cockpit and damage presentation independently. The Mako gets a second review after exile. Neither ship has an approved model yet.
+**Kite 07 r01 is available for design review.** The [exterior](../assets/studies/kite/r01/review.png) and [cabin trial](instruments.md) are independent studies. See the [camera trials](placement.md) and [four completed Sol jobs](sol-training.md). The first approval is for the Orion Jake flies in Sol. A later GalSpan Orion may share the design. Verify markings, equipment, cockpit and damage presentation independently. The Mako gets a second review after exile. Neither ship has an approved model yet.
 
 [GitHub review #20](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/20) · [First live test](../docs/flight-test.md) · [E06](epics.md#e06) · [Fleet](fleet.csv) · [Review process](reviews.md)
 
-## Questions to answer before the first blockout
+## Open identification and design questions
 
 | Question | Candidate evidence on this installation | Required observation |
 | --- | --- | --- |

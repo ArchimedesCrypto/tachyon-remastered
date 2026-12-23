@@ -1,5 +1,7 @@
 # Mako handoff
 
+**Sable 18 r01 is available for design review.** Compare the [exterior](../assets/studies/sable/r01/review.png), [forward cockpit](../assets/studies/sable/r01/cabin/forward.png) and [flight display tests](instruments.md). These are independent studies. Both visual decisions are open, and the flight checks are still in progress.
+
 [Track E07](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/8) from a private [four-job Orion save](sol-training.md#investigate-mine-field). These checkpoints belong to the isolated test pilot. None include a retail game file or a personal pilot in the repository.
 
 ## From Europa to Halley
