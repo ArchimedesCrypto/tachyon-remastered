@@ -49,6 +49,9 @@ All observed portraits information panels and stills,E14,pending,
 Nebulae dust and dense asteroid sectors,E11,pending,
 Sol opening worlds and night sky plus a second sky after two training jumps,E11,passed,plan/world-tests.md (vault-a vault-hd vault-b)
 Solar disk with corona and a clipped 158-triangle giant after Ganymede travel,E11,passed,plan/world-tests.md (gate-b)
+Three independent sky fields through the first two Fringe jumps,E11,passed,plan/world-tests.md (rtx-sable)
+Alpha departure and Star Patrol Farpost station material coverage,E10,passed,plan/yard-tests.md (hub-depart and hub2-star)
+Mako hazard lighting change from Farpost to Scrap Yards and visible cockpit on arrival,E07,passed,plan/world-tests.md (hub2-scrap)
 Kuiper field through the arrival cutaway and in a 2160p targeting view,E11,passed,plan/world-tests.md (kite-b Security Breach)
 Navigation props pickups and training objects,E11,pending,
 Consecutive effects under heavy combat,E12,pending,

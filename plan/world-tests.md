@@ -66,3 +66,15 @@ The `rtx-earth` desktop loaded a copy of `rtx-a` checkpoint 2 with driver `f4f1d
 At 4,800 Earth requests the renderer had switched 4,495 and reverted 305. This includes cutaways, narrow arcs and repeated views. After 960 requests all 305 misses had already occurred. The 3,840 following requests added none. The first 720 Moon requests all succeeded. At frame 8,640 the ship renderer had accepted 1,696 of 1,754 groups. The hangar and launch missed four. The three jumps added 18, 19 and 17 clipped groups. No material rejection appeared in the gap report. The [additional transit palette](../art/surface-bindings.csv) addresses the launch surface that interrupted the earlier flight.
 
 There are still untextured sky spans in Luna and independently keyed planets in later sectors. The dark area at the Luna approach has no sky coordinates in the reported draw, so reusing a texture from a neighboring section would need a separate camera alignment check.
+
+## First Fringe route at 2160p
+
+Use [checkpoint 4](mako.md#checkpoint-4-and-sable-18) on a separate pilot. Local build `9e2aa4838b86c3d2b68dde89cf63838f8b1a9335ba0ab60c8b4760ed0998c55b` used 21 visual components. [Fringe fields](../tools/studio/fringe.py) creates three single images with separate seeds, fine dust, filaments, shadowed gas and point sources. The [sky shader](../tools/glide/atmosphere.h) fades the edges toward open space and uses one sampling period for each. Each source is a 2048 × 2048 RGB map with a separate integrity check.
+
+| Slot | Rebuild name | In-game check |
+| --- | --- | --- |
+| 13 | [spire](../assets/studies/orbit/r01/spire.png) | Alpha launch, sky beyond the outer door. The forward view sees the dark edge of a violet ribbon. |
+| 14 | [coronet](../assets/studies/orbit/r01/coronet.png) | Star Patrol Farpost, turn toward the Venetian to see the broken shell behind the freighter. The first 720 sky presentations all drew. |
+| 15 | [furnace](../assets/studies/orbit/r01/furnace.png) | On entering Scrap Yards, turn to the right and follow the freighter past the drifting machinery. The first 3,600 presentations all drew. |
+
+Compare the two art positions with the same camera paused at `hub2-alpha`, `hub2-farpost`, `hub2-coronet` and `hub2-scrap`. The station, sky, cockpit and target readings coexist at 4:3 in the UHD desktop. The placement counts include repeated views. Review rapid pans and the full game sky catalog separately.

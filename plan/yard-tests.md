@@ -23,3 +23,15 @@ At presentation 23,520 in the first GPU flight, 5,489 of 5,640 candidate ship gr
 ## First Fringe hangar
 
 Relaunch the [Hub Escort checkpoint](mako.md#checkpoint-4-and-sable-18) on the `rtx-sable` desktop. Enter the hangar from the new control room and switch the art off and on before launching. The first berth uses a different set of floor tiles, bulkheads, rails, hazard stripes and lamps. [Yard](../tools/glide/yard.h) checks 22 surface keys against palette `84e3470c` and the expected sampling state. All seven new finish roles appeared in `sable3-yard`. The shadow used a local plan projection of Sable 18. The hangar drew the model on 413 of 413 recorded placements in this run. This observation covers the spinning preview. The departure, next station and shadows under other models need separate checks.
+
+## Leaving Alpha and crossing Farpost
+
+For `hub-depart` use the [first Fringe route](world-tests.md#first-fringe-route-at-2160p). Coverage here means finishes on the original surfaces. All ten finish programs appeared in flight. A surface is eligible only if its material, palette, dimensions, format, depth and sampling range agree.
+
+| Location | Observed key combinations | Flight result |
+| --- | ---: | --- |
+| Alpha and shared station surfaces | 97 | All 31 opaque keys in the departure sample at index 12 had a match. The last runway view at index 23 matched 37 of 37. A different structure using the same palette in Farpost had only six matches among 12. |
+| Star Patrol Farpost | 41 | Both arrival samples 17 and 19 matched 25 of 25 keys in the local station palette. The materials include window rows, radiator fins, utility bays and frame members. |
+| Scrap Yards | 14 | Arrival sample 18 matched all 13 opaque salvage keys visible at that angle. Three independent finishes separate oxidized panels, bare fittings and the remnants of machinery. Wires and cutout surfaces retain the original draw. |
+
+The outer launch shot still exposed the original craft. The first visible material family at distance differed from the close camera. As the hull approached, 13–15 familiar patches appeared at an unsupported depth. The renderer restored those groups. Treat this transition separately from the hangar turntable, foreground obstructions and stable rear view.
