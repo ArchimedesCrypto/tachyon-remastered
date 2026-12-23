@@ -4,7 +4,7 @@ The local campaign test starts at Alpha, after [Hub Escort](hub.md). The pilot h
 
 ## Flight and subsystem targeting
 
-Fly via Star Patrol Farpost to Scrap Yards. Select Blackwell, a neutral ship, and approach from astern. Leave room for braking. The initial instruction to clear the asteroid path changed to disabling the powerplant as the test pilot approached the rocks. Wait for this change. The displayed prompt was missing the symbols for the subsystem keys in this run. Check that prompt against an unmodified run before declaring parity.
+Fly via Star Patrol Farpost to Scrap Yards. Select Blackwell, a neutral ship, and approach from astern. Leave room for braking. The initial instruction to clear the asteroid path changed to disabling the powerplant as the test pilot approached the rocks. Wait for this change. The semicolon and apostrophe were hard to read at a reduced size. Both are visible in the full-resolution frame but remain dimmer than the new letters. The replay in `rtx-aid` confirmed that both 2 × 12 source cells were still drawn by the original renderer with the art on and off (`aid1-prompt`).
 
 With Blackwell selected, cycle through the subsystems. The first selection showed the shield generator, the second the powerplant. The name was visible in the target panel and over the selected part near the upper rear of the vessel (`ob4-engine`). Match speed, line up the sight and fire both banks. In this run the range was 3.20 at the final hit. Cease fire as soon as the powerplant fails. The display changed to an open channel (`ob4-direct`), then a completed contract with two jumps remaining (`ob4-save`). No additional kill was recorded.
 
