@@ -19,6 +19,7 @@
 #include "architecture.h"
 #include "yard.h"
 #include "contact.h"
+#include "glazing.h"
 
 using namespace registration;
 
@@ -1421,6 +1422,33 @@ void singleDriveStudy() {
         assert(orbit(0x73ff) && (pose.support&WithoutDrive));
         side.post.invalid=true;
         assert(!orbit(0x73ff));
+    }
+    {
+        Frame flight{{.35,.27,-20},{1,0,0},{0,1,0},{0,0,-1},.485,0,0,{},Hull::Sable};
+        glazing::Pane p;
+        auto corner=[&](double x,double y,double z,double g) {
+            const double d=20+z;
+            return p.point(flight,centerX+focal*(.35+x)/d,centerY-focal*(.27+y)/d,
+                           1/d,g,g,g,1);
+        };
+        assert(!corner(0,0,3.12,NAN));
+        for (int i=0;i<16;++i) {
+            assert(corner(-.32,.05,3.04,0));
+            assert(corner(.32,.31,4.00,.5));
+        }
+        assert(!p.sableWindshield());
+        assert(corner(0,.1,3.5,.25));
+        assert(p.sableWindshield());
+        auto bad=p;
+        bad.tint=.021;
+        assert(!bad.sableWindshield());
+        bad=p; bad.opacity.low=.5;
+        assert(!bad.sableWindshield());
+        bad=p; bad.along.low-=1; bad.along.high-=1;
+        assert(!bad.sableWindshield());
+        bad=p; bad.across.high=.24;
+        assert(!bad.sableWindshield());
+        assert(corner(0,.1,3.5,.25) && !p.sableWindshield());
     }
     Candidate view{};
     view.palette=sable::flight;

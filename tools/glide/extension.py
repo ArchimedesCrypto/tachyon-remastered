@@ -26,6 +26,7 @@ SOURCES = (
     "plates.cpp",
     "registration.h",
     "sable.h",
+    "glazing.h",
     "depth_grid.h",
     "drive.h",
     "drive.cpp",
@@ -206,6 +207,13 @@ def integrate(directory):
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && !Glide.State.DepthBufferWritting &&
         placement::effect(materials::selected(), OGLRender.TVertex,
             OGLRender.TColor, OGLRender.NumberOfTriangles))
+    {
+        OGLRender.NumberOfTriangles = 0;
+        return;
+    }
+    if (cabin == canopy::Original && !OpenGL.Texture && OpenGL.Blend &&
+        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && !Glide.State.DepthBufferWritting &&
+        placement::glazingPass(OGLRender.TVertex, OGLRender.TColor, OGLRender.NumberOfTriangles))
     {
         OGLRender.NumberOfTriangles = 0;
         return;

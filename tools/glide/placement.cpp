@@ -3,6 +3,7 @@
 #include <initializer_list>
 #include "registration.h"
 #include "sable.h"
+#include "glazing.h"
 #include "drive.h"
 #include "light.h"
 #include "bolts.h"
@@ -26,6 +27,7 @@ bool bars=false;
 sable::OpenSky sky;
 GLfloat shotBias=0;
 unsigned fullShots=0, middleShots=0, farShots=0;
+unsigned windshields=0;
 DepthGrid background;
 unsigned backgrounds = 0, overlaps = 0, unresolved = 0;
 unsigned filePanels = 0, previews = 0;
@@ -289,6 +291,25 @@ bool effect(const materials::Key& key, const TVertexStruct* v, const TColorStruc
     return drive::draw(live, pass, s.power());
 }
 
+bool glazingPass(const TVertexStruct* v, const TColorStruct* color, long count) {
+    constexpr unsigned windshield=8;
+    if (!livePalette || live.hull!=Hull::Sable || (seen&windshield) ||
+        !v || !color || count!=11 || !plates::enabled() ||
+        OpenGL.SrcBlend!=GL_SRC_ALPHA || OpenGL.DstBlend!=GL_ONE) return false;
+    glazing::Pane p;
+    for (long i=0;i<count;++i) {
+        const auto& t=v[i];
+        const auto& c=color[i];
+        if (!p.point(live,t.ax,t.ay,t.az,c.ar,c.ag,c.ab,c.aa) ||
+            !p.point(live,t.bx,t.by,t.bz,c.br,c.bg,c.bb,c.ba) ||
+            !p.point(live,t.cx,t.cy,t.cz,c.cr,c.cg,c.cb,c.ca)) return false;
+    }
+    if (!p.sableWindshield()) return false;
+    seen|=windshield;
+    ++windshields;
+    return true;
+}
+
 void flush() {
     canopy::flush();
     if (!candidate.batches) return;
@@ -395,6 +416,10 @@ void present() {
             GlideMsg("Personnel: through=%u drawn=%u\n", frameNumber, previews);
             previews = 0;
         }
+        if (windshields) {
+            GlideMsg("Sable glazing: through=%u matched=%u\n",frameNumber,windshields);
+            windshields=0;
+        }
         if (misses.blocked || misses.incomplete || misses.clipped || misses.inconsistent || misses.unsupported) {
             GlideMsg("Fallback: through=%u blocked=%u incomplete=%u clipped=%u inconsistent=%u asset=%u last=%016llx\n",
                      frameNumber, misses.blocked, misses.incomplete, misses.clipped,
@@ -421,7 +446,7 @@ void release() {
     filePanels = previews = 0;
     bars=false;
     sky={};
-    fullShots=middleShots=farShots=0;
+    fullShots=middleShots=farShots=windshields=0;
     livePalette = seen = observed = 0;
     briefs=guardedMotes=guardedFlat=0;
     nextMaterial = 0;

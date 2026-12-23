@@ -6,6 +6,7 @@ struct TColorStruct;
 namespace placement {
 bool paint();
 bool collectingHull();
+bool glazingPass(const TVertexStruct* v, const TColorStruct* color, long count);
 void batch(const materials::Key& key, const TVertexStruct* v, long count, bool eligible);
 bool effect(const materials::Key& key, const TVertexStruct* v, const TColorStruct* color, long count);
 void end();
