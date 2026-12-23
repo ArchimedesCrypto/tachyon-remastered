@@ -831,6 +831,9 @@ void passage() {
     for (int i=1;i<yard::Count;++i) assert(paints[i]);
     assert(yard::coordinates(yard::Deck,0,1,-8.523,.994));
     assert(yard::coordinates(yard::Lock,11.204,13.683,-.423,.999));
+    assert(yard::coordinates(yard::Frame,1,9,-.999,.999));
+    assert(yard::coordinates(yard::Bridge,.789,8.015,0,.999));
+    assert(!yard::coordinates(yard::Frame,1,17,0,1));
     assert(!yard::coordinates(yard::Lock,11.,64.,-1.,.999));
     assert(!yard::coordinates(yard::None,11.,13.,-1.,.999));
     assert(!yard::coordinates(yard::Apron,0,1,-9,0));

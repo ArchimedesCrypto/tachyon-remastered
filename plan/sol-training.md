@@ -101,3 +101,25 @@ The third attempt used the game's Easy setting on this offline pilot. The pilot 
 | Credits | 3,600 | 7,800 | 7,800 |
 
 The `breach-paid` and `breach-after` statistics panels matched across all 439,900 desktop pixels. All 89,914 changed pixels on the desktop were inside the rotating ship preview at x 2,137–2,848 and y 1,401–1,605. This compares the same saved pilot with two art revisions. It is not a controlled replay of the battle.
+
+## Investigate Mine Field
+
+The private `rtx-a` desktop loaded a duplicate of `kite-b` checkpoint 3 on the opt-in [GPU path](../docs/gpu.md). The original pilot stayed in the other desktop. This exercise checked the saved pilot across Wine builds and the flight display during a manual gate crossing.
+
+1. At Europa, accept the 4,900-credit AGT contract. Launch the opening Orion with the two lasers linked and the launchers empty. Engage autopilot to the Kuiper region.
+2. Select the mines with `/`. The targets in this flight were Rapier 3, 2, 1, 5 and 4. Destroy each with lasers at roughly 1.2 to 1.8 km. The contract completion message preceded a new threat from Blood Clan Shrikes.
+3. With autopilot blocked by hostiles, steer toward the Europa waypoint. Avoid the nearby asteroid and the friendly ship crossing the gate. Fly through the gate and engage autopilot on the Europa side for docking.
+4. The debrief awarded all 4,900 credits. Exit through the menus and keep the first `rtx-a` checkpoint. Restart with art bundle `ea796f67b76850de162e11e2ad77dc5286b53f885fe935b55c7a39fed9334315`. The ship still read Orion and the next AGT offer was Quarantine Compromised at 11,200.
+
+| Counter | Before | Debrief | Reload |
+| --- | ---: | ---: | ---: |
+| Kills | 36 | 41 | 41 |
+| Jobs | 3 | 4 | 4 |
+| Laser shots | 3,467 | 3,643 | 3,643 |
+| Laser hits | 1,382 | 1,382 | 1,382 |
+| Missiles fired | 20 | 20 | 20 |
+| Missile hits | 15 | 15 | 15 |
+| Courses | 0 | 0 | 0 |
+| Credits | 7,800 | 12,700 | 12,700 |
+
+The laser hit counter stayed constant even after the five mines. A replay with original graphics would be needed to attribute that behavior. The 439,900-pixel statistics area was identical in `rapier-paid` and `rapier-after`. The 80,009 changed desktop pixels fell inside the rotating ship preview, x 2,130–2,797 and y 1,401–1,605.

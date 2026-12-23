@@ -15,7 +15,8 @@ inline bool shadow(const materials::Key& k,long n) {
 // Europa's long deck and lock use many repeats on a single span. During
 // launch the visible interval alone can run from 11.2 to 13.7.
 inline bool coordinates(Finish finish,double u0,double u1,double v0,double v1) {
-    double bound=(finish==Deck || finish==Lock) ? 32. : 8.;
+    double bound=(finish==Deck || finish==Lock) ? 32. :
+                 (finish==Frame || finish==Bridge) ? 16. : 8.;
     return u0>=-bound && u1<=bound && v0>=-bound && v1<=bound && u0<=u1 && v0<=v1;
 }
 constexpr Key set_3991728c[]={

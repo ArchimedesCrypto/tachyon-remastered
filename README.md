@@ -18,7 +18,7 @@ The [Sol flight display](plan/instruments.md) adds an independently drawn sight,
 
 On the prepared Windows machine, open **[Play-Tachyon.cmd](Play-Tachyon.cmd)** with Docker Desktop running. Read the [controls and setup](docs/play.md) before launching. Use **Ctrl+M** for mouse steering, **Ctrl+R** to switch the art and **Ctrl+Enter** for a borderless window. Exit from the title screen to [retain the local pilot](docs/play.md#inspect-or-recover-a-checkpoint). The viewer carries the game's own sound. [Playback checks](plan/viewer-tests.md) used virtual devices.
 
-[Three paid jobs through Security Breach](plan/sol-training.md) verified rewards and pilot reloads. The [graphics interface test](plan/graphics-paths.md) explains why placement remains approximate and where the study falls back to the installed visuals.
+The [Europa hangar and approach](plan/yard-tests.md) now have new surface finishes and a soft shadow projected from the new model. [Four paid jobs through Investigate Mine Field](plan/sol-training.md) verified rewards and pilot reloads. The [graphics interface test](plan/graphics-paths.md) explains why placement remains approximate and where the study falls back to the installed visuals.
 
 ## Project map
 
