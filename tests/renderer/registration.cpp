@@ -21,6 +21,7 @@
 #include "contact.h"
 #include "glazing.h"
 #include "deck.h"
+#include "map_keys.h"
 
 using namespace registration;
 
@@ -1607,7 +1608,72 @@ void alphaDeck() {
     assert(!frame.complete() && frame.identify(key(door),door.rect,phase)==deck::Count);
 }
 
+void mapGeometry() {
+    using namespace navigation;
+    for (int skip=-1;skip<6;++skip) {
+        TileSequence seq;
+        for (int i=0;i<6;++i) {
+            if (i==skip) continue;
+            const unsigned w=i%3==2 ? 128 : 256;
+            const Rect rect{256*(i%3),256*(i/3),int(w),i<3 ? 256 : 224};
+            materials::Key k{base[i],0,w,256,11};
+            TileSequence invalid=seq;
+            Rect shifted=rect;
+            ++shifted.left;
+            assert(!invalid.accept(k,shifted,base) && invalid.next==0);
+            assert(seq.accept(k,rect,base)==(i==5 && skip<0));
+        }
+    }
+    for (int i=0;i<7;++i) {
+        const auto& n=clouds[i];
+        const materials::Key k{n.key,0,256,n.height,11};
+        assert(cloud(k,n.box)==i && cloud(k,clouds[(i+1)%7].box)==-1);
+    }
+    struct Tri { double ax,ay,az,bx,by,bz,cx,cy,cz; };
+    Tri buttonVerts[]={{514,423,0,654,423,0,514,452,0},{654,423,0,654,452,0,514,452,0}};
+    Rect b;
+    assert(!instruments::rectangle(buttonVerts,b));
+    assert(instruments::rectangle(buttonVerts,b,654));
+    assert(button({0x8cb709b739d48411ULL,0,256,32,11},b)==Back);
+    assert(button({0xc471f5cac965e443ULL,0,256,32,11},b)==BackFocus);
+    assert(button({0xc471f5cac965e443ULL,1,256,32,11},b)==None);
+    assert(button({0x526c66219d42903dULL,0,256,32,11},b)==None);
+    for (int i=0;i<360;++i) {
+        Ring r;
+        const double a=i*.0174532925199;
+        const double u=16*std::cos(a),v=16*std::sin(a);
+        const double x=274, y=194;
+        Tri t[]={{x-u+v,y-v-u,0,x+u+v,y+v-u,0,x-u-v,y-v+u,0},
+                 {x+u+v,y+v-u,0,x+u-v,y+v+u,0,x-u-v,y-v+u,0}};
+        assert(r.read(t));
+        assert(std::fabs(r.x-x)<.001 && std::fabs(r.y-y)<.001);
+        assert(std::fabs(std::sin(4*(r.angle-a)))<.001);
+        Tri reverse[]={t[1],t[0]};
+        assert(r.read(reverse));
+        for (Tri& z: reverse)
+            for (double* n : {&z.ax,&z.ay,&z.bx,&z.by,&z.cx,&z.cy}) *n=std::floor(*n*16)/16;
+        assert(r.read(reverse) && r.x==x && r.y==y);
+        assert(!r.read(reverse,256));
+        assert(!r.read(reverse,48));
+        for (Tri& z: reverse) {
+            for (double* n : {&z.ax,&z.bx,&z.cx}) *n=110+8*(*n-x);
+            for (double* n : {&z.ay,&z.by,&z.cy}) *n=100+8*(*n-y);
+        }
+        if (i==0) assert(r.read(reverse,256) && r.x==110 && r.y==100);
+        t[1].bz=.01;
+        assert(!r.read(t));
+        t[1].bz=0;
+        t[1].by+=2;
+        assert(!r.read(t));
+        t[1]=t[0];
+        assert(!r.read(t));
+        t[1].bx=std::numeric_limits<double>::quiet_NaN();
+        assert(!r.read(t));
+    }
+}
+
 int main() {
+    mapGeometry();
     alphaDeck();
     singleDriveStudy();
     courierCabin(canopy::Courier::palette);
