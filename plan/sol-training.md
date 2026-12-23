@@ -13,3 +13,27 @@ This log concerns the unmodified mission in the installed Steam edition, in the 
 5. Launch proceeded into the first lesson. The same 207 fallbacks occurred as in the previous 640 × 480 control. [Placement coverage](placement.md) is a separate test.
 
 No save importing, editing or file copying is needed. This checks an initial pilot and a clean client restart only. Test contract credit, post-flight saves, branch choices and restoration on a second machine separately.
+
+## Paid Instructor Training and reload
+
+**kite-b** ran the Steam game at a centered 2880 × 2160 on an offline 3840 × 2160 desktop. The graphics study ran with `--glide --uhd --study enamel --shape kite --survey`. The driver digest was `b6ec00537cde0c8f9266abcc0d0c4cf80c5ef09d57765eb7fee747f6621c5794`. This flight predates the expanded palette and twin-drive fixes. It includes in-flight visual switches. Only the game's own controls, mission choices and saves were used.
+
+1. The first slot began in Sol with the Orion and 6,000 credits. Take Instructor Training on the job board and launch. The game set a route through Luna to Venus.
+2. Complete the mine and fighter exercises. The observed targets were 15 Dragon mines, six Ace mines and two Griffon fighters. The next exercise introduced a frigate. Select subsystems with the apostrophe key and use the selected power plants as targets. The HUD moved on to targeting instructions once the rear plants were disabled.
+3. **Return to the training buoy.** After the frigate exercise, manually selecting Earth or Luna and flying close to the Luna gate did not permit autopilot. Upon approaching the buoy the Raven exercise appeared. Cycle targets and select one in the boresight. Continue through shield redistribution, power allocation and transfer controls. Target the cargo crate, approach it, stop and accept clearance with Enter. The game displayed contract completion at pickup.
+4. The mission provided a two-jump route to Europa through Luna. Autopilot took the pilot through both gates and then to the base. The approach cut between the two hulls during docking. This is a known visual failure. The pilot returned to the control room after debriefing.
+5. Inspect Personnel File, return to the control room, choose Exit Game and quit from the title. The first re-entry attempt failed while Wine was closing. After it finished, `art off` and `relaunch` allowed the same pilot to resume. Reopen Personnel File after the scan animation. The original Orion was visible. No hull replacement was recorded in the restarted client before the switch back on.
+
+| Retail result | Debrief | Before exit | After reopening |
+| --- | ---: | ---: | ---: |
+| Jobs completed | 1 | 1 | 1 |
+| Enemy kills | 23 | 23 | 23 |
+| Lasers fired | 1,920 | 1,920 | 1,920 |
+| Laser hits | 1,200 | 1,200 | 1,200 |
+| Missiles fired and hits | 0 | 0 | 0 |
+| Courses completed | 0 | 0 | 0 |
+| Credits | 6,700 | 6,700 | 6,700 |
+
+The debrief credited 700 with no wingman deduction. The statistics rectangle in the private pre-exit and post-reload Personnel File captures, `[620,1450) × [435,965)` in desktop pixels, had **zero differing RGB pixels** out of 439,900. After switching the study back on, the next board included Ring Training Course, Combat Training and Escort Mining Vessel. The game treats the contract and a course as separate counters.
+
+This checks persistence of one earned result with graphics reverted. It cannot establish the same hit rate on an independent control flight, voice playback, native behavior, continuous visual coverage, or any later campaign outcome.
