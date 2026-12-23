@@ -8,6 +8,8 @@ namespace instruments { struct Offset; }
 namespace lettering {
 bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
           const TTextureStruct* uv, long count, const instruments::Offset& offset, bool courier);
+// Use the same licensed typeface on the new station instruments.
+void caption(const char* label, double x, double y, double height, double width, double tracking=0.17);
 void present();
 void release();
 }

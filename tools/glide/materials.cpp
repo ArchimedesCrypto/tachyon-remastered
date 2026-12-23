@@ -10,6 +10,7 @@
 #include "plates.h"
 #include "instruments.h"
 #include "dials.h"
+#include "rooms.h"
 #include "orbit.h"
 #include "light.h"
 
@@ -147,6 +148,16 @@ void batch(const TVertexStruct* triangles, const TColorStruct* colors, const TTe
             a.north.x,a.north.y,a.north.z,a.prime.x,a.prime.y,a.prime.z,
             samples.u0,samples.u1,samples.v0,samples.v1,tone);
     }
+    // Station menus can use a different brightness pass than the flight HUD.
+    if (colors && count==2 && key.format==11 && depthWrite && blended && depthMode==2 &&
+        (key.tag==0xeb30d65a171bd455ULL || key.tag==0x7513119c0b822f9eULL ||
+         key.tag==0x6e5fdd4f8b4e2d60ULL || key.tag==0x6ca8bdd6b7525e6dULL ||
+         key.tag==0x89556260e1598118ULL)) {
+        instruments::Panel field;
+        GlideMsg("Menu: surface=%016llx flat=%d tone=%.3f,%.3f,%.3f,%.3f blend=%x/%x\n",
+            key.tag,int(field.read(triangles,colors)),colors->ar,colors->ag,colors->ab,colors->aa,
+            OpenGL.SrcBlend,OpenGL.DstBlend);
+    }
     // For a requested layout survey log one example per visible type cell.
     // Do not retain atlas pixels or reproduce a string of text.
     if (colors && uv && depthWrite && blended && depthMode == 2 && key.format == 2 &&
@@ -195,6 +206,7 @@ void batch(const TVertexStruct* triangles, const TColorStruct* colors, const TTe
 const Key& selected() { return current; }
 
 void release() {
+    rooms::release();
     dials::release();
     plates::release();
     identifiers.clear();
@@ -203,6 +215,7 @@ void release() {
 }
 
 void present() {
+    rooms::present();
     dials::present();
     plates::present();
     if (!enabled()) return;

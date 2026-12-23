@@ -20,6 +20,7 @@
 #include "yard.h"
 #include "contact.h"
 #include "glazing.h"
+#include "deck.h"
 
 using namespace registration;
 
@@ -366,6 +367,12 @@ void instrumentsInFlight() {
     c[1] = f;
     c[0].ca = .98;
     assert(!p->read(q,c));
+    for (auto& signal : c) signal.ca=signal.ba=signal.aa=200.0/255;
+    assert(!p->read(q,c));
+    assert(p->read(q,c,200.0/255));
+    c[1].ba=1;
+    assert(!p->read(q,c,200.0/255));
+    c[1]=f;
     c[0] = f;
     c[0].ar = NAN;
     assert(!p->read(q,c));
@@ -1522,7 +1529,59 @@ void singleDriveStudy() {
     assert(!yard::shadow({yard::singleShadow,0,128,64,2},2));
 }
 
+void alphaDeck() {
+    auto key=[](const deck::RegionKey& r, unsigned phase=0) {
+        return materials::Key{r.tag[phase],0,r.width,r.height,11};
+    };
+    deck::Frame frame;
+    int phase=-2;
+    const auto& door=deck::alpha[deck::Hangar];
+    assert(frame.identify(key(door),door.rect,phase)==deck::Count);
+    for (unsigned start=0;start<deck::Hangar;++start) {
+        frame={};
+        for (unsigned i=0;i<deck::Hangar;++i) {
+            const auto& r=deck::alpha[i];
+            auto shape=r.rect;
+            if (i==start) ++shape.left;
+            assert(!frame.background(key(r),shape));
+        }
+        assert(!frame.active);
+    }
+    frame={};
+    for (unsigned i=0;i<deck::Hangar;++i) {
+        const auto& r=deck::alpha[i];
+        assert(frame.background(key(r),r.rect)==(i==deck::Wall6));
+    }
+    // A failed load leaves all application draws intact.
+    assert(frame.identify(key(door,1),door.rect,phase)==deck::Count);
+    frame.active=true;
+    assert(!frame.complete());
+    for (unsigned i=deck::Hangar;i<deck::Count;++i) {
+        const auto& r=deck::alpha[i];
+        assert(r.phases==(i<=deck::Board ? 2u : i<deck::Lamp ? 8u : 1u));
+        auto k=key(r);
+        ++k.palette;
+        assert(frame.identify(k,r.rect,phase)==deck::Count);
+        k=key(r); ++k.width;
+        assert(frame.identify(k,r.rect,phase)==deck::Count);
+        k=key(r); k.format=2;
+        assert(frame.identify(k,r.rect,phase)==deck::Count);
+        k=key(r); k.tag^=1;
+        assert(frame.identify(k,r.rect,phase)==deck::Count);
+        for (unsigned p=0;p<r.phases;++p) {
+            deck::Frame test=frame;
+            assert(test.identify(key(r,p),r.rect,phase)==i && phase==int(p));
+            assert(test.identify(key(r,p),r.rect,phase)==deck::Count);
+        }
+        assert(frame.identify(key(r),r.rect,phase)==i && phase==0);
+    }
+    assert(frame.complete());
+    frame={};
+    assert(!frame.complete() && frame.identify(key(door),door.rect,phase)==deck::Count);
+}
+
 int main() {
+    alphaDeck();
     singleDriveStudy();
     courierCabin(canopy::Courier::palette);
     courierCabin(canopy::Courier::salvage);

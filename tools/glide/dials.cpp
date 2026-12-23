@@ -6,6 +6,7 @@
 #include <GL/glext.h>
 #include "GLRender.h"
 #include "instruments.h"
+#include "display.h"
 #include "courier_dials.h"
 #include "canopy.h"
 #include "airframe.h"
@@ -15,7 +16,7 @@
 namespace dials {
 namespace {
 using namespace instruments;
-constexpr double degree = 3.141592653589793 / 180;
+using namespace display;
 constexpr Paint ink{.012,.036,.061}, pearl{.93,1,.97}, ice{.32,.97,.94}, amber{1,.65,.18};
 constexpr Paint deep{.018,.06,.093}, edge{.18,.51,.60}, cold{.5,.78,.85};
 unsigned calls[GaugeCount] = {};
@@ -23,7 +24,6 @@ unsigned seen = 0, frames = 0;
 Offset offset;
 unsigned shifted=0;
 
-struct Point { double x,y; };
 struct Drawing {
     Drawing() {
         glPushAttrib(GL_ALL_ATTRIB_BITS);
@@ -49,42 +49,6 @@ struct Drawing {
         glPopAttrib();
     }
 };
-
-// These instruments precede a full-screen gain pass in the original renderer.
-// Keep highlight headroom, including on a fully charged shield.
-void color(Paint p, double a = 1) { glColor4d(.5*p.r,.5*p.g,.5*p.b,a); }
-
-void tile(double x, double y, double w, double h) {
-    glRectd(x,y,x+w,y+h);
-}
-
-void facet(std::initializer_list<Point> vertices) {
-    glBegin(GL_TRIANGLE_FAN);
-    for (Point p : vertices) glVertex2d(p.x,p.y);
-    glEnd();
-}
-
-// Filled ribbons scale with the viewport. Driver line-width ranges vary across devices.
-void line(double x1, double y1, double x2, double y2, double size) {
-    const double dx = x2-x1, dy = y2-y1;
-    const double length = std::sqrt(dx*dx + dy*dy);
-    if (length < .001) return;
-    const double u = .5*dy*size/length, v = .5*dx*size/length;
-    facet({{x1-u,y1+v},{x2-u,y2+v},{x2+u,y2-v},{x1+u,y1-v}});
-}
-
-void arc(double x, double y, double w, double h, double start, double end, double size) {
-    const int steps = int(std::ceil((end-start)/3));
-    if (steps < 1) return;
-    glBegin(GL_TRIANGLE_STRIP);
-    for (int i = 0; i <= steps; ++i) {
-        const double a = (start+(end-start)*i/steps)*degree;
-        const double u = std::cos(a), v = std::sin(a);
-        glVertex2d(x+u*(w-.5*size),y+v*(h-.5*size));
-        glVertex2d(x+u*(w+.5*size),y+v*(h+.5*size));
-    }
-    glEnd();
-}
 
 void sight(const Rect& b) {
     const double x = b.left + .5*b.width, y = b.top + .5*b.height;

@@ -23,6 +23,10 @@ SOURCES = (
     "worlds.h",
     "worlds.cpp",
     "rgb.h",
+    "rooms.h",
+    "deck.h",
+    "display.h",
+    "rooms.cpp",
     "plates.h",
     "plates.cpp",
     "registration.h",
@@ -127,6 +131,7 @@ def integrate(directory):
             )
         elif name == "GLRender.cpp":
             source = (
+                '#include "rooms.h"\n'
                 '#include "plates.h"\n#include "dials.h"\n#include "canopy.h"\n#include "worlds.h"\n'
                 '#include "bolts.h"\n#include "aperture.h"\n#include "architecture.h"\n' + source
             )
@@ -197,9 +202,13 @@ def integrate(directory):
     }
     if (OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && Glide.State.DepthBufferWritting &&
-        OpenGL.SrcBlend == GL_SRC_ALPHA && OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA &&
-        dials::draw(materials::selected(), OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture,
-                    OGLRender.NumberOfTriangles))
+        OpenGL.SrcBlend == GL_SRC_ALPHA &&
+        ((OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA &&
+          dials::draw(materials::selected(), OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture,
+                      OGLRender.NumberOfTriangles)) ||
+         ((OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA || OpenGL.DstBlend == GL_ONE) &&
+          rooms::draw(materials::selected(), OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture,
+                      OGLRender.NumberOfTriangles))))
     {
         OGLRender.NumberOfTriangles = 0;
         return;

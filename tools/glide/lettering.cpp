@@ -121,6 +121,43 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     return true;
 }
 
+// Caller supplies the current tint and a flat, blended drawing context.
+// Draw the ink centered on (x,y), constraining width without stretching shorter words.
+void caption(const char* label, double x, double y, double height, double width, double tracking) {
+    if (!label || !*label || height<=0 || width<=0 || tracking<0 || !available()) return;
+    const double sy=height/36;
+    double span=0;
+    for (auto p=label;*p;++p) {
+        const unsigned code=static_cast<unsigned char>(*p);
+        if (code<32 || code>126) return;
+        const auto m=metrics[code];
+        span+=(code==32 ? 12 : m[2]-m[0])+(p[1] ? tracking*36 : 0);
+    }
+    if (span<=0) return;
+    const double sx=span*sy>width ? width/span : sy;
+    double pen=x-.5*span*sx;
+    glPushAttrib(GL_TEXTURE_BIT | GL_ENABLE_BIT);
+    glEnable(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D,face);
+    glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
+    glBegin(GL_QUADS);
+    for (auto p=label;*p;++p) {
+        const unsigned id=static_cast<unsigned char>(*p);
+        if (id==32) { pen+=(12+tracking*36)*sx; continue; }
+        const auto m=metrics[id];
+        const double s=64*(id%16), t=64*(id/16);
+        const double left=pen-sx, right=pen+sx*(m[2]-m[0]+1);
+        const double top=y+sy*(m[1]-30), bottom=y+sy*(m[3]-28);
+        point(left,top,s+m[0]-1,t+m[1]-1);
+        point(right,top,s+m[2]+1,t+m[1]-1);
+        point(right,bottom,s+m[2]+1,t+m[3]+1);
+        point(left,bottom,s+m[0]-1,t+m[3]+1);
+        pen+=sx*(m[2]-m[0]+tracking*36);
+    }
+    glEnd();
+    glPopAttrib();
+}
+
 void present() {
     if (uses && (++frames == 1 || frames % 240 == 0))
         GlideMsg("Type: displays=%u cells=%u fallback=%u last=%u\n",frames,drawn,original,uses);
