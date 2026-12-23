@@ -22,3 +22,9 @@ In `gate-b` driver `3b862d4f37a3e905f1a5926ec911d3cc1ef67e7b7ba4b21570fc9a1a2025
 | Inner tunnel | 1,000 | 0 |
 
 These are counts of matched requests, including repeated views and more than one request per frame. They measure neither all visible gate surfaces nor frame rate. Two study-on views bracketing the switch differed at 51,276 pixels within x 23–458, y 92–426, consistent with the ongoing animation. The gate housing still uses the installed geometry and paint here. The original hull can return in the cinematic. Verify replacement hardware, clearance, ship continuity, occlusion and other gate variants before closing E10.1.
+
+## Centered 2160p
+
+In `gate-hd` with the same driver, a fresh pilot watched the introduction and used A for the first travel to Luna. Both the gate camera and tunnel covered a 2880 × 2160 image on the 3840 × 2160 desktop. The field, beacon, glint, particles and both layers reported their first successful draw. The particles reached 4,000 requests with no reversions. The objective advanced to one remaining jump to Venus Training. The sky and station after arrival are only partially covered.
+
+From renderer frames 1,560 through 1,680 the candidate count rose from 286 to 406 and the replacement count from 283 to 390. The remaining 13 groups reverted. Six were incomplete, five clipped and two failed at the model stage. The depth guard flagged seven overlaps. These counters can describe the same frame. In a sample at 6.23 seconds after requesting travel, the earlier exterior appeared close to the camera. Repeat this pass after changes to particle and near-plane handling.

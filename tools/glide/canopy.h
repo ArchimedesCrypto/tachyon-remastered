@@ -28,8 +28,14 @@ struct Motion {
     bool extended=false, partial=false;
     double consoleX() const { return (x-roll)/1.91; }
     double consoleY() const { return .53*y; }
-    double lowerEdge() const { return std::fmin(0.,1.7+consoleY()); }
-    bool moving() const { return std::fabs(x)>.25 || std::fabs(y)>.25; }
+    // Banking lifts one end of the trim and lowers the other. The visible
+    // trim starts at the higher end, while the console stops at the lower.
+    double lowerEdge(double side) const {
+        return std::fmin(0.,1.72+consoleY()+side*.14*std::fabs(roll));
+    }
+    bool moving() const {
+        return std::fabs(x)>.25 || std::fabs(y)>.25 || std::fabs(roll)>.25;
+    }
     Layer next(Layer previous) const {
         if (previous==Console) return extended ? Foot : Window;
         if (previous==Foot) return Window;
@@ -38,7 +44,7 @@ struct Motion {
 
     bool topology(Layer section, long expected, long count) {
         if (section==Sill) {
-            partial=count==6 && y< -2.1 && y> -5.1;
+            partial=count==6 && y< -1.26 && y> -5.6;
             extended=partial || (count==8 && y < -3.);
             if (extended) return true;
         }
@@ -74,15 +80,21 @@ struct Motion {
                 std::fabs(lower-.157*std::fabs(lean))>.32) return false;
             roll=lean;
             l-=consoleX(); r-=consoleX(); t-=consoleY();
-            if (extended && !partial) b-=lowerEdge();
+            if (extended && !partial) b-=lowerEdge(1);
         } else if (section==Foot) {
             // At the clipping boundary, only the left or right end of
             // the narrow strip intersects the viewport.
-            if (partial) return extended && t>=-1.1 && t<.04 && std::fabs(b)<.1 &&
-                l-r<221. && ((std::fabs(l-consoleX())<6 && r>-220 && r<-5) ||
-                             (std::fabs(r-consoleX())<6 && l>5 && l<220));
+            if (partial) {
+                // Bounds are offsets from a 221-unit interval. At first
+                // contact a corner may cover less than one logical pixel.
+                const double left=l-consoleX(), right=r-consoleX();
+                return extended && t>=-2.35 && t<.04 &&
+                    std::fabs(t-lowerEdge(-1))<.75 && std::fabs(b)<.1 &&
+                    l-r<=221. && ((std::fabs(left)<6 && right<=1) ||
+                                  (std::fabs(right)<6 && left>=-1));
+            }
             return extended && std::fabs(l-consoleX())<6 && std::fabs(r-consoleX())<6 &&
-                   t<0 && std::fabs(t-lowerEdge())<.4 && std::fabs(b)<.1;
+                   t<.04 && std::fabs(t-lowerEdge(-1))<.4 && std::fabs(b)<.1;
         } else if (section==Window) {
             b-=.77*y-.175*x+.52*roll;
         } else return false;

@@ -7,6 +7,7 @@ Closest rear F2 view at idle and under power with reversible 2160p switch,E02,pa
 Cockpit and HUD on/off with zoom and slide,E05,pending,
 Sol sight and shield bounds plus full-frame reversible switch at both display sizes,E05,passed,plan/instruments.md (cue-b and hud-b)
 Sol fixed forward cabin in flight and camera switches plus damaged render fallback,E06,passed,plan/instruments.md (dash-a dash-hd dash-bad)
+Orion cabin in three sequences of banked turns and pitch plus a paused switch,E05,passed,plan/instruments.md (lean-f)
 Original and replacement side by side in depth,E02,pending,
 Two craft of the same type with separate transforms,E02,pending,
 Unfinished replacement falls back to stock,E03,passed,plan/placement.md (kite-bad in hangar and flight) and plan/plate-tests.md (plate-bad)

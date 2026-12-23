@@ -46,3 +46,19 @@ Build `801c5f223b74` ran in three disposable sessions.
 | `dash-bad` | The test flipped one byte of the CAB1 payload in memory before staging it. The driver rejected the checksum, kept the installed cockpit on all 240 measured forward frames and retained the other new HUD elements. |
 
 A desktop created before this revision has no cabin file. Start a separate session to keep its pilot. Use `.\Play-Tachyon.cmd --session cockpit`. This project still needs other palettes, lenses under combat damage, high angular rates, targeting checks and artist review.
+
+## Bank and pitch study
+
+The live game changes the footprint, parallax and topology of several cabin parts during movement. [Motion](../tools/glide/canopy.h) uses the clipped overhead width to estimate pitch. The relative shift between the overhead and the console measures bank independently of horizontal steering. The sill and window give independent consistency checks. A thin strip can appear under one or both ends of the console. All parts still have to arrive in order with the correct material, camera depth, blend mode and triangle count.
+
+| Trial | Driver prefix | Forward matches | Displayed | Original restored | Moving displays |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `lean-b` | `857ed2d4b96d` | 720 | 702 | 18 | 520 |
+| `lean-c` | `83ec1bb7b86b` | 960 | 947 | 13 | 776 |
+| `gate-b` after travel and bank test | `3b862d4f37a3` | 23,520 | 23,492 | 28 | 3,376 |
+| `lean-e` first roll and turn | `5f45bf65d150` | 720 | 720 | 0 | 557 |
+| `lean-e` including steeper dive | `5f45bf65d150` | 2,160 | 2,159 | 1 | 1,996 |
+
+The trials have different mixes of stationary and moving frames. In `gate-b`, six of the restorations occurred within a 720-match interval including the compound turn. A full trim strip in one of the sampled positions extended up 1.7 logical units while the other end of the console moved up just 0.6. Measuring both edges separately resolved this example. The one later interruption in `lean-e` was a three-triangle partial strip. Check that a subpixel sliver can appear at either side after accounting for the console translation.
+
+In `lean-f` driver `15ce0a78ca78b776258fbce451591773277cdf484c9f62a9ba1d2bef1e02725e`, alternate E and W while steering up, down, left and right in a fresh 640 × 480 flight. Repeat three groups of twelve changes in direction with short, medium and long holds. At the 2,400-match checkpoint, 2,400 displayed, 2,040 used the moving treatment and zero restored. Pause during the last bank and switch the art off and on. The two study images matched exactly. At 3,120 matches the counter still showed zero restorations. The moving count of 2,760 includes repeated paused views. Other hulls and combat damage require separate trials.

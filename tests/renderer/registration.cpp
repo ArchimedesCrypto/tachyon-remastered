@@ -470,6 +470,29 @@ void forwardView() {
     assert(!m.observe(Foot,70,-.2,-32,0));
     assert(!m.observe(Foot,76,-2,.1,0));
     assert(m.observe(Window,0,0,0,-3.0));
+    // A simultaneous roll and pitch separates the two ends of the seam.
+    assert(m.observe(Overhead,21.1,0,-.4,-4.9));
+    assert(m.topology(Sill,4,8));
+    assert(m.observe(Sill,0,-3.6,0,0));
+    assert(m.observe(Console,3.4,-2.9,3.4,-.6));
+    assert(m.topology(Foot,6,6));
+    assert(m.observe(Foot,.6,-1.7,3.7,0));
+    assert(!m.observe(Foot,.6,-.6,3.7,0));
+    assert(m.observe(Window,0,0,0,-3.8));
+    // At a steeper bank one corner is visible at shallower pitch.
+    assert(m.observe(Overhead,-9.3,0,-17.3,-1.3));
+    assert(m.topology(Sill,4,6));
+    assert(m.observe(Sill,0,-2.2,0,0));
+    assert(m.observe(Console,-3.3,-1.1,-3.4,0));
+    assert(m.observe(Foot,206.6,-.1,-4.1,0));
+    assert(!m.observe(Foot,206.6,-1.3,-4.1,0));
+    assert(m.observe(Foot,217.5,-.01,-3.46,0));
+    assert(!m.observe(Foot,218.,-.01,-3.46,0));
+    assert(!m.observe(Foot,144.,-.01,12.,0));
+    assert(m.observe(Overhead,0,0,0,.35));
+    assert(m.observe(Sill,0,-.6,0,0));
+    assert(m.observe(Console,-2,0,-2,0));
+    assert(m.moving());
     for (double sign : {-1.,1.}) {
         assert(m.observe(Overhead,11.6*sign,0,11.6*sign,.7));
         assert(m.observe(Sill,0,-1.1,0,0));
