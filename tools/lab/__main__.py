@@ -118,6 +118,7 @@ def main(argv=None):
             if test -f OpenGLid.log; then
                 grep -E '^(ColorBits|DepthBits|Renderer:|Version:)' OpenGLid.log | tail -4
                 grep -E '^(Scene|Model):' OpenGLid.log | tail -5
+                grep -E '^Fallback:' OpenGLid.log | tail -1
                 grep -E '^Placement:' OpenGLid.log | tail -1
             fi
             find . -maxdepth 1 -iname '*.sav' -printf 'Private test save (%s bytes)\n'""",

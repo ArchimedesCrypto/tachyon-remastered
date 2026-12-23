@@ -17,6 +17,9 @@ SOURCES = (
     "scene.cpp",
     "checksum.h",
     "shape.h",
+    "airframe.cpp",
+    "airframe.h",
+    "shading.h",
 )
 INPUTS = ("presentation.h", "extension.py", *SOURCES)
 

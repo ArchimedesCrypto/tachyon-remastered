@@ -2,6 +2,7 @@
 // Test placement within the driver's normal scene pass, with the application's depth buffer.
 #include <initializer_list>
 #include "registration.h"
+#include "airframe.h"
 #include "placement.h"
 #include "GlOgl.h"
 #include <GL/glext.h>
@@ -17,13 +18,20 @@ unsigned appeared = 0, accepted = 0, clusters = 0, largest = 0;
 unsigned fitted = 0;
 unsigned restored = 0, replaced = 0, interleaved = 0;
 unsigned effects = 0;
+struct Miss {
+    unsigned blocked, incomplete, clipped, inconsistent, unsupported;
+    uint64_t interruption;
+};
+Miss misses = {};
+uint64_t nextMaterial = 0;
 bool staged = false, rejected = false;
 double worst = 0;
-enum Mode { Disabled, Marker, Roundtrip, Solid };
+enum Mode { Disabled, Marker, Roundtrip, Solid, Kite };
 
 Mode requested() {
     if (GetFileAttributesA("LabShape.roundtrip") != INVALID_FILE_ATTRIBUTES) return Roundtrip;
     if (GetFileAttributesA("LabShape.solid") != INVALID_FILE_ATTRIBUTES) return Solid;
+    if (GetFileAttributesA("LabShape.kite") != INVALID_FILE_ATTRIBUTES) return Kite;
     if (GetFileAttributesA("LabShape.marker") != INVALID_FILE_ATTRIBUTES) return Marker;
     return Disabled;
 }
@@ -129,6 +137,7 @@ bool paint() { return mode() == Disabled || mode() == Marker; }
 
 void batch(const materials::Key& key, const TVertexStruct* v, long count, bool eligible) {
     if (mode() == Disabled || rejected) return;
+    nextMaterial = OpenGL.Texture ? key.tag : 0;
     if (!eligible && intervening(key, v, count)) {
         ++effects;
         return;
@@ -164,6 +173,14 @@ void flush() {
     if (candidate.batches > largest) largest = candidate.batches;
     Frame result = {};
     const bool fit = !rejected && candidate.fit(result);
+    if (!fit) {
+        if (rejected) ++misses.blocked;
+        else if (candidate.envelope.invalid) ++misses.clipped;
+        else if (!candidate.nose.complete() || !candidate.drive.complete() || !candidate.pod.complete())
+            ++misses.incomplete;
+        else ++misses.inconsistent;
+        misses.interruption = nextMaterial;
+    }
     if (fit) {
         ++fitted;
         if (result.error > worst) worst = result.error;
@@ -173,7 +190,10 @@ void flush() {
         if (fit && mode() == Solid) {
             marker(result, true);
             ++replaced;
+        } else if (fit && mode() == Kite && airframe::draw(result)) {
+            ++replaced;
         } else {
+            if (fit && mode() == Kite) ++misses.unsupported;
             scene::restore();
             ++restored;
         }
@@ -192,13 +212,23 @@ void present() {
     if (frameNumber == 1 || (appeared == 1 && clusters) || (accepted == 1 && fitted) || frameNumber % 120 == 0) {
         GlideMsg("Placement: frame=%u candidates=%u fitted=%u batches=%u gaps=%u effects=%u matches=%u error=%.4f restored=%u replaced=%u\n",
                  frameNumber, appeared, accepted, largest, interleaved, effects, fitted, worst, restored, replaced);
+        if (misses.blocked || misses.incomplete || misses.clipped || misses.inconsistent || misses.unsupported) {
+            GlideMsg("Fallback: through=%u blocked=%u incomplete=%u clipped=%u inconsistent=%u asset=%u last=%016llx\n",
+                     frameNumber, misses.blocked, misses.incomplete, misses.clipped,
+                     misses.inconsistent, misses.unsupported, misses.interruption);
+            misses = {};
+        }
     }
     rejected = false;
+    nextMaterial = 0;
     clusters = largest = fitted = interleaved = effects = 0;
     worst = 0;
 }
 
 void release() {
+    nextMaterial = 0;
+    misses = {};
+    airframe::release();
     scene::release();
     restored = replaced = interleaved = effects = 0;
     staged = rejected = false;

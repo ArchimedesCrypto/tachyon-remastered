@@ -110,3 +110,25 @@ Implementation references include Microsoft's [OpenGL context entry points](http
 ### Comparing a paused view
 
 During a roundtrip flight, hold a stable exterior view using Pause. Record six `snap` images using one prefix and the suffixes `-a` through `-f`. Use `art off` for A, B and E, and `art on` for C, D and F. Allow the status to acknowledge every transition. Run `python -m tools.lab --session pose consistency aft` for a prefix of `aft`. This also works on the private captures after stopping. It reports differences at pixels that stayed constant across all three captures **within each state**, along with the number that moved and the half-open rectangle containing differences. The moving region still needs a separate review. There is no automatic pass threshold.
+
+## Kite 07 flight study
+
+After preparing the lab and building the driver, run the following commands. Use an unused session name. For the smaller control leave out `--uhd`. The installed game and personal saves stay separate from this temporary session.
+
+```powershell
+python -m tools.lab --session firstkite start --glide --uhd --study enamel --shape kite
+python -m tools.lab --session firstkite launch
+python -m tools.lab --session firstkite info
+```
+
+Follow [the opening flight](compatibility-lab.md#repeat-the-opening). Use F2 after launch to see the exterior. Check `info` after reaching the hangar or exterior for the selected geometry, near/far draws, accepted groups and fallback counts. The stage uses [the selected Blender revision](art-workflow.md#flight-transport) at session creation. The two modes below also control the equipment plate. Keep a still camera for comparison. Stop discards this lab's test saves.
+
+```powershell
+python -m tools.lab --session firstkite art off
+python -m tools.lab --session firstkite art on
+python -m tools.lab --session firstkite stop
+```
+
+The GLB transport and shader run only inside the private test driver. [The draw code](../tools/glide/airframe.cpp) uses separate vertex arrays, vertex and index buffers, two resolutions of the authored shape, a nominal scale of 0.94 and a shared anchor midway between the twin nozzles. A projected bounding box selects the 180-pixel detail threshold. The near model remains until the height drops under 162 pixels. Solids write depth, followed by an alpha-blended glass pass with depth writes disabled. The [study shader](../tools/glide/shading.h) uses glTF map channels, three analytic lights, an approximate environment reflection and a brightness correction for this lab configuration. Light directions are camera-relative. Matching actual sector lighting is still open.
+
+The model may return to its original appearance during the flight. The [placement notes](../plan/placement.md) track those cases. Neither the projection estimate nor the visual cover changes the original simulation's targeting, weapon mounts, shield or collision data. A visual target can still be misleading if its position or size differs.

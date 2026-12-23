@@ -5,6 +5,15 @@
 
 // Only entry points exported by the active, public Windows OpenGL context.
 namespace scene {
+template<typename T>
+bool entry(T& value, const char* name) {
+    PROC address = wglGetProcAddress(name);
+    const uintptr_t n = reinterpret_cast<uintptr_t>(address);
+    if (n <= 3 || n == ~uintptr_t(0)) return false;
+    value = reinterpret_cast<T>(address);
+    return true;
+}
+
 struct Api {
     PFNGLGENFRAMEBUFFERSPROC genFramebuffers;
     PFNGLBINDFRAMEBUFFERPROC bindFramebuffer;

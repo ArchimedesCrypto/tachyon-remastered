@@ -11,7 +11,7 @@ from time import monotonic, sleep
 from tachyon.inventory import locate, scan
 from tachyon.tracker import check_installation, check_plan, ROOT
 from tools.glide import build as renderer
-from tools.glide import plates
+from tools.glide import model, plates
 
 IMAGE = "tachyon-lab:wine32"
 DESKTOP = "/home/pilot"
@@ -20,7 +20,7 @@ CAPTURES = ROOT / ".local" / "lab"
 WIDTH, HEIGHT = 640, 480
 UHD = (3840, 2160)
 UHD_VIEW = (2880, 2160)
-SHAPES = ("marker", "roundtrip", "solid")
+SHAPES = ("marker", "roundtrip", "solid", "kite")
 # Never expose the whole Steam directory, player data, user config or account files.
 # The other inputs come only from the checked resource register.
 RUNTIME = frozenset(
@@ -241,6 +241,10 @@ class Desktop:
         cfg = video_settings(hardware, resolution, glide, uhd)
         driver = renderer.load_build() if glide else None
         images = plates.pack(plates.study(study)) if study else None
+        mesh = None
+        if shape == "kite":
+            token, mesh = model.pack(shape)
+            print(f"Kite 07 revision {token}, {len(mesh):,} bytes including both levels.")
         root = locate(game)
         report = scan(root)
         _, tables, baseline = check_plan()
@@ -265,6 +269,8 @@ class Desktop:
                 if survey:
                     self.run("sh", "-ec", "set -C; : > LabSurvey.enabled")
                 if shape:
+                    if mesh:
+                        self.run("sh", "-ec", "set -C; cat > LabShape.pack", input_data=mesh)
                     self.run("sh", "-ec", f"set -C; : > LabShape.{shape}")
                 self.run("sh", "-ec", "set -C; cat > Glide2x.dll", input_data=driver[renderer.DRIVER])
                 self.run(

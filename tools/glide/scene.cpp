@@ -5,17 +5,6 @@
 namespace scene {
 Api api = {};
 
-namespace {
-template<typename T>
-bool entry(T& value, const char* name) {
-    PROC address = wglGetProcAddress(name);
-    const uintptr_t n = reinterpret_cast<uintptr_t>(address);
-    if (n <= 3 || n == ~uintptr_t(0)) return false;
-    value = reinterpret_cast<T>(address);
-    return true;
-}
-} // namespace
-
 bool Api::load() {
     return entry(genFramebuffers, "glGenFramebuffers") &&
            entry(bindFramebuffer, "glBindFramebuffer") &&

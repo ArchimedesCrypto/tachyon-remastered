@@ -1,5 +1,8 @@
 scope,epic,status,evidence
 Fresh Sol start and first Orion exterior,E02,passed,plan/sol-control.md (SOL-SW16 and SOL-D3D24)
+Solid diagnostic in the opening hangar and unpaused flight,E02,passed,plan/placement.md (solid-b)
+Kite 07 in the hangar and exterior with in-session rollback at two display sizes,E03,passed,plan/placement.md (kite-a and kite-b)
+Continuous placement during launch and sector handoff,E02,pending,
 Cockpit and HUD on/off with zoom and slide,E05,pending,
 Original and replacement side by side in depth,E02,pending,
 Two craft of the same type with separate transforms,E02,pending,

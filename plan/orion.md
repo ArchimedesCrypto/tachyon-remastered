@@ -12,7 +12,7 @@
 | What is the visible exterior? | `ORION.PAK` has four detail levels. The first has 14 parts and 14 hardpoint records. | Confirm the visible hierarchy and transitions through a camera orbit. Identify firing, engine and effect positions using observation. |
 | Which parts move with the pilot? | `ORN_VC.PAK` and `ORIONGLS.PAK` are candidates for cockpit and glass. `ORISHDW.PAK` may be a shadow. | Compare F1 with and without the cockpit, then F2. Check whether transparency and shadow are separate draws. |
 | Which art follows the display? | `ORION.HUD`, `ORIOSHLD.PCX`, `ORION.PCX`, `A_ORION.PCX`, `B_ORION.PCX`, `ORION.PAL` and `ORN_VC.PAL` | Identify the actual screens, state changes and lighting where each resource appears. |
-| What can the add-on safely control? | A standalone Blender export and 4K depth test passed. | Require the E02 live decision before committing to a detailed production asset. |
+| What can the add-on safely control? | A [removable 3D experiment](placement.md) drew a new, independent design in the opening hangar and in flight. | Verify all views, foreground and duplicate instances. Require the E02 decision before committing to a production asset. |
 
 Use `python -m tachyon find E06` for the current assignments. A name is a lead until verified. Exact reference counts are in the [measured baseline](../docs/baseline.md).
 
@@ -32,5 +32,6 @@ Use `python -m tachyon find E06` for the current assignments. A name is a lead u
 | --- | --- | --- | ---: |
 | Research | Candidate list | [E01 measurements](../docs/baseline.md) and [live flight evidence](sol-control.md) for the opening ship. | — |
 | Concept 01 | 2D visual study | [Concept image](../docs/concepts/orion-concept-01.png) and [generation notes](../docs/concepts/orion-concept-01-prompt.md). No production model, artist sign-off or flight test yet. | — |
+| Kite 07 r01 | Independent 3D test shape | [Editable study](../assets/studies/kite/r01/source.blend) for a 2160p renderer trial. The owner has not approved a replacement design. Verify the width, nose length, nozzle and muzzle locations. | — |
 
 The exterior, cockpit and flight results have separate fields in the fleet register. A passing export or a nice still image cannot close a flight test.

@@ -1,6 +1,6 @@
 # First live flight test
 
-**Decision pending.** The [first control runs](../plan/sol-control.md) reached the opening cockpit and exterior through the [disposable flight lab](compatibility-lab.md). [E02 on GitHub](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/3) still needs a live 3D replacement and restoration test.
+**Decision pending.** The [control runs](../plan/sol-control.md) reached the opening cockpit and exterior through the [disposable flight lab](compatibility-lab.md). The [3D flight trials](../plan/placement.md) demonstrate a switchable model in selected views. [E02 on GitHub](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/3) still needs continuous coverage, reliable identity, depth, gameplay and restoration evidence.
 
 ## The question that decides the project
 
