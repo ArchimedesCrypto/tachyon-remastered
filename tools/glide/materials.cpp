@@ -10,6 +10,7 @@
 #include "plates.h"
 #include "instruments.h"
 #include "dials.h"
+#include "orbit.h"
 
 namespace materials {
 namespace {
@@ -118,6 +119,22 @@ void batch(const TVertexStruct* triangles, const TColorStruct* colors, const TTe
     }
     Group& g = groups[i];
     ++g.batches;
+    if (const auto body = orbit::identify(key)) {
+        orbit::Body state;
+        orbit::Samples samples;
+        const bool sky = body >= orbit::Night;
+        const bool read = samples.read(triangles,uv,count,sky);
+        const bool known = read && !sky && samples.sphere(state);
+        const bool aligned = known && samples.planar(state);
+        const auto& a = state;
+        const auto tone = colors ? colors->ar : 0;
+        GlideMsg("Orbit: body=%u tris=%ld points=%d/%d ok=%d/%d/%d center=%.1f,%.1f,%.1f size=%.1f "
+            "error=%.6f axes=%.5f pole=%.5f north=%.3f,%.3f,%.3f front=%.3f,%.3f,%.3f uv=%.3f..%.3f/%.3f..%.3f gain=%.3f\n",
+            unsigned(body),count,samples.count,samples.clipped,int(read),int(known),int(aligned),
+            a.center.x,a.center.y,a.center.z,a.radius,a.residual,a.orientation,a.polar,
+            a.north.x,a.north.y,a.north.z,a.prime.x,a.prime.y,a.prime.z,
+            samples.u0,samples.u1,samples.v0,samples.v1,tone);
+    }
     // For a requested layout survey log one example per visible type cell.
     // Do not retain atlas pixels or reproduce a string of text.
     if (colors && uv && depthWrite && blended && depthMode == 2 && key.format == 2 &&

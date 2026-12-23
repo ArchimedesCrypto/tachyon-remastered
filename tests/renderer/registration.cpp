@@ -9,6 +9,7 @@
 #include "instruments.h"
 #include "glyphs.h"
 #include "canopy.h"
+#include "orbit.h"
 
 using namespace registration;
 
@@ -388,7 +389,45 @@ void forwardView() {
     }
 }
 
+void roundWorld() {
+    using namespace orbit;
+    constexpr double pi=3.141592653589793;
+    Samples s;
+    Body body{};
+    const Vec center{640,410,-17600};
+    assert(!s.sphere(body));
+    for (double u : {.12,.26,.38,.44,.61,.67,.76,.82,.88}) {
+        for (double v : {.12,.23,.43,.54,.69,.85}) {
+            const double a = 2*pi*u, b = pi*v;
+            const Vec p = center+Vec{std::cos(a)*std::sin(b),std::cos(b),std::sin(a)*std::sin(b)}*3100;
+            const double q = -1/p.z;
+            const double w = q*4;
+            const Vec n=(p-center)*(1./3100);
+            assert(s.add(centerX+focal*p.x*q,centerY-focal*p.y*q,q,(1+n.x)*.5*w,(1-n.y)*.5*w,w));
+        }
+    }
+    assert(s.add(1,130,.0001,.4,.1,1));
+    assert(s.clipped == 1 && s.sphere(body));
+    assert((body.center-center).length() < .001 && std::fabs(body.radius-3100) < .001);
+    assert(s.planar(body));
+    assert(body.residual < 1e-6 && body.orientation < 1e-6 && body.polar < 1e-6);
+    assert(body.north.y > .999 && body.east.x > .999 && body.prime.z > .999);
+    for (int i=0;i<s.count;++i) s.samples[i].u=.5;
+    assert(!s.planar(body));
+    assert(!s.add(1,120,.012,0,0,1));
+    assert(!s.add(2,85,.0001,0,0,0));
+    assert(!s.add(32,80,.0001,NAN,0,1));
+    Samples flat;
+    for (int i=0;i<35;++i) assert(flat.add(200+i,150+(i%5),.0001,.42,.35,1));
+    assert(!flat.sphere(body));
+    assert(identify({0xd3aa842298348d4eULL,0x4a5c7aa0,256,256,5}) == Jovian);
+    assert(!identify({0xd3aa842298348d4eULL,0x4a5c7aa1,256,256,5}));
+    assert(!identify({0xd3aa842298348d4eULL,0x4a5c7aa0,128,128,5}));
+    assert(identify({0xf3d629e48f19fe88ULL,0x0273f3c2,128,128,5}) == Night);
+}
+
 int main() {
+    roundWorld();
     forwardView();
     flightLetters();
     instrumentsInFlight();

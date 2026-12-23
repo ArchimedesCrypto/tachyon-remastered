@@ -16,6 +16,7 @@ SOURCES = (
     "lettering.cpp",
     "canopy.h",
     "canopy.cpp",
+    "orbit.h",
     "plates.h",
     "plates.cpp",
     "registration.h",
