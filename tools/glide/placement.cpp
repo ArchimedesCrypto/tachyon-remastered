@@ -28,6 +28,8 @@ unsigned appeared = 0, accepted = 0, clusters = 0, largest = 0;
 unsigned fitted = 0;
 unsigned restored = 0, replaced = 0, interleaved = 0;
 unsigned effects = 0;
+unsigned briefs=0;
+unsigned guardedMotes=0, guardedFlat=0;
 unsigned recovered[5] = {};
 struct Miss {
     unsigned blocked, incomplete, clipped, inconsistent, unsupported;
@@ -139,6 +141,8 @@ bool intervening(const materials::Key& k, const TVertexStruct* v, long count) {
     // The launch gantry and the lights in a jump tunnel span a wide depth range.
     // Guard the partially observed envelope before drawing any of this batch.
     if (mode() == Kite && (panel || tunnel || flat)) {
+        if (tunnel) ++guardedMotes;
+        if (flat) ++guardedFlat;
         for (long i = 0; i < count; ++i) {
             const auto& t = v[i];
             Box b;
@@ -164,6 +168,10 @@ bool intervening(const materials::Key& k, const TVertexStruct* v, long count) {
 } // namespace
 
 bool paint() { return mode() == Disabled || mode() == Marker; }
+
+bool collectingHull() {
+    return mode()==Kite && staged && !rejected && candidate.batches && !filePanels;
+}
 
 void batch(const materials::Key& key, const TVertexStruct* v, long count, bool eligible) {
     if (mode() == Disabled || rejected) return;
@@ -245,8 +253,9 @@ void flush() {
     if (candidate.batches > largest) largest = candidate.batches;
     Frame result = {};
     const bool preview = filePanels == 7;
-    const bool fit = !rejected && (preview ? candidate.inset(result) : candidate.fit(result)) &&
-                     background.behind(candidate.envelope);
+    const bool pose = !rejected && (preview ? candidate.inset(result) : candidate.fit(result));
+    const bool clear = background.behind(candidate.envelope);
+    const bool fit = pose && clear;
     if (!fit) {
         if (rejected) ++misses.blocked;
         else if (candidate.envelope.invalid || candidate.envelope.edge) ++misses.clipped;
@@ -273,13 +282,32 @@ void flush() {
             ++replaced;
         } else {
             if (fit && mode() == Kite) ++misses.unsupported;
+            static const bool study=GetFileAttributesA("LabSurvey.enabled")!=INVALID_FILE_ATTRIBUTES;
+            if (mode()==Kite && study && briefs<192) {
+                ++briefs;
+                auto bits=[](const Region& r) {
+                    return !r.batches ? '-' : r.invalid ? '!' : r.edge ? 'x' : r.complete() ? '+' : '?';
+                };
+                GlideMsg("Hull gap: at=%u next=%016llx state=%c%c%c%c%c pose=%d clear=%d "
+                         "blocked=%d groups=%u samples=%u q=%.5f..%.5f limit=%.5f "
+                         "edge=%d motes=%u flat=%u\n",frameNumber,nextMaterial,
+                         bits(candidate.nose),bits(candidate.drive),bits(candidate.pod),
+                         bits(candidate.brace),bits(candidate.post),int(pose),int(clear),
+                         int(rejected),candidate.batches,candidate.envelope.points,
+                         candidate.envelope.q0,candidate.envelope.q1,candidate.backgroundQ,
+                         int(candidate.envelope.edge),guardedMotes,guardedFlat);
+            }
             scene::restore();
             ++restored;
         }
     }
+    // Only the authored jump lights can be held. Both the original hull and
+    // its replacement now participate in their per-pixel depth test.
+    aperture::finishMotes();
     staged = false;
     rejected = true; // at most one complete, opaque group per display frame
     candidate = {};
+    guardedMotes=guardedFlat=0;
     background.reset();
 }
 
@@ -329,6 +357,7 @@ void release() {
     aperture::release();
     filePanels = previews = 0;
     livePalette = seen = observed = 0;
+    briefs=guardedMotes=guardedFlat=0;
     nextMaterial = 0;
     misses = {};
     for (auto& total : recovered) total = 0;

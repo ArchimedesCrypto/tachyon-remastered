@@ -13,6 +13,10 @@ GLuint program=0;
 GLint settings=-1;
 bool tried=false;
 unsigned drawn[Count]={},rejected[Count]={};
+constexpr int maxMotes=96;
+GLuint lists=0;
+int pending=0;
+unsigned resolved=0,batches=0;
 
 bool prepare() {
     if (tried) return program!=0;
@@ -49,14 +53,15 @@ bool valid(Effect fx,const TVertexStruct* v,const TColorStruct* c,const TTexture
            box.v.hi<=1.004;
 }
 
-bool submit(Effect fx,const TVertexStruct* v,const TColorStruct* c,const TTextureStruct* uv,long count) {
-    if (!valid(fx,v,c,uv,count)) return false;
+bool targetReady() {
     GLint current=0,framebuffer=0,target=0;
     glGetIntegerv(GL_CURRENT_PROGRAM,&current);
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&framebuffer);
     glGetIntegerv(GL_DRAW_BUFFER,&target);
-    if (current || framebuffer || target!=GL_BACK || !prepare()) return false;
+    return !current && !framebuffer && target==GL_BACK && prepare();
+}
 
+void start(Effect fx) {
     // Keep the current depth test, scissor and draw order. Add only emitted
     // light, leaving the space outside the disk completely transparent.
     glPushAttrib(GL_ALL_ATTRIB_BITS);
@@ -71,6 +76,9 @@ bool submit(Effect fx,const TVertexStruct* v,const TColorStruct* c,const TTextur
     glBlendFunc(GL_ONE,GL_ONE);
     api.use(program);
     api.setColor(settings,float(fx.pass),fx.phase,0,0);
+}
+
+void triangles(const TVertexStruct* v,const TColorStruct* c,const TTextureStruct* uv,long count) {
     glBegin(GL_TRIANGLES);
     for (long i=0;i<count;++i) {
         const auto& p=v[i];
@@ -84,9 +92,21 @@ bool submit(Effect fx,const TVertexStruct* v,const TColorStruct* c,const TTextur
         glTexCoord4f(t.cs,t.ct,0,t.coow); glVertex3f(p.cx,p.cy,p.cz);
     }
     glEnd();
+}
+
+bool submit(Effect fx,const TVertexStruct* v,const TColorStruct* c,const TTextureStruct* uv,long count) {
+    if (!valid(fx,v,c,uv,count) || !targetReady()) return false;
+    start(fx);
+    triangles(v,c,uv,count);
     api.use(0);
     glPopAttrib();
     return true;
+}
+
+bool supported() {
+    return plates::enabled() && airframe::available() && OpenGL.WindowHeight &&
+           Glide.WindowWidth==640 && Glide.WindowHeight==480 &&
+           Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT;
 }
 } // namespace
 
@@ -94,9 +114,7 @@ bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
           const TTextureStruct* uv,long count) {
     const Effect fx=identify(k,count,OpenGL.Blend!=0);
     const Pass p=fx.pass;
-    if (!p || !plates::enabled() || !airframe::available() || !OpenGL.WindowHeight ||
-        Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
-        Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return false;
+    if (!p || !supported()) return false;
     const bool blend=p==Sun || (OpenGL.SrcBlend==GL_SRC_ALPHA && OpenGL.DstBlend==GL_ONE);
     const bool ok=blend && submit(fx,v,c,uv,count);
     if (ok) ++drawn[p]; else ++rejected[p];
@@ -108,7 +126,79 @@ bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
     return ok;
 }
 
+// The additive dust sometimes arrives between two parts of the same hull.
+// Queue only our texture-free light commands, for this opaque group only.
+// The active OpenGL context owns the command lists and depth buffer.
+bool holdMotes(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
+               const TTextureStruct* uv,long count) {
+    const Effect fx=identify(k,count,OpenGL.Blend!=0);
+    if (fx.pass!=Mote || pending>=maxMotes || !supported() ||
+        OpenGL.SrcBlend!=GL_SRC_ALPHA || OpenGL.DstBlend!=GL_ONE ||
+        !valid(fx,v,c,uv,count) || !targetReady() || !glIsEnabled(GL_DEPTH_TEST)) return false;
+    GLint func=0,list=0,rect[4],view[4];
+    GLdouble range[2],projection[16],model[16];
+    GLboolean mask[4];
+    glGetIntegerv(GL_LIST_INDEX,&list);
+    glGetIntegerv(GL_DEPTH_FUNC,&func);
+    if (list || (func!=GL_LESS && func!=GL_LEQUAL)) return false;
+    glGetIntegerv(GL_VIEWPORT,view);
+    glGetIntegerv(GL_SCISSOR_BOX,rect);
+    const bool clipped=glIsEnabled(GL_SCISSOR_TEST)!=0;
+    glGetBooleanv(GL_COLOR_WRITEMASK,mask);
+    glGetDoublev(GL_DEPTH_RANGE,range);
+    glGetDoublev(GL_PROJECTION_MATRIX,projection);
+    glGetDoublev(GL_MODELVIEW_MATRIX,model);
+    if (!lists) lists=glGenLists(maxMotes);
+    if (!lists) return false;
+    glNewList(lists+pending,GL_COMPILE);
+    glMatrixMode(GL_PROJECTION);
+    glLoadMatrixd(projection);
+    glMatrixMode(GL_MODELVIEW);
+    glLoadMatrixd(model);
+    glViewport(view[0],view[1],view[2],view[3]);
+    if (clipped) {
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(rect[0],rect[1],rect[2],rect[3]);
+    } else glDisable(GL_SCISSOR_TEST);
+    glColorMask(mask[0],mask[1],mask[2],mask[3]);
+    glEnable(GL_DEPTH_TEST);
+    glDepthRange(range[0],range[1]);
+    glDepthFunc(func);
+    triangles(v,c,uv,count);
+    glEndList();
+    if (!glIsList(lists+pending)) return false;
+    ++pending;
+    return true;
+}
+
+void finishMotes() {
+    if (!pending) return;
+    GLdouble projection[16],model[16];
+    GLint current=0;
+    glGetIntegerv(GL_CURRENT_PROGRAM,&current);
+    glGetDoublev(GL_PROJECTION_MATRIX,projection);
+    glGetDoublev(GL_MODELVIEW_MATRIX,model);
+    start({Mote});
+    for (int i=0;i<pending;++i) glCallList(lists+i);
+    glMatrixMode(GL_PROJECTION);
+    glLoadMatrixd(projection);
+    glMatrixMode(GL_MODELVIEW);
+    glLoadMatrixd(model);
+    api.use(current);
+    glPopAttrib();
+    glDeleteLists(lists,maxMotes);
+    lists=0;
+    resolved+=pending;
+    ++batches;
+    if (batches==1 || batches%60==0)
+        GlideMsg("Motes: after_hull=%u lights=%u\n",batches,resolved);
+    pending=0;
+}
+
 void release() {
+    if (lists) glDeleteLists(lists,maxMotes);
+    lists=resolved=batches=0;
+    pending=0;
     if (program) api.deleteProgram(program);
     program=0;
     settings=-1;

@@ -70,5 +70,8 @@ inline Effect identify(const materials::Key& k,long n,bool blended) {
 }
 bool draw(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c,
           const TTextureStruct* uv,long count);
+bool holdMotes(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c,
+               const TTextureStruct* uv,long count);
+void finishMotes();
 void release();
 } // namespace aperture
