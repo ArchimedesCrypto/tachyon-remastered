@@ -26,6 +26,7 @@ SOURCES = (
     "depth_grid.h",
     "drive.h",
     "drive.cpp",
+    "light.h",
     "plasma.h",
     "placement.h",
     "placement.cpp",

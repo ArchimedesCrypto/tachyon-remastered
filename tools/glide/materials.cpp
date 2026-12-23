@@ -11,6 +11,7 @@
 #include "instruments.h"
 #include "dials.h"
 #include "orbit.h"
+#include "light.h"
 
 namespace materials {
 namespace {
@@ -119,6 +120,16 @@ void batch(const TVertexStruct* triangles, const TColorStruct* colors, const TTe
     }
     Group& g = groups[i];
     ++g.batches;
+    if (!depthWrite && blended && g.batches==1 && light::survey(key)) {
+        light::Bounds b;
+        const bool valid=b.collect(triangles,colors,uv,count);
+        GlideMsg("Light: %016llx/%08x blend=%x/%x triangles=%ld valid=%d edge=%d "
+            "rect=%.1fx%.1f dim=%.3f,%.3f,%.3f depth=%.3f..%.3f "
+            "uv=%.3f..%.3f/%.3f..%.3f rgb=%.2f..%.2f/%.2f..%.2f/%.2f..%.2f a=%.2f..%.2f\n",
+            key.tag,key.palette,OpenGL.SrcBlend,OpenGL.DstBlend,count,int(valid),b.edges,
+            b.x.width(),b.y.width(),b.dx.width(),b.dy.width(),b.dz.width(),-b.dz.hi,-b.dz.lo,
+            b.u.lo,b.u.hi,b.v.lo,b.v.hi,b.r.lo,b.r.hi,b.g.lo,b.g.hi,b.b.lo,b.b.hi,b.a.lo,b.a.hi);
+    }
     if (const auto body = orbit::identify(key)) {
         orbit::Body state;
         orbit::Samples samples;

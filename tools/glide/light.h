@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+// Statistics for transient, additive batches in a single rendering call.
+// No source pixels, point arrays, game state or cross-frame tracking.
+#pragma once
+#include <cmath>
+#include "plates.h"
+#include "registration.h"
+
+namespace light {
+using registration::Vec;
+
+struct Interval {
+    double lo=1e9, hi=-1e9;
+    void add(double v) { if (v<lo) lo=v; if (v>hi) hi=v; }
+    double width() const { return hi-lo; }
+    double midpoint() const { return (lo+hi)*.5; }
+};
+
+struct Bounds {
+    Interval x,y,q,u,v,r,g,b,a,dx,dy,dz;
+    int points=0, edges=0;
+    bool add(double sx, double sy, double z, double s, double t, double w,
+             double red, double green, double blue, double alpha) {
+        if (!(sx>=.8 && sx<=639.2 && sy>=.8 && sy<=479.2 && z>=.00001 && z<=1 &&
+              w>0 && std::fabs(s/w)<=100 && std::fabs(t/w)<=100 &&
+              red>=0 && red<=1.01 && green>=0 && green<=1.01 &&
+              blue>=0 && blue<=1.01 && alpha>=0 && alpha<=1.01)) return false;
+        x.add(sx); y.add(sy); q.add(z); u.add(s/w); v.add(t/w);
+        r.add(red); g.add(green); b.add(blue); a.add(alpha);
+        dx.add((sx-registration::centerX)/(registration::focal*z));
+        dy.add((registration::centerY-sy)/(registration::focal*z));
+        dz.add(-1/z);
+        ++points;
+        if (sx<1.1 || sx>638.9 || sy<1.1 || sy>478.9 ||
+            std::fabs(sy-61)<.05 || std::fabs(sy-419)<.05) ++edges;
+        return true;
+    }
+    template<class Position, class Color, class UV>
+    bool collect(const Position* p,const Color* c,const UV* uv,long count) {
+        if (!p || !c || !uv || count<=0 || count>2048) return false;
+        for (long i=0;i<count;++i) {
+            const auto& t=uv[i]; const auto& v=p[i]; const auto& k=c[i];
+            if (!add(v.ax,v.ay,v.az,t.as,t.at,t.aoow,k.ar,k.ag,k.ab,k.aa) ||
+                !add(v.bx,v.by,v.bz,t.bs,t.bt,t.boow,k.br,k.bg,k.bb,k.ba) ||
+                !add(v.cx,v.cy,v.cz,t.cs,t.ct,t.coow,k.cr,k.cg,k.cb,k.ca)) return false;
+        }
+        return true;
+    }
+};
+inline bool survey(const materials::Key& k) {
+    if (k.format!=5) return false;
+    return k.palette==0x5281eb61 || k.palette==0xae191379 || k.palette==0xc3ede574 ||
+           k.palette==0xa297b655 || k.palette==0x85d20256 || k.palette==0x450e315c;
+}
+} // namespace light
