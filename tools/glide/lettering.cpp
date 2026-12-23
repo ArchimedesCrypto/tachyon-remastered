@@ -87,13 +87,13 @@ void letter(const Glyph& glyph, Style style, bool shadow) {
 } // namespace
 
 bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
-          const TTextureStruct* uv, long count) {
+          const TTextureStruct* uv, long count, const instruments::Offset& offset) {
     const Page* p = page(key);
     if (!p || !v || !c || !uv || count < 2 || count > 384 || count % 2) return false;
     Glyph run[192];
     uses += unsigned(count/2);
     for (int i = 0; i < count/2; ++i) {
-        if (!run[i].read(*p,v+2*i,c+2*i,uv+2*i)) {
+        if (!run[i].read(*p,v+2*i,c+2*i,uv+2*i,offset)) {
             original += unsigned(count/2);
             return false;
         }

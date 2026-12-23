@@ -25,16 +25,17 @@ constexpr View parts[] = {
 
 struct Motion {
     double x=0, y=0, roll=0, lower=0, upper=0;
+    double shiftY=0;
     bool extended=false, partial=false;
     double consoleX() const { return (x-roll)/1.91; }
-    double consoleY() const { return .53*y; }
+    double consoleY() const { return .53*y+.47*shiftY; }
     // Banking lifts one end of the trim and lowers the other. The visible
     // trim starts at the higher end, while the console stops at the lower.
     double lowerEdge(double side) const {
         return std::fmin(0.,1.72+consoleY()+side*.14*std::fabs(roll));
     }
     bool moving() const {
-        return std::fabs(x)>.25 || std::fabs(y)>.25 || std::fabs(roll)>.25;
+        return std::fabs(x)>.25 || std::fabs(y)>.25 || std::fabs(roll)>.25 || shiftY!=0;
     }
     Layer next(Layer previous) const {
         if (previous==Console) return extended ? Foot : Window;
@@ -65,20 +66,27 @@ struct Motion {
             x=dx;
             y=dy;
             upper=b-dy;
-            lower=roll=0;
+            lower=roll=shiftY=0;
             extended=partial=false;
             return true;
         }
         if (section==Sill) {
             lower=.56*y-t;
-            if (lower<-.24 || lower>1.6) return false;
+            // A simultaneous one-pixel movement of the entire cockpit
+            // does not have the pitch parallax of a normal control input.
+            // Keep the observation provisional until the console agrees.
+            if (lower<-.77 || lower>2.1) return false;
             t=0;
         } else if (section==Console) {
             const double lean=x-1.91*(l+r)*.5;
+            const double residual=t-.53*y;
+            const double step=residual>.32 ? 1 : residual<-.32 ? -1 : 0;
             if (std::fabs(lean)>8.7 || std::fabs(l+r)>14 || std::fabs(l-r)>.42 ||
                 std::fabs(upper-.093*std::fabs(lean))>.30 ||
-                std::fabs(lower-.157*std::fabs(lean))>.32) return false;
+                std::fabs(residual-.47*step)>.32 ||
+                std::fabs(lower+.44*step-.157*std::fabs(lean))>.32) return false;
             roll=lean;
+            shiftY=step;
             l-=consoleX(); r-=consoleX(); t-=consoleY();
             if (extended && !partial) b-=lowerEdge(1);
         } else if (section==Foot) {
@@ -96,7 +104,7 @@ struct Motion {
             return extended && std::fabs(l-consoleX())<6 && std::fabs(r-consoleX())<6 &&
                    t<.04 && std::fabs(t-lowerEdge(-1))<.4 && std::fabs(b)<.1;
         } else if (section==Window) {
-            b-=.77*y-.175*x+.52*roll;
+            b-=.77*y+.23*shiftY-.175*x+.52*roll;
         } else return false;
         return std::fabs(l)<.65 && std::fabs(t)<.65 &&
                std::fabs(r)<.65 && std::fabs(b)<.65;

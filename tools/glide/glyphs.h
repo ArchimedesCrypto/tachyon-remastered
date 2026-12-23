@@ -66,8 +66,11 @@ struct Glyph {
     instruments::Panel field;
     char code;
     template<class Triangle, class Color, class Tex>
-    bool read(const Page& p, const Triangle* tri, const Color* color, const Tex* uv) {
-        if (!uv || !field.read(tri,color) || !p.validBox(field.box)) return false;
+    bool read(const Page& p, const Triangle* tri, const Color* color, const Tex* uv,
+              instruments::Offset offset={}) {
+        // Text is already emitted in the observed screen position. Only
+        // the bounds check for the two number displays needs normalization.
+        if (!uv || !field.read(tri,color) || !p.validBox(offset.local(field.box))) return false;
         const auto& b = field.box;
         double start = -1, end = -1, bottom = -1;
         for (int i = 0; i < 2; ++i) {

@@ -4,9 +4,10 @@ struct TVertexStruct;
 struct TColorStruct;
 struct TTextureStruct;
 namespace materials { struct Key; }
+namespace instruments { struct Offset; }
 namespace lettering {
 bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
-          const TTextureStruct* uv, long count);
+          const TTextureStruct* uv, long count, const instruments::Offset& offset);
 void present();
 void release();
 }

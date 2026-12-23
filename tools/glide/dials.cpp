@@ -18,11 +18,18 @@ constexpr Paint ink{.012,.036,.061}, pearl{.93,1,.97}, ice{.32,.97,.94}, amber{1
 constexpr Paint deep{.018,.06,.093}, edge{.18,.51,.60}, cold{.5,.78,.85};
 unsigned calls[GaugeCount] = {};
 unsigned seen = 0, frames = 0;
+Offset offset;
+unsigned shifted=0;
 
 struct Point { double x,y; };
 struct Drawing {
     Drawing() {
         glPushAttrib(GL_ALL_ATTRIB_BITS);
+        if (offset.moved()) {
+            glMatrixMode(GL_MODELVIEW);
+            glPushMatrix();
+            glTranslated(offset.x,offset.y,0);
+        }
         glDisable(GL_TEXTURE_2D);
         glDisable(GL_FOG);
         glDisable(GL_LIGHTING);
@@ -35,7 +42,10 @@ struct Drawing {
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glShadeModel(GL_SMOOTH);
     }
-    ~Drawing() { glPopAttrib(); }
+    ~Drawing() {
+        if (offset.moved()) glPopMatrix();
+        glPopAttrib();
+    }
 };
 
 // These instruments precede a full-screen gain pass in the original renderer.
@@ -358,14 +368,14 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
         Glide.State.OriginInformation != GR_ORIGIN_UPPER_LEFT ||
         count < 2 || count % 2) return false;
     if (key.height == 16 && (seen & (1u << Backing)))
-        return lettering::draw(key,v,c,uv,count);
+        return lettering::draw(key,v,c,uv,count,offset);
     if (count > 20) return false;
     const Sheet id = sheet(key);
     if (id == None) return false;
     Panel p[10];
     for (long i = 0; i < count/2; ++i)
         if (!p[i].read(v+2*i,c+2*i)) return false;
-    const Gauge g = identify(id,p,count/2);
+    const Gauge g = offset.normalize(id,p,count/2,(seen & (1u << Backing))!=0);
     if (!g || (seen & (1u << g)) || (g != Backing && !(seen & (1u << Backing)))) return false;
     constexpr unsigned housingParts = (1u << Port) | (1u << Starboard);
     if (g == Starboard && !(seen & (1u << Port))) return false;
@@ -373,6 +383,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     if (g == Meters && !(seen & (1u << Fields))) return false;
     seen |= 1u << g;
     ++calls[g];
+    if (g==Backing && offset.moved()) ++shifted;
     Drawing state;
     switch (g) {
     case Backing: radar(); break;
@@ -396,15 +407,17 @@ void present() {
     lettering::present();
     using namespace instruments;
     if (seen && (++frames == 1 || frames % 240 == 0))
-        GlideMsg("Dials: displays=%u sight=%u shields=%u frames=%u/%u rims=%u inserts=%u pane=%u tint=%u meters=%u\n",
+        GlideMsg("Dials: displays=%u sight=%u shields=%u frames=%u/%u rims=%u inserts=%u pane=%u tint=%u meters=%u shifted=%u\n",
                  frames, calls[Sight],calls[Shields],calls[Port],calls[Starboard],calls[Rims],
-                 calls[Fields],calls[Bay],calls[Tint],calls[Meters]);
+                 calls[Fields],calls[Bay],calls[Tint],calls[Meters],shifted);
     seen = 0;
+    offset={};
 }
 
 void release() {
     lettering::release();
-    frames = seen = 0;
+    frames = seen = shifted = 0;
+    offset={};
     for (auto& n : calls) n = 0;
 }
 } // namespace dials

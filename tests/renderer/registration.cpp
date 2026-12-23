@@ -355,6 +355,27 @@ void instrumentsInFlight() {
     assert(identify(Corners,p,1) == Skip);
     p[0] = {{257,379,129,87},{0,0,0}};
     assert(identify(Dial,p,1) == Backing);
+    for (int x=-3;x<=3;++x) for (int y=-3;y<=3;++y) {
+        Offset shift;
+        Panel base{{257+x,379+y,129,87},{0,0,0}};
+        Panel ring{{301+x,223+y,37,37},{.5,0,.5}};
+        assert(shift.normalize(Corners,&ring,1,false)==Skip);
+        assert(shift.normalize(Dial,&base,1,false)==Backing);
+        assert(shift.x==x && shift.y==y && shift.moved()==bool(x || y));
+        assert(shift.normalize(Corners,&ring,1,true)==Sight);
+        assert(ring.box.at(301,223,37,37));
+        Panel bar{{227+x,392+y,21,31},{}};
+        assert(shift.normalize(Marks,&bar,1,true)==Meters);
+        Panel other{{302+x,223+y,37,37},{.5,0,.5}};
+        assert(shift.normalize(Corners,&other,1,true)==Skip);
+    }
+    Offset anchor;
+    for (Panel bad : {Panel{{261,379,129,87},{}},Panel{{257,375,129,87},{}},
+                      Panel{{258,380,129,87},{.1,0,0}},Panel{{258,378,128,87},{}}})
+        assert(anchor.normalize(Dial,&bad,1,false)==Skip && !anchor.moved());
+    assert(anchor.normalize(Dial,p,2,false)==Skip);
+    assert(anchor.normalize(Dial,nullptr,1,false)==Skip);
+    assert(anchor.normalize(Marks,p,11,true)==Skip);
     p[0] = {{438,412,56,33},{0,.5,0}};
     p[1] = {{421,404,82,29},{.5,.25,0}};
     p[2] = {{421,425,85,33},{.45,0,0}};
@@ -420,6 +441,10 @@ void flightLetters() {
     Color c[] = {a,a};
     Glyph g{};
     assert(g.read(*digits,v,c,uv) && g.code == '0');
+    for (auto& t:v) { ++t.ax; ++t.bx; ++t.cx; --t.ay; --t.by; --t.cy; }
+    assert(!g.read(*digits,v,c,uv));
+    assert(g.read(*digits,v,c,uv,{1,-1}) && g.field.box.at(427,361,6,14));
+    for (auto& t:v) { --t.ax; --t.bx; --t.cx; ++t.ay; ++t.by; ++t.cy; }
     uv[0].aoow = 0;
     assert(!g.read(*digits,v,c,uv));
     uv[0].aoow = 64;
@@ -449,6 +474,23 @@ void forwardView() {
     assert(!m.observe(Overhead,21,0,21,0));
     assert(!m.observe(Overhead,-14,0,14,7));
     assert(!m.observe(Overhead,-6,0,5,0));
+    // The game's shake can translate both bands independently of pitch.
+    for (double move : {-1.,1.}) {
+        assert(m.observe(Overhead,-2.05*move,0,2.05*move,move));
+        assert(m.observe(Sill,0,move,0,0));
+        assert(!m.observe(Console,0,-move,0,0));
+        assert(m.observe(Console,0,move,0,0));
+        assert(m.shiftY==move && m.moving() && std::fabs(m.consoleY()-move)<.0001);
+        assert(m.observe(Window,0,0,0,move));
+    }
+    assert(m.observe(Overhead,-2.2,0,1.9,1.));
+    assert(m.observe(Sill,0,1.1,0,0));
+    assert(m.observe(Console,-.1,1.,-.1,0));
+    assert(m.shiftY==1 && m.observe(Window,0,0,0,1.2));
+    assert(m.observe(Overhead,1.6,0,-1.9,-1.));
+    assert(m.observe(Sill,0,-.9,0,0));
+    assert(m.observe(Console,-.1,-1.,-.1,0));
+    assert(m.shiftY==-1 && m.observe(Window,0,0,0,-.8));
     // Rounded displacements from a firing view, including the clipped top.
     assert(m.observe(Overhead,5.4,0,-5.6,-2.7));
     assert(m.observe(Sill,0,-1.5,0,0));

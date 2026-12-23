@@ -161,4 +161,33 @@ inline Gauge identify(Sheet id, const Panel* p, long n) {
     if (id == Marks && meters(p,n)) return Meters;
     return Skip;
 }
+
+// The radar, sight, instruments and numerals share an integer movement.
+// Register against the first black radar rectangle in *this* frame only.
+// Validate in panel coordinates but leave all game-supplied vertices alone.
+struct Offset {
+    int x=0, y=0;
+    bool moved() const { return x!=0 || y!=0; }
+    Rect local(Rect r) const {
+        r.left-=x; r.top-=y;
+        return r;
+    }
+    Gauge normalize(Sheet id, Panel* p, long n, bool anchored) {
+        if (!p || n<1 || n>10) return Skip;
+        if (!anchored) {
+            if (id!=Dial || n!=1) return Skip;
+            const Offset shift{p->box.left-257,p->box.top-379};
+            // A boost jolt can move three logical pixels, clipping the
+            // outer housing to x=0 or x=640. Larger shifts are untested.
+            if (shift.x < -3 || shift.x > 3 || shift.y < -3 || shift.y > 3) return Skip;
+            Panel base{shift.local(p->box),p->signal};
+            if (identify(id,&base,1)!=Backing) return Skip;
+            *this=shift;
+            *p=base;
+            return Backing;
+        }
+        for (long i=0;i<n;++i) p[i].box=local(p[i].box);
+        return identify(id,p,n);
+    }
+};
 } // namespace instruments
