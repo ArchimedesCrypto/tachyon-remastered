@@ -3,7 +3,7 @@
 #include "instruments.h"
 
 namespace lettering {
-enum Style { Small, Label, Speed, Weapon, Concourse };
+enum Style { Small, Label, Speed, Weapon, Concourse, Readout, Heading };
 
 // Semantic associations only. Each entry names an observed drawing surface and
 // its supported column starts. No original pixel data is needed or stored.
@@ -18,7 +18,17 @@ struct Page {
         return 0;
     }
     bool validBox(const instruments::Rect& box, bool courier=false) const {
-        if (box.width < 1 || box.width > 16) return false;
+        if (box.width<1) return false;
+        if (style==Heading && box.top>=32 && box.bottom()<=413)
+            return box.width<=28 && box.height>=1 && box.height<=28 && box.left>=19 && box.right()<=620;
+        if (box.width>16) return false;
+        if (style==Readout)
+            return box.height==12 && ((box.left>=28 && box.top>=420 && box.top<=456 &&
+                (box.top-420)%12==0) || (box.left>=19 && box.right()<=620 &&
+                box.top>=32 && box.bottom()<=413));
+        if (style==Heading)
+            return box.height==14 && ((box.top==14 && box.left>=102 && box.right()<=195) ||
+                (box.top==430 && box.left>=300 && box.right()<=638));
         if (style == Concourse) return box.width>=3 && box.left>=10 && box.right()<=169 &&
             box.height==16 && box.top>=310 && box.top<=450 &&
             (box.top-310)%20==0 && box.top!=410;
@@ -83,6 +93,35 @@ inline const Page* stationPage(const materials::Key& key) {
     return nullptr;
 }
 
+// The stations draw chart buttons with a medium face, sector readouts with
+// a small one and region names with a doubled medium face. Keep these pages
+// scoped to an active chart, even where identifiers overlap the flight HUD.
+constexpr Page chartPages[] = {
+    {0x1916932f176172a7ULL,128,Readout,"HIKLMNO",{1,10,21,30,37,48,57}},
+    {0xf429ef0c42e3c913ULL,64,Readout,"hiklmno",{1,8,16,23,27,37,44}},
+    {0x05a6a8f32c201633ULL,64,Readout,"abcdeg",{6,13,20,27,34,46}},
+    {0x5326a5b0d1571816ULL,64,Readout,"prstuw",{1,15,21,28,35,49}},
+    {0xde1070fe81765fc3ULL,64,Readout," ",{1}},
+    {0x8f7d69217715e9f4ULL,128,Readout,"PRSTVW",{1,18,26,34,51,60}},
+    {0xabe9cf4234fbc158ULL,64,Readout,":",{17}},
+    {0xe22ea67202ef14c7ULL,128,Readout,"ACDEFG",{11,29,38,47,54,61}},
+    {0xbef288144f6e967fULL,64,Readout,"yz",{8,15}},
+    {0x3b5267e85c9b80d3ULL,64,Readout,"YZ",{10,19}},
+    {0x5c25866e34863105ULL,128,Heading,"BCDG",{28,40,51,83}},
+    {0x9dff014f384d59c0ULL,128,Heading,"acef",{6,25,43,52}},
+    {0xacbd1e644c6aeb19ULL,64,Heading,"ilmno",{10,28,32,46,55}},
+    {0xd51002d659e45daaULL,128,Heading,"prtu",{1,19,36,44}},
+    {0xfe22909d8c493468ULL,128,Heading," ",{1}},
+    {0x8be2874a9922109cULL,128,Heading,"HLMO",{1,41,51,78}},
+    {0x840be22d22958cf1ULL,128,Heading,"RSU",{25,36,58}},
+    {0x5c4ecd332f2d65e4ULL,128,Heading,"_",{66}},
+};
+inline const Page* chartPage(const materials::Key& key) {
+    if (key.format!=2 || key.palette || key.height!=16) return nullptr;
+    for (const Page& p : chartPages) if (key.tag==p.tag && key.width==p.width) return &p;
+    return nullptr;
+}
+
 inline const Page* page(const materials::Key& key) {
     if (key.palette || key.height != 16 || (key.width != 64 && key.width != 128) || key.format != 2)
         return nullptr;
@@ -93,14 +132,23 @@ inline const Page* page(const materials::Key& key) {
 struct Glyph {
     instruments::Panel field;
     char code;
+    double opacity=1;
     template<class Triangle, class Color, class Tex>
     bool read(const Page& p, const Triangle* tri, const Color* color, const Tex* uv,
               instruments::Offset offset={}, bool courier=false) {
         // Text is already emitted in the observed screen position. Only
         // the bounds check for the two number displays needs normalization.
-        if (!uv || !field.read(tri,color) || !p.validBox(offset.local(field.box),courier)) return false;
+        if (!uv || !color) return false;
+        const bool chart=p.style==Heading || p.style==Readout;
+        opacity=chart ? color->aa : 1;
+        if (!(opacity>=0 && opacity<=1) || !field.read(tri,color,opacity) ||
+            !p.validBox(offset.local(field.box),courier)) return false;
         const auto& b = field.box;
         const bool station=p.style==Concourse;
+        // The region name grows in place. It then holds its size as the
+        // game fades out the foreground and shadow in separate batches.
+        if (p.style==Heading && b.top>=32 && b.bottom()<=413 &&
+            !field.signal.same(0,0,0) && !field.signal.same(.996,.996,.996)) return false;
         if (station && !field.signal.same(.220,.941,.055) && !field.signal.same(.996,.996,.996))
             return false;
         const double rows=station ? 32 : 16;

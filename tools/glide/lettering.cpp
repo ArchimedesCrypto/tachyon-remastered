@@ -65,10 +65,13 @@ void point(double x, double y, double s, double t) {
 void letter(const Glyph& glyph, Style style, bool shadow) {
     const auto& box = glyph.field.box;
     const bool station=style==Concourse;
+    const bool chart=style==Heading || style==Readout;
+    const bool region=style==Heading && box.top>=32 && box.bottom()<=413;
     if (glyph.code==' ') return;
     const unsigned id = static_cast<unsigned char>(glyph.code);
     const unsigned char* m = metrics[id];
-    const double cap = box.height*(station ? .68 : style == Weapon ? .87 : (style == Speed ? .67 : .63));
+    const double cap = box.height*(region ? .51 : chart ? .683 : station ? .68 :
+                                      style==Weapon ? .87 : style==Speed ? .67 : .63);
     const double sy = cap/36.0;
     const double inkWidth = m[2]-m[0];
     double sx = sy;
@@ -76,30 +79,46 @@ void letter(const Glyph& glyph, Style style, bool shadow) {
     // occupy its two logical pixels and keep the game's baseline.
     const bool symbol=style==Small && box.width==2 && (id==';' || id==39);
     const double room = symbol ? box.width : box.width-.65;
-    if (station) sx=(box.width-(glyph.code=='_' ? .26 : 1.97))/inkWidth;
+    if (station || chart) {
+        const double gap=region ? .158*box.height : station ? 1.97 : style==Readout ? 1.17 : 1.98;
+        sx=std::fmax(.45,box.width-(glyph.code=='_' ? .26 : gap))/inkWidth;
+        if (chart && inkWidth*sx>cap*1.33) sx=cap*1.33/inkWidth;
+    }
     else if (symbol || inkWidth*sx > room) sx = room/inkWidth;
     const double left = box.left+(box.width-inkWidth*sx)*.5+(shadow ? .31 : 0);
-    const double base = box.top+box.height*(style == Weapon ? .93 : .81)+(shadow ? .69 : 0);
+    const double base = box.top+box.height*(region ? .74 : style == Weapon ? .93 : .81)+(shadow ? .69 : 0);
     const double x0 = left-sx, x1 = left+sx*(inkWidth+1);
     const double y0 = base+sy*(m[1]-48), y1 = base+sy*(m[3]-46);
     const double s0 = 64*(id%16)+m[0]-1, t0 = 64*(id/16)+m[1]-1;
     const double s1 = 64*(id%16)+m[2]+1, t1 = 64*(id/16)+m[3]+1;
     const bool hot=glyph.field.signal.same(.996,.996,.996);
-    const Paint p = station ? (hot ? Paint{1,.728,.233} :
+    Paint p = station ? (hot ? Paint{1,.728,.233} :
                       glyph.code=='_' ? Paint{.186,.877,1} : Paint{.808,.951,1}) :
                       light(glyph.field.signal);
-    if (shadow) glColor4d(0,.004,.008,.94);
-    else glColor4d(p.r,p.g,p.b,1);
+    if (chart) {
+        const auto tone=glyph.field.signal;
+        if (tone.same(0,0,0)) p={.003,.011,.024};
+        else if (region) p={.806,.931,.99};
+        else if (style==Readout && box.top<413) p={1,.82,.44};
+        else if (style==Readout) {
+            const int split=box.top==420 ? 128 : box.top==432 ? 143 : box.top==444 ? 136 : 127;
+            p=box.left<split ? Paint{.531,.774,.871} : Paint{.971,.993,1};
+        }
+        else if (tone.r>.85 && tone.g>.55 && tone.b<.1) p={1,.79,.296};
+        else p=glyph.code=='_' ? Paint{.216,.938,1} : Paint{.93,.968,1};
+    }
+    if (shadow) glColor4d(0,.004,.008,(region ? 0 : .94)*glyph.opacity);
+    else glColor4d(p.r,p.g,p.b,glyph.opacity);
     point(x0,y0,s0,t0); point(x1,y0,s1,t0);
     point(x1,y1,s1,t1); point(x0,y1,s0,t1);
 }
 } // namespace
 
 bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
-          const TTextureStruct* uv, long count, const instruments::Offset& offset, bool courier, bool station) {
-    const Page* p = station ? stationPage(key) : page(key);
+          const TTextureStruct* uv, long count, const instruments::Offset& offset, bool courier, Context context) {
+    const Page* p = context==Deck ? stationPage(key) : context==Chart ? chartPage(key) : page(key);
     if (!p || !v || !c || !uv || count < 2 || count > 384 || count % 2) return false;
-    Glyph run[192];
+    Glyph run[192]{};
     uses += unsigned(count/2);
     for (int i = 0; i < count/2; ++i) {
         if (!run[i].read(*p,v+2*i,c+2*i,uv+2*i,offset,courier)) {

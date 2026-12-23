@@ -5,20 +5,14 @@
 #include "GlOgl.h"
 #include <GL/glext.h>
 #include "GLRender.h"
-#include "display.h"
-#include "rgb.h"
+#include "station.h"
 #include "deck.h"
-#include "lettering.h"
 #include "rooms.h"
 
 namespace rooms {
 namespace {
-using namespace display;
-void color(Paint p, double a=1) { glColor4d(p.r,p.g,p.b,a); }
-using lettering::caption;
+using namespace station;
 using deck::Region;
-constexpr Paint midnight{.018,.042,.074}, steel{.105,.265,.346}, sea{.075,.673,.871};
-constexpr Paint blue{.166,.532,1}, ice{.435,.971,.991}, sand{1,.673,.212}, white{.956,.994,1};
 surface::Map alpha{2880,2160};
 deck::Frame frame;
 unsigned shown=0, complete=0, focused=0, animations=0;
@@ -26,58 +20,6 @@ unsigned panels=0, typeCells=0, rejected=0, cursors=0;
 bool legend=false, pointer=false;
 int focusY=0;
 double focusStrength=0;
-
-Paint mix(Paint a, Paint b, double t) {
-    return {a.r+(b.r-a.r)*t,a.g+(b.g-a.g)*t,a.b+(b.b-a.b)*t};
-}
-
-struct Draw {
-    Draw() {
-        glPushAttrib(GL_ALL_ATTRIB_BITS);
-        glDisable(GL_DEPTH_TEST);
-        glDepthMask(GL_FALSE);
-        glDisable(GL_FOG);
-        glDisable(GL_COLOR_SUM);
-        glDisable(GL_ALPHA_TEST);
-        glDisable(GL_LIGHTING);
-        glDisable(GL_CULL_FACE);
-        glDisable(GL_TEXTURE_2D);
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
-        glShadeModel(GL_SMOOTH);
-    }
-    ~Draw() { glPopAttrib(); }
-};
-
-bool backdrop() {
-    const GLuint texture=surface::texture(alpha,"Room","BAY1",1);
-    if (!texture) return false;
-    Draw state;
-    glDisable(GL_BLEND);
-    glEnable(GL_TEXTURE_2D);
-    glBindTexture(GL_TEXTURE_2D,texture);
-    glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
-    glColor4f(1,1,1,1);
-    glBegin(GL_QUADS);
-    glTexCoord2d(0,0); glVertex2d(0,0);
-    glTexCoord2d(1,0); glVertex2d(640,0);
-    glTexCoord2d(1,1); glVertex2d(640,480);
-    glTexCoord2d(0,1); glVertex2d(0,480);
-    glEnd();
-    return true;
-}
-
-void shimmer(double x, double y, double w, double h, Paint tint, double strength) {
-    glBegin(GL_TRIANGLE_FAN);
-    color(tint,strength);
-    glVertex2d(x,y);
-    color(tint,0);
-    for (int i=0;i<=64;++i) {
-        const double a=i*5.625*degree;
-        glVertex2d(x+w*std::cos(a),y+h*std::sin(a));
-    }
-    glEnd();
-}
 
 void ticks(double x, double y, double w, double h, int n, double start, double end) {
     for (int i=0;i<n;++i) {
@@ -380,25 +322,6 @@ void directory() {
     }
 }
 
-void arrow(const instruments::Rect& b, bool hot) {
-    Draw state;
-    glPushMatrix();
-    glTranslated(b.left,b.top,0);
-    color(midnight);
-    facet({{0,0},{18,8},{10,11},{8,18}});
-    line(9,9,16,16,4.81);
-    color(hot ? sand : white);
-    line(9,9,15.53,15.53,2.18);
-    facet({{.9,.9},{15,8.1},{9,9.6},{8.1,15}});
-    color(hot ? midnight : blue);
-    facet({{4.5,4.5},{10.45,7.69},{7.6,7.69},{7.69,10.45}});
-    color(midnight);
-    disk(16.75,16.75,3.12,3.12);
-    color(hot ? sand : ice);
-    disk(16.75,16.75,2.02,2.02);
-    glPopMatrix();
-}
-
 bool menu(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
           const TTextureStruct* uv, long count) {
     if (!frame.complete() || key.palette) return false;
@@ -413,7 +336,7 @@ bool menu(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     }
     if (!legend) return false;
     if (key.format==2 && key.width==128 && key.height==32) {
-        const bool ok=lettering::draw(key,v,c,uv,count,{},false,true);
+        const bool ok=lettering::draw(key,v,c,uv,count,{},false,lettering::Deck);
         (ok ? typeCells : rejected)+=unsigned(count/2);
         return ok;
     }
@@ -448,7 +371,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     }
     if (!frame.active) {
         if (!frame.background(key,panel.box)) return false;
-        frame.active=backdrop();
+        frame.active=backdrop(alpha,1);
         return frame.active;
     }
     int phase=-1;

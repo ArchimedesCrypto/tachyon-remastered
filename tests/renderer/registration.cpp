@@ -1630,6 +1630,39 @@ void mapGeometry() {
         assert(cloud(k,n.box)==i && cloud(k,clouds[(i+1)%7].box)==-1);
     }
     struct Tri { double ax,ay,az,bx,by,bz,cx,cy,cz; };
+    struct Color { double ar,ag,ab,aa,br,bg,bb,ba; };
+    const Tri edge{23,60,1,110,160,1,0,0,0};
+    constexpr double green=200./256, high=255./256;
+    assert(track(edge,Color{0,green,0,0,0,green,0,0})==Path);
+    assert(track(edge,Color{green,0,0,0,green,0,0,0})==Crossing);
+    const Color gold{high,high,0,0,high,high,0,0};
+    assert(track(edge,gold)==Selected);
+    assert(track(edge,Color{0,green,0,0,green,0,0,0})==Unknown);
+    assert(track(edge,Color{0,0,0,0,0,0,0,0})==Unknown);
+    assert(track(edge,Color{0,green,0,0,0,green,0,1})==Unknown);
+    Tri bad=edge;
+    bad.ax=18;
+    assert(track(bad,gold)==Unknown);
+    bad=edge;
+    bad.bz=0;
+    assert(track(bad,gold)==Unknown);
+    const materials::Key key{0x8be2874a9922109cULL,0,128,16,2};
+    const auto label=lettering::chartPage(key);
+    assert(label && label->at(1)=='H' && label->at(41)=='L');
+    assert(!lettering::page(key) && !lettering::stationPage(key));
+    assert(label->validBox({165,14,14,14}) && label->validBox({236,116,20,27}));
+    assert(!label->validBox({236,116,20,29}) && !label->validBox({282,432,17,13}));
+    const auto info=lettering::chartPage({0x1916932f176172a7ULL,0,128,16,2});
+    assert(info && info->at(37)=='M' && info->at(21)=='K');
+    assert(info->validBox({28,420,8,12}) && !info->validBox({28,419,8,12}));
+    for (const auto& page : lettering::chartPages) {
+        const materials::Key k{page.tag,0,page.width,16,2};
+        assert(lettering::chartPage(k)==&page);
+        for (int i=0;page.chars[i];++i) {
+            assert(i<8 && page.columns[i]<page.width);
+            assert(page.at(page.columns[i])==page.chars[i]);
+        }
+    }
     Tri buttonVerts[]={{514,423,0,654,423,0,514,452,0},{654,423,0,654,452,0,514,452,0}};
     Rect b;
     assert(!instruments::rectangle(buttonVerts,b));

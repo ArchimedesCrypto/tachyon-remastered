@@ -11,6 +11,7 @@
 #include "instruments.h"
 #include "dials.h"
 #include "rooms.h"
+#include "map_ui.h"
 #include "orbit.h"
 #include "light.h"
 
@@ -48,7 +49,8 @@ unsigned used = 0;
 unsigned panels = 0;
 struct Cell {
     uint64_t tag;
-    int u, v;
+    int u, v, height;
+    bool opaque;
 };
 Cell cells[192];
 unsigned letters = 0;
@@ -148,15 +150,14 @@ void batch(const TVertexStruct* triangles, const TColorStruct* colors, const TTe
             a.north.x,a.north.y,a.north.z,a.prime.x,a.prime.y,a.prime.z,
             samples.u0,samples.u1,samples.v0,samples.v1,tone);
     }
-    // Station menus can use a different brightness pass than the flight HUD.
-    if (colors && count==2 && key.format==11 && depthWrite && blended && depthMode==2 &&
-        (key.tag==0xeb30d65a171bd455ULL || key.tag==0x7513119c0b822f9eULL ||
-         key.tag==0x6e5fdd4f8b4e2d60ULL || key.tag==0x6ca8bdd6b7525e6dULL ||
-         key.tag==0x89556260e1598118ULL)) {
+    // One tint and blend measurement per flat menu surface in a requested survey.
+    if (colors && g.batches==1 && count>=2 && key.format==11 && blended && depthMode==2 &&
+        triangles[0].az==0 && triangles[0].bz==0 && triangles[0].cz==0) {
         instruments::Panel field;
-        GlideMsg("Menu: surface=%016llx flat=%d tone=%.3f,%.3f,%.3f,%.3f blend=%x/%x\n",
-            key.tag,int(field.read(triangles,colors)),colors->ar,colors->ag,colors->ab,colors->aa,
-            OpenGL.SrcBlend,OpenGL.DstBlend);
+        const bool flat=field.read(triangles,colors,colors->aa);
+        GlideMsg("Menu: surface=%016llx flat=%d tone=%.3f,%.3f,%.3f,%.3f blend=%x/%x size=%d,%d\n",
+            key.tag,int(flat),colors->ar,colors->ag,colors->ab,colors->aa,OpenGL.SrcBlend,OpenGL.DstBlend,
+            flat ? field.box.width : 0,flat ? field.box.height : 0);
     }
     // For a requested layout survey log one example per visible type cell.
     // Do not retain atlas pixels or reproduce a string of text.
@@ -164,7 +165,9 @@ void batch(const TVertexStruct* triangles, const TColorStruct* colors, const TTe
         !key.palette && (key.height == 16 || key.height == 32) && count % 2 == 0) {
         for (long j = 0; j < count && letters < 192; j+=2) {
             instruments::Panel p;
-            if (!p.read(triangles+j,colors+j) || p.box.width > 32 || p.box.height > 32) continue;
+            const bool opaque=colors[j].aa==1;
+            if (!p.read(triangles+j,colors+j,colors[j].aa) || p.box.width > 32 || p.box.height > 32)
+                continue;
             const auto& t = uv[j];
             if (!(t.aoow > 0) || t.aoow != t.boow || t.aoow != t.coow) continue;
             const double sx = key.width/t.aoow, sy = key.height/t.aoow;
@@ -174,12 +177,13 @@ void batch(const TVertexStruct* triangles, const TColorStruct* colors, const TTe
             const int u = int(x+.01), v = int(y+.01);
             bool seen = false;
             for (unsigned m = 0; m < letters; ++m)
-                if (cells[m].tag == key.tag && cells[m].u == u && cells[m].v == v) seen = true;
+                if (cells[m].tag == key.tag && cells[m].u == u && cells[m].v == v &&
+                    cells[m].height==p.box.height && cells[m].opaque==opaque) seen = true;
             if (seen) continue;
-            cells[letters++] = {key.tag,u,v};
-            GlideMsg("Cell: %016llx %ux%u %.2f,%.2f at=%d,%d %dx%d tone=%.3f,%.3f,%.3f\n",
+            cells[letters++] = {key.tag,u,v,p.box.height,opaque};
+            GlideMsg("Cell: %016llx %ux%u %.2f,%.2f at=%d,%d %dx%d tone=%.3f,%.3f,%.3f alpha=%.3f\n",
                      key.tag,key.width,key.height,x,y,p.box.left,p.box.top,p.box.width,p.box.height,
-                     p.signal.r,p.signal.g,p.signal.b);
+                     p.signal.r,p.signal.g,p.signal.b,colors[j].aa);
         }
     }
     const auto sheet = instruments::sheet(key);
@@ -206,6 +210,7 @@ void batch(const TVertexStruct* triangles, const TColorStruct* colors, const TTe
 const Key& selected() { return current; }
 
 void release() {
+    navigation::release();
     rooms::release();
     dials::release();
     plates::release();
@@ -215,6 +220,7 @@ void release() {
 }
 
 void present() {
+    navigation::present();
     rooms::present();
     dials::present();
     plates::present();

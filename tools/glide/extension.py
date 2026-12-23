@@ -26,6 +26,10 @@ SOURCES = (
     "rooms.h",
     "deck.h",
     "display.h",
+    "station.h",
+    "map_keys.h",
+    "map_ui.h",
+    "map_ui.cpp",
     "rooms.cpp",
     "plates.h",
     "plates.cpp",
@@ -131,12 +135,12 @@ def integrate(directory):
             )
         elif name == "GLRender.cpp":
             source = (
-                '#include "rooms.h"\n'
+                '#include "rooms.h"\n#include "map_ui.h"\n'
                 '#include "plates.h"\n#include "dials.h"\n#include "canopy.h"\n#include "worlds.h"\n'
                 '#include "bolts.h"\n#include "aperture.h"\n#include "architecture.h"\n' + source
             )
             anchor = "if ( OpenGL.Blend )\n    {"
-            # Only the batch submission, before drawing triangles. Lines and points pass through.
+            # Instrument triangle batches separately from map lines and individual points.
             head, sep, tail = source.partition("void RenderAddTriangle(")
             if not sep:
                 raise ValueError("Missing OpenGLide triangle boundary")
@@ -201,6 +205,15 @@ def integrate(directory):
         return;
     }
     if (OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
+        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && OpenGL.SrcBlend == GL_SRC_ALPHA &&
+        (OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA || OpenGL.DstBlend == GL_ONE) &&
+        navigation::draw(materials::selected(), OGLRender.TVertex, OGLRender.TColor,
+                         OGLRender.TTexture, OGLRender.NumberOfTriangles, Glide.State.DepthBufferWritting))
+    {
+        OGLRender.NumberOfTriangles = 0;
+        return;
+    }
+    if (OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && Glide.State.DepthBufferWritting &&
         OpenGL.SrcBlend == GL_SRC_ALPHA &&
         ((OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA &&
@@ -247,7 +260,10 @@ def integrate(directory):
             )
             for primitive in ("GL_LINES", "GL_POINTS"):
                 anchor = f"    glBegin( {primitive} );"
-                source = substitute(source, anchor, "    placement::flush();\n" + anchor)
+                before = "    placement::flush();\n"
+                if primitive == "GL_LINES":
+                    before += "    if (!OpenGL.Texture && navigation::connection(*pV,*pC)) return;\n"
+                source = substitute(source, anchor, before + anchor)
         elif name == "grguSstGlide.cpp":
             anchor = "    Glide.State.OriginInformation = origin;"
             source = substitute(source, anchor, "    placement::flush();\n" + anchor)

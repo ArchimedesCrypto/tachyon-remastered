@@ -121,6 +121,22 @@ struct Ring {
     }
 };
 
+enum Track { Unknown, Path, Crossing, Selected };
+template<class Vertex, class Color>
+Track track(const Vertex& v, const Color& c) {
+    const auto onChart=[](double x, double y) {
+        return x>=19 && y>=32 && x<=620 && y<=413;
+    };
+    if (!onChart(v.ax,v.ay) || !onChart(v.bx,v.by) ||
+        (v.ax==v.bx && v.ay==v.by) || v.az!=1 || v.bz!=1 || c.aa!=0 || c.ba!=0 ||
+        c.ar!=c.br || c.ag!=c.bg || c.ab!=c.bb || c.ab!=0) return Unknown;
+    const instruments::Paint p{c.ar,c.ag,c.ab};
+    if (p.same(0,200./256,0)) return Path;
+    if (p.same(200./256,0,0)) return Crossing;
+    if (p.same(255./256,255./256,0)) return Selected;
+    return Unknown;
+}
+
 enum Button { None, Reset, ResetFocus, Back, BackFocus };
 inline Button button(const materials::Key& k, const Rect& b) {
     if (k.width!=256 || k.height!=32 || k.format!=11 || k.palette) return None;
