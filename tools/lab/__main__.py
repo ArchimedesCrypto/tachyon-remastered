@@ -74,6 +74,8 @@ def main(argv=None):
     marker.add_argument("slot", choices=sorted(PLATES))
     artwork = actions.add_parser("art", help="Request or inspect the reversible visual study")
     artwork.add_argument("state", choices=("on", "off", "status"))
+    review = actions.add_parser("pair", help="Save a private side-by-side review of a paused view")
+    review.add_argument("title", help="New short lowercase label for this comparison")
     check = actions.add_parser(
         "compare", help="Count pixel differences for one pair of private captures"
     )
@@ -171,6 +173,10 @@ def main(argv=None):
             )
         elif args.action == "plate":
             stage_plate(desk, args.slot)
+        elif args.action == "pair":
+            from .review import pair
+
+            print(pair(desk, args.title))
         elif args.action == "art":
             print(desk.artwork(args.state))
         elif args.action == "info":

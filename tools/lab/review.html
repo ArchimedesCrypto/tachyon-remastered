@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>@title@ · Flight review</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;font:15px/1.5 system-ui,sans-serif;color:#eaf0f6;background:#0b1119;--aqua:#7be2ee;--line:#293845}
+body{margin:0 auto;max-width:1980px;padding:clamp(12px,2.3vw,44px)}
+header,nav,footer,.zoom{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+header{gap:20px;margin-bottom:22px}h1{font-size:clamp(21px,3vw,32px);line-height:1.16;letter-spacing:-.035em;margin:4px 0;font-weight:600;overflow-wrap:anywhere}
+aside{font:600 11px/1.4 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.15em;color:var(--aqua)}
+button{border:1px solid var(--line);border-radius:6px;padding:7px 12px;background:#14202c;font:inherit;font-size:14px;color:#c8d7e3;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--aqua);background:#68d6df;color:#071722;font-weight:600}
+button:hover{border-color:var(--aqua)}
+:focus-visible{outline:2px solid #ffc07b;outline-offset:3px}
+nav{gap:6px}.zoom{gap:5px;margin-left:8px}output{font:12px ui-monospace,monospace;color:#a1b5c7;min-width:39px;text-align:center}
+main{display:grid;grid-template-columns:1fr 1fr;gap:12px;isolation:isolate}
+figure{margin:0;min-width:0;position:relative}
+figcaption{font-size:14px;margin-bottom:8px;color:#c3d0de}
+figure+figure figcaption{color:var(--aqua)}
+.scene{border:1px solid var(--line);aspect-ratio:4/3;background:#030609;overflow:hidden;border-radius:6px;position:relative;touch-action:none;cursor:grab}
+.scene:active{cursor:grabbing}
+img{position:absolute;user-select:none;pointer-events:none;left:50%;top:50%;height:100%;width:auto;max-width:none;transform:translate(-50%,-50%)}
+main[data-mode=wipe]{display:block;position:relative;max-width:min(100%,1080px);margin:auto}
+main[data-mode=wipe] figure+figure{position:absolute;inset:0;pointer-events:none}
+main[data-mode=wipe] figure+figure figcaption{text-align:right}
+main[data-mode=wipe] figure+figure .scene{clip-path:inset(0 0 0 var(--cut))}
+main[data-mode=wipe] figure+figure .scene::after{content:"";position:absolute;width:2px;top:0;bottom:0;left:var(--cut);background:var(--aqua)}
+#split{width:100%;max-width:1080px;margin:13px auto 0;accent-color:var(--aqua)}
+#split:not([hidden]){display:block}
+footer{color:#9db0bf;font-size:13px;margin-top:17px;align-items:baseline}
+a{color:var(--aqua)}noscript{color:#ffc07b}
+@media(max-width:660px){main{grid-template-columns:1fr}.zoom{margin-left:0}header{gap:14px}}
+</style>
+<header>
+  <div><aside>Flight review · @size@</aside><h1>@title@</h1></div>
+  <nav aria-label="Comparison">
+    <button id="both" aria-pressed="true">Side by side</button>
+    <button id="wipe" aria-pressed="false">Wipe</button>
+    <div class="zoom">
+      <button aria-label="Zoom out" id="out">−</button>
+      <output id="level">100%</output>
+      <button aria-label="Zoom in" id="in">+</button>
+      <button id="native">1:1</button>
+      <button id="fit">Fit</button>
+    </div>
+  </nav>
+</header>
+<main data-mode="both" style="--cut:50%">
+  <figure><figcaption>Original</figcaption><div class="scene"><img draggable="false" src="off.png" alt="Display with the artwork switched off"></div></figure>
+  <figure><figcaption>Study</figcaption><div class="scene"><img draggable="false" src="on.png" alt="Display with the artwork switched on"></div></figure>
+</main>
+<input id="split" aria-label="Wipe position" type="range" min="0" max="100" value="50" hidden>
+<footer>
+  <span>Zoom and drag either view to inspect the same point in both. @status@</span>
+  <span><a href="off.png">Original PNG</a> · <a href="on.png">Study PNG</a> · <a href="record.json">Build record</a></span>
+</footer>
+<noscript>Open the two PNG links to inspect each frame at its full resolution.</noscript>
+<script>
+const find=id=>document.getElementById(id)
+const main=document.querySelector("main"), panes=[...document.querySelectorAll(".scene")], photos=[...document.images]
+let scale=1,x=0,y=0,drag=null
+const limit=(v,n)=>Math.max(-n,Math.min(n,v))
+function update(request=scale){
+  scale=Math.max(.05,Math.min(32,request))
+  const bound=Math.max(0,(1-1/scale)*.5)
+  x=limit(x,bound)
+  y=limit(y,bound)
+  for(const picture of photos){
+    picture.style.height=(scale*100)+"%"
+    picture.style.left=(50+x*scale*100)+"%"
+    picture.style.top=(50+y*scale*100)+"%"
+  }
+  find("level").value=Math.round(100*scale)+"%"
+}
+function mode(id){
+  main.dataset.mode=id
+  for(const name of ["both","wipe"]) find(name).setAttribute("aria-pressed",String(name===id))
+  find("split").hidden=id!=="wipe"
+  update()
+}
+find("both").onclick=()=>mode("both")
+find("wipe").onclick=()=>mode("wipe")
+find("split").oninput=e=>main.style.setProperty("--cut",e.target.value+"%")
+find("fit").onclick=()=>update(1)
+find("native").onclick=()=>{
+  if(photos[0].naturalHeight) update(photos[0].naturalHeight/(panes[0].clientHeight*window.devicePixelRatio))
+}
+find("in").onclick=()=>update(scale*1.5)
+find("out").onclick=()=>update(scale>=1?Math.max(1,scale/1.5):scale)
+for(const view of panes){
+  view.onpointerdown=e=>{
+    if(drag || e.button!==0)return
+    view.setPointerCapture(e.pointerId)
+    drag={id:e.pointerId,x,y,px:e.clientX,py:e.clientY}
+  }
+  view.onpointermove=e=>{
+    if(!drag || e.pointerId!==drag.id)return
+    x=drag.x+(e.clientX-drag.px)/(view.clientWidth*scale)
+    y=drag.y+(e.clientY-drag.py)/(view.clientHeight*scale)
+    update()
+  }
+  view.onlostpointercapture=()=>{drag=null}
+}
+</script>
+</html>
