@@ -34,6 +34,7 @@ Mako cockpit tracks pitch and bank through two recorded steering sequences and a
 First Fringe hangar applies seven new finishes and a ship-specific shadow,E10,passed,plan/yard-tests.md (rtx-sable)
 Exile changes the active ship and retains test pilot statistics across a full art refresh,E07,passed,plan/mako.md (rtx-a checkpoint 3)
 Hub Escort payment and wingman availability plus pilot and job-board reload across a graphics refresh,E16,passed,plan/hub.md (rtx-sable checkpoint 2)
+Hospital Emergency subsystem targeting and payment plus personal statistics and job-board reload,E16,passed,plan/hospital.md (rtx-orbit checkpoint 2)
 Neutral jobs and optional missions,E16,pending,
 GalSpan campaign including ending,E16,pending,
 Bora campaign including ending,E16,pending,
