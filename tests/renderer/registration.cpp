@@ -71,6 +71,17 @@ void exhaust(const Frame& pose) {
     assert(drive::identify(tag, 1, 16) == drive::Halo);
     assert(!drive::identify(tag, 1, 20));
     assert(drive::identify(tag, 1, 20,true) == drive::Halo);
+    tag = {0x3a4c1538bcc4cddeULL, 0x4d118319, 64, 64, 5};
+    assert(drive::identify(tag, tag.palette, 16)==drive::Halo);
+    assert(drive::identify(tag, tag.palette, 20, true)==drive::Halo);
+    assert(!drive::identify(tag, tag.palette, 20));
+    assert(!drive::identify(tag, tag.palette, 33, true));
+    tag.tag=0xafb8ff5a7ef7734cULL;
+    assert(drive::identify(tag, tag.palette, 32)==drive::Jet);
+    assert(drive::identify(tag, tag.palette, 64, true)==drive::Jet);
+    assert(!drive::identify(tag, tag.palette, 64));
+    assert(!drive::identify(tag, tag.palette, 16, true));
+    assert(!drive::identify(tag, 1, 32));
     drive::Sample s;
     assert(!s.belongs(drive::Jet));
     assert(!s.add(pose, 10, 10, 0, 0, 0, 0, 1));

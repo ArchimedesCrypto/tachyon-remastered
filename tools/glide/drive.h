@@ -19,11 +19,13 @@ inline Vec socket(const Frame& at, double side) {
 
 inline Pass identify(const materials::Key& k, unsigned palette, long count, bool chase=false) {
     if (!palette || palette != k.palette || k.format != 5 || k.width != k.height) return None;
+    // The Quarantine Compromised launch and F2 view use a second pair of
+    // effects on the same mounts. Sample::belongs still verifies the span.
     if (k.width == 64 && (count == 16 || (chase && count>16 && count<=32)) &&
-        k.tag == 0x79babb1c74271c2eULL) return Halo;
+        (k.tag == 0x79babb1c74271c2eULL || k.tag == 0x3a4c1538bcc4cddeULL)) return Halo;
     if (k.width == 32 && count == 24 && k.tag == 0x36b58b65c19a3e25ULL) return Diffuser;
     if (k.width == 64 && (count == 32 || (chase && count>32 && count<=72)) &&
-        k.tag == 0x8d91e5450354201cULL) return Jet;
+        (k.tag == 0x8d91e5450354201cULL || k.tag == 0xafb8ff5a7ef7734cULL)) return Jet;
     return None;
 }
 
