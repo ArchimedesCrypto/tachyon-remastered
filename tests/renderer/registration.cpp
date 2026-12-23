@@ -14,6 +14,7 @@
 #include "aperture.h"
 #include "architecture.h"
 #include "yard.h"
+#include "contact.h"
 
 using namespace registration;
 
@@ -886,7 +887,50 @@ void passage() {
     assert(!b.collect(&v,&c,&t,1,true));
 }
 
+void softContact() {
+    materials::Key key{0x4b77191f1ef2d154ULL,0,128,128,2};
+    assert(yard::shadow(key,2) && yard::shadow(key,3));
+    assert(!yard::shadow(key,1) && !yard::shadow(key,9));
+    ++key.format; assert(!yard::shadow(key,2));
+    --key.format; ++key.palette; assert(!yard::shadow(key,2));
+    --key.palette; ++key.tag; assert(!yard::shadow(key,2));
+    shape::Map map={};
+    shape::Level level;
+    assert(!contact::stamp(level,map));
+    shape::Part part={};
+    auto vertex=[](float x,float y,float z) {
+        shape::Vertex v={};
+        v.position[0]=x; v.position[1]=y; v.position[2]=z;
+        return v;
+    };
+    part.vertices={vertex(-3,1,-2),vertex(3,4,-2),vertex(3,2,4),vertex(-3,0,4)};
+    part.indices={0,1,2,0,3,2};  // Opposite winding.
+    level.parts.push_back(part);
+    assert(contact::stamp(level,map));
+    assert(map.width==contact::side && map.height==contact::side);
+    assert(map.rgba.size()==4*contact::pixels);
+    auto at=[&](int x,int y,int channel) {
+        return map.rgba[4*((contact::side/2+y)*contact::side+contact::side/2+x)+channel];
+    };
+    assert(at(0,0,0)==255 && at(0,0,1)==255 && !at(0,0,2) && at(0,0,3)==255);
+    assert(at(0,39,0)==255 && at(0,-39,0)==0);
+    assert(at(0,-32,0)==0 && at(0,-32,1)>0);
+    assert(at(0,-25,0)>0 && at(0,-25,0)<255);
+    assert(!at(0,100,1) && !at(0,-100,1) && !at(-159,0,1));
+    auto initial=map.rgba;
+    auto& src=level.parts[0];
+    src.surface.blend=1; assert(!contact::stamp(level,map));
+    src.surface.blend=0; src.indices.push_back(2); assert(!contact::stamp(level,map));
+    src.indices.back()=99; src.indices.resize(9); assert(!contact::stamp(level,map));
+    src.indices=part.indices; src.vertices[0].position[2]=32;
+    assert(!contact::stamp(level,map));
+    src.vertices[0].position[2]=std::numeric_limits<float>::infinity();
+    assert(!contact::stamp(level,map));
+    assert(map.rgba==initial);
+}
+
 int main() {
+    softContact();
     passage();
     chaseView();
     pulses();

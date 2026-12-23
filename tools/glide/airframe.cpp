@@ -4,6 +4,7 @@
 #include "airframe.h"
 #include "drive.h"
 #include "shape.h"
+#include "contact.h"
 #include "shading.h"
 #include "scene.h"
 
@@ -48,7 +49,7 @@ struct Level {
 };
 struct Asset {
     Level levels[2];
-    GLuint program, maps[17];
+    GLuint program, maps[17], footprint;
     GLint transform, lens, tint, emission, attributes, enabled, position, normal, texcoord;
     uint32_t threshold;
     float minimum[3], maximum[3];
@@ -84,6 +85,7 @@ void discard() {
         }
     }
     for (GLuint id : asset.maps) if (id) glDeleteTextures(1, &id);
+    if (asset.footprint) glDeleteTextures(1,&asset.footprint);
     asset = {};
     ready = false;
 }
@@ -185,6 +187,18 @@ bool upload(const shape::Model& model) {
         }
     }
     asset.threshold = model.threshold;
+    // A rejected or unavailable shadow is independent of the hull upload.
+    try {
+        shape::Map falloff;
+        if (contact::stamp(model.levels[0],falloff) && !uploadImage(asset.footprint,falloff)) {
+            if (asset.footprint) glDeleteTextures(1,&asset.footprint);
+            asset.footprint=0;
+        }
+    } catch (...) {
+        if (asset.footprint) glDeleteTextures(1,&asset.footprint);
+        asset.footprint=0;
+    }
+    GlideMsg("Contact: mask=%u\n",unsigned(asset.footprint!=0));
     GlideMsg("Model: Kite 07 SHP1 %08x ready, triangles=%u/%u maps=%u threshold=%u\n",
              model.crc, model.levels[0].triangles, model.levels[1].triangles,
              unsigned(model.maps.size()), model.threshold);
@@ -260,6 +274,7 @@ double projectedHeight(const registration::Frame& at, Vec origin, double scale,
 } // namespace
 
 bool available() { return ready; }
+unsigned footprint() { return ready ? asset.footprint : 0; }
 
 bool draw(const registration::Frame& at, const registration::DepthGrid& background) {
     if (!tried) prepare();

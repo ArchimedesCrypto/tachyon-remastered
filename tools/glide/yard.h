@@ -8,6 +8,10 @@ namespace yard {
 enum Finish { None, Apron, Flank, Workshop, Line, Hatch, Bridge, Deck, Bay, Lock,
               Frame, Habitat, Truss, Vault, Armor, Promenade, Service, Shell, Trim, Inset, Count };
 struct Key { uint64_t tag; unsigned width,height; Finish finish; };
+inline bool shadow(const materials::Key& k,long n) {
+    return n>=2 && n<=8 && k.format==2 && k.tag==0x4b77191f1ef2d154ULL &&
+           !k.palette && k.width==128 && k.height==128;
+}
 // Europa's long deck and lock use many repeats on a single span. During
 // launch the visible interval alone can run from 11.2 to 13.7.
 inline bool coordinates(Finish finish,double u0,double u1,double v0,double v1) {

@@ -15,17 +15,18 @@ struct Pipeline {
     GLuint program=0;
     GLint surface=-1;
     bool tried=false;
-} casing,coating;
+} casing,coating,penumbra;
+unsigned cast=0,skipped=0;
 constexpr int capacity=int(RoleCount)+int(yard::Count);
 unsigned drawn[capacity]={},failed[capacity]={};
 
-bool prepare(Pipeline& shader,const char* fragment) {
+bool prepare(Pipeline& shader,const char* fragment,const char* setting="role") {
     if (shader.tried) return shader.program!=0;
     if (!api.programInfo) return false;
     shader.tried=true;
     shader.program=api.program(foundry::vertex,fragment);
     if (!shader.program) return false;
-    shader.surface=api.uniform(shader.program,"role");
+    shader.surface=api.uniform(shader.program,setting);
     if (shader.surface<0) {
         api.deleteProgram(shader.program);
         shader.program=0;
@@ -48,14 +49,20 @@ bool ready() {
 
 void paint(const Pipeline& shader,int role,const TVertexStruct* v,const TColorStruct* c,
            const TTextureStruct* uv,long count) {
-    // Preserve the original viewport, depth, polygon offset and scissor. These
-    // are opaque surfaces. Position and reciprocal depth pass through unaltered.
+    // Preserve viewport, depth, polygon offset and scissor. Position and
+    // reciprocal depth pass through unaltered.
     glPushAttrib(GL_ALL_ATTRIB_BITS);
     glDisable(GL_FOG);
     glDisable(GL_LIGHTING);
     glDisable(GL_COLOR_SUM);
     glDisable(GL_ALPHA_TEST);
-    glDisable(GL_BLEND);
+    if (&shader==&penumbra) {
+        api.activeTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D,airframe::footprint());
+        glDepthMask(GL_FALSE);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+    } else glDisable(GL_BLEND);
     api.use(shader.program);
     api.setInt(shader.surface,role);
     glBegin(GL_TRIANGLES);
@@ -103,11 +110,42 @@ bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
     return ok;
 }
 
+bool shadow(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
+            const TTextureStruct* uv,long count) {
+    if (!yard::shadow(k,count) || !plates::enabled() || !airframe::footprint() ||
+        Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
+        Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return false;
+    light::Bounds b;
+    const bool valid=OpenGL.SrcBlend==GL_SRC_ALPHA && OpenGL.DstBlend==GL_ONE_MINUS_SRC_ALPHA &&
+        b.collect(v,c,uv,count,true) && b.y.lo>=120 && b.y.hi>=245 &&
+        b.x.width()>60 && b.y.width()>12 && b.u.width()>.12 && b.v.width()>.12 &&
+        b.u.lo>=-.005 && b.v.lo>=-.005 && b.u.hi<=1.005 && b.v.hi<=1.005;
+    GLint current=0,target=0,buffer=0;
+    glGetIntegerv(GL_CURRENT_PROGRAM,&current);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&target);
+    glGetIntegerv(GL_DRAW_BUFFER,&buffer);
+    bool ok=valid && !target && buffer==GL_BACK && !current && !glIsEnabled(GL_STENCIL_TEST) &&
+        prepare(penumbra,yard::shadowFragment,"penumbra");
+    if (ok) {
+        paint(penumbra,0,v,c,uv,count);
+        ++cast;
+    } else ++skipped;
+    if ((ok && cast==1) || (!ok && skipped==1) || (cast+skipped)%2000==0)
+        GlideMsg("Contact: shown=%u fallback=%u triangles=%ld valid=%d uv=%.3f..%.3f/%.3f..%.3f "
+                 "blend=%x/%x width=%.1f y=%.1f..%.1f alpha=%.3f..%.3f\n",
+                 cast,skipped,count,int(valid),b.u.lo,b.u.hi,b.v.lo,b.v.hi,OpenGL.SrcBlend,
+                 OpenGL.DstBlend,b.x.width(),b.y.lo,b.y.hi,b.a.lo,b.a.hi);
+    return ok;
+}
+
 void release() {
     if (casing.program) api.deleteProgram(casing.program);
     if (coating.program) api.deleteProgram(coating.program);
+    if (penumbra.program) api.deleteProgram(penumbra.program);
     casing={};
     coating={};
+    penumbra={};
+    cast=skipped=0;
     for (int i=0;i<capacity;++i) drawn[i]=failed[i]=0;
 }
 } // namespace architecture

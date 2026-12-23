@@ -3,6 +3,15 @@
 // The vertex program is shared with the gate. No texture sampler is used.
 #pragma once
 namespace yard {
+constexpr const char* shadowFragment=R"glsl(#version 120
+uniform sampler2D penumbra;
+varying vec3 chart;
+void main() {
+    vec2 p=chart.xy/max(chart.z,1.e-9);
+    vec2 shadow=texture2D(penumbra,clamp(p,.001,.999)).rg;
+    gl_FragColor=vec4(.004,.009,.016,.46*shadow.r+.24*shadow.g);
+}
+)glsl";
 constexpr const char* fragment=R"glsl(#version 120
 uniform int role;
 varying vec3 chart,ray,illum;
@@ -30,6 +39,14 @@ float box(vec2 p,vec2 halfsize,float bevel,float aa) {
     return 1.-smoothstep(-aa,aa,d);
 }
 float cycle(float t) { return fract(t+.5)-.5; }
+float bell(vec2 p) { return exp(-dot(p,p)); }
+float fog(vec2 p) {
+    vec2 i=floor(p);
+    vec2 f=fract(p);
+    f=f*f*(3.-2.*f);
+    return mix(mix(grain(i),grain(i+vec2(1.,0.)),f.x),
+               mix(grain(i+vec2(0.,1.)),grain(i+vec2(1.)),f.x),f.y);
+}
 
 void main() {
     vec2 uv=chart.xy/max(chart.z,1.e-9);
@@ -195,6 +212,40 @@ void main() {
     vec3 bounce=vec3(.151,.187,.235)+shade*vec3(.57,.54,.49);
     vec3 color=paint*(bounce+vec3(.44,.428,.389)*lambert);
     color+=vec3(.82,.917,1.)*(polished*specular+.105*grazing);
+    if (interior) {
+        // Powder and brushed machining follow the grain of each panel. Kill
+        // the high frequencies when the projected step is too small.
+        float grit=(grain(floor(uv*vec2(144.,1216.)))-.5)*
+                   (1.-smoothstep(.30,.87,max(footprint.x*144.,footprint.y*1216.)));
+        float mottling=(fog(uv*21.)-.5)*.128+(fog(uv*72.)-.5)*.076*tiny;
+        float wear=box(p,vec2(.437),.058,aa)-box(p,vec2(.408),.058,aa);
+        float groove=strip(abs(p.y)-.39,.017,rate.y);
+        color*=1.+mottling+.125*grit+.15*wear*fine-.09*groove*fine;
+        if (apron || role==7) {
+            // A pool of ceiling light on the bay floor with a broader
+            // specular response than the painted safety rails.
+            float spot=bell(t*vec2(3.24,3.71));
+            float bleached=bell(vec2(abs(t.x)-.347,t.y+.08)*vec2(18.,4.));
+            float reflection=bell((t-vec2(.02,.21))*vec2(4.,11.));
+            color*=.55+1.21*spot+.19*bleached;
+            color+=vec3(.15,.26,.326)*bleached*.64;
+            color+=vec3(.067,.10,.143)*reflection*(.91+grit*.24);
+            color+=vec3(.011,.036,.054)*spot;
+        } else if (role==3 || role==8) {
+            float lamp=bell((abs(p)-vec2(.21,.38))*vec2(4.8,6.9));
+            float uplight=bell((t-vec2(.0,.38))*vec2(1.4,5.9));
+            float sconce=box(abs(p)-vec2(.21,.38),vec2(.08,.01),.008,aa);
+            color*=.59+.26*uplight+.26*lamp*fine;
+            color+=vec3(.035,.074,.117)*lamp*fine;
+            emit+=mix(cool,amber,step(.85,seed))*sconce*fine*.69;
+        } else if (portal) {
+            float light=bell(vec2(abs(t.x)-.37,t.y)*vec2(8.,2.9));
+            float grill=strip(cycle(26.*p.y),.235,26.*rate.y);
+            color*=.62+.43*light;
+            color+=cool*light*.062;
+            color=mix(color,tar,grill*strip(abs(t.x)-.09,.017,footprint.x)*fine);
+        }
+    }
     color+=emit;
     // The presentation step doubles the back buffer.
     vec3 over=max(vec3(0.),color-.70);

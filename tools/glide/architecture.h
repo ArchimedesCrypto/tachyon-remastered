@@ -38,5 +38,6 @@ inline Role identify(const materials::Key& k,long n) {
 }
 
 bool draw(const materials::Key&,const TVertexStruct*,const TColorStruct*,const TTextureStruct*,long);
+bool shadow(const materials::Key&,const TVertexStruct*,const TColorStruct*,const TTextureStruct*,long);
 void release();
 } // namespace architecture
