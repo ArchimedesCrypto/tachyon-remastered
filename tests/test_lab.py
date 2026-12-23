@@ -151,7 +151,7 @@ class IsolationTests(unittest.TestCase):
             load.assert_not_called()
             with self.assertRaisesRegex(RuntimeError, "busy"):
                 desk.launch(resume=True, refresh_driver=True)
-            load.assert_called_once_with()
+            load.assert_called_once_with(playback=False)
             script = guard.call_args.args[2]
             self.assertLess(script.index("wineserver -w"), script.index("mktemp"))
             self.assertLess(script.index("mkdir /tmp/flight-active"), script.index("mktemp"))
@@ -161,10 +161,12 @@ class IsolationTests(unittest.TestCase):
             self.assertEqual(guard.call_args.kwargs["input_data"], driver)
             spawn.assert_not_called()
             load.side_effect = ValueError("stale driver")
+            desk.viewer = True
             guard.reset_mock()
             with self.assertRaisesRegex(ValueError, "stale driver"):
                 desk.launch(resume=True, refresh_driver=True)
             guard.assert_not_called()
+            load.assert_called_with(playback=True)
 
     @patch("tools.lab.session.local_docker", return_value=["docker"])
     def test_glide_verification_checks_actual_stage_and_size(self, _docker):

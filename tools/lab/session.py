@@ -248,7 +248,7 @@ class Desktop:
             "The placement test requires --glide --study enamel",
         )
         cfg = video_settings(hardware, resolution, glide, uhd)
-        driver = renderer.load_build() if glide else None
+        driver = renderer.load_build(playback=viewer) if glide else None
         images = plates.pack(plates.study(study)) if study else None
         mesh = None
         if shape == "kite":
@@ -321,7 +321,7 @@ class Desktop:
         """Start a fresh session or reopen the same private desktop after a normal quit."""
         require(self.id, "Connect to the test desktop first")
         require(not refresh_driver or resume, "Use relaunch to refresh an existing lab driver")
-        payload = renderer.load_build()[renderer.DRIVER] if refresh_driver else None
+        payload = renderer.load_build(playback=self.viewer)[renderer.DRIVER] if refresh_driver else None
         digest = sha256(payload).hexdigest() if refresh_driver else ""
         # Wine may keep a process alive after its window goes away. Wait for a clean
         # exit and never terminate the old client to gain access to a pilot's save.

@@ -38,10 +38,13 @@ python -m tachyon scan --check
 python -m venv .local/play
 .\.local\play\Scripts\python.exe -m pip install --only-binary=:all: -r tools/play/requirements.txt
 .\.local\play\Scripts\python.exe -m tools.glide build --fetch
+.\.local\play\Scripts\python.exe -m tools.glide promote
 docker build -t tachyon-lab:wine32 tools/lab
 docker build -t tachyon-lab:viewer tools/play
 .\Play-Tachyon.cmd
 ```
+
+Developers can run `python -m tools.glide promote` after testing a renderer to pin it for new viewer sessions and explicit driver refreshes. This keeps the playable version available during edits. The viewer checks the pinned files against the original build record and an archived copy of the project's renderer sources. With no pin, the viewer checks the current build against the working tree. Non-interactive lab sessions always require the current sources.
 
 The standard [lab](compatibility-lab.md) remains silent. Its optional viewer image adds a private PulseAudio sink and a display adapter for Xvfb inside the same unprivileged desktop. The viewer reads that sink's playback monitor through the local Docker connection. No microphone, system audio recording, host display capture, host input device mapping or writable Steam mount is requested. Input events originate in the SDL window. The viewer keeps recent frames and stereo samples in memory. It does not write recordings.
 

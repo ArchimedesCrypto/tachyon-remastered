@@ -90,14 +90,17 @@ def build(fetch=False):
     with tempfile.TemporaryDirectory(dir=ROOT) as work:
         source = Path(work) / "source"
         prepare(source, fetch)
+        inputs = extension.revision()
         command = compile_library(source)
+        if inputs != extension.revision():
+            raise ValueError("Renderer sources changed during compilation")
         files = {name: digest((source / name).read_bytes()) for name in OUTPUTS}
         report = {
             "format": 2,
             "sources": PINS,
             "files": files,
             "command": command,
-            "extension": extension.revision(),
+            "extension": inputs,
         }
         info = json.dumps(report, sort_keys=True, indent=2).encode("utf8")
         tag = digest(info)
@@ -116,7 +119,15 @@ def build(fetch=False):
         return target
 
 
-def load_build(tag=None):
+def load_build(tag=None, *, playback=False):
+    """Only a deliberately promoted desktop build can use archived project inputs."""
+    if playback:
+        if tag is not None:
+            raise ValueError("Playback requires a promoted renderer")
+        if (ROOT / "playback").exists():
+            tag = (ROOT / "playback").read_text("ascii")
+        else:
+            playback = False
     if tag is None:
         if not (ROOT / "selected").is_file():
             raise FileNotFoundError("First run python -m tools.glide build --fetch")
@@ -128,17 +139,41 @@ def load_build(tag=None):
     if digest(info) != tag:
         raise ValueError("Changed build record")
     record = json.loads(info)
-    if (
-        record.get("format") != 2
-        or record.get("sources") != PINS
-        or record.get("extension") != extension.revision()
-    ):
+    if playback:
+        snapshot = folder / "playback-inputs"
+        expected = {p.name: digest(p.read_bytes()) for p in snapshot.iterdir() if p.is_file()}
+        if not {"extension.py", "presentation.h"} <= expected.keys():
+            raise ValueError("Incomplete playback source snapshot")
+    else:
+        expected = extension.revision()
+    if record.get("format") != 2 or record.get("sources") != PINS or record.get("extension") != expected:
         raise ValueError("Rebuild with the pinned OpenGLide inputs")
     outputs = {name: (folder / name).read_bytes() for name in OUTPUTS}
     if record.get("files") != {name: digest(data) for name, data in outputs.items()}:
         raise ValueError("OpenGLide build contents have changed")
     check_driver(outputs[DRIVER])
     return outputs
+
+
+def promote():
+    """Freeze the verified driver for interactive sessions across development builds."""
+    tag = (ROOT / "selected").read_text("ascii")
+    load_build(tag)
+    target = ROOT / tag / "playback-inputs"
+    with tempfile.TemporaryDirectory(dir=ROOT) as work:
+        stage = Path(work) / "inputs"
+        stage.mkdir()
+        for name in extension.INPUTS:
+            shutil.copyfile(extension.HERE / name, stage / name)
+        if not target.exists():
+            stage.rename(target)
+        load_build(tag)
+        if {p.name: digest(p.read_bytes()) for p in target.iterdir()} != extension.revision():
+            raise ValueError("Playback snapshot differs from the selected source")
+        choice = Path(work) / "playback"
+        choice.write_text(tag, encoding="ascii")
+        choice.replace(ROOT / "playback")
+    return tag
 
 
 def settings(template, uhd):

@@ -119,9 +119,18 @@ class GlideTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 build.build()
             self.assertEqual(build.load_build()[build.DRIVER], library())
+            self.assertEqual(build.load_build(playback=True)[build.DRIVER], library())
+            self.assertEqual(build.promote(), folder.name)
+            self.assertEqual(build.promote(), folder.name)
             with patch.object(extension, "revision", return_value={}):
                 with self.assertRaisesRegex(ValueError, "Rebuild"):
                     build.load_build()
+                self.assertEqual(build.load_build(playback=True)[build.DRIVER], library())
+                with self.assertRaisesRegex(ValueError, "Rebuild"):
+                    build.promote()
+            (folder / "playback-inputs/extension.py").write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "Rebuild"):
+                build.load_build(playback=True)
             with self.assertRaises(ValueError):
                 build.load_build("../other")
             (folder / build.DRIVER).write_bytes(library() + b"changed")

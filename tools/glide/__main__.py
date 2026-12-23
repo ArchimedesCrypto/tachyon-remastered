@@ -5,7 +5,7 @@ from subprocess import SubprocessError
 import sys
 from tarfile import TarError
 
-from .build import DRIVER, build, digest, load_build
+from .build import DRIVER, build, digest, load_build, promote
 
 
 def main(argv=None):
@@ -16,11 +16,17 @@ def main(argv=None):
         "--fetch", action="store_true", help="Allow download of missing pinned sources"
     )
     actions.add_parser("check", help="Verify local files against the selected build record")
+    actions.add_parser("promote", help="Pin the verified build for the interactive viewer")
     args = parser.parse_args(argv)
     try:
         if args.action == "build":
             print("Local build", build(args.fetch))
-        print("Verified x86 OpenGLide SHA-256", digest(load_build()[DRIVER]))
+        if args.action == "promote":
+            print("Playback build", promote())
+        print(
+            "Verified x86 OpenGLide SHA-256",
+            digest(load_build(playback=args.action == "promote")[DRIVER]),
+        )
         return 0
     except (OSError, ValueError, RuntimeError, TarError, SubprocessError) as exc:
         print(f"Glide failed: {exc}", file=sys.stderr)
