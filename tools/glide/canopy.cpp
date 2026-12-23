@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// The active graphics driver holds only the three recognized opaque layers
+// The active graphics driver holds only the recognized opaque layers
 // until the matching forward window is submitted. No game pixels leave the GPU.
 #include <cstdio>
 #include <cstring>
@@ -19,8 +19,10 @@ constexpr unsigned bytes = width*rows*4;
 static_assert(bytes == 11197440, "CAB1 image extent");
 GLuint image = 0;
 Layer pending = NoLayer;
+Motion motion;
 bool tried = false;
 unsigned matched = 0, restored = 0, unsupported = 0, completed = 0;
+unsigned moving = 0;
 unsigned reported = 0;
 
 bool load(FILE* file) {
@@ -77,11 +79,14 @@ bool available() {
     return ok;
 }
 
-void band(double y1, double y2, double t1, double t2) {
-    glTexCoord2d(0,t1); glVertex2d(0,y1);
-    glTexCoord2d(1,t1); glVertex2d(640,y1);
-    glTexCoord2d(1,t2); glVertex2d(640,y2);
-    glTexCoord2d(0,t2); glVertex2d(0,y2);
+void band(double y1, double y2, double t1, double t2, double x) {
+    // Clamp the exposed outer edges and move only the transparent inner
+    // boundaries. Neither packed band can sample its neighbor.
+    const double u=-x/640;
+    glTexCoord2d(u,t1); glVertex2d(0,y1);
+    glTexCoord2d(u+1,t1); glVertex2d(640,y1);
+    glTexCoord2d(u+1,t2); glVertex2d(640,y2);
+    glTexCoord2d(u,t2); glVertex2d(0,y2);
 }
 
 void display() {
@@ -101,8 +106,10 @@ void display() {
     glColor4f(.5f,.5f,.5f,1);
     glBegin(GL_QUADS);
     constexpr double seam = above/double(rows);
-    band(0,48,0,seam);
-    band(312,480,seam,1);
+    constexpr double row=height/(480.*rows);
+    const Motion shift=motion.moving() ? motion : Motion{};
+    band(0,48+shift.y,-row*shift.y,seam,shift.x);
+    band(312+shift.consoleY(),480,seam,1-row*shift.consoleY(),shift.consoleX());
     glEnd();
     glPopAttrib();
 }
@@ -115,8 +122,8 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
         Glide.State.OriginInformation == GR_ORIGIN_UPPER_LEFT;
     const Layer section = state ?
-        layer(key,v,count,Glide.State.DepthBufferWritting != 0,OpenGL.Blend != 0) : NoLayer;
-    if (!section || section != pending+1) {
+        layer(key,v,count,Glide.State.DepthBufferWritting != 0,OpenGL.Blend != 0,&motion) : NoLayer;
+    if (!section || section != motion.next(pending)) {
         flush();
         return Original;
     }
@@ -132,6 +139,8 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
         }
         pending = NoLayer;
         display();
+        if (motion.moving()) ++moving;
+        motion={};
         ++completed;
         return Displayed;
     }
@@ -152,13 +161,14 @@ void flush() {
     if (!pending) return;
     scene::restore();
     pending = NoLayer;
+    motion={};
     ++restored;
 }
 
 void present() {
     if (matched != reported && (matched == 1 || matched % 240 == 0)) {
-        GlideMsg("Cabin: matched=%u displayed=%u restored=%u unsupported=%u\n",
-                 matched,completed,restored,unsupported);
+        GlideMsg("Cabin: matched=%u displayed=%u restored=%u unsupported=%u moving=%u\n",
+                 matched,completed,restored,unsupported,moving);
         reported = matched;
     }
 }
@@ -167,6 +177,8 @@ void release() {
     if (image) glDeleteTextures(1,&image);
     image = 0;
     tried = false;
+    motion={};
+    moving=0;
     pending = NoLayer;
     matched = restored = unsupported = completed = reported = 0;
 }

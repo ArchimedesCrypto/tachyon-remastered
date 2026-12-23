@@ -5,7 +5,7 @@
 
 namespace canopy {
 enum Result { Original, Staging, Displayed };
-enum Layer { NoLayer, Overhead, Sill, Console, Window };
+enum Layer { NoLayer, Overhead, Sill, Console, Window, Foot };
 struct View {
     uint64_t tag;
     unsigned width, height;
@@ -13,21 +13,77 @@ struct View {
     double left, top, right, bottom;
 };
 
-// The four known forward-view layers all lie on the same fixed camera plane.
+// The four known forward-view layers share a fixed depth. Their screen
+// bounds move together under acceleration and fire, with distinct parallax.
 constexpr View parts[] = {
     {0x9e8ac1fefffd030bULL, 64,64,8, 169.0,1.0,459.2,32.2},
     {0xc2bc939a6335788fULL,128,32,4, 1.0,412.4,639.0,479.0},
     {0x3b7b330e3c967833ULL,128,64,13,180.2,352.8,453.3,479.0},
-    {0xd74377f194bdcc74ULL,256,128,15,1.0,1.0,639.0,462.4}
+    {0xd74377f194bdcc74ULL,256,128,15,1.0,1.0,639.0,462.4},
+    {0xbeb82d9bc38fdf88ULL,64,64,6,206.0,479.0,427.0,479.0}
+};
+
+struct Motion {
+    double x=0, y=0;
+    bool extended=false;
+    double consoleX() const { return .52*x+.025*y; }
+    double consoleY() const { return .53*y; }
+    double lowerEdge() const { return std::fmin(0.,1.7+consoleY()); }
+    bool moving() const { return std::fabs(x)>.25 || std::fabs(y)>.25; }
+    Layer next(Layer previous) const {
+        if (previous==Console) return extended ? Foot : Window;
+        if (previous==Foot) return Window;
+        return Layer(previous+1);
+    }
+
+    bool topology(Layer section, long expected, long count) {
+        if (section==Sill) {
+            extended=count==8 && y < -3.;
+            if (extended) return true;
+        }
+        if (section==Foot && !extended) return false;
+        if (section==Console && extended) return count==11;
+        return count==expected;
+    }
+
+    // Infer translation from the center and lower edge of the overhead
+    // band. Its sloping sides intersect the upper viewport boundary.
+    bool observe(Layer section, double l, double t, double r, double b) {
+        if (section==Overhead) {
+            const double dx=(l+r)*.5;
+            if (std::fabs(dx)>7 || std::fabs(b)>6 || std::fabs(t)>.15 ||
+                std::fabs((r-l)*.5-2.05*b)>.65) return false;
+            x=dx;
+            y=b;
+            extended=false;
+            return true;
+        }
+        if (section==Sill) {
+            t-=.56*y;
+        } else if (section==Console) {
+            l-=consoleX(); r-=consoleX(); t-=consoleY();
+            if (extended) b-=lowerEdge();
+        } else if (section==Foot) {
+            return extended && std::fabs(l-consoleX())<6 && std::fabs(r-consoleX())<6 &&
+                   t<0 && std::fabs(t-lowerEdge())<.4 && std::fabs(b)<.1;
+        } else if (section==Window) {
+            b-=.76*y-.16*x;
+        } else return false;
+        return std::fabs(l)<.65 && std::fabs(t)<.65 &&
+               std::fabs(r)<.65 && std::fabs(b)<.65;
+    }
 };
 
 template<class Triangle>
-Layer layer(const materials::Key& k, const Triangle* v, long count, bool write, bool blend) {
+Layer layer(const materials::Key& k, const Triangle* v, long count, bool write, bool blend,
+            Motion* active=nullptr) {
     if (!v || k.format != 5 || k.palette != 0x4d118319 || write == blend) return NoLayer;
-    for (unsigned i = 0; i < 4; ++i) {
+    Motion still;
+    Motion& motion=active ? *active : still;
+    for (unsigned i = 0; i < sizeof(parts)/sizeof(parts[0]); ++i) {
         const View& p = parts[i];
         if (k.tag != p.tag || k.width != p.width || k.height != p.height ||
-            count != p.triangles || blend != (i==3)) continue;
+            blend != (i==3) || !motion.topology(Layer(i+1),p.triangles,count)) continue;
         double left = 640, top = 480, right = 0, bottom = 0;
         for (long j = 0; j < count; ++j) {
             const auto& t = v[j];
@@ -41,8 +97,8 @@ Layer layer(const materials::Key& k, const Triangle* v, long count, bool write, 
                 if (y[n] > bottom) bottom = y[n];
             }
         }
-        if (std::fabs(left-p.left) > 1.5 || std::fabs(right-p.right) > 1.5 ||
-            std::fabs(top-p.top) > 1.5 || std::fabs(bottom-p.bottom) > 1.5) return NoLayer;
+        if (!motion.observe(Layer(i+1),left-p.left,top-p.top,right-p.right,bottom-p.bottom))
+            return NoLayer;
         return Layer(i+1);
     }
     return NoLayer;

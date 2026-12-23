@@ -417,6 +417,47 @@ void forwardView() {
     using namespace canopy;
     struct Tri { double ax,ay,az,bx,by,bz,cx,cy,cz; };
     Tri v[15] = {};
+    Motion m;
+    assert(!m.moving());
+    for (double x : {-6.,0.,6.}) for (double y : {-5.,0.,5.}) {
+        assert(m.observe(Overhead,x-2.05*y,0,x+2.05*y,y));
+        assert(m.moving() == (x!=0 || y!=0));
+        assert(m.observe(Sill,0,.56*y,0,0));
+        assert(m.observe(Console,.52*x,.53*y,.52*x,0));
+        assert(m.observe(Window,0,0,0,.76*y-.16*x));
+        assert(!m.observe(Window,0,24,0,.76*y-.16*x));
+        assert(!m.observe(Console,.52*x+1,.53*y,.52*x,0));
+        assert(!m.observe(Sill,0,.56*y,0,-1));
+    }
+    assert(!m.observe(Overhead,8,0,8,0));
+    assert(!m.observe(Overhead,-14,0,14,7));
+    assert(!m.observe(Overhead,-6,0,5,0));
+    // Rounded displacements from a firing view, including the clipped top.
+    assert(m.observe(Overhead,5.4,0,-5.6,-2.7));
+    assert(m.observe(Sill,0,-1.5,0,0));
+    assert(m.observe(Console,-.1,-1.5,-.1,0));
+    assert(m.observe(Window,0,0,0,-2.));
+    assert(!m.observe(Console,0,0,0,0));
+    assert(!m.topology(Sill,4,8));
+    assert(m.next(Console)==Window);
+    assert(!m.topology(Foot,6,6));
+    assert(m.observe(Overhead,5.9,0,-13.3,-4.7));
+    assert(m.topology(Sill,4,8));
+    assert(m.observe(Sill,0,-2.6,0,0));
+    assert(m.next(Sill)==Console);
+    assert(!m.topology(Console,13,13));
+    assert(m.topology(Console,13,11));
+    assert(m.observe(Console,-2.1,-2.6,-2.2,-.8));
+    assert(m.next(Console)==Foot);
+    assert(m.topology(Foot,6,6));
+    assert(!m.topology(Foot,6,4));
+    assert(m.observe(Foot,-3.1,-.8,-1.7,0));
+    assert(!m.observe(Foot,-3.1,-3.8,-1.7,0));
+    assert(!m.observe(Foot,-13.1,-.8,-1.7,0));
+    assert(m.next(Foot)==Window);
+    assert(m.observe(Window,0,0,0,-2.8));
+    assert(m.observe(Overhead,0,0,0,0));
+    assert(!m.extended && m.next(Console)==Window);
     for (unsigned i = 0; i < 4; ++i) {
         const auto& p = parts[i];
         const bool glass = i == 3;
