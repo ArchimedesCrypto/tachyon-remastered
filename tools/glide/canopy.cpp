@@ -198,13 +198,18 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
     const Layer section = state ?
         layer(key,v,count,Glide.State.DepthBufferWritting != 0,OpenGL.Blend != 0,&motion) : NoLayer;
     if (!section || section != motion.next(pending)) {
-        if (pending && interruptions<24 &&
+        if (pending && interruptions<64 &&
             GetFileAttributesA("LabSurvey.enabled")!=INVALID_FILE_ATTRIBUTES) {
             ++interruptions;
+            Extent box;
+            const bool measured=box.measure(v,count);
             GlideMsg("Cabin interruption: after=%u expected=%u tag=%016llx count=%ld "
-                     "movement=%.2f,%.2f lower=%d partial=%d\n",
+                     "movement=%.3f,%.3f lower=%d partial=%d top=%.3f sill=%.3f "
+                     "bank=%.3f step=%.0f,%.0f kick=%d bounds=%d:%.3f,%.3f,%.3f,%.3f\n",
                      unsigned(pending),unsigned(motion.next(pending)),key.tag,count,
-                     motion.x,motion.y,int(motion.extended),int(motion.partial));
+                     motion.x,motion.y,int(motion.extended),int(motion.partial),
+                     motion.upper,motion.lower,motion.roll,motion.kickX,motion.kickY,
+                     int(motion.kick),int(measured),box.l,box.t,box.r,box.b);
         }
         flush();
         return Original;
