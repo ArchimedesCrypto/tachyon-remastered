@@ -82,3 +82,11 @@ In `rtx-sable` load the [Hub Escort pilot](mako.md#checkpoint-4-and-sable-18) wi
 - Playback build `8b4ad0201590e0aad3cfeaec6a37b2b36c954762a0c61d964445b49355afeb4c` passed a second check in `rtx-second` with `rtx-a` checkpoint 2. Orion appeared in the Europa hangar, the Kite console and HUD appeared on departure and the two engines lit under power in F2. The first 233 recognized characters drew with no fallback. Of 651 reported ship placements through this launch, 646 switched and five restored. The first Fringe crossing exposed an additional light palette in Scrap Yards. Check that route again with the change in `fbe9ca2`.
 
 These observations include repeated presentations of paused frames. They validate the two display layouts at 4:3 inside a 3840 × 2160 desktop. They do not establish full widescreen pointer accuracy.
+
+### Empty power rows and hard turns
+
+The shield allocation reached zero in `s11-hunter-k`. The reticle went back to its original appearance. The same display batch includes the empty triangles of the bar. Keep an empty clip in its original sequence position after verifying both vertical triangles, the exact row and the screen offset. A zero-width clip contributes no pixels. The prior approach only accepted the final throttle clip.
+
+With `3b9186a` in the `s13` desktop, cycle M until shield power is zero. Then cycle N to zero laser power and use 0 to idle. The new sight stayed visible and the game still showed both rows empty in `s13-both-empty`. In the two steering runs that followed, the driver logged 1,440 displays, sights and shield groups and 366 moving cockpit frames, including paused repeats. A third hard slide then revealed two losses of the entire cockpit.
+
+The forward glass and frame extend farthest down on different sides of a sharp bank. `s13-climb-50` and `s13-climb-76` reproduce the interruptions. The previous single straight line for the frame missed by up to 2.835 logical pixels. Across 1,129 observed complete frame and glass pairs the two-corner check in `99d7ab9` reduced the largest frame residual to 0.196 and glass residual to 0.224. It uses a 0.48 pixel bound for each. The tests also reject the wrong corner and mismatched glass. The measurements exclude one partial transition with 28 frame triangles.

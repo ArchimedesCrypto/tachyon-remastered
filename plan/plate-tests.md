@@ -35,3 +35,20 @@ The [layout planner](../tools/lab/layout.py) describes which bytes a virtual rea
 The animated markers and weapon thumbnails can vary between frames. Among the 32 opposite-state pairs, `cmp-0-off-1` and `cmp-1-on-2` matched outside the selected region. `python -m tools.lab --session plate-b compare kite cmp-0-off-1 cmp-1-on-2` counted 390,131 changed pixels inside and **zero outside**. An independent comparison excluded the 16,635 pixels that changed between same-state frames across the series. It returned the same 390,131 inside and zero outside. The control pair comparing a capture with itself returned zero inside and failed as expected. The evidence was gathered in disposable Wine sessions, never by modifying the host installation. The raw captures and reports stay local.
 
 The [repeat procedure](../docs/glide.md#try-the-equipment-image) describes the exact opt-in path. This demonstrates a single 2D plate, with no 3D replacement or hit-region remapping.
+
+## Mako shipyard
+
+After [the escort](hub.md#payment-and-reload), accept Hospital Emergency, enter the hangar and select Shipyard. This route uses the first owned ship slot. `s12-yard-still` revealed two more independent interface rectangles. Both use a transparent flat draw at zero depth. A different tag, format, pixel extent or screen position keeps the original.
+
+- The [portrait](../assets/studies/sable/r01/catalog.png) is a 490 × 375 Cycles rendering of the same high-detail Sable used for the hangar. It covers the 98 × 75 first slot, starting at (30, 60).
+- The [overhead plan](../assets/studies/sable/r01/plan.png) is a 1280 × 1280 plot of the highest visible surfaces of the same GLB. It covers the 256 × 256 inset starting at (24, 165). The generating code projects the pilot and muzzle anchors and draws edges between materials or changes of surface slope. The two visible muzzle markers indicate the study's forward guns. Mount capacity comes from the original text. Other weapon variants and the third mount need review.
+
+The isolated `rtx-sable` desktop loaded all 22 components in a full restart. In `s13-plan-off` and `s13-plan-on`, 54,817 pixels changed in the thumbnail, 366,573 in the plot and **zero elsewhere**. The mount labels, all six performance bars, right pane and credit balance matched. Go back, open Configure Ship and confirm two occupied laser slots and 7,960 credits. The corresponding `s13-weapons-pair` frames include independent animation of equipment icons. The results cover the first slot only and do not check purchasing a second ship.
+
+Rebuild the new art from the project's bundled geometry in a fresh directory. The portrait command prints its output path. Either device can render the portrait. The recorded run used OptiX. The plotter needs NumPy and Pillow.
+
+```powershell
+python -m tools.studio render sable --token bundled --view catalog --samples 128 --device OPTIX
+python -m tools.studio.plotter sable .local/sable-shipyard.png
+python -m unittest tests.test_plates tests.test_plotter
+```
