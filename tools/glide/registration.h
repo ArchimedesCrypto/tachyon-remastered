@@ -75,6 +75,7 @@ struct Frame {
     unsigned support;
     View view{};
     Hull hull = Hull::Kite;
+    float biasUnits = 0;
     Vec world(double x, double y, double z) const {
         return origin + (across*x + up*y + forward*z) * scale;
     }

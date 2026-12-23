@@ -70,7 +70,7 @@ struct Bars {
         return true;
     }
     bool valid() const {
-        return right-left>145 && top<=69 && bottom>=411 && std::fabs(top+bottom-480)<.45;
+        return right-left>145 && top<=81 && bottom>=399 && std::fabs(top+bottom-480)<.45;
     }
 };
 

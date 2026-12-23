@@ -50,13 +50,15 @@ struct Bounds {
         return true;
     }
 };
-enum class Overlay { Unknown, Particle, Gantry };
+enum class Overlay { Unknown, Particle, Gantry, Lattice };
 inline Overlay overlay(const materials::Key& k) {
     if (k.format==11 && !k.palette) {
         if (k.width==16 && k.height==16 && k.tag==0xb1b0fc5c182a03a6ULL)
             return Overlay::Particle;
         if (k.width==128 && k.height==256 && k.tag==0xca3747489ab2480bULL)
             return Overlay::Gantry;
+        if (k.width==128 && k.height==128 && k.tag==0x947da682ba27a344ULL)
+            return Overlay::Lattice;
     }
     return Overlay::Unknown;
 }

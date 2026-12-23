@@ -5,6 +5,16 @@
 
 // Only entry points exported by the active, public Windows OpenGL context.
 namespace scene {
+inline void hullOffset(GLfloat units) {
+    // The original launch pass uses a constant depth offset shared with the
+    // deck. Keep its units on the model and drive, independent of the slope
+    // of the new triangles. Never carry the setting into a different draw.
+    if (units!=0) {
+        glEnable(GL_POLYGON_OFFSET_FILL);
+        glPolygonOffset(0,units);
+    } else glDisable(GL_POLYGON_OFFSET_FILL);
+}
+
 template<typename T>
 bool entry(T& value, const char* name) {
     PROC address = wglGetProcAddress(name);

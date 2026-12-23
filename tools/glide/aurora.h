@@ -280,10 +280,40 @@ vec4 truss(vec2 uv) {
     return vec4(metal,a*tint.a);
 }
 
+// The square Alpha Starbase screen repeats in both directions. Keep the
+// center open for ships crossing behind the two slotted diagonal webs.
+vec4 lattice(vec2 uv) {
+    vec2 p=abs(fract(uv)-.5);
+    float aa=clamp(fwidth(uv.x)+fwidth(uv.y),.001,.042);
+    float rail=.5-max(p.x,p.y);
+    float web=abs(p.x-p.y)*.7071;
+    float hub=length(p);
+    float edge=min(rail-.034,min(web-.025,hub-.071));
+    float cov=1.-smoothstep(-aa*.55,aa*.55,edge);
+    if (cov<.04) discard;
+    vec3 metal=vec3(.235,.308,.371)*(1.-.5*spot(web,.011));
+    metal+=vec3(.245,.291,.32)*(spot(rail-.024,.006)+spot(web-.017,.006));
+    metal*=.28+1.55*tint.rgb;
+    float lock=1.-smoothstep(.056,.061,hub);
+    metal=mix(metal,vec3(.13,.18,.24),lock);
+    metal+=vec3(.65,.31,.04)*(spot(hub-.048,.008)+spot(rail-.017,.004));
+    metal+=vec3(.48,.92,1.06)*spot(hub,.021);
+    return vec4(metal,cov*tint.a);
+}
+
 void main() {
     if (optic.x>20.5) {
         vec2 uv=chart.xy/max(chart.z,1.0e-10);
-        if (optic.x>21.5) {
+        if (optic.x>23.5) {
+            vec2 p=2.*abs(fract(uv)-.5);
+            float d=max(p.x-.61,0.)*2.3;
+            float halo=exp(-4.1*d*d-4.3*p.y*p.y);
+            float stripe=spot(p.y,.095)*spot(d,.26);
+            vec3 glow=vec3(.42,.67,.95)*halo+vec3(1.,.88,.66)*stripe;
+            gl_FragColor=vec4(glow*tint.rgb*tint.a,0.);
+        } else if (optic.x>22.5) {
+            gl_FragColor=lattice(uv);
+        } else if (optic.x>21.5) {
             gl_FragColor=truss(uv);
         } else {
             vec2 p=(uv-vec2(.5,.5))*vec2(1.,.94);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Identify only the light passes supported by the current Sol study.
+// Identify only the light passes supported in the measured sectors.
 // The live frame selects the phase, including while paused or in a cutaway.
 #pragma once
 #include "plates.h"
@@ -9,7 +9,7 @@ struct TColorStruct;
 namespace aperture {
 enum Pass { Other, Veil, Beacon, Glint, Mote, Sun, Corona, Tunnel, Wake, Drift,
             Blast, Shock, Flash, Jet, Cinder, Spark, Stream, Fleck, Halo, Shell, Front,
-            Grain, Girder, Count };
+            Grain, Girder, Lattice, Flood, Count };
 struct Effect {
     Pass pass=Other;
     float phase=0;
@@ -107,8 +107,11 @@ inline Effect cycle(Pass pass,uint64_t tag,const uint64_t (&frames)[N]) {
         if (tag==frames[i]) return {pass,6.28318530718f*i/N};
     return {};
 }
-inline bool masked(Pass p) { return p==Grain || p==Girder; }
+inline bool masked(Pass p) { return p==Grain || p==Girder || p==Lattice; }
 inline bool chartFits(Pass p,const light::Bounds& b) {
+    if (p==Lattice)
+        return b.q.hi<.85 && b.u.width()>0 && b.v.width()>0 && b.a.lo>.98 &&
+               b.u.lo>=-32 && b.u.hi<=32 && b.v.lo>=-32 && b.v.hi<=32;
     if (!(b.q.hi<.85 && b.u.width()>0 && b.v.width()>0 &&
           b.u.lo>=-.01 && b.u.hi<=1.01 && b.a.lo>.98)) return false;
     if (p==Grain)
@@ -122,6 +125,7 @@ inline Effect identify(const materials::Key& k,long n,bool blended,bool depthWri
         const auto key=light::overlay(k);
         if (key==light::Overlay::Particle && n<=3) return {Grain};
         if (key==light::Overlay::Gantry) return {Girder};
+        if (key==light::Overlay::Lattice) return {Lattice};
         return {};
     }
     if (k.format!=5 || n<=0 || n>256) return {};
@@ -130,6 +134,9 @@ inline Effect identify(const materials::Key& k,long n,bool blended,bool depthWri
         if (blended && k.tag==0x894f8343075a77b9ULL) return {Corona};
     }
     if (!blended) return {};
+    if (k.palette==0x5f9810d2 && n<=32 && k.height==64 &&
+        ((k.width==128 && k.tag==0x2f283b2b12a36b33ULL) ||
+         (k.width==64 && k.tag==0xca48d09a80219ec8ULL))) return {Flood};
     if (k.palette==0x4fb6b27c && k.width==64 && k.height==64) {
         if (k.tag==0xdd961d72f20c81d8ULL && n>=32 && n<=160) return {Shell};
         if (n==8) for (uint64_t key : fronts) if (key==k.tag) return {Front};
@@ -165,7 +172,7 @@ inline Effect identify(const materials::Key& k,long n,bool blended,bool depthWri
 }
 inline bool canHold(Pass pass) {
     return pass==Mote || pass==Drift || pass==Veil || pass==Beacon || pass==Glint ||
-           pass==Tunnel || pass==Wake || masked(pass);
+           pass==Tunnel || pass==Wake || pass==Flood || masked(pass);
 }
 bool draw(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c,
           const TTextureStruct* uv,long count);

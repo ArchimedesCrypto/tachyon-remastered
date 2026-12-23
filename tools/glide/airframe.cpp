@@ -317,7 +317,7 @@ bool draw(const registration::Frame& at, const registration::DepthGrid& backgrou
     glDisable(GL_LIGHTING);
     glDisable(GL_ALPHA_TEST);
     glDisable(GL_BLEND);
-    glDisable(GL_POLYGON_OFFSET_FILL);
+    scene::hullOffset(at.biasUnits);
     glDisable(GL_COLOR_SUM);
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);

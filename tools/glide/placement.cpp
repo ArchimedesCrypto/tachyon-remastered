@@ -23,6 +23,7 @@ using namespace registration;
 Candidate candidate;
 unsigned sablePatches=0;
 bool bars=false;
+GLfloat shotBias=0;
 unsigned fullShots=0, middleShots=0, farShots=0;
 DepthGrid background;
 unsigned backgrounds = 0, overlaps = 0, unresolved = 0;
@@ -141,7 +142,7 @@ bool intervening(const materials::Key& k, const TVertexStruct* v, long count) {
         k.format == 5 && k.width == 8 && k.height == 32 && !write;
     const auto overlay = flat || !write ? light::Overlay::Unknown : light::overlay(k);
     const bool point = overlay == light::Overlay::Particle;
-    const bool panel = overlay == light::Overlay::Gantry;
+    const bool panel = overlay == light::Overlay::Gantry || overlay == light::Overlay::Lattice;
     const bool tunnel = !flat && k.tag == 0x3aa8babd9d1d864bULL && k.palette == 0xc3ede574 &&
         k.format == 5 && k.width == 16 && k.height == 32 && !write;
     // The launch gantry and the lights in a jump tunnel span a wide depth range.
@@ -240,6 +241,11 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
         flush();
         return;
     }
+    if (!candidate.batches) {
+        shotBias=0;
+        if (bars && second && key.palette!=sable::berth && glIsEnabled(GL_POLYGON_OFFSET_FILL))
+            glGetFloatv(GL_POLYGON_OFFSET_UNITS,&shotBias);
+    }
     staged = !paint();
     candidate.palette = key.palette;
     ++candidate.batches;
@@ -291,7 +297,8 @@ void flush() {
         sable::fit(candidate,sablePatches,preview,result,bars) :
         (preview ? candidate.inset(result) : candidate.fit(result)));
     const bool clear = background.behind(candidate.envelope);
-    const bool fit = pose && clear;
+    if (pose && !preview && result.hull==Hull::Sable) result.biasUnits=shotBias;
+    const bool fit = pose && clear && std::isfinite(result.biasUnits);
     if (!fit) {
         if (rejected) ++misses.blocked;
         else if (candidate.envelope.invalid || candidate.envelope.edge) ++misses.clipped;

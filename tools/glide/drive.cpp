@@ -94,7 +94,7 @@ bool draw(const Frame& at, Pass pass, double power) {
     glDisable(GL_ALPHA_TEST);
     glDisable(GL_CULL_FACE);
     glDisable(GL_COLOR_SUM);
-    glDisable(GL_POLYGON_OFFSET_FILL);
+    scene::hullOffset(at.biasUnits);
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);
     glDepthFunc(GL_LEQUAL);

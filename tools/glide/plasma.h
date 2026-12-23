@@ -101,7 +101,10 @@ void main() {
     }
     // Project directly into the same depth range as the visible ship. Never write depth.
     vec4 clip = gl_ModelViewProjectionMatrix * vec4(pixel*w,1.0,w);
-    gl_FragDepth = gl_DepthRange.near + gl_DepthRange.diff*(.5+.5*clip.z/clip.w);
+    // The quad lies at the socket. Add only the depth change along the ray
+    // to its hardware depth, which may include the camera's polygon offset.
+    vec4 base = gl_ModelViewProjectionMatrix * vec4(pixel*(-source.z),1.0,-source.z);
+    gl_FragDepth = gl_FragCoord.z + .5*gl_DepthRange.diff*(clip.z/clip.w-base.z/base.w);
     gl_FragColor = vec4(radiance*gain,0.0);
 }
 )glsl";

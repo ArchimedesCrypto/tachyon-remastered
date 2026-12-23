@@ -53,6 +53,8 @@ bool valid(Effect& fx,const TVertexStruct* v,const TColorStruct* c,const TTextur
     if (!box.collect(v,c,uv,count) || !(box.q.hi<.85 && box.u.width()>0 && box.v.width()>0))
         return false;
     if (masked(fx.pass)) return chartFits(fx.pass,box);
+    if (fx.pass==Flood)
+        return box.u.lo>=-12 && box.u.hi<=12 && box.v.lo>=-12 && box.v.hi<=12;
     if ((fx.pass==Shell || fx.pass==Front) &&
         !radial(fx,box.x.lo,box.y.lo,box.x.hi,box.y.hi,-box.dz.hi,-box.dz.lo,box.edges))
         return false;
@@ -226,9 +228,9 @@ void finish() {
     const bool record=pending>highWater;
     if (record) highWater=pending;
     if (batches==1 || batches%60==0 || (record && highWater>128))
-        GlideMsg("Lights: after_hull=%u total=%u motes=%u dust=%u gate=%u tunnel=%u peak=%d overflow=%u grain=%u girder=%u\n",
+        GlideMsg("Lights: after_hull=%u total=%u motes=%u dust=%u gate=%u tunnel=%u peak=%d overflow=%u grain=%u girder=%u lattice=%u flood=%u\n",
                  batches,resolved,held[Mote],held[Drift],held[Veil]+held[Glint]+held[Beacon],
-                 held[Tunnel]+held[Wake],highWater,overflow,held[Grain],held[Girder]);
+                 held[Tunnel]+held[Wake],highWater,overflow,held[Grain],held[Girder],held[Lattice],held[Flood]);
     pending=0;
 }
 

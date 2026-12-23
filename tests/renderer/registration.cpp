@@ -966,6 +966,23 @@ void maskedSurfaces() {
     materials::Key gantry{0xca3747489ab2480bULL,0,128,256,11};
     assert(light::overlay(particle)==Overlay::Particle);
     assert(light::overlay(gantry)==Overlay::Gantry);
+    materials::Key lattice{0x947da682ba27a344ULL,0,128,128,11};
+    assert(light::overlay(lattice)==Overlay::Lattice);
+    assert(aperture::identify(lattice,38,true,true).pass==aperture::Lattice);
+    assert(aperture::masked(aperture::Lattice) && aperture::canHold(aperture::Lattice));
+    assert(!aperture::identify(lattice,1,false,true).pass);
+    assert(!aperture::identify(lattice,1,true,false).pass);
+    ++lattice.height;
+    assert(!aperture::identify(lattice,1,true,true).pass);
+    materials::Key flood{0x2f283b2b12a36b33ULL,0x5f9810d2,128,64,5};
+    assert(aperture::identify(flood,8,true).pass==aperture::Flood);
+    assert(aperture::canHold(aperture::Flood) && !aperture::masked(aperture::Flood));
+    assert(!aperture::identify(flood,8,true,true).pass);
+    assert(!aperture::identify(flood,33,true).pass);
+    flood={0xca48d09a80219ec8ULL,0x5f9810d2,64,64,5};
+    assert(aperture::identify(flood,5,true).pass==aperture::Flood);
+    ++flood.palette;
+    assert(!aperture::identify(flood,5,true).pass);
     assert(aperture::identify(particle,1,true,true).pass==aperture::Grain);
     assert(aperture::identify(gantry,24,true,true).pass==aperture::Girder);
     assert(!aperture::identify(particle,4,true,true).pass);
@@ -1036,6 +1053,8 @@ void passage() {
     finishes(0x1331598d,yard::set_1331598d);
     finishes(0xdaf5d3c7,yard::set_daf5d3c7);
     finishes(0xc142eaa9,yard::set_c142eaa9);
+    assert(yard::identify({0x9e27d9b71c536758ULL,0xc142eaa9,128,64,5},13)==yard::Freight);
+    assert(yard::identify({0x069ca8961b59fb57ULL,0xc142eaa9,128,64,5},14)==yard::Coupler);
     // The same freight panels retain their finishes under Scrap Yards lighting.
     for (const auto& k : yard::set_c142eaa9)
         assert(yard::identify({k.tag,0x3991728c,k.width,k.height,5},1)==k.finish);
