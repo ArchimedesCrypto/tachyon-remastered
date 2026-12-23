@@ -899,6 +899,9 @@ void roundWorld() {
     assert(identify({0x3050d3a0a0fecc28ULL,0xcdf93361,128,128,5})==Coronet);
     assert(identify({0xaff21b097f73b9c7ULL,0x8bcca761,128,128,5})==Furnace);
     assert(identify({0x82779dcfd1814ba7ULL,0xa995ffba,128,128,5})==Shoal);
+    assert(identify({0x48ef3fb899e5846bULL,0x8a2c506f,128,128,5})==Cinder);
+    assert(identify({0x48ef3fb899e5846bULL,0x8a2c506e,128,128,5})==Other);
+    assert(identify({0x48ef3fb899e5846bULL,0x8a2c506f,64,64,5})==Other);
     assert(identify({0x82779dcfd1814ba7ULL,0xa995ffba,256,256,5})==Other);
     assert(identify({0x82779dcfd1814ba7ULL,0x8bcca761,128,128,5})==Other);
     assert(!identify({0x3050d3a0a0fecc28ULL,0x8bcca761,128,128,5}));

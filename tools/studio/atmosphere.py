@@ -345,7 +345,7 @@ def coordinates(n, square=False):
     return np.meshgrid(u, v)
 
 
-FRINGE = ("spire", "coronet", "furnace", "shoal")
+FRINGE = ("spire", "coronet", "furnace", "shoal", "cinder")
 SKIES = ("night", "violet", "veil", "cobalt", *FRINGE)
 
 

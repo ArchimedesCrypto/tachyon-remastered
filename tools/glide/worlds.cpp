@@ -19,7 +19,7 @@ using orbit::Kind;
 using surface::Map;
 Map maps[] = {{0,0}, {4096,2048}, {512,256}, {1024,512}, {1024,512}, {1024,512},
               {4096,2048}, {2048,1024}, {4096,2048}, {2048,2048}, {2048,2048}, {2048,2048},
-              {2048,2048}, {2048,2048}, {2048,2048}, {2048,2048}, {2048,2048}};
+              {2048,2048}, {2048,2048}, {2048,2048}, {2048,2048}, {2048,2048}, {2048,2048}};
 static_assert(sizeof(maps)/sizeof(*maps)==orbit::Count,"surface index mismatch");
 GLuint globeProgram = 0, grids[3] = {};
 GLuint vaultProgram = 0;

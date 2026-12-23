@@ -28,7 +28,8 @@ class OrbitalTests(TestCase):
                 self.assertNotIn(slot, seen)
                 seen.add(slot)
                 signatures.add(checksum)
-        self.assertEqual(seen, set(range(1, 17)))
+        self.assertEqual(seen, set(range(1, 18)))
+        self.assertEqual(worlds.MAPS[17], ("cinder", 2048, 2048))
         self.assertEqual(worlds.MAPS[8], ("earth", 4096, 2048))
         self.assertEqual(worlds.MAPS[7], ("luna", 2048, 1024))
 
