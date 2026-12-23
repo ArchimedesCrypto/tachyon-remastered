@@ -50,7 +50,7 @@ The Blender 3.3 exporter warns when combining the roughness and metallic inputs.
 
 ## Equipment-screen study
 
-`python -m tools.studio render kite --token bundled --view loadout --device OPTIX --samples 128` produces a transparent 780 × 1195 orthographic PNG from the verified near GLB. Use `--device CPU` on a machine without OptiX. The camera fits the entire model inside the measured 156 × 239 image area at five samples per logical pixel along each axis. The renderer leaves transparent margins where the ship is narrower or shorter. No post-processing or retail art is required. The [Kite 07 plate](../assets/studies/kite/r01/loadout.png) is a test image. Its geometry and attachment positions remain independent of the game's ship.
+`python -m tools.studio render kite --token bundled --view loadout --device OPTIX --samples 128` produces a transparent 780 × 1195 orthographic PNG from the verified near GLB. Use `--device CPU` on a machine without OptiX. The loadout camera places the bow at the top of the frame. It fits the entire model inside the measured 156 × 239 image area at five samples per logical pixel along each axis. The renderer leaves transparent margins where the ship is narrower or shorter. No post-processing or retail art is required. The [Kite 07 plate](../assets/studies/kite/r01/loadout.png) is a test image. Its geometry and attachment positions remain independent of the game's ship.
 
 ## Flight transport
 

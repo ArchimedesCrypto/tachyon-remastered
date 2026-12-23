@@ -1,5 +1,6 @@
 """Produce diagnostic and review views from an actual GLB in factory-startup Blender."""
 
+from math import pi
 from pathlib import Path
 import sys
 
@@ -85,6 +86,9 @@ def camera(scene, view):
     scene.camera = obj
     obj.location = Vector(ANGLES[view]).normalized() * 38
     look(obj, Vector())
+    # Negative Y is the bow. Put it at the top of both ship equipment screens.
+    if view == "loadout":
+        obj.rotation_euler.rotate_axis("Z", pi)
     data.type = "ORTHO"
     bpy.context.view_layer.update()
     inv = obj.matrix_world.inverted()
