@@ -57,6 +57,30 @@ SABLE = Plate(
 )
 
 
+SHIPYARD = (
+    Plate(
+        3,
+        0x7D84D8571C07A525,
+        0,
+        (128, 128),
+        11,
+        (30, 60, 98, 75),
+        (490, 375),
+        "studies/sable/r01/catalog.png",
+    ),
+    Plate(
+        4,
+        0x5FF0FB99306AC60C,
+        0,
+        (256, 256),
+        11,
+        (24, 165, 256, 256),
+        (1280, 1280),
+        "studies/sable/r01/plan.png",
+    ),
+)
+
+
 def panel(slot, tag, name, source, size):
     return Plate(
         slot,
@@ -142,7 +166,7 @@ def study(name):
     check(name in STUDIES, "Unknown visual study")
     result = STUDIES[name]
     if name == "enamel":
-        result += bindings(ASSETS.parent / "art/surface-bindings.csv")
+        result += bindings(ASSETS.parent / "art/surface-bindings.csv") + SHIPYARD
     return result
 
 

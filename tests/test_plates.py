@@ -13,7 +13,13 @@ from tools.lab import compare
 
 class PlateTests(unittest.TestCase):
     def test_enamel_table_selects_observed_pairs_only(self):
-        kite, sable, *records = plates.study("enamel")
+        kite, sable, *records, catalog, plan = plates.study("enamel")
+        self.assertEqual((catalog, plan), plates.SHIPYARD)
+        self.assertEqual(catalog.region, (30, 60, 98, 75))
+        self.assertEqual(plan.region, (24, 165, 256, 256))
+        for sheet in (catalog, plan):
+            self.assertFalse(sheet.moves or sheet.surface or sheet.aliases)
+            self.assertEqual(sheet.size, tuple(5 * d for d in sheet.region[2:]))
         self.assertEqual(sable, plates.SABLE)
         self.assertEqual(sable.region, (176, 50, 122, 240))
         self.assertEqual(sable.size, (610, 1200))
@@ -40,7 +46,7 @@ class PlateTests(unittest.TestCase):
     def test_enamel_aliases_share_opaque_uploads(self):
         group = plates.study("enamel")
         data = plates.pack(group)
-        self.assertEqual(plates.HEADER.unpack_from(data), (b"PLT3", 9))
+        self.assertEqual(plates.HEADER.unpack_from(data), (b"PLT3", 11))
         size = 8 + sum(plates.ENTRY.size + 4 * p.size[0] * p.size[1] for p in group)
         self.assertEqual(int.from_bytes(data[size : size + 4], "little"), 82)
         self.assertEqual(len(data), size + 4 + 82 * 20)

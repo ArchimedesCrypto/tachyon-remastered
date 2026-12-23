@@ -48,7 +48,18 @@ def main(argv=None):
         if operation == "render":
             sub.add_argument("--token", help="Override selection for this render only")
             sub.add_argument(
-                "--view", choices=("front", "top", "side", "belly", "rear", "chase", "relay", "loadout")
+                "--view",
+                choices=(
+                    "front",
+                    "top",
+                    "side",
+                    "belly",
+                    "rear",
+                    "chase",
+                    "relay",
+                    "loadout",
+                    "catalog",
+                ),
             )
             sub.add_argument(
                 "--width", type=int, choices=(960, 1280, 1920, 3840), help="Landscape review size"
@@ -89,19 +100,29 @@ def main(argv=None):
             else:
                 token, directory, _ = selection(spec)
             view = args.view or ("relay" if spec["type"] == "navigation-study" else "front")
-            if view == "loadout" and args.width:
-                parser.error("The study fixes the dimensions of its loadout plate")
+            if view in ("loadout", "catalog") and args.width:
+                parser.error("The study fixes the dimensions of its interface plates")
             width, height = (
                 spec.get("loadout_px", (780, 1195))
                 if view == "loadout"
                 else (args.width or 1920, (args.width or 1920) * 9 // 16)
             )
+            if view == "catalog":
+                width, height = 490, 375
             out = ROOT / ".local" / "studio" / "renders" / spec["id"] / token / stamp()
             out.mkdir(parents=True, exist_ok=False)
             dest = out / (view + "-" + args.level + ".png")
             blender(
                 "picture.py",
-                [directory / (args.level + ".glb"), dest, view, width, args.samples, args.device, height],
+                [
+                    directory / (args.level + ".glb"),
+                    dest,
+                    view,
+                    width,
+                    args.samples,
+                    args.device,
+                    height,
+                ],
                 out / "render.log",
                 path=args.blender,
                 timeout=3600,

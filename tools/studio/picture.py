@@ -9,6 +9,7 @@ from mathutils import Vector
 
 ANGLES = {
     "loadout": (0, -0.001, 25),
+    "catalog": (8, -13, 11.7),
     "front": (11, -16, 11),
     "rear": (-10, 16, 5.2),
     "top": (0, -0.001, 25),
@@ -100,7 +101,9 @@ def camera(scene, view):
     x, y, _ = zip(*points)
     width, height = max(x) - min(x), max(y) - min(y)
     aspect = scene.render.resolution_x / scene.render.resolution_y
-    if view == "loadout":
+    if view == "catalog":
+        data.ortho_scale = max(width, height * aspect) * 1.21
+    elif view == "loadout":
         data.ortho_scale = max(width / aspect, height) * 1.045
     else:
         data.ortho_scale = max(width, height * aspect) * 1.147
@@ -133,7 +136,7 @@ def render(source, output, view, width, samples, device, height):
     scene.cycles.seed = 7
     scene.render.resolution_percentage = 100
     scene.render.resolution_x = int(width)
-    plate = view == "loadout"
+    plate = view in ("loadout", "catalog")
     scene.render.resolution_y = int(height)
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGBA" if plate else "RGB"
