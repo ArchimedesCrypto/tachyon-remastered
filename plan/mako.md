@@ -52,3 +52,9 @@ In the forward view the Mako submits a different cockpit from the Orion. The [re
 | `sable5-look` | Fire both Glints and select Alpha Starbase. Switch the art off and on while paused. The target, range, weapons and radar contacts stayed in place. A missing small type style and the offset of the aiming point required another pass. |
 
 Repeated paused frames count toward these totals. They do not measure the number of independent poses. The observations cover this pilot and setup. The driver has no reliable ownership flag for nearby ships with similar surfaces, and does not apply this hull to arbitrary groups sharing a palette.
+
+### Exterior camera rotation
+
+A free camera move around Sable 18 left a piece of the original cockpit glass suspended above the cabin. The glass can arrive separately from the opaque hull. The correction in `ca355fc` uses the verified local projection of the cabin to handle the separate glass pass. In the subsequent `rtx-orbit` trial the 33 recorded `ob3-seat` frames span an aft three-quarter view through a full side view. Inspection of the sampled stills found no detached glass. The unobstructed side view shows the new tinted canopy.
+
+A separate C++ check replayed the projected bounds and counts of 472 candidate groups from `s13-angled`, `s13-f2yaw`, `freedom-orbit` and `s13-f2tour`. All passed the updated pose check. This uses reconstructed bounds for each visible group and cannot establish depth accuracy for each fragment. The change into F2 and crowded scenes still need independent checks.
