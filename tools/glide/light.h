@@ -50,6 +50,8 @@ struct Bounds {
 inline bool survey(const materials::Key& k) {
     if (k.format!=5) return false;
     return k.palette==0x5281eb61 || k.palette==0xae191379 || k.palette==0xc3ede574 ||
-           k.palette==0xa297b655 || k.palette==0x85d20256 || k.palette==0x450e315c;
+           k.palette==0xa297b655 || k.palette==0x85d20256 || k.palette==0x450e315c ||
+           k.palette==0x9c3414d7 || k.palette==0x5e1ef338 || k.palette==0xb76be45c ||
+           k.palette==0xf43f6dde;
 }
 } // namespace light
