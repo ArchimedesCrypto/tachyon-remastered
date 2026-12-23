@@ -156,3 +156,29 @@ The first engine halo arrived while the foreground still had 24 opaque submissio
 - In 120 consecutive frames ending at 14,160 there were 3,240 wholly distant batches, 120 candidates, 120 successful draws, zero ambiguous depth groups and no fallback. This view was paused. It establishes separate visibility at one camera angle. It does not prove independent animation or two new models.
 - The same paused camera with the study disabled (`cf1-crew-off`) showed the old foreground ship. The 1,077,300-pixel comparison area around it had 279,280 pixels with a maximum channel change over six. The 60,900-pixel area surrounding the distant contact had 112 such changes. It retained 1,870 bright pixels on the stock frame and 1,871 on the new one, with a brightness threshold of 12 in any channel. These numbers measure visibility and difference, not identity.
 - Re-enabling the art showed the new sky, but failed to recover the new ship. `cf1-crew-on` and `cf1-orb3after` both kept the original foreground hull. In each of the next 120 frames the low-detail marker arrived after four submissions. The supports already spanned two ships. The first attempt stopped before it had enough evidence to arm another attempt. Other camera angles continued to encounter early exhaust effects.
+
+### Two layers and an early drive flare
+
+The `e6a012e`, `29e6cdf` and `bdf7fb2` tests separated the two depth bands in either draw order. Each can retain its original opaque surfaces independently. A second pose needs the complete silhouette and its own nose, pod, drive and foreground separation checks. The near and far crops can use different Blender detail levels. A third contact, a lower-detail surface or a missing landmark can disqualify the distant group. No index is carried across frames.
+
+In `rtx-host` the driver was `07de11e468664627c7d1219ca7e68ba30773add03e98917a66652b9fa6a4e707`. The first angle (`hf1-orb2end`) included three hulls, 43 distant opaque batches and 24 near batches. The next (`hf1-orb4end`) included two. Both restored the original foreground on 120 out of 120 frames. The glow at frame 15,504 spanned reciprocal depths 0.01952–0.01990. Its sixteen triangles **were on the near ship**. They arrived before the last nose surfaces. A distant glow exception would never help here.
+
+`7632350` holds one verified near halo until the rest of the hull is known. The center of the glow must agree with the measured drive and the fitted ship before both new emitters can light. A rejected fit uses the held light on the original at its observed depth. The first test included synthetic checks for a repeated halo, wrong color, incorrect size, shifted socket and mixed contacts. No marker from the previous camera or settings is needed.
+
+### Kuiper replay and toggle
+
+The `rtx-next` driver was `beeec4055eb4db4bd5c2f056367a016b6eb263bbe4b6869802e96a42104e32ca`. The first flight did not survive to the rendezvous. The second reached Crow 3 at 3.29. Use F3, Page Down and End for the underside. To see the rear, follow Crow 5 and adjust the orbit with Delete and End. The views below use the private 3840 × 2160 output. The 120-frame windows include the paused ship with the menu closed.
+
+| Camera and last frame | Foreground replacement | Distant opaque submissions | Early lights mounted / held |
+| --- | ---: | ---: | ---: |
+| Underside on again, 28,440 | 120 / 120 | 3,240 | — |
+| Moving interval near 31,200 | 21 / 21 paired | — | 21 / 21 |
+| Rear on again, 34,920 | 120 / 120 | 840 | 120 / 120 |
+| Kuiper turn on again, 35,400 | 120 / 120 | 360 | 61 / 61 |
+
+- `nf2-belly-off` and `nf2-belly-on` differed by more than six levels in at least one channel at 142,490 of 438,900 foreground pixels. The region around the small ship had no differences of that size in 35,100 pixels, with 2,812 and 2,813 pixels above the brightness threshold. That ship used a lower detail level and retained its original shape.
+- `nf2-engines-off` and `nf2-engines-on` changed 367,963 of 1,474,375 foreground pixels by the same criterion. The two distant regions changed at 172 of 84,500 and 125 of 76,250 pixels. The driver let 240 distant glows pass and reported no ambiguity in the final window. The contacts are visible but the distant regions are not identical.
+- `nf2-burn-off` and `nf2-burn-on` also recovered the replacement after the switch. A moving camera interval at 35,280 still included 18 restorations. The successful moving sample above covers only its 21 paired opportunities.
+- A different view (`nf2-orb4end`) held 99 near lights by frame 29,040 but mounted none. The next opaque panel followed an additive effect. The driver still saw the preceding blend setting because the extension ran before OpenGLide applied the current one. `3a1a634` moved the check and added an ordering test. This observation needs a new flight.
+
+These results cover one new foreground plus one or more retained neighbors. The live wing counters have yet to establish two simultaneous independent fits. Do not infer a ship's identity from material matches alone.
