@@ -5,6 +5,7 @@
 #include "drive.h"
 #include "bolts.h"
 #include "aperture.h"
+#include "architecture.h"
 #include "airframe.h"
 #include "placement.h"
 #include "canopy.h"
@@ -355,6 +356,7 @@ void release() {
     worlds::release();
     bolts::release();
     aperture::release();
+    architecture::release();
     filePanels = previews = 0;
     livePalette = seen = observed = 0;
     briefs=guardedMotes=guardedFlat=0;

@@ -12,6 +12,7 @@
 #include "orbit.h"
 #include "bolts.h"
 #include "aperture.h"
+#include "architecture.h"
 
 using namespace registration;
 
@@ -724,6 +725,28 @@ void phases(const uint64_t (&keys)[N], aperture::Pass pass, unsigned palette, un
 }
 
 void passage() {
+    bool found[architecture::RoleCount]={};
+    for (const auto& s : architecture::gate) {
+        materials::Key k{s.tag,0xf43f6dde,s.w,s.h,5};
+        assert(architecture::identify(k,1)==s.role);
+        assert(architecture::identify(k,256)==s.role);
+        assert(!architecture::identify(k,0) && !architecture::identify(k,257));
+        ++k.palette;
+        assert(!architecture::identify(k,2));
+        --k.palette;
+        ++k.width;
+        assert(!architecture::identify(k,2));
+        --k.width;
+        ++k.format;
+        assert(!architecture::identify(k,2));
+        found[s.role]=true;
+        for (const auto& other : architecture::gate)
+            if (&other!=&s) assert(other.tag!=s.tag);
+    }
+    assert(!found[architecture::Unknown]);
+    for (int i=1;i<architecture::RoleCount;++i) assert(found[i]);
+    // The translucent layer shares a palette with the gate housing.
+    assert(!architecture::identify({0x133331f975df2ccaULL,0xf43f6dde,64,64,5},2));
     using namespace aperture;
     phases(fields,Veil,0xae191379,64,144);
     phases(beacons,Beacon,0xae191379,64,2);
