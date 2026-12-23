@@ -285,14 +285,34 @@ class Desktop:
             call([*self.docker, "stop", "-t", "2", identifier])
             raise
 
-    def launch(self):
+    def launch(self, *, resume=False):
+        """Start a fresh session or reopen the same private desktop after a normal quit."""
         require(self.id, "Connect to the test desktop first")
-        cmd = "WINEDEBUG=+loaddll wine ./space.exe > /tmp/flight.log 2>&1"
+        # Wine may keep a process alive after its window goes away. Wait for a clean
+        # exit and never terminate the old client to gain access to a pilot's save.
         self.run(
             "sh",
-            "-c",
-            "mkdir /tmp/flight-started || { echo 'Use a fresh session for a second launch' >&2; exit 1; }",
+            "-ec",
+            """
+            if test "$1" = resume; then
+                if ! test -d /tmp/flight-started || ! test -f /tmp/flight.log; then
+                    echo 'Use launch first in this desktop' >&2; exit 1
+                fi
+                if test -d /tmp/flight-active || ! timeout 4 wineserver -w; then
+                    echo 'Quit normally first and wait for Wine to finish' >&2; exit 1
+                fi
+            else
+                mkdir /tmp/flight-started || {
+                    echo 'Use relaunch after quitting or start a fresh session' >&2; exit 1
+                }
+            fi
+            mkdir /tmp/flight-active
+            : > /tmp/flight-generation
+            """,
+            "flight",
+            "resume" if resume else "first",
         )
+        cmd = "trap 'rmdir /tmp/flight-active' EXIT; WINEDEBUG=+loaddll wine ./space.exe > /tmp/flight.log 2>&1"
         call([*self.docker, "exec", "-d", self.id, "sh", "-c", cmd])
         self.run(
             "timeout",
@@ -323,6 +343,7 @@ class Desktop:
                 "-c",
                 r"""
                 if grep -iq 'loaddll.*loaded.*glide2x\.dll' /tmp/flight.log &&
+                   test OpenGLid.log -nt /tmp/flight-generation &&
                    grep -q '^Renderer:' OpenGLid.log 2>/dev/null; then echo ready; fi
             """,
             )

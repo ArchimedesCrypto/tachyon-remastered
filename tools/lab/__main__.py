@@ -34,6 +34,7 @@ def main(argv=None):
     )
     start.add_argument("--resolution", type=int, choices=[0, 1, 2], default=0)
     actions.add_parser("launch", help="Start space.exe in this desktop")
+    actions.add_parser("relaunch", help="After a normal quit, reopen the same temporary pilot desktop")
     marker = actions.add_parser("plate", help="Stage one original PCX marker before launch")
     marker.add_argument("slot", choices=sorted(PLATES))
     artwork = actions.add_parser("art", help="Request or inspect the reversible visual study")
@@ -104,8 +105,8 @@ def main(argv=None):
             )
             return 0
         desk.connect()
-        if args.action == "launch":
-            desk.launch()
+        if args.action in ("launch", "relaunch"):
+            desk.launch(resume=args.action == "relaunch")
         elif args.action == "plate":
             stage_plate(desk, args.slot)
         elif args.action == "art":

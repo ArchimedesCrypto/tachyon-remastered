@@ -21,6 +21,20 @@ To run the 3dfx control, [build OpenGLide](glide.md) and use `start --glide`. Th
 
 Docker sees only individual [read-only bind mounts](https://docs.docker.com/engine/storage/bind-mounts/#use-a-read-only-bind-mount) from the installation. The selection includes runtime components and the registered loose resources. The lab checks the image name, user, isolation flags and complete mount list on startup. The test desktop has no network adapter to the outside, host display, host input device, Steam profile, personal settings, cloud sync or personal saves. A new configuration, Wine prefix and all test saves live in this container. The ALSA null device discards sound. Audio quality, timing, native Windows support, GPU performance and multiplayer remain untested.
 
+## Reopen a temporary pilot
+
+Use the game menus to return to the title screen and select Exit. Wait for Wine to finish. Keep the same session name throughout. In a study session, use `art off` before restarting to check the original appearance with the same pilot. Omit both art commands for a plain control.
+
+```powershell
+python -m tools.lab --session sol art off
+python -m tools.lab --session sol relaunch
+python -m tools.lab --session sol info
+python -m tools.lab --session sol snap reopened
+python -m tools.lab --session sol art on
+```
+
+After the title loads, use Single Player, the existing slot and Play. Check `info` and the resulting appearance before re-enabling the study. The temporary profile, game configuration and art switch survive a client restart. The lab requires the first launch marker, the previous log, a released launch lock and an idle Wine server. It checks for a fresh renderer log on every Glide start. It never terminates a client for a restart. If the previous game is still exiting, wait for it and retry. Only use `stop` when you are finished with the profile. It discards the entire test desktop.
+
 ## Repeat the opening
 
 Run one action at a time after checking the previous screen. All coordinates refer to the 640 × 480 input area, including in the UHD test. A fresh first slot allows a new test pilot.

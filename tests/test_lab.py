@@ -76,6 +76,35 @@ class IsolationTests(unittest.TestCase):
                 session.video_settings(*options)
 
     @patch("tools.lab.session.local_docker", return_value=["docker"])
+    def test_relaunch_waits_for_quit_and_rechecks_glide(self, _docker):
+        desk = session.Desktop("case")
+        with self.assertRaisesRegex(ValueError, "Connect"):
+            desk.launch(resume=True)
+        desk.id = "a" * 64
+        with (
+            patch.object(desk, "run", side_effect=RuntimeError("Quit normally first")) as guard,
+            patch.object(session, "call") as spawn,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "Quit normally"):
+                desk.launch(resume=True)
+            self.assertEqual(guard.call_args.args[-1], "resume")
+            self.assertIn("timeout 4 wineserver -w", guard.call_args.args[2])
+            spawn.assert_not_called()
+        for resume in (True, False):
+            with (
+                patch.object(desk, "run", side_effect=["", "", "glide"]) as guard,
+                patch.object(session, "call") as spawn,
+                patch.object(desk, "check_glide") as verify,
+            ):
+                desk.launch(resume=resume)
+                self.assertEqual(guard.call_args_list[0].args[-1], "resume" if resume else "first")
+                self.assertIn("mkdir /tmp/flight-active", guard.call_args_list[0].args[2])
+                self.assertIn("windowfocus", guard.call_args_list[1].args)
+                self.assertEqual(spawn.call_args.args[0][:4], ["docker", "exec", "-d", desk.id])
+                self.assertIn("wine ./space.exe", spawn.call_args.args[0][-1])
+                verify.assert_called_once_with()
+
+    @patch("tools.lab.session.local_docker", return_value=["docker"])
     def test_glide_verification_checks_actual_stage_and_size(self, _docker):
         desk = session.Desktop("case")
         logical = "WINDOW=99\nX=0\nY=0\nWIDTH=640\nHEIGHT=480\nSCREEN=0\n"
