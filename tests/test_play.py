@@ -95,7 +95,7 @@ class ViewerTests(unittest.TestCase):
         call.return_value = ""
         self.assertEqual(play.open_desktop("play", uhd=True), (d, True))
         d.start.assert_called_once_with(
-            None, glide=True, uhd=True, viewer=True, study="enamel", shape="kite"
+            None, glide=True, uhd=True, viewer=True, gpu=False, study="enamel", shape="kite"
         )
         d.launch.assert_called_once_with(resume=False, refresh_driver=False, refresh_art=False)
         d.reset_mock()
@@ -125,3 +125,25 @@ class ViewerTests(unittest.TestCase):
         d.viewer = False
         with self.assertRaisesRegex(ValueError, "lacks the viewer"):
             play.open_desktop("play")
+
+    @patch("tools.play.__main__.call")
+    @patch("tools.play.__main__.Desktop")
+    def test_gpu_option_keeps_the_existing_desktop(self, desktop, call):
+        d = desktop.return_value
+        d.name = "ttf-lab-flight"
+        d.docker = ["docker"]
+        d.viewer = True
+        call.return_value = ""
+        self.assertEqual(play.open_desktop("flight", uhd=True, gpu=True), (d, True))
+        self.assertTrue(d.start.call_args.kwargs["gpu"])
+        d.reset_mock()
+        call.return_value = d.name
+        d.gpu = False
+        with self.assertRaisesRegex(ValueError, "new session name"):
+            play.open_desktop("flight", gpu=True)
+        d.start.assert_not_called()
+        d.launch.assert_not_called()
+        d.gpu = True
+        d.run.side_effect = ["3840 2160", "active"]
+        self.assertEqual(play.open_desktop("flight"), (d, True))
+        d.check_glide.assert_called_once()

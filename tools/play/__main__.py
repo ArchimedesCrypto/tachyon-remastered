@@ -21,7 +21,15 @@ def save_idle(desk):
 
 
 def open_desktop(
-    name, *, game=None, uhd=False, original=None, refresh=False, refresh_art=False, campaign=False
+    name,
+    *,
+    game=None,
+    uhd=False,
+    gpu=False,
+    original=None,
+    refresh=False,
+    refresh_art=False,
+    campaign=False,
 ):
     desk = Desktop(name)
     exists = call(
@@ -34,13 +42,14 @@ def open_desktop(
         )
         # A newly created desktop already contains the full selected revision.
         refresh = refresh_art = False
-        desk.start(game, glide=True, uhd=uhd, viewer=True, study="enamel", shape="kite")
+        desk.start(game, glide=True, uhd=uhd, viewer=True, gpu=gpu, study="enamel", shape="kite")
         state = "new"
     else:
         require(exists == desk.name, "Unexpected desktop selection")
         require(game is None, "An existing desktop already has its read-only game files")
         desk.connect()
         require(desk.viewer, "Choose a different session name. This desktop lacks the viewer.")
+        require(not gpu or desk.gpu, "Choose a new session name for the WSL GPU image")
         resolution = desk.run("xdotool", "getdisplaygeometry").strip()
         require(resolution in {"640 480", "3840 2160"}, "Unsupported desktop size")
         scaled = resolution == " ".join(map(str, UHD))
@@ -91,6 +100,7 @@ def main(argv=None):
         help="Skip checkpoint reads and writes. Choose a new session name for a fresh pilot.",
     )
     parser.add_argument("--game", type=Path, help="Installed game folder on first start")
+    parser.add_argument("--gpu", action="store_true", help="Use the optional Wine 11 WSL D3D12 image")
     parser.add_argument(
         "--uhd", action="store_true", help="Use a 2880 × 2160 view on a 3840 × 2160 desktop"
     )
@@ -127,6 +137,7 @@ def main(argv=None):
             args.session,
             game=args.game,
             uhd=args.uhd,
+            gpu=args.gpu,
             original=args.original,
             refresh=args.refresh_driver,
             refresh_art=args.refresh_art,

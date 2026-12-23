@@ -1,0 +1,20 @@
+# Optional 64-bit host libraries for the 32-bit client on Docker Desktop.
+# No graphics device or runtime files are needed to build this image.
+FROM tachyon-lab:viewer
+USER root
+ARG VERSION=11.0.0.0~trixie-1
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    ca-certificates libasound2-plugins:amd64 libgl1-mesa-dri:amd64 libgl1:amd64 \
+    libxrandr2:amd64 libxinerama1:amd64 libxcursor1:amd64 libxi6:amd64 libxxf86vm1:amd64
+ADD --checksum=sha256:d965d646defe94b3dfba6d5b4406900ac6c81065428bf9d9303ad7a72ee8d1b8 \
+    https://dl.winehq.org/wine-builds/winehq.key /etc/apt/keyrings/winehq.asc
+RUN chmod 0644 /etc/apt/keyrings/winehq.asc && \
+    echo 'deb [arch=amd64,i386 signed-by=/etc/apt/keyrings/winehq.asc] https://dl.winehq.org/wine-builds/debian trixie main' \
+    > /etc/apt/sources.list.d/winehq.list && \
+    apt-get update -o APT::Update::Error-Mode=any && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "wine-stable=$VERSION" && \
+    apt-get clean && rm -rf /var/lib/apt/lists/*
+ENV PATH=/opt/wine-stable/bin:$PATH WINEARCH=wow64 LD_LIBRARY_PATH=/usr/lib/wsl/lib \
+    GALLIUM_DRIVER=d3d12 MESA_D3D12_DEFAULT_ADAPTER_NAME=NVIDIA
+USER pilot
+RUN wine --version | grep '^wine-11[.]0'

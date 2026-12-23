@@ -64,6 +64,42 @@ class IsolationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Private"):
             session.pick_files(self.game, self.inv)
 
+    def test_optional_graphics_device_and_driver_paths_are_exact(self):
+        args = session.start_args(["docker"], self.name, self.files, gpu=True, viewer=True)
+        self.assertIn(session.GPU_IMAGE, args)
+        self.assertIn("--device=/dev/dxg:/dev/dxg:rw", args)
+        self.assertIn("--network=none", args)
+        self.assertIn(session.LABEL + ".viewer=1", args)
+        self.assertEqual(args.count("--mount"), len(self.files) + 2)
+        for p in session.GPU_DIRS:
+            self.assertIn(f"type=bind,src={p},dst={p},ro", args)
+        default = session.start_args(["docker"], self.name, self.files)
+        self.assertFalse(any("dxg" in arg or "/usr/lib/wsl" in arg for arg in default))
+        self.info["HostConfig"]["Devices"] = [dict(session.GPU_DEVICE)]
+        with self.assertRaisesRegex(ValueError, "device"):
+            session.check_isolation(self.info, self.name, self.files)
+        self.info["Config"]["Image"] = session.GPU_IMAGE
+        with self.assertRaisesRegex(ValueError, "libraries"):
+            session.check_isolation(self.info, self.name, self.files)
+        for path in session.GPU_DIRS:
+            self.info["Mounts"].append(
+                {"Type": "bind", "Destination": path, "Source": path, "RW": False}
+            )
+        self.assertEqual(session.check_isolation(self.info, self.name, self.files), self.info["Id"])
+        for change in (
+            lambda info: info["Mounts"][-1].update(RW=True),
+            lambda info: info["Mounts"][-1].update(Source="/unrelated"),
+            lambda info: info["Mounts"].append(info["Mounts"][-1]),
+            lambda info: info["HostConfig"].update(Devices=[]),
+            lambda info: info["HostConfig"]["Devices"][0].update(PathOnHost="/other"),
+            lambda info: info["HostConfig"]["Devices"][0].update(CgroupPermissions="rwm"),
+            lambda info: info["HostConfig"].update(DeviceRequests=[{}]),
+        ):
+            info = copy.deepcopy(self.info)
+            change(info)
+            with self.assertRaises(ValueError):
+                session.check_isolation(info, self.name, self.files)
+
     def test_interactive_lab_keeps_the_same_isolation_and_display_limits(self):
         args = session.start_args(["docker"], self.name, self.files, viewer=True)
         self.assertIn(session.VIEWER_IMAGE, args)

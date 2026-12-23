@@ -1,5 +1,7 @@
 # Fly the local study
 
+On a Windows machine with the optional [GPU image](gpu.md), use `.\Play-Tachyon.cmd --gpu --session pilot-gpu` for a separate accelerated session.
+
 Double-click **[Play-Tachyon.cmd](../Play-Tachyon.cmd)** on the prepared Windows machine with Docker Desktop running. This opens the installed Steam game in a window with a separate pilot history named `play`. Start Single Player, select a slot and accept Instructor Training. The [flight notes](../plan/sol-training.md) cover the return to the buoy and docking.
 
 The game renders a 2880 × 2160 view at 4:3. The viewer fits it into the current window with no stretch. On a 3840 × 2160 display the full-height image leaves 480 pixels on each side. The lab uses a software GPU and JPEG presentation. Some views can be slow. The viewer does not expose a network service.

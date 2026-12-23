@@ -17,6 +17,9 @@ from . import draw_formats, revisions
 
 IMAGE = "tachyon-lab:wine32"
 VIEWER_IMAGE = "tachyon-lab:viewer"
+GPU_IMAGE = "tachyon-lab:gpu11"
+GPU_DIRS = ("/usr/lib/wsl/lib", "/usr/lib/wsl/drivers")
+GPU_DEVICE = {"PathOnHost": "/dev/dxg", "PathInContainer": "/dev/dxg", "CgroupPermissions": "rw"}
 DESKTOP = "/home/pilot"
 LABEL = "org.tachyon-remastered.offline-flight"
 CAPTURES = ROOT / ".local" / "lab"
@@ -98,7 +101,7 @@ def check_isolation(info, name, expected=None):
     config, host = info["Config"], info["HostConfig"]
     require(
         config["Labels"].get(LABEL) == name
-        and config["Image"] in {IMAGE, VIEWER_IMAGE}
+        and config["Image"] in {IMAGE, VIEWER_IMAGE, GPU_IMAGE}
         and config["User"] == "pilot",
         "This is not the expected test desktop",
     )
@@ -114,7 +117,28 @@ def check_isolation(info, name, expected=None):
         ),
         "Missing sandbox settings",
     )
-    mounts = info["Mounts"]
+    accelerated = config["Image"] == GPU_IMAGE
+    require(
+        not host.get("DeviceRequests")
+        and (host.get("Devices") or []) == ([GPU_DEVICE] if accelerated else []),
+        "Unexpected graphics device",
+    )
+    graphics = GPU_DIRS if accelerated else ()
+    mounts = []
+    libraries = set()
+    for entry in info["Mounts"]:
+        if entry["Destination"] not in graphics:
+            mounts.append(entry)
+            continue
+        require(
+            entry["Type"] == "bind"
+            and entry.get("Source") == entry["Destination"]
+            and entry["RW"] is False
+            and entry["Destination"] not in libraries,
+            "Unexpected graphics library mount",
+        )
+        libraries.add(entry["Destination"])
+    require(libraries == set(graphics), "Required WSL libraries are missing")
     require(
         bool(mounts)
         and all(
@@ -161,8 +185,9 @@ def video_settings(hardware, resolution, glide, uhd):
     return text.replace("\n", "\r\n").encode("ascii")
 
 
-def start_args(docker, name, files, hardware=True, uhd=False, *, viewer=False):
+def start_args(docker, name, files, hardware=True, uhd=False, *, viewer=False, gpu=False):
     require(hardware or not viewer, "Viewer needs the 24-bit desktop")
+    require(hardware or not gpu, "GPU rendering needs the 24-bit desktop")
     args = [
         *docker,
         "run",
@@ -182,6 +207,10 @@ def start_args(docker, name, files, hardware=True, uhd=False, *, viewer=False):
         "--cpus=4",
         "--shm-size=128m",
     ]
+    if gpu:
+        args.extend(["--device=/dev/dxg:/dev/dxg:rw", "--label", f"{LABEL}.viewer={int(viewer)}"])
+        for path in GPU_DIRS:
+            args.extend(["--mount", f"type=bind,src={path},dst={path},ro"])
     for target, source in files.items():
         require("," not in str(source), "A comma in the install path is unsupported")
         args.extend(["--mount", f"type=bind,src={source},dst={target},ro"])
@@ -190,7 +219,7 @@ def start_args(docker, name, files, hardware=True, uhd=False, *, viewer=False):
     width, height = UHD if uhd else (WIDTH, HEIGHT)
     args.extend(
         [
-            VIEWER_IMAGE if viewer else IMAGE,
+            GPU_IMAGE if gpu else VIEWER_IMAGE if viewer else IMAGE,
             "Xvfb",
             ":81",
             "-screen",
@@ -215,11 +244,15 @@ class Desktop:
         self.docker = local_docker()
         self.id = None
         self.viewer = False
+        self.gpu = False
 
     def connect(self, expected=None):
         info = json.loads(call([*self.docker, "inspect", "--type", "container", self.name]))[0]
         self.id = check_isolation(info, self.name, expected)
-        self.viewer = info["Config"]["Image"] == VIEWER_IMAGE
+        self.gpu = info["Config"]["Image"] == GPU_IMAGE
+        self.viewer = info["Config"]["Image"] == VIEWER_IMAGE or (
+            self.gpu and info["Config"]["Labels"].get(f"{LABEL}.viewer") == "1"
+        )
         return self
 
     def run(self, *args, **kwargs):
@@ -238,7 +271,9 @@ class Desktop:
         study=None,
         shape=None,
         viewer=False,
+        gpu=False,
     ):
+        require(not gpu or glide, "The GPU lab needs --glide")
         require(not viewer or glide, "The interactive viewer needs --glide")
         require(not survey or glide, "A frame survey requires --glide")
         require(
@@ -265,12 +300,13 @@ class Desktop:
         _, tables, baseline = check_plan()
         check_installation(report, tables, baseline)
         files = pick_files(root, report)
-        args = start_args(self.docker, self.name, files, hardware, uhd, viewer=viewer)
+        args = start_args(self.docker, self.name, files, hardware, uhd, viewer=viewer, gpu=gpu)
         identifier = call(args, timeout=150).strip()
         require(re.fullmatch("[a-f0-9]{64}", identifier), "No test container ID")
         try:
             self.connect(files)
             require(self.id == identifier, "Test desktop changed before startup")
+            require(self.gpu == gpu, "The requested renderer and test image differ")
             limit = monotonic() + 12
             while self.run("sh", "-c", "xdpyinfo >/dev/null 2>&1 || echo waiting").strip():
                 require(monotonic() < limit, "Xvfb did not start")
@@ -306,7 +342,14 @@ class Desktop:
                     "set -C; cat > OpenGLid.ini",
                     input_data=renderer.settings(driver[renderer.SETTINGS], uhd),
                 )
-            self.run("sh", "-c", "wineboot --init > /tmp/startup.log 2>&1", timeout=90)
+            # Skip optional Mono and Gecko setup dialogs in the offline image.
+            prefix = "WINEDLLOVERRIDES=mscoree,mshtml= " if gpu else ""
+            if gpu:
+                check = self.run("glxinfo", "-B")
+                require(
+                    "OpenGL renderer string: D3D12 (" in check, "WSL did not expose a D3D12 renderer"
+                )
+            self.run("sh", "-c", prefix + "wineboot --init > /tmp/startup.log 2>&1", timeout=90)
             print(f"Isolated {self.name} with {len(files)} read-only inputs and no network.")
         except BaseException:
             call([*self.docker, "stop", "-t", "2", identifier])
@@ -421,7 +464,9 @@ class Desktop:
         uhd = screen == "3840 2160"
         width, height = UHD_VIEW if uhd else (WIDTH, HEIGHT)
         target = ("xdotool", "search", "--onlyvisible", "--name")
-        # Wine can show the input client before the driver creates its presentation surface.
+        # Wine can expose a provisional window before the driver creates its
+        # final surface. In WoW64 the renderer can initialize twice. Wait for
+        # the named client's logical size before validating both windows.
         limit = monotonic() + 30
         while monotonic() < limit:
             ready = self.run(
@@ -430,10 +475,16 @@ class Desktop:
                 r"""
                 if grep -iq 'loaddll.*loaded.*glide2x\.dll' /tmp/flight.log &&
                    test OpenGLid.log -nt /tmp/flight-generation &&
-                   grep -q '^Renderer:' OpenGLid.log 2>/dev/null; then echo ready; fi
+                   grep -q '^Renderer:' OpenGLid.log 2>/dev/null &&
+                   xdotool search --onlyvisible --name '^Tachyon:' getwindowgeometry --shell 2>/dev/null |
+                   grep -qx 'WIDTH=640'; then echo ready; fi
             """,
             )
             if ready.strip() == "ready":
+                if self.gpu:
+                    renderer = self.run("grep", "^Renderer:", "OpenGLid.log").strip().splitlines()[-1]
+                    require(re.match(r"^Renderer:\s+D3D12 \(", renderer), "Wine did not use the WSL GPU")
+                    print(renderer)
                 geometry = self.run(*target, "^Tachyon:", "windowfocus", "getwindowgeometry", "--shell")
                 require("X=0\nY=0\nWIDTH=640\nHEIGHT=480\n" in geometry, "Input window is misaligned")
                 x = (UHD[0] - width) // 2 if uhd else 0

@@ -20,6 +20,7 @@ def main(argv=None):
     actions = parser.add_subparsers(dest="action", required=True)
     start = actions.add_parser("start", help="Create an offline desktop with a fresh profile")
     start.add_argument("--game", type=Path)
+    start.add_argument("--gpu", action="store_true", help="Use the optional Wine 11 WSL D3D12 image")
     start.add_argument(
         "--viewer", action="store_true", help="Use the optional local interactive image with audio"
     )
@@ -137,6 +138,7 @@ def main(argv=None):
                 study=args.study,
                 shape=args.shape,
                 viewer=args.viewer,
+                gpu=args.gpu,
             )
             return 0
         desk.connect()
