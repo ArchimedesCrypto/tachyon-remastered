@@ -59,6 +59,18 @@ Invoke-TachyonLab key F1
 Invoke-TachyonLab snap hud-only
 ```
 
+## Check a loose image
+
+Choose a new session and insert one `plate` operation between `start` and `launch`. This stages an original [indexed PCX test pattern](https://www.fileformat.info/format/pcx/egff.htm) inside the container. The command accepts a fixed slot, refuses to overwrite files and refuses a second plate or staging after launch. The slot names are hypotheses. See the [comparison results](../plan/plate-tests.md) for what actually appeared.
+
+```powershell
+python -m tools.lab --session pilot-a start
+python -m tools.lab --session pilot-a plate loadout-a
+python -m tools.lab --session pilot-a launch
+```
+
+Use the same route with `pilot-a` in place of `sol`. To visit the shipyard from Configure Ship, select Hangar at (562, 409), then Shipyard at (322, 439). To compare the live shield indicator, launch directly from Configure Ship and wait for the cockpit.
+
 ## Discard the run
 
 ```powershell

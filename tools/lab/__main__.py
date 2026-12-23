@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 from .session import Desktop
+from .markers import PLATES, stage_plate
 
 
 def main(argv=None):
@@ -16,6 +17,8 @@ def main(argv=None):
     start.add_argument("--software", action="store_true", help="Request the built-in software renderer")
     start.add_argument("--resolution", type=int, choices=[0, 1, 2], default=0)
     actions.add_parser("launch", help="Start space.exe in this desktop")
+    marker = actions.add_parser("plate", help="Stage one original PCX marker before launch")
+    marker.add_argument("slot", choices=sorted(PLATES))
     actions.add_parser("info", help="Display windows, graphics module events and test save sizes")
     actions.add_parser("stop", help="Close this disposable desktop and discard its test progress")
     shot = actions.add_parser("snap", help="Save a private PNG of the isolated virtual display")
@@ -36,6 +39,8 @@ def main(argv=None):
         desk.connect()
         if args.action == "launch":
             desk.launch()
+        elif args.action == "plate":
+            stage_plate(desk, args.slot)
         elif args.action == "info":
             print(desk.run("xwininfo", "-root", "-tree").strip())
             print(
