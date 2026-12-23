@@ -730,6 +730,37 @@ void forwardView() {
     assert(m.observe(Sill,0,-.9,0,0));
     assert(m.observe(Console,-.1,-1.,-.1,0));
     assert(m.shiftY==-1 && m.observe(Window,0,0,0,-.8));
+    // A common displacement in the whole cockpit differs from steering.
+    // Require independent agreement on the sill and both ends of the console.
+    for (double dx : {-6.,-3.,0.,4.,6.}) for (double dy : {-5.,-3.,0.,2.,6.}) {
+        if (!dx && !dy) continue;
+        const bool exposed=dy<=-3;
+        const double bottom=exposed ? dy+2.085 : 0;
+        auto start=[&] {
+            assert(m.observe(Overhead,dx-1.9*dy,0,dx+1.9*dy,dy));
+            assert(m.topology(Sill,4,exposed ? 8 : 4));
+            assert(m.observe(Sill,0,dy,0,0));
+            assert(m.topology(Console,13,exposed ? 11 : 13));
+        };
+        start();
+        assert(!m.observe(Console,dx,dy,dx+2,bottom));
+        start();
+        assert(m.observe(Console,dx,dy,dx,bottom));
+        assert(m.kick && m.moving() && m.roll==0);
+        assert(std::fabs(m.consoleX()-dx)<.0001 && std::fabs(m.consoleY()-dy)<.0001);
+        if (exposed) {
+            assert(m.next(Console)==Foot && m.topology(Foot,6,6));
+            assert(!m.observe(Foot,dx,bottom-.6,dx,0));
+            assert(m.observe(Foot,dx,bottom,dx,0));
+        } else assert(m.next(Console)==Window);
+        assert(m.observe(Window,0,0,0,dy-.275*dx));
+        assert(!m.observe(Window,0,0,0,dy-.275*dx+1));
+    }
+    assert(m.observe(Overhead,2.1,0,2,0));
+    assert(m.observe(Sill,0,0,0,0));
+    assert(m.observe(Console,1.1,0,1.1,0) && !m.kick);
+    assert(m.observe(Overhead,-17.4,0,5.4,6));
+    assert(!m.observe(Sill,0,5,0,0));
     // Rounded displacements from a firing view, including the clipped top.
     assert(m.observe(Overhead,5.4,0,-5.6,-2.7));
     assert(m.observe(Sill,0,-1.5,0,0));
