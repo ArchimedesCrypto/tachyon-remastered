@@ -53,6 +53,6 @@ Copy this table to a dated Markdown record in `plan/` for each run. Store raw ca
 | Differences in timing, state, audio, controls or performance | Unmeasured |
 | Decision, limitation, next action and owner | Pending |
 
-**Go** requires stable identity and depth, independent movement, no unaccounted simulation or sound changes, and a verified return to the original. Complete the three E02 rows in the coverage ledger and E02.5 only then.
+**Go** requires stable identity and depth, independent movement, no unaccounted simulation or sound changes, and a verified return to the original. Clear the remaining E02 comparisons in the coverage ledger before checking E02.5.
 
 **Investigate** means a missing observation may be obtainable from another supported path. Name the experiment and set a time budget. **Stop** means the live geometry approach remains unproven, causes regressions, or requires unsupported access. Record the reason, leave E02.5 open and revisit the scope before further production spending.

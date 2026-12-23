@@ -182,3 +182,35 @@ The `rtx-next` driver was `beeec4055eb4db4bd5c2f056367a016b6eb263bbe4b6869802e96
 - A different view (`nf2-orb4end`) held 99 near lights by frame 29,040 but mounted none. The next opaque panel followed an additive effect. The driver still saw the preceding blend setting because the extension ran before OpenGLide applied the current one. `3a1a634` moved the check and added an ordering test. This observation needs a new flight.
 
 These results cover one new foreground plus one or more retained neighbors. The live wing counters have yet to establish two simultaneous independent fits. Do not infer a ship's identity from material matches alone.
+
+## Two independent replacements in Kuiper
+
+`rtx-fine` used `03fe752` on the RTX 3090, with the 32-bit driver `98b2a1017d4efd06a4efc758440cc9e870f330cc1d8673d307cad1491fb72376`, the two [finer UV studies](studies.md#projected-detail-at-2160p) pinned to this session and a centered 2880 × 2160 game view. The loaded Kite and Sable packs matched the prepared bytes. The private pilot came from `kite-b` checkpoint 2. None of the following views required a change to the pilot or game files.
+
+### Depth against a retained neighbor
+
+Approach Crow 1 at range 1.98 and enter F3. Use Page Down and End to rotate the wing across a second ship. The distant contact had a lower-detail surface. Its depth was approximately 284–287 at that surface. A glowing part of the distant ship and its rear fuselage remained above the wing, with its lower silhouette hidden behind the foreground. The overlap changed with the new silhouette in `uf1-overlap-off` and `uf1-overlap-on`. This is a visual depth check in one order. No pixels were erased to produce the comparison.
+
+In the 120 frames through 13,320 after the switch, the driver drew the foreground 120 times and kept 3,120 distant opaque submissions. It mounted all 120 held foreground glows and retained 240 distant effects. There were 120 further rejected attempts to match an early light. The sample near frame 12,880 was more than 230 units from the near drive and belonged to the background. The original effect remained visible. The previous repeated failure on a panel following a glow did not recur here. A different angle at 12,360 had 12 inconsistent fits.
+
+### First moving pair
+
+Find Crow 5 in F1 at 1.27, enter F2, let the camera settle and hold Page Down and End for about 0.4 s. The first new pair in this run passed in frames 15,388–15,397. During that interval the estimated foreground depth rose from 38.62 to 41.28 and fell to 35.96. Independently the second depth went from 147.42 to 152.64 to 139.11. The two groups had 26 and 28 opaque batches. The second had one nose, two drive and one side support submission. The private frame `uf1-duo1` shows the new craft banking at lower left with both jets visible. On the clipped edges of this pass, frames 15,387, 15,398 and 15,399 retained the distant original and drew the new foreground. A switch back to the old hull on the earlier approach had 50 incomplete fits and two clipped fits through frame 15,000. Those remain defects.
+
+### Repeatable switch at two depths
+
+Rotate toward the rear view, return to F1 and find Crow 3. At 1.60 it was crossing from the right. It was 1.26 away when the target reached the center. Turn slightly ahead of it and press F2. The camera passed through two full fits and settled with a lower-detail contact at approximately 184. In the sample through 19,560 only the foreground changed. Briefly advance with Page Down. The other ship's full set of landmarks returned. In `uf1-t3two` and the following paused comparison the distant ship banked just behind the left wing. At frame 19,611 the near and distant fits were at 36.10 and 166.12 with 22 and 28 batches.
+
+| Last frame | Setting | Distant opaque batches | Both fitted and drawn | Ambiguous | Distant originals restored |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 19,800 | Before switching | 3,360 | 120 / 120 | 0 | 0 |
+| 20,160 | On again | 3,360 | 120 / 120 | 0 | 0 |
+| 20,280 | On again | 3,360 | 120 / 120 | 0 | 0 |
+
+At frame 20,880 two separate intensities and emitter ranges were measured for each of the three engine passes. Both jets were visible on each study. The command for each switch was `python -m tools.lab --session rtx-fine art off` or `on`. Compare `uf1-twins-off` to `uf1-twins-on`. Within the two-ship area [1165,2580) × [770,1355), 242,318 of 827,775 pixels changed more than six levels in a channel. In a lower region below the near wing [1360,1640) × [1170,1310), 13,598 of 39,200 pixels changed by that amount. An empty reference at [580,1140) × [745,1345) had zero changed pixels out of 336,000. The two enabled views differed by 2,429 pixels above threshold in the whole area. Engine animation continues through pause.
+
+The driver has demonstrated two separate fitted shapes in a frame, two independent sets of lights, and a conditional switch to the original distant shape as detail changes. It still has no persistent instance identifier. A single fit in F1 may be the targeted ship. A game-controlled target monitor may share the same palette. Near and far depth bands can still become ambiguous. Repeat a crossing with the retained hull in front, check the slide and roll controls, and revisit the clipped launch and propulsion cases. This is evidence for E02.3. It does not clear the production milestone.
+
+### rtx-fine departure
+
+The `rtx-fine` departure still restored 20 of 1,008 candidates through frame 1,680. The launch had an incomplete group at 1,049, an inconsistent fit at 1,258 and a clipped silhouette at 1,348. Seventeen more clipped views at the tunnel pass included frames 1,610–1,620. For much of that pass the pilot saw only the rear. The nose and outboard reference were both outside the frame. To retest, load checkpoint 2, launch from the Europa hangar, select autopilot for each leg and inspect `Hull gap` and `Fallback` through arrival in Kuiper. Look for changes in geometry, lighting and the moment the new hull appears. Retaining an original here prevents a missing hull but remains a failed continuous-placement test.
