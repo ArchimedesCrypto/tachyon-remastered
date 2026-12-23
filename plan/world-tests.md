@@ -1,0 +1,36 @@
+# Sol sky and world studies
+
+The two skies and eight planet and moon maps are [new procedural art](../tools/studio/atmosphere.py). They use noise fields, advected cloud bands, seeded storms, terrain, crater depressions, mineral palettes and scattered points of light. No game surface is a painting input. The early palettes are proposals. Slot names describe appearances and make no claims about the identity of a planet or satellite.
+
+## How a world is drawn
+
+Only a known combination of material identifier, palette, format, dimensions, camera and render state can select a world. Surface placement uses the current view's depth, projection and a least-squares fit to a sphere. A second fit estimates the axes of the apparent disk. Front-facing, orientation, extent and residual checks reject incomplete or contradictory data. The add-on draws its own latitude and longitude mesh and lights it against a fixed art direction relative to those axes. The two larger worlds also get a translucent outer atmosphere, with depth writes disabled on the shell. This test does not establish a physical illumination direction for the whole sector.
+
+The sky follows a camera-relative textured patch. Dark, untextured regions remain part of the game's sky. Cockpit, star sprites, combat and navigational overlays still come later in rendering order. The lab carries an independent `SKY1` packet per map with a slot, dimensions, RGB payload and CRC. The renderer checks each packet when first needed. A missing or damaged packet only disables that surface. Art off, the original renderer or a fresh session without the study restores all original skies.
+
+| Slots | Maps | Resolution |
+| --- | --- | --- |
+| 1 and 6 | Giant and ocean | 4096 × 2048 |
+| 2 | Ember | 512 × 256 |
+| 3–5 and 7–8 | Ash, rust, ochre, slate and pearl | 1024 × 512 |
+| 9 and 10 | Night and violet | 2048 × 2048 |
+
+For a new proposal, install NumPy and Pillow and supply a fresh destination. The generator refuses to overwrite an existing output. Keep trial revisions under `.local/` until review.
+
+```powershell
+python -m tools.studio.atmosphere giant .local/worlds/giant-review.png --width 4096
+python -m unittest tests.test_worlds tests.test_renderer
+```
+
+## Observations
+
+The trials used private offline Wine desktops and the installed Steam build 19321. The game ran with `--glide --study enamel --shape kite --survey`. The high-resolution trial also used `--uhd`. All counts refer to accepted or rejected drawing requests. A single frame can contain multiple requests.
+
+- **first-gas** exercised just the largest sphere in the initial 2160p flight. Of the first 720 draws, 713 used the study. The next 480 all used the study. Launch and clipped arcs need separate checks.
+- **vault-a** and **vault-hd** used driver `dfdb4ce76f8b9ac2862c463bb25a33800780e6b2344bfb6e6264b082d05e9c45` with the full set. At 640 × 480 the camera showed slots 1–4 and 9 in the starting view and slot 5 during the sequence. Through 1,680 draws per slot the giant fell back 18 times, ember once, ash and rust zero times and night 58 times. The ship then traveled through Luna to Venus Training. A partially visible ocean world drew successfully 1,200 times in succession. The violet sky reverted 31 times in its first 1,200 requests. Turning toward the whole ocean disk showed a bright limb. The game's own separate transparent rim is still enabled.
+- **vault-hd** rendered a 2880 × 2160 view centered on 3840 × 2160. The off and on images differed in 6,167,659 pixels across all active studies. Neither sidebar changed. Two original-view captures matched exactly. Two study captures differed at six pixels in a single row near the dashboard. These measurements come from a paused flight and do not measure frame rate.
+- **vault-b** ran driver `36001d346f478a3ed4f6ce3947a8b41e13bd36e2cf520aac54c48cf3a5b8cbaf`. Narrow sky patches now taper at their borders. The game sometimes clips against the cinematic bars at 61 and 419 in addition to the sides of the viewport. Leaving those boundary samples out of the sphere estimate reduced avoidable edge errors. The previous hard edge in the gate introduction was absent. Through 3,120 night requests and the first 720 violet requests across the two jumps, the new skies had zero fallbacks. All ten map slots reported ready on that route. At 1,920 requests for the gas giant, four had reverted. By 2,400, including the cutaway, the count was 15. Small arcs and transient changes remain open.
+
+## Remaining checks
+
+Investigate the extra atmospheric layer, tiny bodies, clipped views, public rendering support for untextured directions, repeated sector changes, shader cost and visual consistency across different settings. Confirm the second camera angle and sector art with the artist before extending the mapping. A successful packet upload alone gives no evidence of lighting accuracy, asset approval or coverage of the remaining sectors.
