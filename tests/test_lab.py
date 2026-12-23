@@ -87,7 +87,7 @@ class IsolationTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(RuntimeError, "Quit normally"):
                 desk.launch(resume=True)
-            self.assertEqual(guard.call_args.args[-1], "resume")
+            self.assertEqual(guard.call_args.args[-2:], ("resume", ""))
             self.assertIn("timeout 4 wineserver -w", guard.call_args.args[2])
             spawn.assert_not_called()
         for resume in (True, False):
@@ -97,12 +97,45 @@ class IsolationTests(unittest.TestCase):
                 patch.object(desk, "check_glide") as verify,
             ):
                 desk.launch(resume=resume)
-                self.assertEqual(guard.call_args_list[0].args[-1], "resume" if resume else "first")
+                self.assertEqual(guard.call_args_list[0].args[-2], "resume" if resume else "first")
+                self.assertIsNone(guard.call_args_list[0].kwargs["input_data"])
                 self.assertIn("mkdir /tmp/flight-active", guard.call_args_list[0].args[2])
                 self.assertIn("windowfocus", guard.call_args_list[1].args)
                 self.assertEqual(spawn.call_args.args[0][:4], ["docker", "exec", "-d", desk.id])
                 self.assertIn("wine ./space.exe", spawn.call_args.args[0][-1])
                 verify.assert_called_once_with()
+
+    @patch("tools.lab.session.local_docker", return_value=["docker"])
+    def test_refresh_limits_the_update_to_a_quiet_glide_desktop(self, _docker):
+        desk = session.Desktop("test")
+        desk.id = "a" * 64
+        driver = b"local driver"
+        with (
+            patch.object(
+                session.renderer, "load_build", return_value={session.renderer.DRIVER: driver}
+            ) as load,
+            patch.object(desk, "run", side_effect=RuntimeError("busy")) as guard,
+            patch.object(session, "call") as spawn,
+        ):
+            with self.assertRaisesRegex(ValueError, "relaunch"):
+                desk.launch(refresh_driver=True)
+            load.assert_not_called()
+            with self.assertRaisesRegex(RuntimeError, "busy"):
+                desk.launch(resume=True, refresh_driver=True)
+            load.assert_called_once_with()
+            script = guard.call_args.args[2]
+            self.assertLess(script.index("wineserver -w"), script.index("mktemp"))
+            self.assertLess(script.index("mkdir /tmp/flight-active"), script.index("mktemp"))
+            self.assertLess(script.index("sha256sum -c"), script.index("mv -fT"))
+            self.assertIn("test -f Glide2x.dll", script)
+            self.assertEqual(guard.call_args.args[-1], session.sha256(driver).hexdigest())
+            self.assertEqual(guard.call_args.kwargs["input_data"], driver)
+            spawn.assert_not_called()
+            load.side_effect = ValueError("stale driver")
+            guard.reset_mock()
+            with self.assertRaisesRegex(ValueError, "stale driver"):
+                desk.launch(resume=True, refresh_driver=True)
+            guard.assert_not_called()
 
     @patch("tools.lab.session.local_docker", return_value=["docker"])
     def test_glide_verification_checks_actual_stage_and_size(self, _docker):

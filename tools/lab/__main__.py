@@ -34,7 +34,14 @@ def main(argv=None):
     )
     start.add_argument("--resolution", type=int, choices=[0, 1, 2], default=0)
     actions.add_parser("launch", help="Start space.exe in this desktop")
-    actions.add_parser("relaunch", help="After a normal quit, reopen the same temporary pilot desktop")
+    restart = actions.add_parser(
+        "relaunch", help="After a normal quit, reopen the same temporary pilot desktop"
+    )
+    restart.add_argument(
+        "--refresh-driver",
+        action="store_true",
+        help="Update only the lab's existing OpenGLide driver before restarting",
+    )
     marker = actions.add_parser("plate", help="Stage one original PCX marker before launch")
     marker.add_argument("slot", choices=sorted(PLATES))
     artwork = actions.add_parser("art", help="Request or inspect the reversible visual study")
@@ -105,8 +112,10 @@ def main(argv=None):
             )
             return 0
         desk.connect()
-        if args.action in ("launch", "relaunch"):
-            desk.launch(resume=args.action == "relaunch")
+        if args.action == "launch":
+            desk.launch()
+        elif args.action == "relaunch":
+            desk.launch(resume=True, refresh_driver=args.refresh_driver)
         elif args.action == "plate":
             stage_plate(desk, args.slot)
         elif args.action == "art":
@@ -126,6 +135,8 @@ def main(argv=None):
                 grep -E '^Drive: twin emitters active' OpenGLid.log | tail -3
                 grep -E '^Drive: frame=' OpenGLid.log | tail -3
                 grep -E '^Fallback:' OpenGLid.log | tail -1
+                grep -E '^Support:' OpenGLid.log | tail -1
+                grep -E '^Depth:' OpenGLid.log | tail -1
                 grep -E '^Placement:' OpenGLid.log | tail -1
             fi
             find . -maxdepth 1 -iname '*.sav' -printf 'Private test save (%s bytes)\n'""",

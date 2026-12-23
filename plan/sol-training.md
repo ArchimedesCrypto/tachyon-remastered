@@ -37,3 +37,7 @@ No save importing, editing or file copying is needed. This checks an initial pil
 The debrief credited 700 with no wingman deduction. The statistics rectangle in the private pre-exit and post-reload Personnel File captures, `[620,1450) × [435,965)` in desktop pixels, had **zero differing RGB pixels** out of 439,900. After switching the study back on, the next board included Ring Training Course, Combat Training and Escort Mining Vessel. The game treats the contract and a course as separate counters.
 
 This checks persistence of one earned result with graphics reverted. It cannot establish the same hit rate on an independent control flight, voice playback, native behavior, continuous visual coverage, or any later campaign outcome.
+
+### Renderer refresh control
+
+The same `kite-b` session refused `relaunch --refresh-driver` while the old client was running. After a normal quit and Wine shutdown, the option loaded the [depth grid revision](placement.md#checking-scenery-and-tunnel-particles-by-screen-area). The display stayed at 2880 × 2160 inside 3840 × 2160. The same statistics region again matched in all 439,900 pixels. The rotating Personnel File preview used the original appearance during the first 222 observed groups. That small view needs its own camera calibration.

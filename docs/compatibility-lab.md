@@ -35,6 +35,18 @@ python -m tools.lab --session sol art on
 
 After the title loads, use Single Player, the existing slot and Play. Check `info` and the resulting appearance before re-enabling the study. The temporary profile, game configuration and art switch survive a client restart. The lab requires the first launch marker, the previous log, a released launch lock and an idle Wine server. It checks for a fresh renderer log on every Glide start. It never terminates a client for a restart. If the previous game is still exiting, wait for it and retry. Only use `stop` when you are finished with the profile. It discards the entire test desktop.
 
+### Recheck the same pilot on a newer renderer
+
+Quit from the title and leave the Glide desktop running. Rebuild on the host, then explicitly select the new driver for the next run.
+
+```powershell
+python -m tools.glide build
+python -m tools.lab --session sol relaunch --refresh-driver
+python -m tools.lab --session sol info
+```
+
+The lab validates the build before requesting its launch lock. After Wine exits, it writes a temporary file inside the existing Glide desktop, verifies the byte digest and replaces the lab's graphics driver in one rename. The driver digest is printed before launch. An active game, missing driver, stale build or failed transfer stops the update. The pilot, configuration, art switch and staged model and image packs stay in place. Start a new session if those inputs need to change.
+
 ## Repeat the opening
 
 Run one action at a time after checking the previous screen. All coordinates refer to the 640 × 480 input area, including in the UHD test. A fresh first slot allows a new test pilot.

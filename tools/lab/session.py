@@ -1,5 +1,6 @@
 """Keep test saves and all display input inside a private, offline Wine desktop."""
 
+from hashlib import sha256
 import json
 import os
 from pathlib import PurePosixPath
@@ -285,9 +286,12 @@ class Desktop:
             call([*self.docker, "stop", "-t", "2", identifier])
             raise
 
-    def launch(self, *, resume=False):
+    def launch(self, *, resume=False, refresh_driver=False):
         """Start a fresh session or reopen the same private desktop after a normal quit."""
         require(self.id, "Connect to the test desktop first")
+        require(not refresh_driver or resume, "Use relaunch to refresh an existing lab driver")
+        payload = renderer.load_build()[renderer.DRIVER] if refresh_driver else None
+        digest = sha256(payload).hexdigest() if refresh_driver else ""
         # Wine may keep a process alive after its window goes away. Wait for a clean
         # exit and never terminate the old client to gain access to a pilot's save.
         self.run(
@@ -307,11 +311,28 @@ class Desktop:
                 }
             fi
             mkdir /tmp/flight-active
+            trap 'rmdir /tmp/flight-active' EXIT
+            if test -n "$2"; then
+                test -f Glide2x.dll && ! test -L Glide2x.dll && test -f OpenGLid.ini || {
+                    echo 'Use an existing Glide lab to refresh the driver' >&2; exit 1
+                }
+                stage=$(mktemp ./renderer.XXXXXXXX)
+                trap 'unlink "$stage"; rmdir /tmp/flight-active' EXIT
+                cat > "$stage"
+                echo "$2  $stage" | sha256sum -c --status
+                mv -fT "$stage" Glide2x.dll
+                trap 'rmdir /tmp/flight-active' EXIT
+            fi
             : > /tmp/flight-generation
+            trap - EXIT
             """,
             "flight",
             "resume" if resume else "first",
+            digest,
+            input_data=payload,
         )
+        if refresh_driver:
+            print(f"Refreshed lab OpenGLide SHA-256 {digest}")
         cmd = "trap 'rmdir /tmp/flight-active' EXIT; WINEDEBUG=+loaddll wine ./space.exe > /tmp/flight.log 2>&1"
         call([*self.docker, "exec", "-d", self.id, "sh", "-c", cmd])
         self.run(
