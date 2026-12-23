@@ -245,22 +245,21 @@ void column(GLfloat* out, Vec v, float w) {
     out[3] = w;
 }
 
-double projectedHeight(const registration::Frame& at, Vec origin, double scale) {
-    double top = 1e6, bottom = -1e6;
+double projectedHeight(const registration::Frame& at, Vec origin, double scale,
+                       const registration::DepthGrid& background) {
+    registration::Box bounds;
     for (unsigned i = 0; i < 8; ++i) {
         const Vec v = origin + (at.across*(i&1 ? asset.maximum[0] : asset.minimum[0]) +
             at.up*(i&2 ? asset.maximum[1] : asset.minimum[1]) +
             at.forward*(i&4 ? asset.maximum[2] : asset.minimum[2]))*scale;
-        if (!(v.z < -1.0)) return 0;
-        const double y = registration::focal*v.y/v.z;
-        if (y < top) top = y;
-        if (y > bottom) bottom = y;
+        if (!bounds.project(v)) return 0;
     }
-    return (bottom-top)*OpenGL.WindowHeight/480.0;
+    if (!background.behind(bounds)) return 0;
+    return (bounds.bottom-bounds.top)*OpenGL.WindowHeight/480.0;
 }
 } // namespace
 
-bool draw(const registration::Frame& at) {
+bool draw(const registration::Frame& at, const registration::DepthGrid& background) {
     if (!tried) prepare();
     if (!ready) return false;
     // Keep the twin nozzle midpoint at the drive landmark. The body is deliberately original.
@@ -274,7 +273,7 @@ bool draw(const registration::Frame& at) {
     column(matrix+8, at.forward*scale, 0);
     column(matrix+12, origin, 1);
 
-    const double height = projectedHeight(at, origin, scale);
+    const double height = projectedHeight(at, origin, scale, background);
     if (!(height > 0)) return false;
     const double boundary = asset.threshold * (previousLevel == 0 ? .90 : 1.0);
     const int index = height >= boundary ? 0 : 1;

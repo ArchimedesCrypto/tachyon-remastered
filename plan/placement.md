@@ -87,3 +87,17 @@ The `assist-a` test used the same 640 × 480 setup as `kite-d`, plus the twin-dr
 | Second jump | 296 | 189 | 1,846 |
 
 The counts cover two separate runs of the retail mission. The start time and duration of each view vary with input. They describe renderer decisions, not matched pairs of frames. For the first jump, 84 estimates used the extra supports in place of the side region. A saved review image of the close front view in the tunnel showed the new hull. On launch, 171 of the remaining failures occurred when a station material split the group. The later cuts can still hide the nose, and a sudden switch to a different camera is unsafe to extrapolate from a past pose. This experiment does not provide an instance identifier.
+
+### Checking scenery and tunnel particles by screen area
+
+The `assist-b` test used the `assist-a` setup and x86 renderer `fcb79cd46229301b6d1fbc6bfafb5b2a0830ee3d24940d0b07105765de2eee85`. Where the global depth test was too conservative, the driver now measures the nearest depth on 4 × 4 logical pixel tiles. The test covers untextured opaque backgrounds and two known blended materials on the launch gantry and in the tunnel. Only depth values are retained, and only until that group resolves.
+
+Each contributing triangle expands its screen bounds by one pixel and marks all affected tiles with its nearest reciprocal depth. A pass can continue only if the tiles behind the current ship remain clear. Repeat the test against the completed envelope and all eight projected corners of the authored hull's bounding box before drawing. Reject invalid values and depth ties.
+
+| Scene | Candidate frames | Original restored | New hull drawn |
+| --- | ---: | ---: | ---: |
+| Hangar through launch | 914 | 9 | 905 |
+| Europa to Luna | 530 | 101 | 429 |
+| Luna to Venus | 476 | 106 | 370 |
+
+Cumulative counts were read after each scene had ended. In this run, station beams and the gate remained visible. Sampled frames showed the new hull over the launch pad, in front of the tunnel and in rear view with both emitters. Another tunnel frame still showed the earlier exterior. In the two jumps 14 and 11 proposed new draws respectively failed the model stage after a fit. At this revision that counter includes an overlapping projected model box as well as an unavailable model. Do not interpret it alone as evidence of a damaged pack. The camera cuts, ambiguous tiles and rapid pass across the near plane still need additional coverage.

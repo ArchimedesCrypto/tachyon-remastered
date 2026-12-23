@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #pragma once
-#include "registration.h"
+#include "depth_grid.h"
 
 namespace airframe {
-bool draw(const registration::Frame& pose);
+bool draw(const registration::Frame& pose, const registration::DepthGrid& background);
 void release();
 }

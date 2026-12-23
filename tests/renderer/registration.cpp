@@ -3,6 +3,7 @@
 #include <cmath>
 #include <limits>
 #include "registration.h"
+#include "depth_grid.h"
 #include "drive.h"
 
 using namespace registration;
@@ -161,7 +162,52 @@ void closeUp() {
     assert(!bad.fit(p));
 }
 
+void depthLimits() {
+    DepthGrid g;
+    assert(!g.active);
+    Region hull = triangle(0).envelope;
+    assert(g.behind(hull));
+    assert(!g.mark(Box{}));
+    Box invalid;
+    assert(!invalid.add(0,1,0));
+    assert(!invalid.add(0,INFINITY,.02));
+    assert(!invalid.add(NAN,0,.02));
+    assert(!invalid.project({0,0,-1}));
+    assert(invalid.add(-.4,1,.01));
+    assert(!g.mark(invalid));
+    Box distant;
+    assert(distant.add(0,0,.003));
+    assert(distant.add(640,480,.004));
+    assert(g.mark(distant));
+    assert(g.active && g.behind(hull));
+    Box front;
+    assert(front.add(460,200,.04));
+    assert(front.add(570,300,.01));
+    assert(g.mark(front) && g.behind(hull));
+    Box authored;
+    assert(authored.project({-6,0,-30}));
+    assert(authored.project({7,2,-30}));
+    assert(!g.behind(authored));
+    hull.add(461,240,.02);
+    assert(!g.behind(hull));
+    g.reset();
+    assert(!g.active && g.behind(hull));
+    Box tied;
+    assert(tied.add(320,240,hull.q0));
+    assert(g.mark(tied) && !g.behind(hull));
+    g.reset();
+    assert(g.mark(distant) && g.behind(hull));
+    assert(!g.behind(Box{}));
+    assert(DepthGrid::cell(640,160) == 159);
+    assert(DepthGrid::cell(-1000,120) == 0);
+    Box edge;
+    assert(edge.add(640,480,.6) && g.mark(edge));
+    assert(!g.behind(Box{635,471,639,479,.25,.5}));
+    g.reset();
+}
+
 int main() {
+    depthLimits();
     Frame pose = {};
     for (int i = 0; i < 80; ++i) {
         const double angle = i * .08;

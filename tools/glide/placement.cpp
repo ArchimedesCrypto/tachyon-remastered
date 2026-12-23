@@ -14,6 +14,8 @@ namespace placement {
 namespace {
 using namespace registration;
 Candidate candidate;
+DepthGrid background;
+unsigned backgrounds = 0, overlaps = 0, unresolved = 0;
 Frame live{};
 unsigned livePalette = 0, seen = 0, observed = 0;
 unsigned frameNumber = 0;
@@ -125,6 +127,28 @@ bool intervening(const materials::Key& k, const TVertexStruct* v, long count) {
         k.format == 5 && k.width == 8 && k.height == 32 && !write;
     const bool point = !flat && k.tag == 0xb1b0fc5c182a03a6ULL && !k.palette &&
         k.format == 11 && k.width == 16 && k.height == 16 && write;
+    const bool panel = !flat && k.tag == 0xca3747489ab2480bULL && !k.palette &&
+        k.format == 11 && k.width == 128 && k.height == 256 && write;
+    const bool tunnel = !flat && k.tag == 0x3aa8babd9d1d864bULL && k.palette == 0xc3ede574 &&
+        k.format == 5 && k.width == 16 && k.height == 32 && !write;
+    // The launch gantry and the lights in a jump tunnel span a wide depth range.
+    // Guard the partially observed envelope before drawing any of this batch.
+    if (mode() == Kite && (panel || tunnel || flat)) {
+        for (long i = 0; i < count; ++i) {
+            const auto& t = v[i];
+            Box b;
+            if (!b.add(t.ax,t.ay,t.az) || !b.add(t.bx,t.by,t.bz) ||
+                !b.add(t.cx,t.cy,t.cz) || !background.mark(b)) {
+                ++unresolved;
+                return false;
+            }
+        }
+        if (!background.behind(candidate.envelope)) {
+            ++overlaps;
+            return false;
+        }
+        return true;
+    }
     for (long i = 0; i < count; ++i) {
         for (float z : {v[i].az, v[i].bz, v[i].cz}) {
             if (!candidate.separated(z, streak || point)) return false;
@@ -200,7 +224,7 @@ void flush() {
     ++clusters;
     if (candidate.batches > largest) largest = candidate.batches;
     Frame result = {};
-    const bool fit = !rejected && candidate.fit(result);
+    const bool fit = !rejected && candidate.fit(result) && background.behind(candidate.envelope);
     if (!fit) {
         if (rejected) ++misses.blocked;
         else if (candidate.envelope.invalid || candidate.envelope.edge) ++misses.clipped;
@@ -219,9 +243,10 @@ void flush() {
         if (fit && mode() == Solid) {
             marker(result, true);
             ++replaced;
-        } else if (fit && mode() == Kite && airframe::draw(result)) {
+        } else if (fit && mode() == Kite && airframe::draw(result, background)) {
             live = result;
             livePalette = candidate.palette;
+            if (background.active) ++backgrounds;
             ++replaced;
         } else {
             if (fit && mode() == Kite) ++misses.unsupported;
@@ -232,6 +257,7 @@ void flush() {
     staged = false;
     rejected = true; // at most one complete, opaque group per display frame
     candidate = {};
+    background.reset();
 }
 
 void present() {
@@ -247,6 +273,11 @@ void present() {
             GlideMsg("Support: through=%u drive=%u pod=%u close=%u edge=%u\n",
                      frameNumber, recovered[0], recovered[1], recovered[2], recovered[3]);
             for (auto& total : recovered) total = 0;
+        }
+        if (backgrounds || overlaps || unresolved) {
+            GlideMsg("Depth: through=%u disjoint=%u overlap=%u invalid=%u\n",
+                     frameNumber, backgrounds, overlaps, unresolved);
+            backgrounds = overlaps = unresolved = 0;
         }
         if (misses.blocked || misses.incomplete || misses.clipped || misses.inconsistent || misses.unsupported) {
             GlideMsg("Fallback: through=%u blocked=%u incomplete=%u clipped=%u inconsistent=%u asset=%u last=%016llx\n",
@@ -274,6 +305,8 @@ void release() {
     staged = rejected = false;
     frameNumber = appeared = accepted = clusters = largest = fitted = 0;
     candidate = {};
+    background.reset();
+    backgrounds = overlaps = unresolved = 0;
     worst = 0;
 }
 } // namespace placement

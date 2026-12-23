@@ -11,6 +11,7 @@ SOURCES = (
     "plates.h",
     "plates.cpp",
     "registration.h",
+    "depth_grid.h",
     "drive.h",
     "drive.cpp",
     "plasma.h",
