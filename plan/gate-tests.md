@@ -46,3 +46,11 @@ During Instructor Training two fresh 640 × 480 pilots targeted **Kuiper** while
 The [surface table](../tools/glide/architecture.h) identifies 12 material roles using the complete material key and a bounded draw size. The [procedural finish](../tools/glide/foundry.h) supplies ceramic panels, warm fittings and recessed illumination using the existing UV coordinates, vertex lighting and triangle depth. The original gate still supplies geometry and movement. The first `crown-a` draft was too bright in direct light. The `crown-b` trial reduced the highlights.
 
 At range 1.47 both `gate-hard` images retained the same target and distance. The second approach and `late-7` and `late-13` shots showed the new structure during movement. Driver `c59f9a585b28824db759282d936771769031d960d68ac528d64431d31a2df3ea` logged **5,000 successful draws per role with zero fallback** at that milestone. Pauses repeat draws. The run cannot establish every gate variant or a continuous transition at every level of detail.
+
+## Opaque depth at 2160p
+
+Run `flat-hd` used driver `d8e46540ed97b77b6dd53469649455b0055482cce94c5b87388b1fccf9abca4a`. The gate introduction showed all twelve casing roles on the UHD path. Use A from the first Instructor Training stop to reach Luna. The pilot arrived with one remaining jump. The second tunnel sample (`jump-uhd-5`) was almost completely white as the game applied its flash. The following four showed the new exterior under the fading flash.
+
+Between renderer frames 1,560 and 1,800 the totals rose from 329 to 490 candidates and from 325 to 480 replacements. **155 of 161 groups drew Kite**. The six restorations occurred at frames 1,762–1,767 with clipped observations. There were zero incomplete or failed asset groups in that interval. The maximum light queue was 223 requests, with zero overflows.
+
+In the report ending at frame 1,800 the renderer kept 5,153 small untextured depth-writing batches on the live target. Only a valid bounded batch with compatible write masks, depth comparison and framebuffer takes this path. The GPU can test each hull fragment against real depths even when the bounding rectangles overlap. Translucent surfaces and incompatible states still require the conservative check. The synthetic tests exercise the batch limits and malformed depths. This run leaves near-plane clipping and same-type identity open.

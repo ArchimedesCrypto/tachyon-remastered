@@ -31,6 +31,7 @@ unsigned restored = 0, replaced = 0, interleaved = 0;
 unsigned effects = 0;
 unsigned briefs=0;
 unsigned guardedMotes=0, guardedFlat=0;
+unsigned directDepth=0;
 unsigned recovered[5] = {};
 struct Miss {
     unsigned blocked, incomplete, clipped, inconsistent, unsupported;
@@ -142,6 +143,12 @@ bool intervening(const materials::Key& k, const TVertexStruct* v, long count) {
     // The launch gantry and the lights in a jump tunnel span a wide depth range.
     // Guard the partially observed envelope before drawing any of this batch.
     if (mode() == Kite && (panel || tunnel || flat)) {
+        if (flat && staged && depthBatch(v,count) && scene::opaqueDepth()) {
+            // Stay on the live target. The original layer and new hull both
+            // compare against these depth writes at actual fragment positions.
+            ++directDepth;
+            return true;
+        }
         if (tunnel) ++guardedMotes;
         if (flat) ++guardedFlat;
         for (long i = 0; i < count; ++i) {
@@ -327,10 +334,10 @@ void present() {
                      frameNumber, recovered[0], recovered[1], recovered[2], recovered[3], recovered[4]);
             for (auto& total : recovered) total = 0;
         }
-        if (backgrounds || overlaps || unresolved) {
-            GlideMsg("Depth: through=%u disjoint=%u overlap=%u invalid=%u\n",
-                     frameNumber, backgrounds, overlaps, unresolved);
-            backgrounds = overlaps = unresolved = 0;
+        if (backgrounds || overlaps || unresolved || directDepth) {
+            GlideMsg("Depth: through=%u disjoint=%u overlap=%u invalid=%u opaque=%u\n",
+                     frameNumber, backgrounds, overlaps, unresolved, directDepth);
+            backgrounds = overlaps = unresolved = directDepth = 0;
         }
         if (previews) {
             GlideMsg("Personnel: through=%u drawn=%u\n", frameNumber, previews);
@@ -371,7 +378,7 @@ void release() {
     frameNumber = appeared = accepted = clusters = largest = fitted = 0;
     candidate = {};
     background.reset();
-    backgrounds = overlaps = unresolved = 0;
+    backgrounds = overlaps = unresolved = directDepth = 0;
     worst = 0;
 }
 } // namespace placement

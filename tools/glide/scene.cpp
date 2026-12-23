@@ -196,6 +196,26 @@ void end() {
     layer.bound = false;
 }
 
+// Ordinary opaque triangles already participate in the same hardware depth
+// test as the selected hull. Do not use this path for alpha, stencil, masks,
+// multisampling, a different target, or a changed depth convention.
+bool opaqueDepth() {
+    if (!layer.ready || layer.bound || OpenGL.WindowWidth!=layer.width ||
+        OpenGL.WindowHeight!=layer.height || !glIsEnabled(GL_DEPTH_TEST) ||
+        glIsEnabled(GL_STENCIL_TEST) || glIsEnabled(GL_BLEND) ||
+        glIsEnabled(GL_COLOR_LOGIC_OP)) return false;
+    GLint target=0, buffer=0, compare=0, current=0;
+    GLboolean write[4]={}, depth=0;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&target);
+    glGetIntegerv(GL_DRAW_BUFFER,&buffer);
+    glGetIntegerv(GL_DEPTH_FUNC,&compare);
+    glGetIntegerv(GL_CURRENT_PROGRAM,&current);
+    glGetBooleanv(GL_COLOR_WRITEMASK,write);
+    glGetBooleanv(GL_DEPTH_WRITEMASK,&depth);
+    return !target && buffer==GL_BACK && !current && compare==GLint(layer.compare) &&
+           depth && write[0] && write[1] && write[2] && write[3]==layer.write[3];
+}
+
 void restore() {
     if (!layer.ready) return;
     end();

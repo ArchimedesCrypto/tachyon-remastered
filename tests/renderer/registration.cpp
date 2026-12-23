@@ -221,6 +221,21 @@ void chaseView() {
 }
 
 void depthLimits() {
+    struct Tri { double ax,ay,az,bx,by,bz,cx,cy,cz; };
+    Tri lights[9];
+    for (auto& t : lights) t={297.,228.,.004,304.,241.,.01,305.,249.,.03};
+    assert(depthBatch(lights,1) && depthBatch(lights,8));
+    assert(!depthBatch(lights,0) && !depthBatch(lights,9));
+    assert(!depthBatch<Tri>(nullptr,4));
+    lights[7].bz=0;
+    assert(!depthBatch(lights,8));
+    lights[7].bz=1;
+    assert(!depthBatch(lights,8));
+    lights[7].bz=.008;
+    lights[7].cx=641;
+    assert(!depthBatch(lights,8));
+    lights[7].cx=std::numeric_limits<double>::infinity();
+    assert(!depthBatch(lights,8));
     DepthGrid g;
     assert(!g.active);
     Region hull = triangle(0).envelope;

@@ -49,6 +49,7 @@ extern Api api;
 
 // Stage only candidate opaque draws. No scene image is ever transferred to the CPU.
 bool begin(bool first);
+bool opaqueDepth();
 void end();
 void restore();
 void release();

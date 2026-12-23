@@ -29,6 +29,20 @@ struct Box {
     }
 };
 
+// A small untextured opaque draw can be depth tested directly. The general
+// path below remains in effect for unknown sizes, HUD and background depths.
+template<class Triangle>
+bool depthBatch(const Triangle* v,long n) {
+    if (!v || n<1 || n>8) return false;
+    Box b;
+    for (long i=0;i<n;++i) {
+        const auto& t=v[i];
+        if (!b.add(t.ax,t.ay,t.az) || !b.add(t.bx,t.by,t.bz) || !b.add(t.cx,t.cy,t.cz)) return false;
+    }
+    return b.valid() && b.nearQ<.95 && b.left>=-.125 && b.right<=640.125 &&
+           b.top>=-.125 && b.bottom<=480.125;
+}
+
 // Track only the nearest depth per tile. Expand the area by a logical pixel
 // and take the nearest corner across the entire rectangle for each triangle.
 // Only known background passes use this. A tie or overlap is inconclusive.
