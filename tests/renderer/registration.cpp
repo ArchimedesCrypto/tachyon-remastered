@@ -863,6 +863,27 @@ void passage() {
         --k.palette; k.tag=0; assert(!identify(k,2,true).pass);
     };
     for (auto f : transients) transientTest({f.tag,f.palette,f.extent,f.extent,5},f.pass);
+    const materials::Key pressure={0xdd961d72f20c81d8ULL,0x4fb6b27c,64,64,5};
+    assert(identify(pressure,95,true).pass==Shell);
+    assert(!identify(pressure,31,true).pass && !identify(pressure,161,true).pass);
+    assert(!identify(pressure,95,false).pass && !canHold(Shell));
+    Effect surface={Shell};
+    assert(radial(surface,180,80,420,320,113.,131.,0));
+    assert(surface.centerX==300 && surface.centerY==200 && surface.radius==120);
+    assert(!radial(surface,180,80,420,320,113.,113.,0));
+    assert(!radial(surface,180,80,420,320,113.,131.,1));
+    assert(!radial(surface,180,80,485,320,113.,131.,0));
+    assert(!radial(surface,180,80,420,320,44.,131.,0));
+    assert(!radial(surface,180,80,420,320,131.,113.,0));
+    for (uint64_t tag : fronts) {
+        materials::Key k{tag,0x4fb6b27c,64,64,5};
+        assert(identify(k,8,true).pass==Front && !canHold(Front));
+        assert(!identify(k,16,true).pass && !identify(k,8,false).pass);
+        ++k.palette; assert(!identify(k,8,true).pass);
+        Effect ring={Front};
+        assert(radial(ring,180,80,420,320,131.,131.,0));
+        assert(!radial(ring,180,80,420,320,113.,131.,0));
+    }
     for (uint64_t key : embers) {
         transientTest({key,0x4921afa9,32,32,5},Cinder);
         assert(identify({key,0x4921afa9,32,32,5},2,true).phase==0);

@@ -37,7 +37,7 @@ bool prepare() {
     return true;
 }
 
-bool valid(Effect fx,const TVertexStruct* v,const TColorStruct* c,const TTextureStruct* uv,long count) {
+bool valid(Effect& fx,const TVertexStruct* v,const TColorStruct* c,const TTextureStruct* uv,long count) {
     if (!v || !c || !uv) return false;
     light::Bounds box;
     if (fx.pass==Sun || fx.pass==Corona) {
@@ -51,6 +51,9 @@ bool valid(Effect fx,const TVertexStruct* v,const TColorStruct* c,const TTexture
                box.u.hi<1.12 && box.v.hi<1.12;
     }
     if (!box.collect(v,c,uv,count) || !(box.q.hi<.85 && box.u.width()>0 && box.v.width()>0))
+        return false;
+    if ((fx.pass==Shell || fx.pass==Front) &&
+        !radial(fx,box.x.lo,box.y.lo,box.x.hi,box.y.hi,-box.dz.hi,-box.dz.lo,box.edges))
         return false;
     const bool corridor=fx.pass==Tunnel || fx.pass==Wake;
     return box.u.lo>=-.004 && box.v.lo>=-.004 && box.u.hi<=(corridor ? 2.004 : 1.004) &&
@@ -79,7 +82,9 @@ void start(Effect fx) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_ONE,GL_ONE);
     api.use(program);
-    api.setColor(settings,float(fx.pass),fx.phase,0,0);
+    if (fx.radius>0)
+        api.setColor(settings,float(fx.pass),fx.centerX,fx.centerY,fx.radius);
+    else api.setColor(settings,float(fx.pass),fx.phase,0,0);
 }
 
 void triangles(const TVertexStruct* v,const TColorStruct* c,const TTextureStruct* uv,long count) {
@@ -135,7 +140,7 @@ bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
 // The active OpenGL context owns the command lists and depth buffer.
 bool hold(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
           const TTextureStruct* uv,long count) {
-    const Effect fx=identify(k,count,OpenGL.Blend!=0);
+    Effect fx=identify(k,count,OpenGL.Blend!=0);
     if (!canHold(fx.pass) || !supported() ||
         OpenGL.SrcBlend!=GL_SRC_ALPHA || OpenGL.DstBlend!=GL_ONE ||
         !valid(fx,v,c,uv,count) || !targetReady() || !glIsEnabled(GL_DEPTH_TEST)) return false;

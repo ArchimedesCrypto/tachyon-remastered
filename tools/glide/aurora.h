@@ -6,8 +6,10 @@ namespace aurora {
 constexpr const char* vertex=R"glsl(#version 120
 varying vec4 chart;
 varying vec4 tint;
+varying vec2 screen;
 void main() {
     chart=vec4(gl_MultiTexCoord0.stq,gl_Vertex.z);
+    screen=gl_Vertex.xy;
     tint=gl_Color;
     gl_Position=gl_ModelViewProjectionMatrix*gl_Vertex;
 }
@@ -16,7 +18,8 @@ void main() {
 constexpr const char* fragment=R"glsl(#version 120
 varying vec4 chart;
 varying vec4 tint;
-uniform vec4 optic; // type, animation phase, reserved, reserved
+varying vec2 screen;
+uniform vec4 optic; // type and phase, or type and radial placement
 const float tau=6.28318531;
 
 float sqr(float a) { return a*a; }
@@ -229,7 +232,35 @@ vec3 detonation(vec2 p,float layer) {
     return edge*(flame*(.51+.65*cloud)*heat+hot*rim*(.29+.54*cloud));
 }
 
+// The underlying 3D mesh keeps its own depth and silhouette. Use the
+// screen plane for the emission field to avoid visible UV sector seams.
+vec3 wavefront(vec2 p,bool shell) {
+    float px=max(.0002,max(length(dFdx(p)),length(dFdy(p))));
+    float r=length(p);
+    float energy=dot(tint.rgb,vec3(.299,.587,.114));
+    float fade=1.-smoothstep(.926,.994,r);
+    float eddy=turbidity(9.*p+vec2(-.3,1.9)*energy,px*9.);
+    float cloud=turbidity(22.*p-vec2(2.7,.48)*energy,px*22.);
+    if (shell) {
+        float d=r-.915+.049*(eddy-.5);
+        float rim=strand(d,.012,px)+.52*strand(d+.037,.0049,px);
+        float wall=spot(d+.043,.088)*(.23+.77*cloud);
+        vec3 glow=vec3(.076,.37,.93)*wall*.96;
+        return fade*(glow+vec3(.44,.87,1.18)*rim*(.46+.82*eddy));
+    }
+    float d=r-.831+.123*(eddy-.5)+.07*(cloud-.5);
+    float rim=strand(d,.021,px)+.33*strand(d+.124,.012,px);
+    float wall=spot(d+.063,.132)*(.56+.86*cloud);
+    vec3 heat=mix(vec3(1.,.21,.029),vec3(1.18,.84,.34),smoothstep(.27,.86,eddy));
+    return fade*(heat*wall+vec3(1.16,.76,.37)*rim);
+}
+
 void main() {
+    if (optic.x>18.5) {
+        vec3 glow=wavefront((screen-optic.yz)/max(1.,optic.w),optic.x<19.5);
+        gl_FragColor=vec4(.5*glow*tint.rgb*tint.a,0.);
+        return;
+    }
     vec2 uv=chart.xy/max(chart.z,1.0e-10);
     if (optic.x>9.5) {
         vec3 burst=detonation(2.0*uv-1.0,optic.x);

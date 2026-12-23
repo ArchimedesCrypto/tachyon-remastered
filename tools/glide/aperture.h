@@ -7,11 +7,32 @@ struct TColorStruct;
 
 namespace aperture {
 enum Pass { Other, Veil, Beacon, Glint, Mote, Sun, Corona, Tunnel, Wake, Drift,
-            Blast, Shock, Flash, Jet, Cinder, Spark, Stream, Fleck, Halo, Count };
+            Blast, Shock, Flash, Jet, Cinder, Spark, Stream, Fleck, Halo, Shell, Front, Count };
 struct Effect {
     Pass pass=Other;
     float phase=0;
+    float centerX=0,centerY=0,radius=0;
 };
+constexpr uint64_t fronts[]={
+    0x3b09eb254a89b94aULL,0x5ddebc51b423fa23ULL,0x98e19396e8f09e6eULL,
+    0x7b5fccb0caed2f9cULL,0x686dc510a9a42d30ULL,0x3455c18fde740711ULL
+};
+// The shell has a real depth range. The inner ring is a single, planar
+// eight-triangle fan. Never stretch a cut-off or combined pair to fit.
+inline bool radial(Effect& fx,double left,double top,double right,double bottom,
+                   double zNear,double zFar,int edges) {
+    if (edges || !(left>=.8 && right<=639.2 && top>=.8 && bottom<=479.2 &&
+                   zNear>1 && zNear<=zFar)) return false;
+    const double width=right-left,height=bottom-top;
+    if (!(width>=2 && height>=2 && width<=height*1.09 && height<=width*1.09)) return false;
+    if (fx.pass==Front) {
+        if (zFar>zNear*1.0001) return false;
+    } else if (fx.pass!=Shell || zFar<zNear*1.001 || zFar>zNear*2.) return false;
+    fx.centerX=float(.5*(left+right));
+    fx.centerY=float(.5*(top+bottom));
+    fx.radius=float(.25*(width+height));
+    return true;
+}
 constexpr uint64_t fields[] = {
     0x8a23ce9b0e448bd9ULL,0xde00075a356c6172ULL,0x479be3932c630b61ULL,0xc26560d6724b6439ULL,
     0x99ba3e407bf414a4ULL,0xeff21eb0c7337057ULL,0xf9b16f1c83180c33ULL,0xc8d5be6add3155b0ULL,
@@ -90,6 +111,11 @@ inline Effect identify(const materials::Key& k,long n,bool blended) {
         if (blended && k.tag==0x894f8343075a77b9ULL) return {Corona};
     }
     if (!blended) return {};
+    if (k.palette==0x4fb6b27c && k.width==64 && k.height==64) {
+        if (k.tag==0xdd961d72f20c81d8ULL && n>=32 && n<=160) return {Shell};
+        if (n==8) for (uint64_t key : fronts) if (key==k.tag) return {Front};
+        return {};
+    }
     if (k.width==k.height && n<=64) {
         if (k.palette==0x4921afa9 && k.width==32) {
             for (uint64_t key : embers)
