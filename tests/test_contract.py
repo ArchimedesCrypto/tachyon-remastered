@@ -1,0 +1,137 @@
+import copy
+import json
+from pathlib import Path
+import struct
+import tempfile
+import unittest
+import zlib
+
+from tools.probe import unpack_glb
+from tools.studio.contract import AssetError, inspect_glb, read_design, verify_pair, png_size
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def glb(doc, blob):
+    description = json.dumps(doc, separators=(",", ":")).encode()
+    description += b" " * (-len(description) % 4)
+    return (
+        struct.pack("<4sIII4s", b"glTF", 2, 28 + len(description) + len(blob), len(description), b"JSON")
+        + description
+        + struct.pack("<I4s", len(blob), b"BIN\x00")
+        + blob
+    )
+
+
+class StaticProfileTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.spec = read_design(ROOT / "art/kite.json")
+        cls.level = cls.spec["levels"][1]
+        cls.folder = ROOT / "assets/studies/kite/r01"
+        cls.doc, cls.blob = unpack_glb((cls.folder / "far.glb").read_bytes())
+
+    def test_committed_pairs_and_review_resolution(self):
+        for name in ("kite", "relay"):
+            spec = read_design(ROOT / f"art/{name}.json")
+            folder = ROOT / "assets/studies" / name / spec["revision"]
+            stats = verify_pair(folder, spec)
+            self.assertTrue(all(level["batches"] == 9 for level in stats.values()))
+            self.assertEqual(png_size((folder / "review.png").read_bytes(), 4096), (3840, 2160))
+            self.assertGreater((folder / "source.blend").stat().st_size, 0)
+
+    def reject(self, operation, reason=None):
+        doc = copy.deepcopy(self.doc)
+        blob = bytearray(self.blob)
+        operation(doc, blob)
+        with self.assertRaisesRegex(AssetError, "kite r01 far: " + (reason or ".+")):
+            inspect_glb(glb(doc, blob), self.spec, self.level)
+
+    def test_anchor_and_scene_damage(self):
+        for edit in (
+            lambda d, b: d["nodes"][0]["translation"].__setitem__(0, 0.02),
+            lambda d, b: d["nodes"][0].update(name="rogue"),
+            lambda d, b: d["nodes"][d["scenes"][0]["nodes"][0]]["children"].pop(),
+            lambda d, b: d["nodes"][1].update(rotation=[0, 0, 0, 1]),
+            lambda d, b: d["nodes"][0].update(children=[0]),
+            lambda d, b: d["nodes"][0].update(name=d["nodes"][1]["name"]),
+            lambda d, b: d.update(animations=[{}]),
+            lambda d, b: d.update(extensionsRequired=["unexpected"]),
+        ):
+            self.reject(edit)
+
+    def test_material_and_png_damage(self):
+        def mat(d, key):
+            return next(m for m in d["materials"] if m["name"] == key)
+
+        def corrupt(d, b):
+            start = d["bufferViews"][d["images"][0]["bufferView"]].get("byteOffset", 0)
+            b[start + 30] ^= 1
+
+        for edit in (
+            lambda d, b: mat(d, "Glass").update(alphaMode="OPAQUE"),
+            lambda d, b: mat(d, "Drive").pop("emissiveTexture"),
+            lambda d, b: mat(d, "Signal").update(emissiveFactor=[0, 0, 0]),
+            lambda d, b: mat(d, "Titanium")["pbrMetallicRoughness"].pop("metallicRoughnessTexture"),
+            lambda d, b: d["images"][0].update(uri="external.png"),
+            lambda d, b: d["textures"][0].update(source=-1),
+            lambda d, b: d["buffers"][0].update(uri="external.bin"),
+            corrupt,
+        ):
+            self.reject(edit)
+
+    def test_invalid_indices_and_uv(self):
+        def primitive(d):
+            return d["meshes"][0]["primitives"][0]
+
+        def change_first(d, b, attr, value):
+            primitive_ref = primitive(d)
+            idx = primitive_ref["attributes"][attr] if attr else primitive_ref["indices"]
+            acc = d["accessors"][idx]
+            start = d["bufferViews"][acc["bufferView"]].get("byteOffset", 0) + acc.get("byteOffset", 0)
+            fmt = {5126: "<f", 5123: "<H", 5125: "<I"}[acc["componentType"]]
+            struct.pack_into(fmt, b, start, value)
+
+        for edit in (
+            lambda d, b: change_first(d, b, "POSITION", float("nan")),
+            lambda d, b: change_first(d, b, "NORMAL", 2.0),
+            lambda d, b: change_first(d, b, "TEXCOORD_0", float("inf")),
+            lambda d, b: change_first(d, b, None, 65535),
+            lambda d, b: primitive(d)["attributes"].pop("TEXCOORD_0"),
+            lambda d, b: primitive(d).update(indices=-1),
+            lambda d, b: primitive(d).update(mode=1),
+            lambda d, b: d["accessors"][0].update(count=9000000),
+            lambda d, b: d["accessors"][0].update(byteOffset=2),
+        ):
+            self.reject(edit)
+
+    def test_budgets_and_labels(self):
+        for field, value in (("max_texture", 16), ("bounds_m", [0.1, 0.1, 0.1]), ("revision", "r02")):
+            spec = {**self.spec, field: value}
+            with self.assertRaises(AssetError):
+                inspect_glb(glb(self.doc, self.blob), spec, self.level)
+        with self.assertRaisesRegex(AssetError, "kite r01 far"):
+            inspect_glb(b"not a glb", self.spec, self.level)
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "wrong.json"
+            for change in (
+                {"id": "../other"},
+                {"schema": 15},
+                {"levels": []},
+                {"units": "ft"},
+                {"anchors": {"bad": [1]}},
+            ):
+                path.write_text(json.dumps(dict(self.spec, **change)), encoding="utf-8")
+                with self.assertRaisesRegex(AssetError, "wrong.json"):
+                    read_design(path)
+
+    def test_decompression_budget(self):
+        def chunk(kind, data):
+            return (
+                struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+            )
+
+        png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">2I5B", 1, 1, 8, 2, 0, 0, 0))
+        overrun = png + chunk(b"IDAT", zlib.compress(bytes(100000))) + chunk(b"IEND", b"")
+        with self.assertRaisesRegex(AssetError, "scan lines"):
+            png_size(overrun, 1024)

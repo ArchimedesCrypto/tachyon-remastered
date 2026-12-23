@@ -21,11 +21,13 @@ def expect(ok, message):
 
 def unpack_glb(data: bytes):
     """A deliberately small reader for our two-chunk, embedded GLB fixture."""
+    expect(len(data) >= 28, "Truncated GLB")
     magic, version, total = struct.unpack_from("<4sII", data)
     expect((magic, version, total) == (b"glTF", 2, len(data)), "Invalid GLB header")
     offset = 12
     chunks = []
     for expected in (b"JSON", b"BIN\0"):
+        expect(offset + 8 <= total, "Missing GLB chunk header")
         size, kind = struct.unpack_from("<I4s", data, offset)
         offset += 8
         expect(kind == expected and not size % 4 and offset + size <= total, "Invalid GLB chunk")
@@ -36,19 +38,38 @@ def unpack_glb(data: bytes):
 
 
 def accessor(doc, binary, index, kind):
+    expect(type(index) is int and 0 <= index < len(doc["accessors"]), "Invalid accessor index")
     a = doc["accessors"][index]
+    expect(
+        type(a["bufferView"]) is int and 0 <= a["bufferView"] < len(doc["bufferViews"]),
+        "Invalid buffer view index",
+    )
     view = doc["bufferViews"][a["bufferView"]]
-    formats = {("VEC3", 5126): "<fff", ("SCALAR", 5123): "<H", ("SCALAR", 5125): "<I"}
+    formats = {
+        ("VEC3", 5126): "<fff",
+        ("VEC2", 5126): "<ff",
+        ("SCALAR", 5123): "<H",
+        ("SCALAR", 5125): "<I",
+    }
     fmt = formats.get((kind, a["componentType"]))
-    expect(fmt and a["type"] == kind and "sparse" not in a, "Unexpected accessor format")
+    expect(
+        fmt and a["type"] == kind and "sparse" not in a and not a.get("normalized"),
+        "Unexpected accessor format",
+    )
     record = struct.Struct(fmt)
     stride = view.get("byteStride", record.size)
     base, size = view.get("byteOffset", 0), view["byteLength"]
     count, offset = a["count"], a.get("byteOffset", 0)
+    expect(
+        all(type(v) is int for v in (base, size, stride, count, offset)),
+        "Expected integer accessor fields",
+    )
     expect(view["buffer"] == 0 and 0 <= base <= base + size <= len(binary), "Invalid buffer view")
     expect(
         count > 0
-        and stride >= record.size
+        and record.size <= stride <= 252
+        and (stride % 4 == 0 if "byteStride" in view else True)
+        and (base + offset) % (2 if a["componentType"] == 5123 else 4) == 0
         and offset >= 0
         and offset + (count - 1) * stride + record.size <= size,
         "Invalid accessor bounds",
