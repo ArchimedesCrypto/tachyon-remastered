@@ -2,6 +2,7 @@
 #pragma once
 #include "registration.h"
 #include "plates.h"
+#include "sable.h"
 
 // Independent drive effects may follow a successful model draw in the same frame.
 // Use a material, state and distance test. Keep only extrema and color averages.
@@ -14,11 +15,18 @@ enum Pass { None = 0, Halo = 1, Diffuser = 2, Jet = 4 };
 // The two engine mouths in the authored Kite model, in tools/studio/wings.py.
 constexpr double modelScale = .94;
 inline Vec socket(const Frame& at, double side) {
+    if (at.hull==registration::Hull::Sable) return at.world(0,sable::height,-sable::nozzle);
     return at.world(0,0,-6.75) + at.across * (side * 2.12 * modelScale);
 }
 
 inline Pass identify(const materials::Key& k, unsigned palette, long count, bool chase=false) {
     if (!palette || palette != k.palette || k.format != 5 || k.width != k.height) return None;
+    if (sable::family(palette)) {
+        if (k.width!=32) return None;
+        if (k.tag==0x54a4f32953fa5df2ULL && (count==12 || (!chase && count==4))) return Halo;
+        if (k.tag==0xe79f86553aef16c8ULL && count==12) return Jet;
+        return None;
+    }
     // The Quarantine Compromised launch and F2 view use a second pair of
     // effects on the same mounts. Sample::belongs still verifies the span.
     if (k.width == 64 && (count == 16 || (chase && count>16 && count<=32)) &&
@@ -42,7 +50,7 @@ struct Sample {
               r >= 0 && r <= 1.001 && g >= 0 && g <= 1.001 && b >= 0 && b <= 1.001 &&
               a >= .999 && a <= 1.001 && std::fabs(r-g) < .01 && std::fabs(g-b) < .01)) return false;
         const Vec p = {(x-centerX)/(focal*q), (centerY-y)/(focal*q), -1/q};
-        const Vec offset = p - at.world(0,0,-6.75);
+        const Vec offset = p - socket(at,0);
         const double d = offset.length();
         const double axial = -(offset.x*at.forward.x+offset.y*at.forward.y+offset.z*at.forward.z);
         const double side = offset.cross(at.forward).length();
@@ -59,7 +67,14 @@ struct Sample {
         return true;
     }
 
-    bool belongs(Pass pass, bool chase=false) const {
+    bool belongs(Pass pass, bool chase=false, bool single=false) const {
+        if (single) {
+            if (edges || closest>1.1 || start<-.9 || start>.88 || radius>1.25) return false;
+            if (pass==Halo) return (points==36 || (!chase && points==12)) &&
+                radius>.19 && farthest<1.62 && end<1.45;
+            return pass==Jet && points==36 && radius>.11 &&
+                farthest<4.65 && end>1.5 && end<4.55;
+        }
         if (!points || closest > 1.35 || start < -2.25 || start > .82) return false;
         switch (pass) {
         case Halo:

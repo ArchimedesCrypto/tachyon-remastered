@@ -257,7 +257,7 @@ bool effect(const materials::Key& key, const TVertexStruct* v, const TColorStruc
             frameNumber, unsigned(pass), OpenGL.SrcBlend, OpenGL.DstBlend,
             s.closest, s.farthest, s.start, s.end, s.radius, mean.x, mean.y, mean.z, s.alpha/s.points);
     }
-    if (!s.belongs(pass,chase)) return false;
+    if (!s.belongs(pass,chase,live.hull==Hull::Sable)) return false;
     seen |= pass;
     return drive::draw(live, pass, s.power());
 }

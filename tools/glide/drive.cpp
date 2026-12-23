@@ -10,7 +10,7 @@ using scene::api;
 GLuint program = 0;
 GLint source, axis, lens, settings;
 bool tried = false;
-unsigned drawn[5] = {};
+unsigned drawn[5] = {}, centered[5] = {};
 
 bool prepare() {
     if (tried) return program != 0;
@@ -64,10 +64,12 @@ void set(GLint id, Vec v) {
 bool draw(const Frame& at, Pass pass, double power) {
     if (!(power > .001 && power <= 1.001) ||
         (pass != Halo && pass != Diffuser && pass != Jet)) return false;
+    const bool single=at.hull==registration::Hull::Sable;
+    const unsigned emitters=single ? 1 : 2;
     const Vec mouths[] = {socket(at, -1), socket(at, 1)};
     const Vec aft = at.forward*(-1);
-    double length = 1.75 + 6.1*power;
-    const double gain = ((at.support & registration::Chase) ? .79 : 1.78)*std::sqrt(power);
+    double length = single ? 1.23+2.22*power : 1.75 + 6.1*power;
+    const double gain = (single ? .56 : ((at.support & registration::Chase) ? .79 : 1.78))*std::sqrt(power);
     const double radius = pass == Jet ? .91 : (pass == Halo ? 2.0 : .76);
     if (pass==Jet && (at.support & registration::Chase) && aft.z>.9) {
         for (const Vec p : mouths)
@@ -75,7 +77,7 @@ bool draw(const Frame& at, Pass pass, double power) {
         if (!(length>1.5)) return false;
     }
     Bounds bounds[2];
-    for (unsigned i = 0; i < 2; ++i) {
+    for (unsigned i = 0; i < emitters; ++i) {
         if (!bounds[i].include(mouths[i], radius) ||
             (pass == Jet && !bounds[i].include(mouths[i] + aft*length, radius))) return false;
     }
@@ -101,14 +103,16 @@ bool draw(const Frame& at, Pass pass, double power) {
     api.use(program);
     set(axis, aft);
     set(lens, {registration::centerX,registration::centerY,registration::focal});
-    set(settings, {length, gain, double(pass)});
-    for (unsigned i = 0; i < 2; ++i) {
+    set(settings, {length, gain, single ? -double(pass) : double(pass)});
+    for (unsigned i = 0; i < emitters; ++i) {
         set(source, mouths[i]);
         bounds[i].emit();
     }
     api.use(0);
     glPopAttrib();
-    if (!drawn[pass]++)
+    if (single && !centered[pass]++)
+        GlideMsg("Drive: central emitter active pass=%u power=%.3f\n", unsigned(pass), power);
+    if (!single && !drawn[pass]++)
         GlideMsg("Drive: twin emitters active pass=%u power=%.3f\n", unsigned(pass), power);
     return true;
 }
@@ -116,6 +120,9 @@ bool draw(const Frame& at, Pass pass, double power) {
 void release() {
     if (program) api.deleteProgram(program);
     if (tried) GlideMsg("Drive: submitted halo=%u diffuser=%u jet=%u\n", drawn[Halo], drawn[Diffuser], drawn[Jet]);
+    if (centered[Halo] || centered[Jet])
+        GlideMsg("Drive: central halo=%u jet=%u\n", centered[Halo], centered[Jet]);
+    for (auto& count : centered) count = 0;
     for (auto& count : drawn) count = 0;
     tried = false;
     program = 0;

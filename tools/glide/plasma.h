@@ -16,7 +16,7 @@ const char* const fragment = R"glsl(#version 120
 uniform vec3 source;
 uniform vec3 axis;
 uniform vec3 lens;
-uniform vec3 settings; // length, intensity, pass
+uniform vec3 settings; // length, intensity, signed pass (negative for the central bell)
 varying vec2 pixel;
 
 void main() {
@@ -24,11 +24,18 @@ void main() {
     float gain = settings.y;
     float w = -source.z;
     vec3 radiance;
-    if (settings.z < 3.0) {
+    bool central = settings.z < 0.0;
+    float pass = abs(settings.z);
+    if (pass < 3.0) {
         // Bloom at the two exits and a tight hot ring viewed from the rear.
         vec3 offset = ray*dot(ray,source)-source;
         float r2 = dot(offset,offset);
-        if (settings.z < 1.5) {
+        if (central) {
+            if (r2 > 2.25) discard;
+            float corona=(sqrt(r2)-.483)*12.;
+            radiance=vec3(.067,.64,.84)*(.48*exp(-2.55*r2)+.22*exp(-corona*corona));
+            w-=.158;
+        } else if (pass < 1.5) {
             if (r2 > 4.0) discard;
             radiance = vec3(.035,.40,.88) * (.37*exp(-2.4*r2)+.14*exp(-1.2*r2));
             w -= .18;
@@ -77,6 +84,12 @@ void main() {
             float f = r2/(radius*radius);
             float falloff = (1.0-u)*(1.0-u);
             vec3 outer = mix(vec3(.014,.65,.96),vec3(.045,.085,.82),smoothstep(.04,.78,u));
+            if (central) {
+                // A warm exhaust sheath and a blue core under the two concentric rings.
+                outer=mix(vec3(.085,.61,.74),vec3(.93,.24,.037),smoothstep(.16,.89,u));
+                float sheath=(sqrt(r2)-.52*(1.0-.8*u))*10.;
+                energy+=vec3(.57,.31,.082)*exp(-sheath*sheath)*(.38+.23*wave)*(1.-u);
+            }
             float knot = .81+.19*wave;
             energy += (outer*(.75*exp(-.95*f)+.17*exp(-.46*f)) +
                        vec3(.92,1.4,1.24)*knot*exp(-3.8*f)) *
