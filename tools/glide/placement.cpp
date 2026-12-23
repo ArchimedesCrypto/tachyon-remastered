@@ -21,6 +21,7 @@ unsigned appeared = 0, accepted = 0, clusters = 0, largest = 0;
 unsigned fitted = 0;
 unsigned restored = 0, replaced = 0, interleaved = 0;
 unsigned effects = 0;
+unsigned recovered[4] = {};
 struct Miss {
     unsigned blocked, incomplete, clipped, inconsistent, unsupported;
     uint64_t interruption;
@@ -202,7 +203,7 @@ void flush() {
     const bool fit = !rejected && candidate.fit(result);
     if (!fit) {
         if (rejected) ++misses.blocked;
-        else if (candidate.envelope.invalid) ++misses.clipped;
+        else if (candidate.envelope.invalid || candidate.envelope.edge) ++misses.clipped;
         else if (!candidate.nose.complete() || !candidate.drive.complete() || !candidate.pod.complete())
             ++misses.incomplete;
         else ++misses.inconsistent;
@@ -210,6 +211,7 @@ void flush() {
     }
     if (fit) {
         ++fitted;
+        for (int i = 0; i < 4; ++i) if (result.support & (1u << i)) ++recovered[i];
         if (result.error > worst) worst = result.error;
         if (mode() == Marker) marker(result, false);
     }
@@ -241,6 +243,11 @@ void present() {
     if (frameNumber == 1 || (appeared == 1 && clusters) || (accepted == 1 && fitted) || frameNumber % 120 == 0) {
         GlideMsg("Placement: frame=%u candidates=%u fitted=%u batches=%u gaps=%u effects=%u matches=%u error=%.4f restored=%u replaced=%u\n",
                  frameNumber, appeared, accepted, largest, interleaved, effects, fitted, worst, restored, replaced);
+        if (recovered[0] || recovered[1] || recovered[2] || recovered[3]) {
+            GlideMsg("Support: through=%u drive=%u pod=%u close=%u edge=%u\n",
+                     frameNumber, recovered[0], recovered[1], recovered[2], recovered[3]);
+            for (auto& total : recovered) total = 0;
+        }
         if (misses.blocked || misses.incomplete || misses.clipped || misses.inconsistent || misses.unsupported) {
             GlideMsg("Fallback: through=%u blocked=%u incomplete=%u clipped=%u inconsistent=%u asset=%u last=%016llx\n",
                      frameNumber, misses.blocked, misses.incomplete, misses.clipped,
@@ -259,6 +266,7 @@ void release() {
     livePalette = seen = observed = 0;
     nextMaterial = 0;
     misses = {};
+    for (auto& total : recovered) total = 0;
     drive::release();
     airframe::release();
     scene::release();

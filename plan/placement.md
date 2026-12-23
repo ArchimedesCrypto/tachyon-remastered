@@ -71,3 +71,19 @@ The `kite-d` trial accepts an untextured depth-writing interruption only behind 
 | Venus, gate in background | 8,280 to 9,600 | 1,320 | 0 |
 
 The new ship appeared in both views. During travel itself, the first jump still recorded 301 restorations and the second 296. Some views clipped the ship at a screen edge and some omitted multiple landmarks. The experiment does not establish reliable placement through a gate or across any arbitrary intervening object. The saved observations are private. The test setup used `--glide --study enamel --survey --shape kite`.
+
+### Close views and disappearing landmarks
+
+The `assist-a` test used the same 640 × 480 setup as `kite-d`, plus the twin-drive study. The private `reopen` flight was held out while measuring two additional material centers relative to the three primary regions. The added centers use the median from 51 distinct views with small distance errors. They are only used to locate a single candidate within one frame. A clipped region cannot count as a center.
+
+- With the nose visible, the driver can resolve either a missing rear landmark or a missing or clipped side landmark. It needs both additional regions. The fit must satisfy the three inter-region distance tests and maximum spatial errors of 0.40 and 0.50 for the two supports. The stronger checks also apply to an envelope touching a viewport edge or a camera within 16 units of the center.
+- A second cluster, an invalid coordinate, two missing primary landmarks, a partial support in the alternate fit, or a conflicting depth range still requires the original draw. `Support` counts can overlap when a frame passes more than one of these tests.
+- Synthetic tests exercise 80 orientations. They also cover close views, a clipped side, support disagreement, duplicate draws and a second object well outside the fitted depth.
+
+| Interval | Prior restorations | New restorations | New cumulative candidates |
+| --- | ---: | ---: | ---: |
+| Hangar and Sol launch | 207 | 176 | 923 |
+| First jump | 301 | 176 | 1,337 |
+| Second jump | 296 | 189 | 1,846 |
+
+The counts cover two separate runs of the retail mission. The start time and duration of each view vary with input. They describe renderer decisions, not matched pairs of frames. For the first jump, 84 estimates used the extra supports in place of the side region. A saved review image of the close front view in the tunnel showed the new hull. On launch, 171 of the remaining failures occurred when a station material split the group. The later cuts can still hide the nose, and a sudden switch to a different camera is unsafe to extrapolate from a past pose. This experiment does not provide an instance identifier.

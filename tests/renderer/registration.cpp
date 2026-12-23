@@ -82,6 +82,85 @@ void exhaust(const Frame& pose) {
     assert(!s.belongs(drive::Halo));
 }
 
+Candidate support(Candidate c, const Frame& f) {
+    const Vec b = c.drive.estimate();
+    c.brace = sample(b - f.across*3.115 + f.up*.281 + f.forward*7.423);
+    c.post = sample(b + f.across*.032 - f.up*.151 + f.forward*1.701);
+    return c;
+}
+
+void missingLandmarks(const Candidate& original, const Frame& f) {
+    Frame p = {};
+    Candidate c = support(original,f);
+    assert(c.fit(p) && !p.support);
+    c.pod = {};
+    assert(c.fit(p) && p.support == WithoutPod);
+    assert((p.origin-f.origin).length() < 1e-8);
+    assert((p.up-f.up).length() < 1e-8);
+    c.post = sample(c.post.estimate()+f.up*.51);
+    assert(!c.fit(p));
+    c = support(original,f);
+    c.drive = {};
+    assert(c.fit(p) && p.support == WithoutDrive);
+    assert((p.origin-f.origin).length() < .002);
+    assert((p.up-f.up).length() < .002);
+    c.brace = sample(c.brace.estimate()+f.up*.43);
+    assert(!c.fit(p));
+    c = support(original,f);
+    c.drive = c.pod = {};
+    assert(!c.fit(p));
+    c = support(original,f);
+    c.post.batches = 2;
+    assert(!c.fit(p));
+    c = support(original,f);
+    c.drive.points = 2;
+    assert(!c.fit(p));
+    c = support(original,f);
+    c.pod.add(-1,100,.017);
+    assert(!c.fit(p));
+    c = support(original,f);
+    c.envelope.add(1,240,.017);
+    assert(!c.fit(p));
+}
+
+void closeUp() {
+    Candidate c = triangle(0);
+    const Vec b = {0,0,-19.25};
+    c.drive = sample(b);
+    c.nose = sample(b + Vec{0,0,-11.32});
+    c.pod = {};
+    c.envelope = {};
+    for (int i = 0; i < 400; ++i) {
+        c.envelope.add(1, 155, 1.0/20);
+        c.envelope.add(639, 315, 1.0/5);
+    }
+    Frame f{};
+    assert(orient(c.nose.estimate(), b, b+Vec{5,0,-5}, false, f));
+    c = support(c,f);
+    Frame p = {};
+    assert(!c.fit(p)); // 19.25 units to the rear followed by a further 5 to the origin
+    c.nose = sample(b + Vec{0,0,11.32});
+    assert(orient(c.nose.estimate(), b, b+Vec{-5,0,5}, false, f));
+    c = support(c,f);
+    assert(c.fit(p) && p.support == (WithoutPod | Close | Edge));
+    assert((p.up-f.up).length() < 1e-8);
+    c.pod.batches = 1;
+    c.pod.add(1,100,.09);
+    assert(c.fit(p) && p.support == (WithoutPod | Close | Edge));
+    Candidate bad = c;
+    bad.post.add(639,200,.05);
+    assert(!bad.fit(p));
+    bad = c;
+    bad.envelope.add(640,155,.07);
+    assert(!bad.fit(p));
+    bad = c;
+    bad.envelope.add(333,255,.4);
+    assert(!bad.fit(p));
+    bad = c;
+    bad.brace = {};
+    assert(!bad.fit(p));
+}
+
 int main() {
     Frame pose = {};
     for (int i = 0; i < 80; ++i) {
@@ -89,12 +168,14 @@ int main() {
         Candidate c = triangle(angle);
         assert(c.fit(pose));
         exhaust(pose);
+        missingLandmarks(c,pose);
         assert(pose.error < 1e-8);
         assert(std::fabs(pose.up.y - 1) < 1e-8);
         assert(std::fabs(pose.forward.x - std::sin(angle)) < 1e-8);
         assert((pose.world(0,0,-6.75) - c.drive.estimate()).length() < 1e-8);
         assert((pose.world(0,0,8.2) - c.nose.estimate()).length() < 1e-8);
     }
+    closeUp();
     Candidate c = triangle(0);
     assert(!Candidate{}.separated(.02, false));
     assert(!c.separated(-1, false));
