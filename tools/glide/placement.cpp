@@ -24,7 +24,7 @@ namespace {
 using namespace registration;
 Candidate candidate;
 formation::Traffic traffic;
-unsigned kept=0, split=0, grouped=0, uncertain=0, paired=0;
+unsigned kept=0, split=0, grouped=0, uncertain=0, paired=0, tailLights=0, repeats=0;
 unsigned sablePatches=0;
 bool bars=false;
 sable::OpenSky sky;
@@ -144,6 +144,16 @@ bool intervening(const materials::Key& k, const TVertexStruct* v, long count) {
     // The Luna gate includes untextured, depth-writing background polygons.
     // With textures disabled the cached material key is stale.
     const bool flat = !OpenGL.Texture && !OpenGL.Blend && write;
+    if (traffic.distant && staged && OpenGL.Texture && OpenGL.Blend && !write &&
+        k.palette==candidate.palette && count<=32 &&
+        OpenGL.SrcBlend==GL_SRC_ALPHA && OpenGL.DstBlend==GL_ONE) {
+        Region span;
+        add(span,v,count);
+        if (traffic.backlight(k,count,span,candidate)) {
+            ++tailLights;
+            return true;
+        }
+    }
     if (!flat && (!OpenGL.Texture || !OpenGL.Blend ||
                   k.palette == candidate.palette || !k.tag)) return false;
     const bool streak = !flat && k.tag == 0x2ea1c6c1a6015fe8ULL && k.palette == 0x85d20256 &&
@@ -345,6 +355,7 @@ void flush() {
     Frame result = {};
     const bool preview = filePanels == 7;
     const bool pairedView=traffic.distant && !sablePatches && !preview;
+    if (!filePanels && !bars && !sablePatches && staged && mode()==Kite) traffic.observe(candidate);
     if (pairedView) {
         ++grouped;
         if (traffic.nearest>candidate.backgroundQ) candidate.backgroundQ=traffic.nearest;
@@ -435,6 +446,7 @@ void present() {
         livePalette && (live.support&Chase));
     canopy::present();
     if (traffic.distant) ++split;
+    if (traffic.previous) ++repeats;
     ++frameNumber;
     if (clusters) ++appeared;
     if (fitted) ++accepted;
@@ -455,6 +467,10 @@ void present() {
             GlideMsg("Formation: through=%u distant=%u batches=%u candidates=%u drawn=%u ambiguous=%u\n",
                 frameNumber,split,kept,grouped,paired,uncertain);
             kept=split=grouped=uncertain=paired=0;
+        }
+        if (repeats || tailLights) {
+            GlideMsg("Contacts: through=%u repeat=%u distantGlows=%u\n",frameNumber,repeats,tailLights);
+            repeats=tailLights=0;
         }
         if (fullShots || middleShots || farShots) {
             GlideMsg("Cinema: through=%u full=%u middle=%u far=%u\n",
@@ -485,7 +501,7 @@ void present() {
         }
     }
     rejected = false;
-    traffic={};
+    traffic.advance();
     bars=false;
     sky={};
     filePanels = 0;
@@ -517,7 +533,7 @@ void release() {
     restored = replaced = interleaved = effects = 0;
     staged = rejected = false;
     traffic={};
-    kept=split=grouped=uncertain=paired=0;
+    kept=split=grouped=uncertain=paired=tailLights=repeats=0;
     frameNumber = appeared = accepted = clusters = largest = fitted = 0;
     candidate = {};
     sablePatches = 0;
