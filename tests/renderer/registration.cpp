@@ -1416,6 +1416,55 @@ void singleDriveStudy() {
         dock.palette=sable::flight;
         assert(!sable::fit(dock,mask,false,pose));
     }
+    // A high pass across the beam only qualifies just after a Mako cabin.
+    {
+        sable::Departure d;
+        d.advance(true,true,false,false);
+        assert(d.budget==120);
+        for (int i=0;i<119;++i) d.advance(true,false,false,false);
+        assert(d.budget==1);
+        d.advance(true,false,false,false);
+        assert(!d.budget);
+        d.advance(true,true,false,false);
+        d.advance(true,false,true,false);
+        assert(!d.budget);
+        d.advance(true,true,false,false);
+        d.advance(true,false,false,true);
+        assert(!d.budget);
+        d.advance(false,true,false,false);
+        assert(!d.budget);
+        const Vec f{-1,0,0}, u{0,.6,.8}, origin{-.84,.16,-58};
+        const Vec b=origin-f*(sable::nozzle*sable::size-.08)+u*(sable::height*sable::size+.081);
+        Candidate pass{};
+        pass.palette=sable::flight;
+        pass.batches=14;
+        pass.nose=sample(b+f*6.31);
+        pass.drive=sample(b);
+        pass.post=sample(b+u*.22);
+        pass.brace=sample(b+f*6.51);
+        pass.pod=sample(b+f*4.19-u*1.48);
+        for (int n=0;n<510;++n) {
+            pass.envelope.add(258,220,1./60.8);
+            pass.envelope.add(360,272,1./56.6);
+        }
+        auto valid=[&]{return sable::fit(pass,0x77ff,false,pose,false,true,true);};
+        assert(valid() && (pose.support&Handoff) && (pose.origin-origin).length()<1e-7);
+        assert(!sable::fit(pass,0x77ff,false,pose,false,true));
+        assert(!sable::fit(pass,0x77ff,false,pose,false,false,true));
+        assert(!sable::fit(pass,0x77ff,false,pose,true,true,true));
+        assert(!sable::fit(pass,0x77ff,true,pose,false,true,true));
+        pass.palette=sable::independence;
+        assert(!valid());
+        pass.palette=sable::flight;
+        pass.envelope.edge=true;
+        assert(!valid());
+        pass.envelope.edge=false;
+        pass.envelope.x1+=15;
+        assert(!valid());
+        pass.envelope.x1-=15;
+        pass.drive={};
+        assert(!valid());
+    }
     // The same profile at the side of an F2 orbit. The rear camera,
     // personnel, hangar and letterbox predicates must reject this angle.
     {

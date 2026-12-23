@@ -25,6 +25,8 @@ Candidate candidate;
 unsigned sablePatches=0;
 bool bars=false;
 sable::OpenSky sky;
+sable::Departure departure;
+unsigned handoffs=0;
 GLfloat shotBias=0;
 unsigned fullShots=0, middleShots=0, farShots=0;
 unsigned windshields=0;
@@ -321,7 +323,7 @@ void flush() {
     const bool pose = !rejected && (sablePatches ?
         (sable::fit(candidate,sablePatches,preview,result,bars) ||
          (sky.full() && !bars && !preview && candidate.palette!=sable::berth &&
-          sable::fit(candidate,sablePatches,false,result,false,true))) :
+          sable::fit(candidate,sablePatches,false,result,false,true,departure.budget!=0))) :
         (preview ? candidate.inset(result) : candidate.fit(result)));
     const bool clear = background.behind(candidate.envelope);
     if (pose && !preview && result.hull==Hull::Sable) result.biasUnits=shotBias;
@@ -346,6 +348,7 @@ void flush() {
             ++replaced;
         } else if (fit && mode() == Kite && airframe::draw(result, background)) {
             live = result;
+            if (live.support&Handoff) ++handoffs;
             livePalette = preview ? 0 : candidate.palette;
             if (preview) ++previews;
             if (bars && sablePatches && !preview && candidate.palette!=sable::berth) {
@@ -390,6 +393,9 @@ void flush() {
 void present() {
     if (mode() == Disabled) return;
     flush();
+    departure.advance(mode()==Kite && plates::enabled(),canopy::courierView(),
+        bars || filePanels || (livePalette && live.hull!=Hull::Sable),
+        livePalette && (live.support&Chase));
     canopy::present();
     ++frameNumber;
     if (clusters) ++appeared;
@@ -415,6 +421,10 @@ void present() {
         if (previews) {
             GlideMsg("Personnel: through=%u drawn=%u\n", frameNumber, previews);
             previews = 0;
+        }
+        if (handoffs) {
+            GlideMsg("Sable departure: through=%u drawn=%u remaining=%u\n",frameNumber,handoffs,departure.budget);
+            handoffs=0;
         }
         if (windshields) {
             GlideMsg("Sable glazing: through=%u matched=%u\n",frameNumber,windshields);
@@ -446,7 +456,8 @@ void release() {
     filePanels = previews = 0;
     bars=false;
     sky={};
-    fullShots=middleShots=farShots=windshields=0;
+    fullShots=middleShots=farShots=windshields=handoffs=0;
+    departure={};
     livePalette = seen = observed = 0;
     briefs=guardedMotes=guardedFlat=0;
     nextMaterial = 0;

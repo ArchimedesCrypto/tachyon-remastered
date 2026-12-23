@@ -170,11 +170,44 @@ inline bool orbitView(const Region& env,Vec origin,Vec up,Vec forward) {
            (!env.edge || (d<12.2 && env.y0>95));
 }
 
+// F2 can start well above the stern or on a high pass across the beam.
+// Only a recently confirmed Mako cockpit can supply the extra context.
+// No pose survives a frame. A settled rear view ends the allowance.
+struct Departure {
+    unsigned budget=0;
+    void advance(bool enabled, bool cockpit, bool other, bool settled) {
+        if (!enabled || other || settled) budget=0;
+        else if (cockpit) budget=120;
+        else if (budget) --budget;
+    }
+};
+
+inline bool departureView(const Region& env, Vec origin, Vec up, Vec forward) {
+    const double d=-origin.z, scale=d/focal;
+    const double x=(.5*(env.x0+env.x1)-centerX)*scale;
+    const double y=(.5*(env.y0+env.y1)-centerY)*scale;
+    const double w=(env.x1-env.x0)*scale, h=(env.y1-env.y0)*scale;
+    const double fore=d-1/env.q1, aft=1/env.q0-d;
+    return !env.edge && env.points>=930 && env.points<=1155 &&
+           d>11.6 && d<94 && origin.x>-.91 && origin.x<-.05 &&
+           origin.y>-.42 && origin.y<.91 && std::fabs(up.x)<.066 &&
+           up.y>.41 && up.y<.94 && up.z>.35 && up.z<.92 &&
+           forward.x<-.12 && forward.z<.41 && forward.y>-.64 && forward.y<.71 &&
+           std::fabs(origin.x-.88*forward.x)<.16 &&
+           std::fabs(origin.y-.81*forward.y-.23*up.y)<.29 &&
+           x> -1.28 && x<.05 && y>-.73 && y<1.06 &&
+           w>4.28 && w<9.43 && h>2.58 && h<6.36 &&
+           fore>.62 && fore<4.43 && aft>2.18 && aft<5.47;
+}
+
 inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out, bool bars=false,
-                bool fullSky=false) {
+                bool fullSky=false, bool recentCockpit=false) {
     const bool cinematic=bars && !preview && input.palette!=berth;
     const bool spinning=fullSky && !bars && !preview && input.palette!=berth &&
                         orbitSet(mask,input.batches);
+    const bool leaving=spinning && recentCockpit && input.palette==flight &&
+        !input.envelope.edge && input.drive.complete() &&
+        (mask==0x1fff || mask==0x77ff || mask==0x37ff || mask==0x3fff);
     const bool clippedPost=spinning && input.envelope.edge && input.post.edge &&
         input.drive.complete() && input.post.points>=6 && !input.post.invalid;
     if (cinematic && (mask>>16)) return distant(input,mask,out);
@@ -223,14 +256,15 @@ inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out,
     const double span=(a-b).length(), bow=(a-c).length(), aft=(b-c).length();
     const double error=std::fmax(std::fabs(span/6.34-1),
         std::fmax(std::fabs(bow/2.55-1), std::fabs(aft/4.40-1)));
-    if (!(error<(preview ? .078 : spinning && env.q1>.085 ? .096 : .053))) return false;
+    const double normalLimit=preview ? .078 : spinning && env.q1>.085 ? .096 : .053;
+    if (!(error<normalLimit || (leaving && error<.079))) return false;
     const Vec forward=(a-b)*(1/span);
     const Vec normal=forward.cross(b-c);
     const double separation=normal.length();
     if (!(separation>1.14 && separation<1.72)) return false;
     const Vec across=normal*(-1/separation);
     const Vec up=forward.cross(across);
-    if (!(up.y>.8)) return false;
+    if (!(up.y>.8 || leaving)) return false;
     const Vec socket=backup ? b-up*.189 : b-forward*.08-up*.081;
     const Vec origin=socket+(forward*nozzle-up*height)*size;
     const double d=-origin.z;
@@ -247,10 +281,13 @@ inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out,
             std::fabs(origin.y)<.75 && env.points>=900 && input.batches>=14;
         if (!launch && !loss) return false;
     }
-    if (spinning && (!orbitView(env,origin,up,forward) || separation<1.26 ||
-        separation>1.66 || !(span>6.17 && span<6.59))) return false;
+    const bool transition=spinning && !(error<normalLimit && orbitView(env,origin,up,forward));
+    if (transition && !(leaving && error<.079 && !backup &&
+        span>6.19 && span<6.39 && separation>1.36 &&
+        departureView(env,origin,up,forward))) return false;
+    if (spinning && (separation<1.26 || separation>1.66 || !(span>6.17 && span<6.59))) return false;
     if (chase && !(d>8.5 && d<11.5 && forward.z<-.85 && std::fabs(origin.x)<.65)) return false;
-    const unsigned support=chase ? unsigned(Chase) :
+    const unsigned support=transition ? unsigned(Handoff) : chase ? unsigned(Chase) :
         spinning ? ((backup ? unsigned(WithoutDrive) : 0u) | (env.edge ? unsigned(Edge) : 0u)) : 0u;
     out={origin,across,up,forward,size,error,support,view,Hull::Sable};
     return true;
