@@ -65,3 +65,21 @@ class RoomPacketTests(TestCase):
                 Image.new("RGBA", (2880, 2160)).save(path)
                 self.assertEqual(list(rooms.available()), [])
             self.assertEqual(output.getvalue().count("Skipping room study alpha"), 4)
+
+
+@skipUnless(find_spec("PIL") and find_spec("numpy"), "Install Pillow and NumPy to render star charts")
+class ChartStudyTests(TestCase):
+    def test_repeatable_chart_with_margin_for_live_labels(self):
+        from tools.studio import atlas
+
+        self.assertEqual(len(atlas.CLOUDS), 7)
+        candidate = atlas.build(640)
+        self.assertEqual(candidate.size, (640, 480))
+        self.assertEqual(candidate.mode, "RGB")
+        self.assertEqual(candidate.tobytes(), atlas.build(640).tobytes())
+        self.assertEqual(candidate.getpixel((52, 420)), (5, 13, 23))
+        for x, y, *_ in atlas.CLOUDS:
+            box = candidate.crop((x - 55, y - 55, x + 55, y + 55))
+            self.assertTrue(any(hi - lo > 85 for lo, hi in box.getextrema()))
+        with self.assertRaises(ValueError):
+            atlas.build(641)
