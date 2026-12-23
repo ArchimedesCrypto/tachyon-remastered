@@ -47,3 +47,27 @@ The same `kite-b` session refused `relaunch --refresh-driver` while the old clie
 On **kite-b**, `relaunch --refresh-art` refused the running client while it was at the title. After a normal exit the same command installed 14 files, including the renderer used by [vault-b](world-tests.md), and opened the existing 2160p desktop. The original pilot showed the same seven counters and 6,700 credits. The 439,900-pixel statistics area again matched exactly. All changed pixels in the two full desktop captures were confined to the rotating ship preview.
 
 `python -m tests.verify_refresh` separately exercised the update in four empty lab containers with synthetic files. The good transfer completed. A truncated transfer and a destination symlink both stopped before publication. A forced error halfway through the moves restored the prior files and removed newly staged components. The dummy pilot was untouched in all four runs. These checks cover installation errors, not a Docker or host shutdown during the update.
+
+## Escort Mining Vessel
+
+The same `kite-b` pilot accepted the next AGT contract using the refreshed [vault-b renderer](world-tests.md) at 2160p. Travel from Europa to Luna. Fight in the vicinity of the freighter, then stay with Burkhart 4192 on the way to Ganymede. Autopilot was unavailable during part of this pursuit. Steering through the gate with the afterburner worked. In Ganymede the objective list showed the Centaur and Dragon elements and the protection order. After the last Dart was destroyed, the game marked the contract complete, set a return route via Luna to Europa, then requested docking.
+
+The test used ordinary controls in the offline desktop, including repeated pauses for inspection and aiming against the visible indicators. It is unsuitable for measuring human proficiency, time to complete or frame pacing. The driver neither knows nor sets the mission result. The installed profile was untouched.
+
+| Statistic | Before | Debrief | Personnel File |
+| --- | ---: | ---: | ---: |
+| Completed jobs | 1 | 2 | 2 |
+| Enemy kills | 23 | 28 | 28 |
+| Lasers fired | 1,920 | 2,871 | 2,871 |
+| Laser hits | 1,200 | 1,310 | 1,310 |
+| Missiles fired and hits | 0 | 0 | 0 |
+| Courses completed | 0 | 0 | 0 |
+| Credits | 6,700 | 12,300 | 12,300 |
+
+The debrief awarded 5,600 without a wingman deduction. Personnel File still named the Orion. Several civilian Mako notifications appeared in transit before any change in player ship. The next AGT contract offered was Security Breach at 4,200. A normal exit left two private saves at 448 and 24,092 bytes. The byte lengths are observations, not a test of the contents.
+
+Visual defects in this flight included a visible square around the sun on the new sky, the old giant in Ganymede and intermittent changes of cockpit when turning hard. A docking sample showed Kite aligned with the hangar, which does not establish continuous coverage. Through renderer frame 45,960 the cumulative counts were 3,344 candidates, 3,144 replacements and 200 restorations including menu and transition views.
+
+### Escort reward after a second full refresh
+
+A normal quit and `relaunch --refresh-art` installed 14 components from visual bundle `a58b5bf9f72415275ec8f2b95148d536f28a6796f5ae687162a6ef29c5e33d18` in the same desktop. Select the existing pilot, Play and Personnel File. All statistics and the current ship label agreed with the previous session. The same 439,900-pixel statistics region had **zero differing RGB pixels**. Over the entire desktop only 62,357 pixels changed, confined to the animated ship preview at x 2,221–2,853 and y 1,407–1,591. No save file was imported or manually altered.

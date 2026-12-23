@@ -26,6 +26,7 @@ Wingmen AI communication and mission credit,E16,pending,
 Save load original reinstall and branch replay,E16,pending,
 Quit and reopen a new Sol pilot with original graphics and re-enable Kite,E16,passed,plan/sol-training.md (reopen)
 Paid Instructor Training and 2160p reload with matching statistics after visual rollback,E16,passed,plan/sol-training.md (kite-b)
+Paid Escort Mining Vessel through Luna and Ganymede with matching stats after an art refresh,E16,passed,plan/sol-training.md (kite-b)
 Reversible Personnel File ship preview isolated from statistics at 2160p,E03,passed,plan/placement.md (kite-b Personnel File preview)
 Training courses and time-limited objectives,E16,pending,
 Every hangar ship purchase and loadout,E13,pending,
