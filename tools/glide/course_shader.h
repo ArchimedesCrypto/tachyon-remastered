@@ -71,13 +71,20 @@ void main() {
         lights+=lamp*strip(d.y-.394,.008,rate.y)*(.11+.76*rack)*fine;
     } else {
         // Preserve the light sequence even when several rings share one draw.
-        float pulse=role==8 ? 0. : role==5 ? .88 : role==6 ? .67 : .42;
+        float pulse=role==8 ? 0. : role==5 ? 1. : role==6 ? .86 : .68;
         float lip=edge(p,vec2(.47,.47),.12,aa);
         float inset=edge(p,vec2(.381,.383),.107,aa);
         finish=mix(deep,alloy,lip);
         finish=mix(finish,deep,inset);
-        lights+=lamp*pulse*strip(d.y-.396,.019,rate.y)*lip;
-        lights+=lamp*pulse*strip(d.x-.396,.019,rate.x)*lip;
+        lights+=lamp*pulse*(strip(d.y-.396,.019,rate.y)+strip(d.x-.396,.019,rate.x))*lip;
+        // Four synchronized direction indicators. Use a bright unlit core
+        // so the short lights survive both ambient shadow and minification.
+        vec2 cell=vec2(p.x,p.y*1.74);
+        float lens=edge(cell,vec2(.32,.182),.137,aa);
+        float hot=edge(cell,vec2(.241,.105),.074,aa);
+        float glow=exp(-dot(cell,cell)*12.);
+        lights+=pulse*(vec3(1.05,.63,.027)*lens+vec3(.81,.74,.38)*hot+
+                       vec3(.63,.36,.024)*glow);
     }
     float exposure=.62+.38*clamp(dot(illum,vec3(.35,.5,.15)),0.,1.);
     vec3 color=finish*exposure*(.38+.57*key+.24*rim)+lights;
