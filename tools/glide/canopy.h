@@ -31,12 +31,12 @@ struct Motion {
     // observable layers before attributing any of the motion to a kick.
     bool proposed=false, kick=false;
     double kickX=0, kickY=0;
-    double consoleX() const { return kick ? x : (x-roll)/1.91; }
+    double consoleX() const { return (x-roll+(kick ? .91*kickX : 0))/1.91; }
     double consoleY() const { return .53*y+.47*shiftY; }
     // Banking lifts one end of the trim and lowers the other. The visible
     // trim starts at the higher end, while the console stops at the lower.
     double lowerEdge(double side) const {
-        if (kick) return std::fmin(0.,2.085+y);
+        if (kick) return std::fmin(0.,2.085+consoleY()+side*.14*std::fabs(roll));
         return std::fmin(0.,1.72+consoleY()+side*.14*std::fabs(roll));
     }
     bool moving() const {
@@ -51,12 +51,42 @@ struct Motion {
     bool topology(Layer section, long expected, long count) {
         if (section==Sill) {
             partial=count==6 && y< -1.26 && y> -5.6;
-            extended=partial || (count==8 && (y < -3. || (proposed && kickY<=-3)));
+            extended=partial || (count==8 && (y < -3. || (proposed && kickY<=-2 && y< -1.85)));
             if (extended) return true;
         }
         if (section==Foot) return extended && count==(partial ? 3 : 6);
         if (section==Console && extended) return count==(partial ? 13 : 11);
         return count==expected;
+    }
+
+    // When a boost begins during a turn, remove the common whole-pixel
+    // displacement from the steering signal. The overhead edges move by
+    // 1.9 pixels per unit of screen shake and 2.05 per unit of pitch.
+    // Require the sill, both console ends and the bottom seam to agree.
+    bool translated(double l, double t, double r, double b) {
+        if (!proposed || partial) return false;
+        const double pitch=y-.925*kickY;
+        const double horizontal=x-kickX;
+        const double bank=horizontal-1.91*((l+r)*.5-kickX);
+        const double level=.53*pitch+kickY;
+        const double edge=2.085+level;
+        if (std::fabs(bank)>.42 || std::fabs(l-r)>.23 ||
+            std::fabs(t-level)>.19 || std::fabs(upper-.075*kickY-.093*std::fabs(bank))>.18 ||
+            std::fabs(lower+.482*kickY-.157*std::fabs(bank))>.19 ||
+            std::fabs(b-std::fmin(0.,edge+.14*std::fabs(bank)))>.19 ||
+            (extended ? edge>.11 : edge<-.09)) return false;
+        kick=true;
+        if (std::fabs(horizontal)<.16 && std::fabs(pitch)<.12 &&
+            std::fabs(l-kickX)<.12 && std::fabs(r-kickX)<.12 && std::fabs(t-kickY)<.12) {
+            x=kickX;
+            y=kickY;
+            roll=0;
+        } else {
+            y=pitch+kickY;
+            roll=bank;
+        }
+        shiftY=kickY;
+        return true;
     }
 
     // The sloping sides of the overhead band intersect the upper clip
@@ -71,8 +101,8 @@ struct Motion {
             kick=false;
             proposed=std::fabs(kickX)<=6 && std::fabs(kickY)<=6 &&
                 (std::fabs(kickX)>=2 || std::fabs(kickY)>=2) &&
-                std::fabs(dx-kickX)<.16 && std::fabs(b-kickY)<.12 &&
-                std::fabs(dy-.925*kickY)<.12;
+                std::fabs(dx-kickX)<.43 && std::fabs(b-kickY)<.35 &&
+                std::fabs(dy-.925*kickY)<.36;
             if (std::fabs(dx)>20 || std::fabs(dy)>6.5 || std::fabs(t)>.15 ||
                 (!proposed && b-dy<-.24) || b-dy>.98) return false;
             x=dx;
@@ -87,19 +117,36 @@ struct Motion {
             // A simultaneous one-pixel movement of the entire cockpit
             // does not have the pitch parallax of a normal control input.
             // Keep the observation provisional until the console agrees.
-            proposed=proposed && std::fabs(t-kickY)<.12 && !partial &&
-                extended==(kickY<=-3);
+            const bool settled=proposed && std::fabs(x-kickX)<.16 &&
+                std::fabs(upper+y-kickY)<.12 && std::fabs(y-.925*kickY)<.12;
+            proposed=proposed && std::fabs(t-kickY)<.31 && !partial &&
+                (extended ? kickY<=-2 : kickY>=-2);
+            if (!proposed && !extended && std::fabs(kickX)>=2 && std::fabs(kickX)<=6 &&
+                std::fabs(x-kickX)<.43 && std::fabs(y)<2.5 && std::fabs(lower)<.19 &&
+                std::fabs(upper)<.18) {
+                // A lateral impulse may arrive while pitching.
+                proposed=true;
+                kickY=0;
+            }
+            if (!settled && !proposed && !extended) {
+                // During sustained pitch, estimate the common step from
+                // the difference in vertical parallax of the two bands.
+                const double step=std::round(-lower/.482);
+                if (std::fabs(step)>=2 && std::fabs(step)<=6 &&
+                    std::fabs(y-.925*step)<5.4 && std::fabs(lower+.482*step)<.125 &&
+                    std::fabs(upper-.075*step)<.14) {
+                    proposed=true;
+                    kickY=step;
+                }
+            }
             if (!proposed && (lower<-.77 || lower>2.1)) return false;
             t=0;
         } else if (section==Console) {
-            if (proposed && std::fabs(l-kickX)<.12 && std::fabs(r-kickX)<.12 &&
-                std::fabs(t-kickY)<.12 && std::fabs(b-std::fmin(0.,2.085+kickY))<.13) {
-                kick=true;
-                x=kickX;
-                y=shiftY=kickY;
-                roll=0;
-                return true;
+            if (proposed && std::fabs(kickY)>=2) {
+                const double dx=std::round((1.91*(l+r)*.5-x)/.91);
+                if (std::fabs(dx)<=6 && std::fabs(dx-x)<7.2) kickX=dx;
             }
+            if (translated(l,t,r,b)) return true;
             if (lower<-.77 || lower>2.1 || upper<-.24) return false;
             const double lean=x-1.91*(l+r)*.5;
             const double residual=t-.53*y;
@@ -127,8 +174,8 @@ struct Motion {
             return extended && std::fabs(l-consoleX())<6 && std::fabs(r-consoleX())<6 &&
                    t<.04 && std::fabs(t-lowerEdge(-1))<.4 && std::fabs(b)<.1;
         } else if (section==Window) {
-            if (kick) b-=y-.275*x;
-            else b-=.77*y+.23*shiftY-.175*x+.52*roll;
+            b-=.77*y+.23*shiftY-.175*x+.52*roll;
+            if (kick) b+=.10*kickX;
         } else return false;
         return std::fabs(l)<.65 && std::fabs(t)<.65 &&
                std::fabs(r)<.65 && std::fabs(b)<.65;

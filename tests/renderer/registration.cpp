@@ -804,6 +804,33 @@ void forwardView() {
         assert(m.observe(Window,0,0,0,dy-.275*dx));
         assert(!m.observe(Window,0,0,0,dy-.275*dx+1));
     }
+    // The ship is moving when an impulse arrives. Validate independent
+    // vertical parallax, horizontal translation, clipping and window depth.
+    assert(m.observe(Overhead,7.7,0,-4.1,-3.1));
+    assert(m.topology(Sill,4,8) && m.observe(Sill,0,-3,0,0));
+    assert(m.topology(Console,13,11) && m.observe(Console,2,-3.1,1.9,-.9));
+    assert(m.kick && m.shiftY==-3 && m.kickX==2);
+    assert(m.topology(Foot,6,6) && m.observe(Foot,.9,-1,3.1,0));
+    assert(m.observe(Window,0,0,0,-3.6));
+    assert(!m.observe(Window,0,0,0,-2.6));
+    assert(m.observe(Overhead,-1,0,7.6,2));
+    assert(m.observe(Sill,0,1.2,0,0));
+    assert(m.observe(Console,3.3,1.1,3.2,0) && m.kick && m.shiftY==0);
+    assert(m.observe(Window,0,0,0,.7));
+    assert(m.observe(Overhead,-10.3,0,13,5.7));
+    assert(m.observe(Sill,0,4.1,0,0));
+    assert(!m.observe(Console,1.9,3.6,1.8,0));
+    assert(m.observe(Console,1.9,4,1.8,0) && m.kick && m.shiftY==2 && m.kickX==2);
+    assert(m.observe(Window,0,0,0,4.4));
+    assert(m.observe(Overhead,1.6,0,7.4,1.2));
+    assert(m.observe(Sill,0,-.2,0,0));
+    assert(m.observe(Console,1.6,-.4,1.5,0) && m.kick && m.shiftY==-2 && m.kickX==-2);
+    assert(m.observe(Window,0,0,0,-.3));
+    // A bank can also appear to move both console ends to the right.
+    assert(m.observe(Overhead,5.2,0,-1.1,-1.4));
+    assert(m.observe(Sill,0,-1,0,0));
+    assert(m.observe(Console,1.8,-.9,1.8,0) && !m.kick);
+    assert(m.observe(Window,0,0,0,-2.2));
     assert(m.observe(Overhead,2.1,0,2,0));
     assert(m.observe(Sill,0,0,0,0));
     assert(m.observe(Console,1.1,0,1.1,0) && !m.kick);
