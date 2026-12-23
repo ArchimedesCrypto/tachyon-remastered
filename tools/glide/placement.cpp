@@ -16,6 +16,7 @@ using namespace registration;
 Candidate candidate;
 DepthGrid background;
 unsigned backgrounds = 0, overlaps = 0, unresolved = 0;
+unsigned filePanels = 0, previews = 0;
 Frame live{};
 unsigned livePalette = 0, seen = 0, observed = 0;
 unsigned frameNumber = 0;
@@ -163,6 +164,18 @@ bool paint() { return mode() == Disabled || mode() == Marker; }
 void batch(const materials::Key& key, const TVertexStruct* v, long count, bool eligible) {
     if (mode() == Disabled || rejected) return;
     nextMaterial = OpenGL.Texture ? key.tag : 0;
+    if (!candidate.batches && mode() == Kite && OpenGL.Texture && OpenGL.Blend &&
+        Glide.State.DepthBufferWritting && Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
+        key.width == 256 && key.height == 256 && !key.palette && key.format == 11 && count == 2 && v) {
+        bool backdrop = true;
+        for (long i = 0; i < count; ++i)
+            if (v[i].az != 0 || v[i].bz != 0 || v[i].cz != 0) backdrop = false;
+        if (backdrop) {
+            if (key.tag == 0x0c609f442a526583ULL) filePanels |= 1;
+            if (key.tag == 0x4d98bbcb0218017aULL) filePanels |= 2;
+            if (key.tag == 0xa553e5f62dfdbfdfULL) filePanels |= 4;
+        }
+    }
     if (!eligible && intervening(key, v, count)) {
         ++effects;
         return;
@@ -224,7 +237,9 @@ void flush() {
     ++clusters;
     if (candidate.batches > largest) largest = candidate.batches;
     Frame result = {};
-    const bool fit = !rejected && candidate.fit(result) && background.behind(candidate.envelope);
+    const bool preview = filePanels == 7;
+    const bool fit = !rejected && (preview ? candidate.inset(result) : candidate.fit(result)) &&
+                     background.behind(candidate.envelope);
     if (!fit) {
         if (rejected) ++misses.blocked;
         else if (candidate.envelope.invalid || candidate.envelope.edge) ++misses.clipped;
@@ -245,7 +260,8 @@ void flush() {
             ++replaced;
         } else if (fit && mode() == Kite && airframe::draw(result, background)) {
             live = result;
-            livePalette = candidate.palette;
+            livePalette = preview ? 0 : candidate.palette;
+            if (preview) ++previews;
             if (background.active) ++backgrounds;
             ++replaced;
         } else {
@@ -279,6 +295,10 @@ void present() {
                      frameNumber, backgrounds, overlaps, unresolved);
             backgrounds = overlaps = unresolved = 0;
         }
+        if (previews) {
+            GlideMsg("Personnel: through=%u drawn=%u\n", frameNumber, previews);
+            previews = 0;
+        }
         if (misses.blocked || misses.incomplete || misses.clipped || misses.inconsistent || misses.unsupported) {
             GlideMsg("Fallback: through=%u blocked=%u incomplete=%u clipped=%u inconsistent=%u asset=%u last=%016llx\n",
                      frameNumber, misses.blocked, misses.incomplete, misses.clipped,
@@ -287,6 +307,7 @@ void present() {
         }
     }
     rejected = false;
+    filePanels = 0;
     livePalette = seen = 0;
     nextMaterial = 0;
     clusters = largest = fitted = interleaved = effects = 0;
@@ -294,6 +315,7 @@ void present() {
 }
 
 void release() {
+    filePanels = previews = 0;
     livePalette = seen = observed = 0;
     nextMaterial = 0;
     misses = {};

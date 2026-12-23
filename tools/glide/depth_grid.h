@@ -18,10 +18,10 @@ struct Box {
         if (q < farQ) farQ = q;
         return true;
     }
-    bool project(Vec v) {
+    bool project(Vec v, View view = {}) {
         if (!(v.z < -1)) return false;
         const double q = -1/v.z;
-        return add(centerX + focal*v.x*q, centerY - focal*v.y*q, q);
+        return add(view.x + focal*v.x*q, view.y - focal*v.y*q, q/view.units);
     }
     bool valid() const {
         return left <= right && top <= bottom && farQ > 0 && farQ <= nearQ && nearQ < 1 &&

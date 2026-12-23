@@ -19,6 +19,10 @@ struct Vec {
 constexpr double focal = 686.21;
 constexpr double centerX = 320.0;
 constexpr double centerY = 240.0;
+struct View {
+    double x = centerX, y = centerY, units = 1;
+};
+constexpr View personnel{445,341,2};
 
 struct Region {
     double x0 = 1e6, y0 = 1e6, q0 = 1e6;
@@ -51,12 +55,23 @@ struct Region {
                 (centerY - .5*(y0+y1)) * depth / focal,
                 -depth};
     }
+    Region local(View view) const {
+        Region r = *this;
+        r.x0 -= view.x-centerX;
+        r.x1 -= view.x-centerX;
+        r.y0 -= view.y-centerY;
+        r.y1 -= view.y-centerY;
+        r.q0 *= view.units;
+        r.q1 *= view.units;
+        return r;
+    }
 };
 
 struct Frame {
     Vec origin, across, up, forward;
     double scale, error;
     unsigned support;
+    View view{};
     Vec world(double x, double y, double z) const {
         return origin + (across*x + up*y + forward*z) * scale;
     }
@@ -166,6 +181,31 @@ struct Candidate {
         if (!(envelope.x0 > x-radius && envelope.x1 < x+radius &&
               envelope.y0 > y-radius && envelope.y1 < y+radius)) return false;
         out = pose;
+        return true;
+    }
+
+    bool inset(Frame& out) const {
+        // The Personnel File draws a rotating, double-scale preview. Its pose is
+        // solved in the normal camera convention after checking the observed panel.
+        if (palette != 0x4d118319 || batches < 26 || envelope.points < 1020 ||
+            envelope.points > 1500 || backgroundQ || foregroundQ || envelope.edge ||
+            !(envelope.x0 >= 285 && envelope.x1 <= 605 && envelope.y0 >= 320 &&
+              envelope.y1 <= 365 && envelope.q0 > 1.0/155 && envelope.q1 < 1.0/95))
+            return false;
+        Candidate c = *this;
+        c.nose = nose.local(personnel);
+        c.drive = drive.local(personnel);
+        c.pod = pod.local(personnel);
+        c.post = post.local(personnel);
+        c.brace = brace.local(personnel);
+        c.envelope = envelope.local(personnel);
+        Frame p{};
+        if (!c.fit(p)) return false;
+        const double z = -p.origin.z;
+        if (!(z >= 60 && z <= 65 && std::fabs(p.origin.x) <= 1.8 && std::fabs(p.origin.y) < .5))
+            return false;
+        p.view = personnel;
+        out = p;
         return true;
     }
 };

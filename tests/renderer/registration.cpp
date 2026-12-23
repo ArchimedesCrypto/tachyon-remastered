@@ -8,15 +8,15 @@
 
 using namespace registration;
 
-Region sample(Vec v) {
+Region sample(Vec v, View view = {}) {
     Region r;
     r.batches = 1;
     const double q = -1/v.z;
-    const double x = centerX + focal*v.x*q;
-    const double y = centerY - focal*v.y*q;
+    const double x = view.x + focal*v.x*q;
+    const double y = view.y - focal*v.y*q;
     for (int i = 0; i < 3; ++i) {
-        r.add(x-1, y-1, q);
-        r.add(x+1, y+1, q);
+        r.add(x-1, y-1, q/view.units);
+        r.add(x+1, y+1, q/view.units);
     }
     return r;
 }
@@ -206,6 +206,37 @@ void depthLimits() {
     g.reset();
 }
 
+void fileWindow(double angle) {
+    Candidate c = triangle(angle);
+    Frame pose = {};
+    assert(c.fit(pose) && pose.view.units == 1);
+    assert(!c.inset(pose));
+    c.batches = 30;
+    c.palette = 0x4d118319;
+    const Vec origin = {0,.15,-62.5};
+    const Vec offset = origin - pose.origin;
+    c.nose = sample(c.nose.estimate()+offset,personnel);
+    c.drive = sample(c.drive.estimate()+offset,personnel);
+    c.pod = sample(c.pod.estimate()+offset,personnel);
+    c.envelope = {};
+    for (int i = 0; i < 600; ++i) {
+        c.envelope.add(310,327,1.0/146);
+        c.envelope.add(578,354,1.0/103);
+    }
+    Frame p = {};
+    assert(!c.fit(p) && c.inset(p));
+    assert(p.view.x == personnel.x && p.view.y == personnel.y && p.view.units == 2);
+    assert((p.origin-origin).length() < 1e-8 && (p.forward-pose.forward).length() < 1e-8);
+    Box b;
+    assert(b.project(p.origin, p.view));
+    assert(std::fabs(b.left - 445) < .0001 && std::fabs(b.nearQ - 1.0/125) < .0001);
+    c.palette = 0xa6e066fb;
+    assert(!c.inset(p));
+    c.palette = 0x4d118319;
+    c.envelope.add(235,330,.008);
+    assert(!c.inset(p));
+}
+
 int main() {
     depthLimits();
     Frame pose = {};
@@ -215,6 +246,7 @@ int main() {
         assert(c.fit(pose));
         exhaust(pose);
         missingLandmarks(c,pose);
+        fileWindow(angle);
         assert(pose.error < 1e-8);
         assert(std::fabs(pose.up.y - 1) < 1e-8);
         assert(std::fabs(pose.forward.x - std::sin(angle)) < 1e-8);

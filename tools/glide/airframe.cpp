@@ -162,8 +162,6 @@ bool compile() {
     api.setInt(paint, 0);
     api.setInt(surface, 1);
     api.setInt(lamps, 2);
-    api.setVector(asset.lens, float(registration::centerX), float(registration::centerY),
-                  float(registration::focal));
     return true;
 }
 
@@ -252,9 +250,11 @@ double projectedHeight(const registration::Frame& at, Vec origin, double scale,
         const Vec v = origin + (at.across*(i&1 ? asset.maximum[0] : asset.minimum[0]) +
             at.up*(i&2 ? asset.maximum[1] : asset.minimum[1]) +
             at.forward*(i&4 ? asset.maximum[2] : asset.minimum[2]))*scale;
-        if (!bounds.project(v)) return 0;
+        if (!bounds.project(v, at.view)) return 0;
     }
     if (!background.behind(bounds)) return 0;
+    if (at.view.units != 1 && (bounds.left < 274 || bounds.right > 616 ||
+                               bounds.top < 280 || bounds.bottom > 392)) return 0;
     return (bounds.bottom-bounds.top)*OpenGL.WindowHeight/480.0;
 }
 } // namespace
@@ -268,10 +268,11 @@ bool draw(const registration::Frame& at, const registration::DepthGrid& backgrou
     const Vec origin = exhaust + (at.forward*6.75 - at.up*.04)*scale;
     if (!(origin.z < -12)) return false;
     GLfloat matrix[16];
-    column(matrix, at.across*scale, 0);
-    column(matrix+4, at.up*scale, 0);
-    column(matrix+8, at.forward*scale, 0);
-    column(matrix+12, origin, 1);
+    const double size = scale*at.view.units;
+    column(matrix, at.across*size, 0);
+    column(matrix+4, at.up*size, 0);
+    column(matrix+8, at.forward*size, 0);
+    column(matrix+12, origin*at.view.units, 1);
 
     const double height = projectedHeight(at, origin, scale, background);
     if (!(height > 0)) return false;
@@ -295,6 +296,7 @@ bool draw(const registration::Frame& at, const registration::DepthGrid& backgrou
     glFrontFace(GL_CCW);
     glCullFace(GL_BACK);
     api.use(asset.program);
+    api.setVector(asset.lens, float(at.view.x), float(at.view.y), float(registration::focal));
     api.setMatrix(asset.transform, 1, GL_FALSE, matrix);
     const Level& level = asset.levels[index];
     for (unsigned i = 0; i < level.count; ++i)
