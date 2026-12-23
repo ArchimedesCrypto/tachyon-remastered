@@ -4,6 +4,7 @@
 #include "registration.h"
 #include "drive.h"
 #include "bolts.h"
+#include "aperture.h"
 #include "airframe.h"
 #include "placement.h"
 #include "canopy.h"
@@ -325,6 +326,7 @@ void release() {
     canopy::release();
     worlds::release();
     bolts::release();
+    aperture::release();
     filePanels = previews = 0;
     livePalette = seen = observed = 0;
     nextMaterial = 0;

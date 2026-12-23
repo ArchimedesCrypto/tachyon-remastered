@@ -11,6 +11,7 @@
 #include "canopy.h"
 #include "orbit.h"
 #include "bolts.h"
+#include "aperture.h"
 
 using namespace registration;
 
@@ -635,7 +636,54 @@ void pulses() {
     }
 }
 
+template<unsigned N>
+void phases(const uint64_t (&keys)[N], aperture::Pass pass, unsigned palette, unsigned size, long count) {
+    using namespace aperture;
+    for (unsigned i=0;i<N;++i) {
+        materials::Key k{keys[i],palette,size,size,5};
+        const Effect fx=identify(k,count,true);
+        assert(fx.pass==pass && std::fabs(fx.phase-6.28318530718*i/N)<1.e-6);
+        assert(!identify(k,count,false).pass);
+        assert(!identify(k,257,true).pass);
+        assert(!identify(k,0,true).pass);
+        ++k.width;
+        assert(!identify(k,count,true).pass);
+        --k.width;
+        ++k.palette;
+        assert(!identify(k,count,true).pass);
+    }
+}
+
+void passage() {
+    using namespace aperture;
+    phases(fields,Veil,0xae191379,64,144);
+    phases(beacons,Beacon,0xae191379,64,2);
+    phases(outer,Tunnel,0x9c3414d7,32,76);
+    phases(inner,Wake,0x9c3414d7,32,76);
+    assert(!identify({0,0x9c3414d7,32,32,5},76,true).pass);
+    assert(!identify({beacons[0],0xae191379,64,64,5},144,true).pass);
+    assert(identify({0xd9531b017490d073ULL,0xa297b655,64,32,5},4,true).pass==Glint);
+    assert(identify({0x3aa8babd9d1d864bULL,0xc3ede574,16,32,5},4,true).pass==Mote);
+    const materials::Key disk{0x3cb6df30f3075f98ULL,0x24057737,128,128,5};
+    const materials::Key rays{0x894f8343075a77b9ULL,0x24057737,128,128,5};
+    assert(identify(disk,2,false).pass==Sun && !identify(disk,2,true).pass);
+    assert(identify(rays,4,true).pass==Corona && !identify(rays,4,false).pass);
+    struct Point { float ax,ay,az,bx,by,bz,cx,cy,cz; } v{20,70,0,40,50,0,40,70,0};
+    struct Tint { float ar,ag,ab,aa,br,bg,bb,ba,cr,cg,cb,ca; } c{1,1,1,1,1,1,1,1,1,1,1,1};
+    struct UV { float as,at,aoow,bs,bt,boow,cs,ct,coow; } t{0,0,2,2,0,2,2,2,2};
+    light::Bounds b;
+    assert(!b.collect(&v,&c,&t,1));
+    assert(b.collect(&v,&c,&t,1,true));
+    assert(b.u.width()==1 && b.v.width()==1 && b.x.width()==20);
+    v.cz=.001f;
+    assert(!b.collect(&v,&c,&t,1,true));
+    v.cz=0;
+    t.boow=0;
+    assert(!b.collect(&v,&c,&t,1,true));
+}
+
 int main() {
+    passage();
     chaseView();
     pulses();
     roundWorld();

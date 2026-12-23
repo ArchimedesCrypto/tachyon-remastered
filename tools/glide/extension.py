@@ -29,6 +29,9 @@ SOURCES = (
     "light.h",
     "bolts.h",
     "bolts.cpp",
+    "aperture.h",
+    "aperture.cpp",
+    "aurora.h",
     "plasma.h",
     "placement.h",
     "placement.cpp",
@@ -113,8 +116,8 @@ def integrate(directory):
             )
         elif name == "GLRender.cpp":
             source = (
-                '#include "plates.h"\n#include "dials.h"\n#include "canopy.h"\n#include "worlds.h"\n#include "bolts.h"\n'
-                + source
+                '#include "plates.h"\n#include "dials.h"\n#include "canopy.h"\n#include "worlds.h"\n'
+                '#include "bolts.h"\n#include "aperture.h"\n' + source
             )
             anchor = "if ( OpenGL.Blend )\n    {"
             # Only the batch submission, before drawing triangles. Lines and points pass through.
@@ -138,6 +141,14 @@ def integrate(directory):
         placement::batch(materials::selected(), OGLRender.TVertex, OGLRender.NumberOfTriangles,
             OpenGL.Texture && !use_two_tex && Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
             Glide.State.DepthBufferWritting && !OpenGL.Blend);
+    if (cabin == canopy::Original && OpenGL.Texture && !use_two_tex &&
+        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && !Glide.State.DepthBufferWritting &&
+        aperture::draw(materials::selected(), OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture,
+                       OGLRender.NumberOfTriangles))
+    {
+        OGLRender.NumberOfTriangles = 0;
+        return;
+    }
     if (cabin == canopy::Original && OpenGL.Texture && !use_two_tex && !OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
         worlds::draw(materials::selected(), OGLRender.TVertex, OGLRender.TTexture,
