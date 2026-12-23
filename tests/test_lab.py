@@ -144,9 +144,17 @@ class IsolationTests(unittest.TestCase):
                 ["click", "0", "480"],
                 ["key", "--hold", "5000", "a"],
                 ["key", "A+B"],
+                ["look", "320", "0"],
+                ["look", "0", "-241"],
+                ["look", "0", "0", "--steps", "61"],
             ):
                 self.assertEqual(main(args), 1)
             run.assert_not_called()
+            self.assertEqual(main(["look", "-10", "2", "--steps", "2"]), 0)
+            run.assert_called_once_with(
+                "xdotool", *(["mousemove_relative", "--", "-10", "2", "sleep", "0.12"] * 2)
+            )
+            run.reset_mock()
             self.assertEqual(main(["click", "320", "208"]), 0)
             run.assert_called_once_with(
                 "xdotool",

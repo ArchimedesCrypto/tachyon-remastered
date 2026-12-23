@@ -61,6 +61,12 @@ Invoke-TachyonLab key F1
 Invoke-TachyonLab snap hud-only
 ```
 
+## Maneuver inside the virtual display
+
+In flight, the mouse recenters after each input. Use relative travel for small adjustments. For example, `python -m tools.lab --session sol look -5 0` turns slightly left. `python -m tools.lab --session sol look 40 0 --steps 4` makes a wider turn to the right. The step size uses the game's logical input coordinates even at 2160p. Step count is limited to 60 and each step allows 120 ms for the next input poll. Use `snap` after movement settles. These commands run only in the selected local test desktop.
+
+For the opening training flight use `key F12` to check the bindings, Up and Down to change pages and Escape to return. In this profile A engaged autopilot with a plotted route. BackSpace requested maximum throttle and 0 requested a stop. Allow for deceleration. Period cycled training targets, Return selected the object in the crosshairs and `key space --hold 1200` fired a burst. The simulation continues while a capture or survey runs. Pause before inspecting a changing situation where necessary.
+
 ## Check a loose image
 
 Choose a new session and insert one `plate` operation between `start` and `launch`. This stages an original [indexed PCX test pattern](https://www.fileformat.info/format/pcx/egff.htm) inside the container. The command accepts a fixed slot, refuses to overwrite files and refuses a second plate or staging after launch. The slot names are hypotheses. See the [comparison results](../plan/plate-tests.md) for what actually appeared.

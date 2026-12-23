@@ -374,6 +374,16 @@ class Desktop:
         require(10 <= hold <= 3000, "Invalid hold duration")
         self.run("xdotool", "keydown", key, "sleep", str(hold / 1000), "keyup", key)
 
+    def look(self, dx, dy, steps=1):
+        """Send relative mouse travel to this desktop's centered flight control."""
+        require(all(type(v) is int for v in (dx, dy, steps)), "Use integer mouse deltas")
+        require(
+            -320 <= dx <= 319 and -240 <= dy <= 239 and 1 <= steps <= 60,
+            "Use a logical screen delta and 1 to 60 steps",
+        )
+        motion = ["mousemove_relative", "--", str(dx), str(dy), "sleep", "0.12"]
+        self.run("xdotool", *(motion * steps))
+
     def screenshot(self, title):
         require(re.fullmatch("[a-z0-9][a-z0-9-]{0,47}", title), "Use a short label for the capture")
         folder = CAPTURES / self.name

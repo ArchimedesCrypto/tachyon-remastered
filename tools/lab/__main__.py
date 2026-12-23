@@ -62,6 +62,10 @@ def main(argv=None):
         command_parser = actions.add_parser(command, help=f"Send a mouse {command} inside this lab only")
         command_parser.add_argument("x", type=int)
         command_parser.add_argument("y", type=int)
+    look = actions.add_parser("look", help="Move the centered flight mouse inside the test desktop")
+    look.add_argument("dx", type=int)
+    look.add_argument("dy", type=int)
+    look.add_argument("--steps", type=int, default=1)
     key = actions.add_parser("key", help="Send one key inside this lab only")
     key.add_argument("key")
     key.add_argument("--hold", type=int, default=120, help="Time held in milliseconds (10-3000)")
@@ -133,6 +137,8 @@ def main(argv=None):
             print(f"{groups} material groups in {path}")
         elif args.action in {"click", "move"}:
             desk.mouse(args.x, args.y, args.action == "click")
+        elif args.action == "look":
+            desk.look(args.dx, args.dy, args.steps)
         elif args.action == "key":
             desk.key(args.key, args.hold)
         return 0
