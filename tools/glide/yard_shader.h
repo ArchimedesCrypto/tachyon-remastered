@@ -63,7 +63,8 @@ void main() {
     bool apartment=role==11 || role==15;
     bool pipe=role==12 || role==16 || role==18;
     bool fighter=role>=17 && role<=19;
-    vec2 tiles=role==27 ? vec2(8.,10.) : role==28 ? vec2(2.,5.) :
+    vec2 tiles=role==37 ? vec2(3.,2.) : role==38 ? vec2(3.,4.) :
+               role==39 ? vec2(1.) : role==27 ? vec2(8.,10.) : role==28 ? vec2(2.,5.) :
                role==29 || role==33 ? vec2(1.) : role==30 ? vec2(5.,4.) :
                role==31 ? vec2(4.,5.) : role==32 ? vec2(4.,1.) :
                role==34 ? vec2(7.,6.) : role==35 ? vec2(3.,2.) : role==36 ? vec2(2.,2.) :
@@ -105,6 +106,9 @@ void main() {
              role==34 ? vec3(.487,.368,.219) : role==35 ? vec3(.49,.491,.449) :
              role==36 ? vec3(.358,.299,.248) : vec3(.16,.192,.224);
     }
+    if (role==37) base=vec3(.294,.371,.408);
+    if (role==38) base=vec3(.14,.191,.238);
+    if (role==39) base=vec3(.486,.304,.141);
     float polished=apron || role==20 || role==27 ? .49 : pipe ? .37 : .24;
     vec3 emit=vec3(0.);
     vec3 paint=base*(1.+(seed-.5)*.28*fine);
@@ -128,7 +132,33 @@ void main() {
     float label=box(p-vec2(.24,.342),vec2(.106,.017),.009,aa)*tiny;
     paint=mix(paint,white,label*notches);
 
-    if (role==27) {
+    if (role==37) {
+        // Insulated freight bays with impact strips and recessed locking bars.
+        float lock=box(p,vec2(.396,.344),.079,aa);
+        float door=box(p,vec2(.359,.302),.052,aa);
+        float press=strip(cycle(p.x*8.),.133,8.*rate.x);
+        float cap=strip(abs(t.y)-.392,.069,footprint.y);
+        float mark=strip(abs(t.x)-.32,.042,footprint.x);
+        vec3 enamel=mix(vec3(.357,.115,.038),vec3(.88,.438,.11),.49+.43*seed);
+        paint=mix(paint,tar,lock*fine);
+        paint=mix(paint,enamel*(1.-.28*press),door*fine);
+        paint=mix(paint,white,cap*mark*broad);
+        paint=mix(paint,blue,strip(t.y-.352,.016,footprint.y)*broad);
+        emit+=amber*box(p-vec2(.23,-.19),vec2(.046,.017),.01,aa)*fine*.81;
+    } else if (role==38) {
+        float rib=strip(abs(p.y)-.328,.063,rate.y);
+        float lips=strip(abs(p.y)-.295,.016,rate.y);
+        float plate=box(p,vec2(.38,.209),.054,aa);
+        float lamp=strip(p.y,.014,rate.y)*strip(p.x,.29,rate.x);
+        paint=mix(paint,iron,plate*fine);
+        paint=mix(paint,grey,rib*fine);
+        paint=mix(paint,gold,lips*fine);
+        emit+=cool*lamp*.57*fine;
+    } else if (role==39) {
+        float wrap=strip(cycle(t.y*6.),.117,6.*footprint.y);
+        paint=mix(paint,iron,wrap*broad);
+        paint=mix(paint,white,strip(t.x,.036,footprint.x)*broad*.76);
+    } else if (role==27) {
         // Flared launch guides with a dark blast track down the center.
         vec2 d=abs(t);
         float seamline=strip(d.x-.292,.021,footprint.x);

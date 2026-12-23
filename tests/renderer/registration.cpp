@@ -1035,6 +1035,10 @@ void passage() {
     finishes(0x5c64076b,yard::set_5c64076b);
     finishes(0x1331598d,yard::set_1331598d);
     finishes(0xdaf5d3c7,yard::set_daf5d3c7);
+    finishes(0xc142eaa9,yard::set_c142eaa9);
+    // The same freight panels retain their finishes under Scrap Yards lighting.
+    for (const auto& k : yard::set_c142eaa9)
+        assert(yard::identify({k.tag,0x3991728c,k.width,k.height,5},1)==k.finish);
     finishes(0x84e3470c,yard::set_84e3470c);
     finishes(0x3991728c,yard::set_3991728c);
     finishes(0x1f4761ac,yard::set_1f4761ac);

@@ -8,7 +8,8 @@ namespace yard {
 enum Finish { None, Apron, Flank, Workshop, Line, Hatch, Bridge, Deck, Bay, Lock,
               Frame, Habitat, Truss, Vault, Armor, Promenade, Service, Shell, Trim, Inset,
               Pad, Bulkhead, Rail, Crate, Shutter, Conduit, Scaffold,
-              Slipway, Gantry, Lightwell, Tenement, Casement, Radiator, Girder, Wreck, Salvage, Casing, Count };
+              Slipway, Gantry, Lightwell, Tenement, Casement, Radiator, Girder, Wreck, Salvage, Casing,
+              Freight, Coupler, Stanchion, Count };
 struct Key { uint64_t tag; unsigned width,height; Finish finish; };
 constexpr uint64_t singleShadow=0x0830fccd8dbde9f1ULL;
 inline bool shadow(const materials::Key& k,long n) {
@@ -49,6 +50,22 @@ constexpr Key set_84e3470c[]={
     {0x20e0c71865eba30eULL,128,64,Conduit}
 };
 constexpr Key set_3991728c[]={
+    // Additional freighter surfaces seen on the Venetian near Farpost.
+    {0x3efb5649f4cabd67ULL,128,64,Freight},
+    {0x88e702923a121365ULL,64,128,Freight},
+    {0x995483344b1b0263ULL,64,64,Freight},
+    {0x4fd5fcd77fdcde01ULL,128,128,Freight},
+    {0x01e50deb5e8c2069ULL,128,64,Freight},
+    {0xcc0373882399638eULL,64,32,Coupler},
+    {0x91c5df2b22944032ULL,32,64,Coupler},
+    {0xc1e9eed10835da36ULL,64,64,Coupler},
+    {0xa97b3d0d0e93ca52ULL,32,32,Coupler},
+    {0x5b332aef33564417ULL,32,32,Coupler},
+    {0xdc49b98ea53c5b05ULL,64,32,Coupler},
+    {0xf81cd842931a5a6aULL,64,32,Coupler},
+    {0x00635b043299505cULL,64,32,Coupler},
+    {0x7c17ab0daf7a7a1aULL,8,8,Stanchion},
+    {0x5d319e07adb5f15fULL,16,8,Stanchion},
     {0xf430d6a826b9a1b2ULL,64,64,Armor},
     {0x016d9ea774ee2e43ULL,64,32,Promenade},
     {0x1d018c680c3a9165ULL,32,32,Armor},
@@ -354,6 +371,36 @@ constexpr Key set_daf5d3c7[]={
     {0x8e6a62e20c54ac47ULL,128,128,Wreck},
     {0x3eb1a3443edbd7dbULL,128,128,Salvage},
 };
+// Scrap Yards light on the Venetian. Keep the same coatings for the matching
+// parts and retain the smaller set of observed surfaces for this sector.
+constexpr Key set_c142eaa9[]={
+    {0x6f58f5b0944f6b0dULL,8,16,Service},
+    {0x09f1b1cb2888b8e7ULL,16,16,Armor},
+    {0xa98f387dd604e460ULL,16,16,Armor},
+    {0x6bb77f26007e196eULL,16,16,Armor},
+    {0x041aa13b6274f720ULL,64,64,Armor},
+    {0x6c98cf9b3aa8a2a3ULL,32,32,Armor},
+    {0x69fe0ebd4f620edbULL,16,8,Promenade},
+    {0xa3f186a741d9a088ULL,64,32,Promenade},
+    {0x9b800add5b4a9332ULL,32,16,Promenade},
+    {0x5ac71b9eeaa98cf8ULL,16,8,Promenade},
+    {0x5a2e0ae72a5e5898ULL,16,8,Promenade},
+    {0x3efb5649f4cabd67ULL,128,64,Freight},
+    {0x88e702923a121365ULL,64,128,Freight},
+    {0x995483344b1b0263ULL,64,64,Freight},
+    {0x4fd5fcd77fdcde01ULL,128,128,Freight},
+    {0x01e50deb5e8c2069ULL,128,64,Freight},
+    {0xcc0373882399638eULL,64,32,Coupler},
+    {0xc1e9eed10835da36ULL,64,64,Coupler},
+    {0x91c5df2b22944032ULL,32,64,Coupler},
+    {0xa97b3d0d0e93ca52ULL,32,32,Coupler},
+    {0x5b332aef33564417ULL,32,32,Coupler},
+    {0xdc49b98ea53c5b05ULL,64,32,Coupler},
+    {0xf81cd842931a5a6aULL,64,32,Coupler},
+    {0x00635b043299505cULL,64,32,Coupler},
+    {0x7c17ab0daf7a7a1aULL,8,8,Stanchion},
+    {0x5d319e07adb5f15fULL,16,8,Stanchion},
+};
 template<unsigned N>
 inline Finish match(const materials::Key& k,const Key (&keys)[N]) {
     for (const auto& key : keys)
@@ -363,6 +410,7 @@ inline Finish match(const materials::Key& k,const Key (&keys)[N]) {
 inline Finish identify(const materials::Key& k,long n) {
     if (k.format!=5 || n<1 || n>512) return None;
     switch(k.palette) {
+    case 0xc142eaa9: return match(k,set_c142eaa9);
     case 0x5f9810d2: return match(k,set_5f9810d2);
     case 0x3fc32118: return match(k,set_3fc32118);
     case 0x5c64076b: return match(k,set_5c64076b);
