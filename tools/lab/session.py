@@ -1,0 +1,280 @@
+"""Keep test saves and all display input inside a private, offline Wine desktop."""
+
+import json
+import os
+from pathlib import PurePosixPath
+import re
+import shutil
+import subprocess
+from time import monotonic, sleep
+
+from tachyon.inventory import locate, scan
+from tachyon.tracker import check_installation, check_plan, ROOT
+
+IMAGE = "tachyon-lab:wine32"
+DESKTOP = "/home/pilot"
+LABEL = "org.tachyon-remastered.offline-flight"
+CAPTURES = ROOT / ".local" / "lab"
+WIDTH, HEIGHT = 640, 480
+# Never expose the whole Steam directory, player data, user config or account files.
+# The other inputs come only from the checked resource register.
+RUNTIME = frozenset(
+    """
+    SPACE.EXE BINKPLAY.EXE TACHYON.PFF TACHYON.CD
+    HW_D3D.DLL HW_3DFX.DLL IBROWSE.DLL MCP.DLL MSS16.DLL MSS32.DLL NETCOMM.DLL NETSOCK.DLL
+    MP3DEC.ASI MSSA3D.M3D MSSA3D2.M3D MSSDOLBY.M3D MSSDS3DH.M3D MSSDS3DS.M3D
+    MSSDX7SH.M3D MSSDX7SL.M3D MSSDX7SN.M3D MSSEAX.M3D MSSEAX2.M3D MSSFAST.M3D MSSRSX.M3D
+    2JAKE350.WAV BASE0.BIN DISPUTED.BIN FRONT.BIN HELPTEXT.BIN ITEMS.BIN JOBS.BIN
+    MPGAMES.BIN SPACEMNU.BIN TTFMUSIC.BIN FACE.DEF
+    ADHAG.SCR AQUAR.SCR ATKIN.SCR HAJOD.SCR MERCY.SCR MINE.SCR PLAYER.SCR
+    RRORY.SCR SUSAN.SCR TINS.SCR TORAE.SCR
+""".split()
+) | {f"GLOBAL{i:02}.WNG" for i in (0, 1, 2, 3, 10, 11, 12, 13, *range(18, 26))}
+
+VIDEO = """[VIDEO]
+WINDOWED=0
+USE_HARDWARE={hardware}
+NO_VSYNC=0
+RES={res}
+HW_TYPE=2
+DEVICE=1
+DEF_GAMMA=100
+DEF_BRIGHT=70
+
+[AUDIO]
+DEVICE=0
+A3D_DEVICE=2
+RATE=3
+A3D_CHANNELS=24
+SFX_CHANNELS=24
+"""
+
+
+def require(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def session_name(value):
+    require(re.fullmatch(r"[a-z][a-z0-9-]{0,23}", value), "Use a short lowercase session name")
+    return "ttf-lab-" + value
+
+
+def pick_files(root, inventory):
+    allowed = RUNTIME | {name for name, meta in inventory.catalog.items() if "loose_bytes" in meta}
+    files = {}
+    for path in root.iterdir():
+        key = path.name.upper()
+        if key not in allowed:
+            continue
+        require(re.fullmatch(r"[A-Z0-9_]+\.[A-Z0-9]+", key), f"Unexpected filename {key}")
+        require(
+            key not in files
+            and path.is_file()
+            and not path.is_symlink()
+            and path.resolve().parent == root,
+            f"Invalid or duplicate test input {key}",
+        )
+        require(
+            path.suffix.lower() not in {".cfg", ".sav", ".log", ".dat", ".vdf"}, "Private file in inputs"
+        )
+        files[key] = path
+    require(
+        {"TACHYON.PFF", "SPACE.EXE"} <= files.keys(), "This test needs the retail game and its archive"
+    )
+    return {f"{DESKTOP}/{path.name}": path for _, path in sorted(files.items())}
+
+
+def check_isolation(info, name, expected=None):
+    require(info.get("Name") == "/" + name, "Container identity changed")
+    config, host = info["Config"], info["HostConfig"]
+    require(
+        config["Labels"].get(LABEL) == name and config["Image"] == IMAGE and config["User"] == "pilot",
+        "This is not the expected test desktop",
+    )
+    require(
+        host["NetworkMode"] == "none" and not host["Privileged"],
+        "The lab must be offline and unprivileged",
+    )
+    require(
+        "ALL" in (host.get("CapDrop") or [])
+        and not host.get("CapAdd")
+        and any(
+            x in ("no-new-privileges", "no-new-privileges=true") for x in (host.get("SecurityOpt") or [])
+        ),
+        "Missing sandbox settings",
+    )
+    mounts = info["Mounts"]
+    require(
+        bool(mounts)
+        and all(
+            m["Type"] == "bind"
+            and m["RW"] is False
+            and PurePosixPath(m["Destination"]).parent.as_posix() == DESKTOP
+            for m in mounts
+        ),
+        "Unexpected or writable mount",
+    )
+    if expected is not None:
+        require({m["Destination"] for m in mounts} == set(expected), "Test input list changed")
+    return info["Id"]
+
+
+def local_docker():
+    binary = shutil.which("docker")
+    if not binary:
+        raise FileNotFoundError("The optional offline lab requires Docker Desktop and a Linux engine")
+    require(not os.environ.get("DOCKER_HOST"), "Unset DOCKER_HOST for this local-only test")
+    context = call([binary, "context", "show"]).strip()
+    prefix = [binary, "--context", context]
+    endpoint = call(
+        [*prefix, "context", "inspect", context, "--format", "{{.Endpoints.docker.Host}}"]
+    ).strip()
+    require(
+        endpoint.startswith(("npipe:////./pipe/", "unix:///")), "Remote Docker contexts are unsupported"
+    )
+    return prefix
+
+
+def call(args, *, timeout=60, input_data=None, binary=False):
+    result = subprocess.run(args, capture_output=True, input=input_data, timeout=timeout)
+    if result.returncode:
+        raise RuntimeError(result.stderr.decode(errors="replace")[-800:] or f"{args[0]} failed")
+    return result.stdout if binary else result.stdout.decode(errors="replace")
+
+
+def start_args(docker, name, files, hardware=True):
+    args = [
+        *docker,
+        "run",
+        "--pull=never",
+        "--rm",
+        "--detach",
+        "--init",
+        "--network=none",
+        "--name",
+        name,
+        "--label",
+        f"{LABEL}={name}",
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges",
+        "--memory=2g",
+        "--pids-limit=384",
+        "--cpus=4",
+        "--shm-size=128m",
+    ]
+    for target, source in files.items():
+        require("," not in str(source), "A comma in the install path is unsupported")
+        args.extend(["--mount", f"type=bind,src={source},dst={target},ro"])
+    # Xvfb depth 24 provides Wine's 32-bit Direct3D display. Software needs 16.
+    depth = 24 if hardware else 16
+    args.extend(
+        [
+            IMAGE,
+            "Xvfb",
+            ":81",
+            "-screen",
+            "0",
+            f"{WIDTH}x{HEIGHT}x{depth}",
+            "-nolisten",
+            "tcp",
+            "-noreset",
+        ]
+    )
+    if os.name == "nt":
+        require(
+            len(subprocess.list2cmdline(args)) < 32760,
+            "Installation path is too long for individual file mounts",
+        )
+    return args
+
+
+class Desktop:
+    def __init__(self, name):
+        self.name = session_name(name)
+        self.docker = local_docker()
+        self.id = None
+
+    def connect(self, expected=None):
+        info = json.loads(call([*self.docker, "inspect", "--type", "container", self.name]))[0]
+        self.id = check_isolation(info, self.name, expected)
+        return self
+
+    def run(self, *args, **kwargs):
+        require(self.id, "Connect to the test desktop first")
+        return call([*self.docker, "exec", "-i", self.id, *args], **kwargs)
+
+    def start(self, game=None, hardware=True, resolution=0):
+        root = locate(game)
+        report = scan(root)
+        _, tables, baseline = check_plan()
+        check_installation(report, tables, baseline)
+        files = pick_files(root, report)
+        require(resolution in (0, 1, 2), "Choose an original resolution preset")
+        identifier = call(start_args(self.docker, self.name, files, hardware), timeout=150).strip()
+        require(re.fullmatch("[a-f0-9]{64}", identifier), "No test container ID")
+        try:
+            self.connect(files)
+            require(self.id == identifier, "Test desktop changed before startup")
+            limit = monotonic() + 12
+            while self.run("sh", "-c", "xdpyinfo >/dev/null 2>&1 || echo waiting").strip():
+                require(monotonic() < limit, "Xvfb did not start")
+                sleep(0.2)
+            self.run("sh", "-c", "printf 'pcm.!default { type null }\\n' > .asoundrc")
+            cfg = VIDEO.format(hardware=int(hardware), res=resolution).replace("\n", "\r\n")
+            self.run("sh", "-c", "cat > Tachyon.cfg", input_data=cfg.encode("ascii"))
+            self.run("sh", "-c", "wineboot --init > /tmp/startup.log 2>&1", timeout=90)
+            print(f"Isolated {self.name} with {len(files)} read-only inputs and no network.")
+        except BaseException:
+            call([*self.docker, "stop", "-t", "2", identifier])
+            raise
+
+    def launch(self):
+        require(self.id, "Connect to the test desktop first")
+        cmd = "WINEDEBUG=+loaddll wine ./space.exe > /tmp/flight.log 2>&1"
+        self.run(
+            "sh",
+            "-c",
+            "mkdir /tmp/flight-started || { echo 'Use a fresh session for a second launch' >&2; exit 1; }",
+        )
+        call([*self.docker, "exec", "-d", self.id, "sh", "-c", cmd])
+        self.run(
+            "timeout",
+            "30",
+            "xdotool",
+            "search",
+            "--sync",
+            "--onlyvisible",
+            "--class",
+            "^space[.]exe$",
+            "windowfocus",
+            timeout=35,
+        )
+
+    def mouse(self, x, y, click):
+        require(0 <= x < WIDTH and 0 <= y < HEIGHT, "Pick a point on the test display")
+        args = ["xdotool", "mousemove", str(x), str(y)]
+        if click:
+            # A single instantaneous click can fall between two input polls.
+            args.extend(["sleep", "0.12", "mousedown", "1", "sleep", "0.14", "mouseup", "1"])
+        self.run(*args)
+
+    def key(self, key, hold=120):
+        require(re.fullmatch(r"[a-zA-Z0-9_]{1,16}", key), "One X key name required")
+        require(10 <= hold <= 3000, "Invalid hold duration")
+        self.run("xdotool", "keydown", key, "sleep", str(hold / 1000), "keyup", key)
+
+    def screenshot(self, title):
+        require(re.fullmatch("[a-z0-9][a-z0-9-]{0,47}", title), "Use a short label for the capture")
+        folder = CAPTURES / self.name
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / (title + ".png")
+        data = self.run("sh", "-c", "scrot -o /tmp/frame.png && cat /tmp/frame.png", binary=True)
+        require(data.startswith(b"\x89PNG\r\n\x1a\n"), "Display capture failed")
+        with path.open("xb") as out:
+            out.write(data)
+        return path
+
+    def stop(self):
+        require(self.id, "Connect to the test desktop first")
+        call([*self.docker, "stop", "-t", "3", self.id], timeout=45)

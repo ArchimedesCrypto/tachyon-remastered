@@ -1,0 +1,144 @@
+import copy
+import io
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from tachyon.inventory import Inventory
+from tools.lab import session
+from tools.lab.__main__ import main
+
+
+class IsolationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.game = Path(self.temp.name).resolve()
+        for name in (
+            "Tachyon.pff",
+            "space.exe",
+            "TEST.PAK",
+            "unrelated.pak",
+            "player00.sav",
+            "Tachyon.cfg",
+            "player00.cfg",
+            "account.vdf",
+            "notes.txt",
+            "other.dll",
+        ):
+            (self.game / name).write_bytes(b"unit test")
+        self.inv = Inventory(
+            {}, {}, {"TEST.PAK": {"loose_bytes": 9}, "unrelated.pak": {"base_bytes": 7}}
+        )
+        self.files = session.pick_files(self.game, self.inv)
+        self.name = session.session_name("test")
+        self.info = {
+            "Id": "4" * 64,
+            "Name": "/" + self.name,
+            "Config": {"Image": session.IMAGE, "User": "pilot", "Labels": {session.LABEL: self.name}},
+            "HostConfig": {
+                "NetworkMode": "none",
+                "Privileged": False,
+                "CapDrop": ["ALL"],
+                "SecurityOpt": ["no-new-privileges"],
+            },
+            "Mounts": [{"Type": "bind", "Destination": name, "RW": False} for name in self.files],
+        }
+
+    def test_only_selected_files_in_private_session(self):
+        self.assertEqual({p.name for p in self.files.values()}, {"space.exe", "Tachyon.pff", "TEST.PAK"})
+        self.assertEqual(session.check_isolation(self.info, self.name, self.files), "4" * 64)
+        args = session.start_args(["docker"], self.name, self.files)
+        self.assertIn("--network=none", args)
+        self.assertIn("640x480x24", args)
+        self.assertIn("640x480x16", session.start_args(["docker"], self.name, self.files, False))
+        self.assertIn("--pull=never", args)
+        self.assertEqual(args.count("--mount"), 3)
+        self.assertEqual(sum(value.endswith(",ro") for value in args), 3)
+        self.assertNotIn("player00", " ".join(args))
+        self.assertNotIn("Tachyon.cfg", " ".join(args))
+
+    def test_accidental_personal_file_in_inventory_is_refused(self):
+        self.inv.catalog["PLAYER00.SAV"] = {"loose_bytes": 9}
+        with self.assertRaisesRegex(ValueError, "Private"):
+            session.pick_files(self.game, self.inv)
+
+    def test_refuse_writable_or_foreign_desktop(self):
+        for edit in (
+            lambda d: d["HostConfig"].update(NetworkMode="bridge"),
+            lambda d: d["HostConfig"].update(Privileged=True),
+            lambda d: d["HostConfig"].update(CapDrop=[]),
+            lambda d: d["HostConfig"].update(CapAdd=["SYS_ADMIN"]),
+            lambda d: d["HostConfig"].update(SecurityOpt=[]),
+            lambda d: d["HostConfig"].update(SecurityOpt=["no-new-privileges=false"]),
+            lambda d: d["Mounts"][0].update(RW=True),
+            lambda d: d["Mounts"][0].update(Destination="/other/test"),
+            lambda d: d["Mounts"].pop(),
+            lambda d: d["Config"].update(Image="unrelated"),
+            lambda d: d["Config"].update(User="root"),
+            lambda d: d["Config"].update(Labels={}),
+            lambda d: d.update(Name="/other"),
+        ):
+            info = copy.deepcopy(self.info)
+            edit(info)
+            with self.assertRaises(ValueError):
+                session.check_isolation(info, self.name, self.files)
+
+    def test_no_remote_docker(self):
+        with (
+            patch("tools.lab.session.shutil.which", return_value="docker"),
+            patch.dict("os.environ", {}, clear=True),
+            patch("tools.lab.session.call", side_effect=["test", "tcp://example.invalid"]),
+        ):
+            with self.assertRaisesRegex(ValueError, "Remote"):
+                session.local_docker()
+
+    def test_refuse_unsafe_session_input(self):
+        for value in ("../test", "n/ew", "", "test\n", "--name", "abc x"):
+            with self.assertRaises(ValueError):
+                session.session_name(value)
+        with (
+            patch("tools.lab.session.local_docker", return_value=["docker"]),
+            patch.object(session.Desktop, "connect"),
+            patch.object(session.Desktop, "run") as run,
+            patch("sys.stderr", io.StringIO()),
+        ):
+            for args in (
+                ["click", "-1", "10"],
+                ["move", "640", "0"],
+                ["click", "0", "480"],
+                ["key", "--hold", "5000", "a"],
+                ["key", "A+B"],
+            ):
+                self.assertEqual(main(args), 1)
+            run.assert_not_called()
+            self.assertEqual(main(["click", "320", "208"]), 0)
+            run.assert_called_once_with(
+                "xdotool",
+                "mousemove",
+                "320",
+                "208",
+                "sleep",
+                "0.12",
+                "mousedown",
+                "1",
+                "sleep",
+                "0.14",
+                "mouseup",
+                "1",
+            )
+
+    def test_screen_export_is_local_and_never_overwrites(self):
+        with (
+            patch("tools.lab.session.local_docker", return_value=["docker"]),
+            patch("tools.lab.session.CAPTURES", self.game / "out"),
+        ):
+            desktop = session.Desktop("case")
+            with patch.object(desktop, "run", return_value=b"\x89PNG\r\n\x1a\nexample"):
+                path = desktop.screenshot("launch")
+                self.assertEqual(path.parent.name, "ttf-lab-case")
+                with self.assertRaises(FileExistsError):
+                    desktop.screenshot("launch")
+                with self.assertRaises(ValueError):
+                    desktop.screenshot("../other")

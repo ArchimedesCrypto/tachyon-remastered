@@ -1,0 +1,66 @@
+"""Local tools for isolated Tachyon flight checks. No host display or input access."""
+
+import argparse
+from pathlib import Path
+import subprocess
+import sys
+from .session import Desktop
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, prog="python -m tools.lab")
+    parser.add_argument("--session", default="control", help="Name of this disposable desktop")
+    actions = parser.add_subparsers(dest="action", required=True)
+    start = actions.add_parser("start", help="Create an offline desktop with a fresh profile")
+    start.add_argument("--game", type=Path)
+    start.add_argument("--software", action="store_true", help="Request the built-in software renderer")
+    start.add_argument("--resolution", type=int, choices=[0, 1, 2], default=0)
+    actions.add_parser("launch", help="Start space.exe in this desktop")
+    actions.add_parser("info", help="Display windows, graphics module events and test save sizes")
+    actions.add_parser("stop", help="Close this disposable desktop and discard its test progress")
+    shot = actions.add_parser("snap", help="Save a private PNG of the isolated virtual display")
+    shot.add_argument("title")
+    for command in ("move", "click"):
+        command_parser = actions.add_parser(command, help=f"Send a mouse {command} inside this lab only")
+        command_parser.add_argument("x", type=int)
+        command_parser.add_argument("y", type=int)
+    key = actions.add_parser("key", help="Send one key inside this lab only")
+    key.add_argument("key")
+    key.add_argument("--hold", type=int, default=120, help="Time held in milliseconds (10-3000)")
+    args = parser.parse_args(argv)
+    try:
+        desk = Desktop(args.session)
+        if args.action == "start":
+            desk.start(args.game, not args.software, args.resolution)
+            return 0
+        desk.connect()
+        if args.action == "launch":
+            desk.launch()
+        elif args.action == "info":
+            print(desk.run("xwininfo", "-root", "-tree").strip())
+            print(
+                desk.run(
+                    "sh",
+                    "-c",
+                    r"""if test -f /tmp/flight.log; then
+                grep -Ei '(loaded|unloaded) .*(space\.exe|hw_d3d|hw_3dfx|d3dim|ddraw|d3dimm|glide|opengl32)\b|ChangeDisplaySettings' /tmp/flight.log | tail -20
+            fi
+            find . -maxdepth 1 -iname '*.sav' -printf 'Private test save (%s bytes)\n'""",
+                ).strip()
+            )
+        elif args.action == "stop":
+            desk.stop()
+        elif args.action == "snap":
+            print(desk.screenshot(args.title))
+        elif args.action in {"click", "move"}:
+            desk.mouse(args.x, args.y, args.action == "click")
+        elif args.action == "key":
+            desk.key(args.key, args.hold)
+        return 0
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        print(f"Lab failed: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
