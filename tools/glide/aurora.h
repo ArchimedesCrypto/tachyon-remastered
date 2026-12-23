@@ -153,8 +153,83 @@ vec3 passage(vec2 uv,float phase,bool outer) {
            vec3(.03,.09,.23)*wave(3.0*a+z*1.7+phase));
 }
 
+// The simulation already positions, expands and fades every sheet of a
+// detonation. The turbulence follows that same fade, even when paused.
+float turbidity(vec2 q,float px) {
+    mat2 oct=mat2(1.76,1.28,-1.28,1.76);
+    float result=.5;
+    float gain=.54;
+    for (int i=0;i<4;++i) {
+        result+=gain*(drift(q)-.5)*(1.0-smoothstep(.42,1.12,px));
+        q=oct*q+vec2(.76,8.21);
+        gain*=.56;
+        px*=2.18;
+    }
+    return result;
+}
+
+vec3 detonation(vec2 p,float layer) {
+    float px=max(.0001,max(length(dFdx(p)),length(dFdy(p))));
+    float r=length(p);
+    float edge=1.0-smoothstep(.81,.996,r);
+    float energy=dot(tint.rgb,vec3(.299,.587,.114));
+    vec3 ice=vec3(.24,.73,1.0);
+    vec3 hot=vec3(1.0,.36,.046);
+    vec3 core=vec3(1.0,.875,.66);
+    if (layer>16.5) {
+        return edge*(.85*core*spot(r,.35)+.32*hot*spot(r,.71));
+    }
+    if (layer>15.5) {
+        // Narrow points interpolate into a strip across two pairs of
+        // triangles. Fade all sides, including the end against the hull.
+        float taper=1.0-smoothstep(.72,.999,abs(p.y));
+        float dx=max(.001,length(vec2(dFdx(p.x),dFdy(p.x))));
+        return taper*(.69*core*strand(p.x,.14,dx)+.37*hot*strand(p.x,.46,dx));
+    }
+    if (layer>14.5) {
+        float glint=strand(p.x,.08,px)+strand(p.y,.08,px);
+        return edge*(.88*core*spot(r,.29)+.23*ice*spot(r,.65)+.23*core*glint);
+    }
+    float offset=1.0-energy;
+    float fog=turbidity(p*(4.6+1.44*offset)+vec2(.34,-.71)*offset,px*6.0);
+    float curl=fog-.5;
+    if (layer>13.5) {
+        float heat=1.0-smoothstep(.01,.82,r+curl*.67);
+        float rim=strand(r+curl*.25-.44,.104,px);
+        return edge*(mix(hot,core,heat*heat)*heat*(.46+.45*fog)+hot*.18*rim);
+    }
+    if (layer>12.5) {
+        float a=atan(p.y,p.x+.00001);
+        float spoke=sqr(sqr(wave(a*8.0+.36*sin(a*3.0)+2.1*curl)));
+        float ray=.48*spoke*spot(r-.53,.26)*(1.0-smoothstep(.06,.16,px));
+        return edge*(core*spot(r,.39)*.68+hot*ray);
+    }
+    if (layer>11.5) {
+        float flash=spot(r+curl*.17,.59);
+        float flare=strand(p.y+.04*curl,.023,px)*spot(p.x,.65);
+        return edge*(core*(flash*.61+.48*flare)+hot*.18*spot(r,.77));
+    }
+    if (layer>10.5) {
+        float radius=r-.821+curl*.09;
+        float front=strand(radius,.012,px)+.34*strand(radius+.052,.008,px);
+        float sheath=spot(radius+.08,.126)*(.33+fog*.37);
+        return edge*ice*(front*(.22+.68*fog)+sheath*.44);
+    }
+    float d=r+.27*curl;
+    float heat=1.0-smoothstep(.12,.78,d);
+    float rim=strand(d-.64,.084,px);
+    float cloud=smoothstep(.25,.68,fog);
+    vec3 flame=mix(vec3(.94,.16,.022),core,heat*heat);
+    return edge*(flame*(.51+.65*cloud)*heat+hot*rim*(.29+.54*cloud));
+}
+
 void main() {
     vec2 uv=chart.xy/max(chart.z,1.0e-10);
+    if (optic.x>9.5) {
+        vec3 burst=detonation(2.0*uv-1.0,optic.x);
+        gl_FragColor=vec4(burst*tint.rgb*tint.a*.50,0.0);
+        return;
+    }
     if (optic.x>8.5) {
         vec2 p=(2.0*uv-1.0)*vec2(1.0,1.21);
         float px=max(.001,length(vec2(dFdx(p.x),dFdy(p.x))));

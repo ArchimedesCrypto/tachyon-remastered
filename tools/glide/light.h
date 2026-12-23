@@ -56,6 +56,7 @@ inline bool survey(const materials::Key& k) {
            k.palette==0xa297b655 || k.palette==0x85d20256 || k.palette==0x450e315c ||
            k.palette==0x9c3414d7 || k.palette==0x5e1ef338 || k.palette==0xb76be45c ||
            k.palette==0xf43f6dde || k.palette==0xc3b45df4 || k.palette==0x6e2ee751 ||
-           k.palette==0x4921afa9 || k.palette==0xec66513a || k.palette==0x61883832;
+           k.palette==0x4921afa9 || k.palette==0xec66513a || k.palette==0x61883832 ||
+           k.palette==0x4fb6b27c || k.palette==0xdc32eced || k.palette==0x3cf40181;
 }
 } // namespace light

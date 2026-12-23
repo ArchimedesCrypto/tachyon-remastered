@@ -816,6 +816,22 @@ void passage() {
     const materials::Key dust{0x2ea1c6c1a6015fe8ULL,0x85d20256,8,32,5};
     assert(identify(dust,2,true).pass==Drift && !identify(dust,2,false).pass);
     assert(!identify(dust,16,true).pass);
+    auto transientTest=[](materials::Key k, Pass pass) {
+        assert(identify(k,2,true).pass==pass && !canHold(pass));
+        assert(!identify(k,2,false).pass && !identify(k,65,true).pass);
+        assert(!identify(k,0,true).pass && identify(k,64,true).pass==pass);
+        k.height/=2; assert(!identify(k,2,true).pass);
+        k.width/=2; assert(!identify(k,2,true).pass);
+        k.width*=2; k.height*=2;
+        k.format=4; assert(!identify(k,2,true).pass);
+        k.format=5; ++k.palette; assert(!identify(k,2,true).pass);
+        --k.palette; k.tag=0; assert(!identify(k,2,true).pass);
+    };
+    for (auto f : transients) transientTest({f.tag,f.palette,f.extent,f.extent,5},f.pass);
+    for (uint64_t key : embers) {
+        transientTest({key,0x4921afa9,32,32,5},Cinder);
+        assert(identify({key,0x4921afa9,32,32,5},2,true).phase==0);
+    }
     for (auto p : {Mote,Drift,Veil,Glint,Beacon,Tunnel,Wake}) assert(canHold(p));
     for (auto p : {Other,Sun,Corona,Count}) assert(!canHold(p));
     const materials::Key disk{0x3cb6df30f3075f98ULL,0x24057737,128,128,5};

@@ -6,7 +6,8 @@
 struct TColorStruct;
 
 namespace aperture {
-enum Pass { Other, Veil, Beacon, Glint, Mote, Sun, Corona, Tunnel, Wake, Drift, Count };
+enum Pass { Other, Veil, Beacon, Glint, Mote, Sun, Corona, Tunnel, Wake, Drift,
+            Blast, Shock, Flash, Jet, Cinder, Spark, Stream, Fleck, Count };
 struct Effect {
     Pass pass=Other;
     float phase=0;
@@ -39,6 +40,35 @@ constexpr uint64_t inner[] = {
     0x16b7adb8f83fc1e2ULL,0x481e01bed604b21aULL,0xc34d57748d6d9576ULL,0x9c7a75b9af24b8beULL,
     0x4b1ec7a0052f8d6eULL,0xa1c5f57587b9e462ULL,0x610ec4ccd383ac5aULL,0x57bfcf2a0d21a9baULL
 };
+// The small embers use several different image sequences. Their ordering
+// isn't known. Drive the new smoke from the live colour and footprint.
+constexpr uint64_t embers[] = {
+    0x0521f534d3686211ULL,0x0a4b7152ac92e9f0ULL,0x0f06aaa89e4e6df9ULL,0x1720e0199a8213b9ULL,
+    0x22f0e9d08dccd434ULL,0x244b3ad2a50c061bULL,0x2981fcd1fe40e1c7ULL,0x2a50c9d39c1ce892ULL,
+    0x2baca55b1ee1e568ULL,0x3464567a873f7dcaULL,0x39f913be6b6b1211ULL,0x3bd567446c41765bULL,
+    0x52bff99181d592dcULL,0x5586ee0dfcf66cb7ULL,0x6d223595b86d0599ULL,0x72578ab47d4516e6ULL,
+    0x72b71b87525f6d0bULL,0x737687ba438a881fULL,0x7d343079f31d5f9cULL,0x7e9bab447d59228dULL,
+    0x84de2daa17794433ULL,0x864e938d43ed4462ULL,0x8858cf1162491f28ULL,0x8de0380aec799ff2ULL,
+    0x8f5fb0f67f1b47e1ULL,0x95c4ae2fafffdbb2ULL,0x97f9b17c0710e27aULL,0x998a3636b9532a76ULL,
+    0xa54f0b985e7966adULL,0xa58921a06d51341fULL,0xa6a19bb1c53a0fb1ULL,
+    0xa9946839950646e3ULL,0xa9b87a5fe05e77a7ULL,
+    0xae87341438c11d5eULL,0xaf5fda224a9fa07dULL,0xb52203f3bf3e57d0ULL,0xb55d65a5b73616b0ULL,
+    0xb94cb434fe9d295bULL,0xbb052f381fcdb3fbULL,0xbb0dc00ac0bb9b64ULL,0xbec9670bcfbd1232ULL,
+    0xbf5b40c9e872a1baULL,0xc65f6d9c66b0c958ULL,0xc722fae5ba4680c9ULL,0xc813f0654b451afaULL,
+    0xc827877f14870b91ULL,0xcaf1128fed77c363ULL,0xd0fb4c1896d627e7ULL,0xda9d2d68382254f8ULL,
+    0xe110ba13fc856f73ULL,0xee162bcc07d59dafULL,0xeee1af7a025fed92ULL,0xefd39b98f9361531ULL,
+    0xf30c99367c845411ULL,0xfc4930b53350b045ULL
+};
+struct LightKey { uint64_t tag; unsigned palette, extent; Pass pass; };
+constexpr LightKey transients[] = {
+    {0xa38ab62dcf0575c0ULL,0x4921afa9,128,Shock},
+    {0xc492de867c55c406ULL,0x4921afa9,128,Blast},
+    {0x09b02595bcc3da44ULL,0x4921afa9,128,Flash},
+    {0xddcb6f54a4457e36ULL,0x4921afa9,128,Jet},
+    {0x25f0f0c3cfabbcb2ULL,0xec66513a,128,Spark},
+    {0x95cfa067ed4d7559ULL,0xb76be45c,64,Stream},
+    {0x42219666d41a10aeULL,0x61883832,16,Fleck}
+};
 template<unsigned N>
 inline Effect cycle(Pass pass,uint64_t tag,const uint64_t (&frames)[N]) {
     for (unsigned i=0;i<N;++i)
@@ -52,6 +82,16 @@ inline Effect identify(const materials::Key& k,long n,bool blended) {
         if (blended && k.tag==0x894f8343075a77b9ULL) return {Corona};
     }
     if (!blended) return {};
+    if (k.width==k.height && n<=64) {
+        if (k.palette==0x4921afa9 && k.width==32) {
+            for (uint64_t key : embers)
+                if (key==k.tag) return {Cinder};
+            return {};
+        }
+        for (const auto& key : transients)
+            if (key.tag==k.tag && key.palette==k.palette && key.extent==k.width)
+                return {key.pass};
+    }
     if (k.palette==0x9c3414d7 && k.width==32 && k.height==32) {
         const Effect wall=cycle(Tunnel,k.tag,outer);
         if (wall.pass) return wall;
