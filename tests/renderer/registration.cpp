@@ -53,6 +53,9 @@ void exhaust(const Frame& pose) {
     assert(std::fabs((port-starboard).length()-4.24*drive::modelScale) < 1e-9);
     materials::Key tag{0x8d91e5450354201cULL, 1, 64, 64, 5};
     assert(drive::identify(tag, 1, 32) == drive::Jet);
+    assert(!drive::identify(tag, 1, 64));
+    assert(drive::identify(tag, 1, 64,true) == drive::Jet);
+    assert(!drive::identify(tag, 1, 73,true));
     assert(!drive::identify(tag, 0, 32));
     assert(!drive::identify(tag, 2, 32));
     assert(!drive::identify(tag, 1, 31));
@@ -62,6 +65,8 @@ void exhaust(const Frame& pose) {
     assert(drive::identify(tag, 1, 24) == drive::Diffuser);
     tag = {0x79babb1c74271c2eULL, 1, 64, 64, 5};
     assert(drive::identify(tag, 1, 16) == drive::Halo);
+    assert(!drive::identify(tag, 1, 20));
+    assert(drive::identify(tag, 1, 20,true) == drive::Halo);
     drive::Sample s;
     assert(!s.belongs(drive::Jet));
     assert(!s.add(pose, 10, 10, 0, 0, 0, 0, 1));
@@ -75,6 +80,15 @@ void exhaust(const Frame& pose) {
     }
     assert(std::fabs(s.power()-.4) < 1e-8);
     assert(s.belongs(drive::Jet));
+    drive::Sample clipped=s;
+    clipped.points=192;
+    clipped.end=3.65;
+    assert(!clipped.belongs(drive::Jet,true));
+    clipped.edges=16;
+    assert(!clipped.belongs(drive::Jet));
+    assert(clipped.belongs(drive::Jet,true));
+    clipped.end=1;
+    assert(!clipped.belongs(drive::Jet,true));
     assert(!s.belongs(drive::Halo) && !s.belongs(drive::Diffuser));
     s.end = 1;
     assert(!s.belongs(drive::Jet));
@@ -165,6 +179,42 @@ void closeUp() {
     assert(!bad.fit(p));
     bad = c;
     bad.brace = {};
+    assert(!bad.fit(p));
+}
+
+void chaseView() {
+    Candidate c=triangle(0);
+    const Vec b{0,0,-7};
+    c.drive=sample(b);
+    c.nose=sample(b+Vec{0,0,-11.32});
+    c.pod={};
+    c.pod.batches=1;
+    c.pod.add(639,250,1./14);
+    c.batches=28;
+    c.envelope={};
+    for (int i=0;i<516;++i) {
+        c.envelope.add(22,180,1./26);
+        c.envelope.add(639,415,1./6.2);
+    }
+    Frame f{}, p{};
+    assert(orient(c.nose.estimate(),b,b+Vec{5,0,-5},false,f));
+    c=support(c,f);
+    assert(c.fit(p));
+    assert(p.support==(WithoutPod|Close|Edge|Chase));
+    Candidate bad=c;
+    bad.post={};
+    assert(!bad.fit(p));
+    bad=c;
+    bad.batches=23;
+    assert(!bad.fit(p));
+    bad=c;
+    bad.envelope.add(321,240,1./5);
+    assert(!bad.fit(p));
+    bad=c;
+    bad.envelope.add(320,240,1./30);
+    assert(!bad.fit(p));
+    bad=c;
+    bad.brace=sample(b+Vec{4.2,0,-6.5});
     assert(!bad.fit(p));
 }
 
@@ -492,6 +542,7 @@ void pulses() {
 }
 
 int main() {
+    chaseView();
     pulses();
     roundWorld();
     forwardView();

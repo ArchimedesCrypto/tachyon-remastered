@@ -17,11 +17,13 @@ inline Vec socket(const Frame& at, double side) {
     return at.world(0,0,-6.75) + at.across * (side * 2.12 * modelScale);
 }
 
-inline Pass identify(const materials::Key& k, unsigned palette, long count) {
+inline Pass identify(const materials::Key& k, unsigned palette, long count, bool chase=false) {
     if (!palette || palette != k.palette || k.format != 5 || k.width != k.height) return None;
-    if (k.width == 64 && count == 16 && k.tag == 0x79babb1c74271c2eULL) return Halo;
+    if (k.width == 64 && (count == 16 || (chase && count>16 && count<=32)) &&
+        k.tag == 0x79babb1c74271c2eULL) return Halo;
     if (k.width == 32 && count == 24 && k.tag == 0x36b58b65c19a3e25ULL) return Diffuser;
-    if (k.width == 64 && count == 32 && k.tag == 0x8d91e5450354201cULL) return Jet;
+    if (k.width == 64 && (count == 32 || (chase && count>32 && count<=72)) &&
+        k.tag == 0x8d91e5450354201cULL) return Jet;
     return None;
 }
 
@@ -30,7 +32,7 @@ struct Sample {
     double alpha = 0;
     double closest = 1e6, farthest = 0;
     double start = 1e6, end = -1e6, radius = 0;
-    unsigned points = 0;
+    unsigned points = 0, edges = 0;
 
     bool add(const Frame& at, double x, double y, double q, double r, double g, double b, double a) {
         using namespace registration;
@@ -51,19 +53,23 @@ struct Sample {
         rgb = rgb + Vec{r,g,b};
         alpha += a;
         ++points;
+        if (x<1.1 || x>638.9 || y<1.1 || y>478.9) ++edges;
         return true;
     }
 
-    bool belongs(Pass pass) const {
+    bool belongs(Pass pass, bool chase=false) const {
         if (!points || closest > 1.35 || start < -2.25 || start > .82) return false;
         switch (pass) {
         case Halo:
-            return points == 48 && radius > 1.2 && radius < 3.2 && farthest < 3.8;
+            return (points == 48 || (chase && edges && points>48 && points<=96)) &&
+                   radius > 1.2 && radius < 3.2 && farthest < 3.8;
         case Diffuser:
             return points == 72 && radius > .6 && radius < 1.8 && farthest < 2 && end < 1.55;
         case Jet:
-            return points == 96 && radius > .55 && radius < 2 && farthest < 6.9 &&
-                   start > -.8 && end > 4.35 && end < 6.65;
+            if (!(radius > .55 && radius < 2 && farthest < 6.9 && start>-.8 && end<6.65))
+                return false;
+            if (chase && edges && points>96 && points<=216) return end>2.25;
+            return points==96 && end>4.35;
         default:
             return false;
         }

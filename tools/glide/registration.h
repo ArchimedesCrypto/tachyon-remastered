@@ -77,7 +77,7 @@ struct Frame {
     }
 };
 
-enum Support : unsigned { WithoutDrive = 1, WithoutPod = 2, Close = 4, Edge = 8 };
+enum Support : unsigned { WithoutDrive = 1, WithoutPod = 2, Close = 4, Edge = 8, Chase = 16 };
 
 inline bool orient(Vec a, Vec b, Vec c, bool useBrace, Frame& out) {
     const double span = (a-b).length();
@@ -170,8 +170,30 @@ struct Candidate {
             if (!((brace.estimate()-left).length() <= .40 && (post.estimate()-aft).length() <= .50))
                 return false;
         }
+        // F2 can settle just inside the general camera cutoff. Require a
+        // centered view looking forward over the engines with both measured
+        // supports, a visible nose, and a complete rear assembly.
+        if (d<=13) {
+            if (!(d>11.5 && supported && !noDrive && pose.forward.z<-.94 &&
+                  std::fabs(pose.origin.x)<.46 && std::fabs(pose.origin.y)<.48 &&
+                  pose.up.y>.90 && pose.error<.045 && batches>=25 &&
+                  envelope.points>=950 && envelope.x0<95 && envelope.x1>545 &&
+                  envelope.q1<1./5.5 && envelope.q0>1./28 &&
+                  drive.estimate().z<-6 && drive.estimate().z>-8.7)) return false;
+            // In the settled F2 view only the near face of the brace is
+            // visible. Its perspective center has a measured 9.2 degree
+            // offset. Correct in the ship's basis so banking still follows
+            // the current draw. Do not force a level horizon in another view.
+            if (noPod && std::fabs(pose.forward.x)<.032 &&
+                std::fabs(pose.forward.y-.216)<.035) {
+                constexpr double slope=.1614;
+                pose.up=(pose.up+pose.across*slope)*(1/std::sqrt(1+slope*slope));
+                pose.across=pose.up.cross(pose.forward);
+            }
+            pose.support|=Chase;
+        }
         // Longest complete-view extremum in the calibration sample was 13.60 units.
-        if (!(d > 13 && 1/envelope.q0 < d + 15 && 1/envelope.q1 > d - 15 &&
+        if (!(1/envelope.q0 < d + 15 && 1/envelope.q1 > d - 15 &&
               1/envelope.q1 > 3)) return false;
         if (backgroundQ >= envelope.q0 || backgroundQ * (d + 12) >= 1.0) return false;
         if (foregroundQ && foregroundQ <= envelope.q1) return false;

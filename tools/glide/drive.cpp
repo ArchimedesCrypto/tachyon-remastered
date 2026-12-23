@@ -48,10 +48,10 @@ struct Bounds {
     }
     void emit() const {
         glBegin(GL_QUADS);
-        glVertex2d(x0,y0);
-        glVertex2d(x1,y0);
-        glVertex2d(x1,y1);
-        glVertex2d(x0,y1);
+        glVertex2d(std::fmax(1.,x0),std::fmax(1.,y0));
+        glVertex2d(std::fmin(639.,x1),std::fmax(1.,y0));
+        glVertex2d(std::fmin(639.,x1),std::fmin(479.,y1));
+        glVertex2d(std::fmax(1.,x0),std::fmin(479.,y1));
         glEnd();
     }
 };
@@ -66,9 +66,14 @@ bool draw(const Frame& at, Pass pass, double power) {
         (pass != Halo && pass != Diffuser && pass != Jet)) return false;
     const Vec mouths[] = {socket(at, -1), socket(at, 1)};
     const Vec aft = at.forward*(-1);
-    const double length = 1.75 + 6.1*power;
-    const double gain = 1.78*std::sqrt(power);
+    double length = 1.75 + 6.1*power;
+    const double gain = ((at.support & registration::Chase) ? .79 : 1.78)*std::sqrt(power);
     const double radius = pass == Jet ? .91 : (pass == Halo ? 2.0 : .76);
+    if (pass==Jet && (at.support & registration::Chase) && aft.z>.9) {
+        for (const Vec p : mouths)
+            length=std::fmin(length,(-p.z-radius-1.05)/aft.z);
+        if (!(length>1.5)) return false;
+    }
     Bounds bounds[2];
     for (unsigned i = 0; i < 2; ++i) {
         if (!bounds[i].include(mouths[i], radius) ||

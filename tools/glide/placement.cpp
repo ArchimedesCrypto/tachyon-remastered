@@ -27,7 +27,7 @@ unsigned appeared = 0, accepted = 0, clusters = 0, largest = 0;
 unsigned fitted = 0;
 unsigned restored = 0, replaced = 0, interleaved = 0;
 unsigned effects = 0;
-unsigned recovered[4] = {};
+unsigned recovered[5] = {};
 struct Miss {
     unsigned blocked, incomplete, clipped, inconsistent, unsupported;
     uint64_t interruption;
@@ -210,7 +210,8 @@ void end() { if (staged) scene::end(); }
 
 bool effect(const materials::Key& key, const TVertexStruct* v, const TColorStruct* color, long count) {
     if (!livePalette || !v || !color) return false;
-    const auto pass = drive::identify(key, livePalette, count);
+    const bool chase=(live.support & registration::Chase)!=0;
+    const auto pass = drive::identify(key, livePalette, count, chase);
     if (!pass || (seen & pass)) return false;
     drive::Sample s;
     for (long i = 0; i < count; ++i) {
@@ -220,9 +221,8 @@ bool effect(const materials::Key& key, const TVertexStruct* v, const TColorStruc
             !s.add(live, t.bx, t.by, t.bz, c.br, c.bg, c.bb, c.ba) ||
             !s.add(live, t.cx, t.cy, t.cz, c.cr, c.cg, c.cb, c.ca)) return false;
     }
-    if (!s.belongs(pass) || OpenGL.SrcBlend != GL_SRC_ALPHA || OpenGL.DstBlend != GL_ONE)
+    if (OpenGL.SrcBlend != GL_SRC_ALPHA || OpenGL.DstBlend != GL_ONE)
         return false;
-    seen |= pass;
     static const bool study = GetFileAttributesA("LabSurvey.enabled") != INVALID_FILE_ATTRIBUTES;
     if (study && (!(observed & pass) || frameNumber % 120 == 0)) {
         observed |= pass;
@@ -231,6 +231,8 @@ bool effect(const materials::Key& key, const TVertexStruct* v, const TColorStruc
             frameNumber, unsigned(pass), OpenGL.SrcBlend, OpenGL.DstBlend,
             s.closest, s.farthest, s.start, s.end, s.radius, mean.x, mean.y, mean.z, s.alpha/s.points);
     }
+    if (!s.belongs(pass,chase)) return false;
+    seen |= pass;
     return drive::draw(live, pass, s.power());
 }
 
@@ -254,7 +256,7 @@ void flush() {
     }
     if (fit) {
         ++fitted;
-        for (int i = 0; i < 4; ++i) if (result.support & (1u << i)) ++recovered[i];
+        for (int i = 0; i < 5; ++i) if (result.support & (1u << i)) ++recovered[i];
         if (result.error > worst) worst = result.error;
         if (mode() == Marker) marker(result, false);
     }
@@ -291,8 +293,8 @@ void present() {
         GlideMsg("Placement: frame=%u candidates=%u fitted=%u batches=%u gaps=%u effects=%u matches=%u error=%.4f restored=%u replaced=%u\n",
                  frameNumber, appeared, accepted, largest, interleaved, effects, fitted, worst, restored, replaced);
         if (recovered[0] || recovered[1] || recovered[2] || recovered[3]) {
-            GlideMsg("Support: through=%u drive=%u pod=%u close=%u edge=%u\n",
-                     frameNumber, recovered[0], recovered[1], recovered[2], recovered[3]);
+            GlideMsg("Support: through=%u drive=%u pod=%u close=%u edge=%u chase=%u\n",
+                     frameNumber, recovered[0], recovered[1], recovered[2], recovered[3], recovered[4]);
             for (auto& total : recovered) total = 0;
         }
         if (backgrounds || overlaps || unresolved) {
