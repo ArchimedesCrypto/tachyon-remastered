@@ -23,3 +23,11 @@ Two fresh launches, `canvas-uhd` and `verify-uhd`, retained the game input windo
 The first run also exercised F1 trim, F2 exterior, Delete and Home orbit, F1 return and a deliberate mouse turn. Eight moves from the logical center to (356, 240) at 160 ms intervals moved the planet left relative to the stationary reticle. After release, the pointer returned to center, and the view stayed on the new heading. Right arrow alone gave inconclusive movement. Both sessions were removed and the baseline passed again.
 
 **Pass for the 4:3 control only.** The experiment fixed the observed continuous turn. It leaves field of view, pixel-accurate aim, input latency, joystick, focus changes, audio, GPU performance and native Windows unverified. The captures still show original art. E02 remains under investigation.
+
+## Material identity observations
+
+Run `survey-a` followed the same training route at 640 × 480 with the on-demand [survey](../docs/glide.md#single-frame-material-survey). The loadout had one 256 × 256 texture, used for two triangles from (176, 50) to (332, 289), with the same tag on both samples. That tag was absent from the sampled main menu, cockpit, HUD and two exterior frames. This is a candidate for an independent image experiment.
+
+The palette common to most of the visible hull also occurred on four cockpit materials with flat depth. Toggling off the cockpit removed those draws. The first two exterior samples had 30 distinct materials with that palette, 28 in common. A further series gave 28, 28, 32, 29, six and finally one as camera and distance changed. The corresponding submitted triangle counts were 341, 342, 531, 317, 137 and eight. The last two frames had very little visible hull. These are batch counts after projection, culling and clipping. They cannot be mapped one-to-one to archive level numbers.
+
+The survey cannot distinguish two objects sharing a surface. It sees projected vertices rather than an explicit scene graph. The native Direct3D run established a working control but supplied no object identity evidence. Keep E02.2 and the production geometry decision open.

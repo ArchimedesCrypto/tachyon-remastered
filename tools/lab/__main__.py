@@ -6,6 +6,7 @@ import subprocess
 import sys
 from .session import Desktop
 from .markers import PLATES, stage_plate
+from .survey import survey
 
 
 def main(argv=None):
@@ -14,6 +15,9 @@ def main(argv=None):
     actions = parser.add_subparsers(dest="action", required=True)
     start = actions.add_parser("start", help="Create an offline desktop with a fresh profile")
     start.add_argument("--game", type=Path)
+    start.add_argument(
+        "--survey", action="store_true", help="Allow single-frame material summaries in Glide"
+    )
     render = start.add_mutually_exclusive_group()
     render.add_argument("--software", action="store_true", help="Request the built-in software renderer")
     render.add_argument("--glide", action="store_true", help="Use the locally built OpenGLide driver")
@@ -28,6 +32,10 @@ def main(argv=None):
     actions.add_parser("stop", help="Close this disposable desktop and discard its test progress")
     shot = actions.add_parser("snap", help="Save a private PNG of the isolated virtual display")
     shot.add_argument("title")
+    sample = actions.add_parser(
+        "survey", help="Save a private one-frame table of aggregate material use"
+    )
+    sample.add_argument("title")
     for command in ("move", "click"):
         command_parser = actions.add_parser(command, help=f"Send a mouse {command} inside this lab only")
         command_parser.add_argument("x", type=int)
@@ -39,7 +47,14 @@ def main(argv=None):
     try:
         desk = Desktop(args.session)
         if args.action == "start":
-            desk.start(args.game, not args.software, args.resolution, glide=args.glide, uhd=args.uhd)
+            desk.start(
+                args.game,
+                not args.software,
+                args.resolution,
+                glide=args.glide,
+                uhd=args.uhd,
+                survey=args.survey,
+            )
             return 0
         desk.connect()
         if args.action == "launch":
@@ -63,6 +78,9 @@ def main(argv=None):
             desk.stop()
         elif args.action == "snap":
             print(desk.screenshot(args.title))
+        elif args.action == "survey":
+            path, groups = survey(desk, args.title)
+            print(f"{groups} material groups in {path}")
         elif args.action in {"click", "move"}:
             desk.mouse(args.x, args.y, args.action == "click")
         elif args.action == "key":

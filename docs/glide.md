@@ -34,3 +34,11 @@ python -m tools.lab --session sol4k snap menu
 ```
 
 Follow [the opening sequence](compatibility-lab.md#repeat-the-opening) with `sol4k` as the session. To discard the pilot and renderer, run `python -m tools.lab --session sol4k stop`. To start with the original Direct3D control, omit both graphics flags on the next fresh session.
+
+## Single-frame material survey
+
+To check which materials are used together, add `--survey` to `start --glide`. Use a new session and launch as above. At a stable view, run `python -m tools.lab --session sol4k survey view-name`. One additional complete frame is collected, then observation stops. The validated table is saved under the ignored session directory. Keep it private. Each label is single-use. The tool refuses partial reports, malformed ranges and more than 768 groups.
+
+The [renderer extension](../tools/glide/materials.cpp) calculates a non-cryptographic 64-bit FNV-1a tag when the main texture level enters the cache. It combines that tag with dimensions, format, the renderer's palette tag, depth mode, depth writes and blend flag. The report aggregates all triangle batches for that key into counts, a screen rectangle and a range of projected depth values. A zero key can mean an untextured or unavailable material. The report contains no pixel samples, vertex lists, UV layouts, program addresses or game files. An identifier can collide, and many objects can use the same material. Do not use this key as an object ID.
+
+The [Glide 2.4 reference](https://www.bitsavers.org/components/3dfx/Glide_Reference_Manual_2.4_199707.pdf) and OpenGLide's [draw entry points](https://github.com/voyageur/openglide/blob/ad9a3ddbf17b42e73fa7fbae09bceef1ebddcd92/grguDraw.cpp) describe a triangle path with screen coordinates. The survey reads OpenGLide's own [prepared drawing batches](https://github.com/voyageur/openglide/blob/ad9a3ddbf17b42e73fa7fbae09bceef1ebddcd92/GLRender.cpp). The interface provides no explicit game object, part identifier, camera transform or instance list. Texture and depth information alone cannot prove full geometry replacement.

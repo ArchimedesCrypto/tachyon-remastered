@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+// Optional, single-frame material survey. No source pixels or vertex streams leave the renderer.
+#include <stdint.h>
+#include <stdio.h>
+#include <map>
+#include <cmath>
+#include "GlOgl.h"
+#include "GLRender.h"
+#include "materials.h"
+
+namespace materials {
+namespace {
+struct Key {
+    uint64_t tag;
+    unsigned palette, width, height;
+    int format;
+};
+
+struct Group {
+    Key key;
+    int depth;
+    bool write, blend;
+    unsigned batches, triangles;
+    float left, top, right, bottom, nearZ, farZ;
+
+    void point(float x, float y, float z) {
+        if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z)) return;
+        if (x < left) left = x;
+        if (x > right) right = x;
+        if (y < top) top = y;
+        if (y > bottom) bottom = y;
+        if (z < nearZ) nearZ = z;
+        if (z > farZ) farZ = z;
+    }
+};
+
+bool enabled() {
+    static const bool value = GetFileAttributesA("LabSurvey.enabled") != INVALID_FILE_ATTRIBUTES;
+    return value;
+}
+
+// Store only an identifier, format and dimensions for each texture in the renderer cache.
+std::map<unsigned, Key> identifiers;
+Key current = {};
+bool collecting = false;
+Group groups[768];
+unsigned used = 0;
+bool overflow = false;
+
+bool same(const Key& a, const Key& b) {
+    return a.tag == b.tag && a.width == b.width && a.height == b.height &&
+           a.format == b.format && a.palette == b.palette;
+}
+
+void finish() {
+    FILE* out = fopen("LabSurvey.writing", "wx");
+    if (!out) return;
+    fprintf(out, "material\tpalette\twidth\theight\tformat\tdepth\twrite\tblend\tbatches\ttriangles"
+                 "\tleft\ttop\tright\tbottom\tmin_z\tmax_z\n");
+    for (unsigned i = 0; i < used; ++i) {
+        const Group& g = groups[i];
+        fprintf(out, "%016llx\t%08x\t%u\t%u\t%d\t%d\t%d\t%d\t%u\t%u"
+                     "\t%.1f\t%.1f\t%.1f\t%.1f\t%.8g\t%.8g\n",
+                g.key.tag, g.key.palette, g.key.width, g.key.height, g.key.format,
+                g.depth, int(g.write), int(g.blend), g.batches, g.triangles,
+                g.left, g.top, g.right, g.bottom, g.nearZ, g.farZ);
+    }
+    if (overflow) fprintf(out, "truncated\n");
+    const int failed = ferror(out);
+    if (fclose(out) == 0 && !failed) MoveFileA("LabSurvey.writing", "LabSurvey.ready");
+}
+} // namespace
+
+void upload(unsigned texture, unsigned width, unsigned height, int format,
+            unsigned palette, const unsigned char* pixels, unsigned available) {
+    if (!enabled()) return;
+    identifiers.erase(texture);
+    if (!pixels || !width || !height || width > 256 || height > 256 ||
+        format < 0 || format > 15 || identifiers.size() >= 16384) return;
+    const unsigned bytes = width * height * (format >= GR_TEXFMT_16BIT ? 2 : 1);
+    if (bytes > available) return;
+    // FNV-1a over the largest level only, independent of cache address and draw order.
+    uint64_t tag = 14695981039346656037ULL;
+    for (unsigned p = 0; p < bytes; ++p) {
+        tag ^= pixels[p];
+        tag *= 1099511628211ULL;
+    }
+    identifiers.emplace(texture, Key{tag, palette, width, height, format});
+}
+
+void select(unsigned texture) {
+    if (!enabled()) return;
+    const auto it = identifiers.find(texture);
+    current = it == identifiers.end() ? Key{} : it->second;
+}
+
+void batch(const TVertexStruct* triangles, long count, bool textured, int depthMode,
+           bool depthWrite, bool blended) {
+    if (!collecting || !triangles || count < 1) return;
+    const Key key = textured ? current : Key{};
+    unsigned i = 0;
+    for (; i < used; ++i) {
+        const Group& g = groups[i];
+        if (same(g.key, key) && g.depth == depthMode && g.write == depthWrite && g.blend == blended)
+            break;
+    }
+    if (i == used) {
+        if (used >= sizeof(groups) / sizeof(groups[0])) {
+            overflow = true;
+            return;
+        }
+        groups[used++] = {key, depthMode, depthWrite, blended, 0, 0, 1e6f, 1e6f, -1e6f, -1e6f, 1e6f, -1e6f};
+    }
+    Group& g = groups[i];
+    ++g.batches;
+    g.triangles += unsigned(count);
+    for (long index = 0; index < count; ++index) {
+        const auto& t = triangles[index];
+        g.point(t.ax, t.ay, t.az);
+        g.point(t.bx, t.by, t.bz);
+        g.point(t.cx, t.cy, t.cz);
+    }
+}
+
+void present() {
+    if (!enabled()) return;
+    if (collecting) {
+        finish();
+        collecting = false;
+        return;
+    }
+    if (GetFileAttributesA("LabSurvey.request") != INVALID_FILE_ATTRIBUTES &&
+        DeleteFileA("LabSurvey.request")) {
+        used = 0;
+        overflow = false;
+        collecting = true;
+    }
+}
+} // namespace materials

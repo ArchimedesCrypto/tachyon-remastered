@@ -216,7 +216,8 @@ class Desktop:
         require(self.id, "Connect to the test desktop first")
         return call([*self.docker, "exec", "-i", self.id, *args], **kwargs)
 
-    def start(self, game=None, hardware=True, resolution=0, *, glide=False, uhd=False):
+    def start(self, game=None, hardware=True, resolution=0, *, glide=False, uhd=False, survey=False):
+        require(not survey or glide, "A frame survey requires --glide")
         cfg = video_settings(hardware, resolution, glide, uhd)
         driver = renderer.load_build() if glide else None
         root = locate(game)
@@ -236,6 +237,8 @@ class Desktop:
             self.run("sh", "-c", "printf 'pcm.!default { type null }\\n' > .asoundrc")
             self.run("sh", "-ec", "set -C; cat > Tachyon.cfg", input_data=cfg)
             if driver:
+                if survey:
+                    self.run("sh", "-ec", "set -C; : > LabSurvey.enabled")
                 self.run("sh", "-ec", "set -C; cat > Glide2x.dll", input_data=driver[renderer.DRIVER])
                 self.run(
                     "sh",
