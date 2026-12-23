@@ -22,6 +22,7 @@ SOURCES = (
     "atmosphere.h",
     "worlds.h",
     "worlds.cpp",
+    "rgb.h",
     "plates.h",
     "plates.cpp",
     "registration.h",

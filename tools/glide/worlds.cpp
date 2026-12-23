@@ -9,18 +9,14 @@
 #include "scene.h"
 #include "GLRender.h"
 #include "airframe.h"
-#include "checksum.h"
+#include "rgb.h"
 
 namespace worlds {
 namespace {
 using scene::api;
 using orbit::Vec;
 using orbit::Kind;
-struct Map {
-    unsigned width, height;
-    GLuint texture = 0;
-    bool tried = false;
-};
+using surface::Map;
 Map maps[] = {{0,0}, {4096,2048}, {512,256}, {1024,512}, {1024,512}, {1024,512},
               {4096,2048}, {2048,1024}, {4096,2048}, {2048,2048}, {2048,2048}, {2048,2048},
               {2048,2048}, {2048,2048}, {2048,2048}, {2048,2048}, {2048,2048}};
@@ -33,60 +29,10 @@ bool tried = false;
 GLint globe, axisX, axisY, axisZ, lens, shell, albedo, air;
 unsigned accepted[orbit::Count] = {}, missed[orbit::Count] = {};
 
-bool upload(FILE* file, Map& m, unsigned index) {
-    struct Header { char tag[4]; uint32_t slot, w, h, crc; } header;
-    static_assert(sizeof(Header)==20,"SKY1 header mismatch");
-    if (std::fread(&header,sizeof(header),1,file)!=1 || std::memcmp(header.tag,"SKY1",4) ||
-        header.slot!=index || header.w!=m.width || header.h!=m.height) return false;
-    const unsigned size = m.width*m.height*3;
-    std::vector<uint8_t> image(size);
-    if (std::fread(image.data(),1,size,file)!=size || std::fgetc(file)!=EOF ||
-        std::ferror(file) || transport::checksum(image.data(),size)!=header.crc) return false;
-    glGenTextures(1,&m.texture);
-    if (!m.texture) return false;
-    glPushAttrib(GL_TEXTURE_BIT);
-    glPushClientAttrib(GL_CLIENT_PIXEL_STORE_BIT);
-    glBindTexture(GL_TEXTURE_2D,m.texture);
-    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,index>=orbit::Night ? GL_REPEAT : GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D,GL_GENERATE_MIPMAP,GL_TRUE);
-    glPixelStorei(GL_UNPACK_ALIGNMENT,1);
-    glPixelStorei(GL_UNPACK_ROW_LENGTH,0);
-    glPixelStorei(GL_UNPACK_SKIP_ROWS,0);
-    glPixelStorei(GL_UNPACK_SKIP_PIXELS,0);
-    glTexImage2D(GL_TEXTURE_2D,0,GL_RGB8,m.width,m.height,0,GL_RGB,GL_UNSIGNED_BYTE,image.data());
-    GLint w=0,h=0,mip=0;
-    glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&w);
-    glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_HEIGHT,&h);
-    glGetTexLevelParameteriv(GL_TEXTURE_2D,1,GL_TEXTURE_WIDTH,&mip);
-    if (unsigned(mip)==m.width/2) glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
-    glPopClientAttrib();
-    glPopAttrib();
-    return unsigned(w)==m.width && unsigned(h)==m.height;
-}
-
 GLuint texture(unsigned index) {
     if (!index || index >= sizeof(maps)/sizeof(*maps)) return 0;
-    Map& m = maps[index];
-    if (!m.tried) {
-        m.tried = true;
-        char path[40];
-        std::snprintf(path,sizeof(path),"LabWorld%u.pack",index);
-        FILE* input = std::fopen(path,"rb");
-        bool ok = false;
-        if (input) {
-            try { ok = upload(input,m,index); } catch (...) { ok = false; }
-            std::fclose(input);
-        }
-        if (!ok && m.texture) {
-            glDeleteTextures(1,&m.texture);
-            m.texture=0;
-        }
-        GlideMsg("World: surface=%u %s\n",index,ok ? "ready" : "unavailable, using original");
-    }
-    return m.texture && glIsTexture(m.texture) ? m.texture : 0;
+    return surface::texture(maps[index],"World","SKY1",index,GL_REPEAT,
+                            index>=orbit::Night ? GL_REPEAT : GL_CLAMP_TO_EDGE);
 }
 
 GLuint sphere(unsigned level) {
@@ -260,11 +206,7 @@ bool draw(const materials::Key& k, const TVertexStruct* v, const TTextureStruct*
 }
 
 void release() {
-    for (auto& m : maps) {
-        if (m.texture) glDeleteTextures(1,&m.texture);
-        m.texture=0;
-        m.tried=false;
-    }
+    for (auto& m : maps) surface::release(m);
     for (auto& id : grids) {
         if (id) glDeleteLists(id,1);
         id=0;
