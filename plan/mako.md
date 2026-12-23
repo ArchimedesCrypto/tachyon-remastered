@@ -58,3 +58,13 @@ Repeated paused frames count toward these totals. They do not measure the number
 A free camera move around Sable 18 left a piece of the original cockpit glass suspended above the cabin. The glass can arrive separately from the opaque hull. The correction in `ca355fc` uses the verified local projection of the cabin to handle the separate glass pass. In the subsequent `rtx-orbit` trial the 33 recorded `ob3-seat` frames span an aft three-quarter view through a full side view. Inspection of the sampled stills found no detached glass. The unobstructed side view shows the new tinted canopy.
 
 A separate C++ check replayed the projected bounds and counts of 472 candidate groups from `s13-angled`, `s13-f2yaw`, `freedom-orbit` and `s13-f2tour`. All passed the updated pose check. This uses reconstructed bounds for each visible group and cannot establish depth accuracy for each fragment. The change into F2 and crowded scenes still need independent checks.
+
+### Cockpit to F2
+
+At Alpha, enter the Mako cockpit with Ring Training Course accepted. Switch to F2, back to F1 and then F2 again. The first pass comes over the stern. Subsequent passes can cross the side with a much steeper camera. The earlier orbit check restored the original hull for 23 presentations on the first switch and 127 in total through five switches. The reset had to depend on the preceding cockpit and the live geometry together.
+
+`b1e5efc` lets the verified Mako console open a short window for the extra angle. It expires on entering the settled chase view, changing scene, switching off the study or reaching 120 display frames. The high view requires open sky, the flight palette, a complete drive, a limited set of visible parts, consistent depths and a projected hull centered along the measured sweep. No earlier transform is reused. The C++ tests reject the same view without a recent cockpit, a cropped envelope, a different palette, an absent drive, a letterbox or the station file camera.
+
+- All 326 candidate bounds from the five original switch recordings passed the revised solver with cockpit context. All 472 earlier orbit samples passed their previous path.
+- In a fresh copy of the same pilot, `rtx-swing` ran four switches. The log through presentation 1,920 counted 907 candidates drawn and zero restorations. The extra angle handled 22, 28, 28 and 24 presentations respectively. These totals include repeated and paused views.
+- The test used the installed game on the isolated 3840 × 2160 desktop, driver SHA-256 `d552f7d6c72d6874c1dd21ce9a1f4ee206d2e31ca7228cfc919947bfbdb4791d`. There is no proof yet for the same camera among multiple similar hulls or in other sectors.
