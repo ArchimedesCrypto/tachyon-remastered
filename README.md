@@ -10,13 +10,15 @@ A 4K visual add-on project for an installed copy of *Tachyon: The Fringe*. The o
 
 ## Fly the local study
 
-The [Sol sky study](plan/world-tests.md) adds procedural cloud belts, a coastal world, six rocky surfaces, a sun and two star fields. The [first gate crossings](plan/gate-tests.md) use the game's own timing to light the opening and two tunnel layers. Some camera angles still expose the original background.
+The [Sol sky study](plan/world-tests.md) adds procedural cloud belts, a coastal world, rocky surfaces, a sun and the Kuiper sky. The [first gate crossings](plan/gate-tests.md) add ceramic casing and use the game's timing to light the opening and two tunnel layers. Some camera angles still expose the original background.
 
 The [laser study](plan/laser-tests.md) covers cyan, violet, amber, red and green pulses. Paired shots test visual alignment. Muzzle and impact timing checks are still open.
 
 The [Sol flight display](plan/instruments.md) adds an independently drawn sight, radar grid, hull and shield indicators, charge ladders, power rows and high-resolution lettering. The game continues to supply all readings. Some glyphs, target details and views retain their original presentation.
 
-On the prepared Windows machine, open **[Play-Tachyon.cmd](Play-Tachyon.cmd)** with Docker Desktop running. Read the [controls and setup](docs/play.md) before launching. Use **Ctrl+M** for mouse steering, **Ctrl+R** to switch the art and **Ctrl+Enter** for a borderless window. Exit from the title screen to [retain the local pilot](docs/play.md#inspect-or-recover-a-checkpoint). The viewer carries the game's own sound. [Playback checks](plan/viewer-tests.md) used virtual devices. [Two paid jobs](plan/sol-training.md) verified rewards and pilot reloads.
+On the prepared Windows machine, open **[Play-Tachyon.cmd](Play-Tachyon.cmd)** with Docker Desktop running. Read the [controls and setup](docs/play.md) before launching. Use **Ctrl+M** for mouse steering, **Ctrl+R** to switch the art and **Ctrl+Enter** for a borderless window. Exit from the title screen to [retain the local pilot](docs/play.md#inspect-or-recover-a-checkpoint). The viewer carries the game's own sound. [Playback checks](plan/viewer-tests.md) used virtual devices.
+
+[Three paid jobs through Security Breach](plan/sol-training.md) verified rewards and pilot reloads. The [graphics interface test](plan/graphics-paths.md) explains why placement remains approximate and where the study falls back to the installed visuals.
 
 ## Project map
 

@@ -79,3 +79,25 @@ The `kite-b` pilot accepted Security Breach on the AGT job board. In Configure S
 The pilot exited normally. A full refresh to visual bundle `14cca270dbe27d07d8da288692c3d76f232b58df91997a82476876d97cba85cd` opened the same private profile. Personnel File showed an Orion, two completed jobs, 28 kills, 2,871 laser shots and 1,310 hits, zero missiles fired or hit, zero courses and **3,600 credits**. The job board offered Continue Job at 4,200. Configure Ship showed the same two laser slots and 12 and 8 rounds. This checks a retry from a paid loadout across a renderer change.
 
 The second attempt reached the probes and fighter encounters in Kuiper, then returned to the hangar after another loss near the frigate. Neither loss counts as a completed job. The scanner, new weapons, changing targets and multiple simultaneous enemies provide useful coverage that the first tutorial lacks.
+
+## Security Breach completed at 2160p
+
+The third attempt used the game's Easy setting on this offline pilot. The pilot died near the frigate after expending the missiles. For the fourth attempt, keep Easy and the same equipment. Bundle `2342459952c9a45300f3ba4ff9d63d555eb5983ee3a0763cd5d69d175842a55f` contained 15 components, including driver `c59f9a585b28824db759282d936771769031d960d68ac528d64431d31a2df3ea`.
+
+1. Continue the job in the opening Orion. Select linked Glint and Flare. Clear the Libra probes and Banshee fighters using lasers. Use the Combat Scanner to select Griffon 1's power plant on approach.
+2. Launch the Tigers from behind the frigate. At the new Saber objective, fly away, engage the two Darts separately, then return toward the allied Orions. Targeting the friendly ship identified Crow 5 at range 10.06. Switch back to the last enemy, fire the Sunspots and finish with lasers. Some missiles were intercepted.
+3. At range 2.27 the HUD reported completion and ordered a return to Europa. A bright destruction flash covered the world in both switch positions, then faded to debris. Autopilot returned the pilot through the tunnel and brought the craft into the station. The study still reverted at some gantry crossings.
+4. The debrief credited **4,200** without a wingman deduction. Personnel File still reported an Orion. Quit normally and save private checkpoint 3. Reopen with `relaunch --refresh-art` and bundle `9adc5eb6591d6b7b0b530203dcd566ad320cfaa8ee85a956ac961774d7872e4c`. The subsequent board offered Investigate Mine Field at 4,900.
+
+| Counter | Before | Debrief | Reload |
+| --- | ---: | ---: | ---: |
+| Kills | 28 | 36 | 36 |
+| Jobs | 2 | 3 | 3 |
+| Laser shots | 2,871 | 3,467 | 3,467 |
+| Laser hits | 1,310 | 1,382 | 1,382 |
+| Missiles fired | 0 | 20 | 20 |
+| Missile hits | 0 | 15 | 15 |
+| Courses | 0 | 0 | 0 |
+| Credits | 3,600 | 7,800 | 7,800 |
+
+The `breach-paid` and `breach-after` statistics panels matched across all 439,900 desktop pixels. All 89,914 changed pixels on the desktop were inside the rotating ship preview at x 2,137–2,848 and y 1,401–1,605. This compares the same saved pilot with two art revisions. It is not a controlled replay of the battle.
