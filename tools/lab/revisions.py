@@ -20,6 +20,11 @@ def artwork(viewer):
 FILES = ("Glide2x.dll", "LabArt.pack", "LabShape.pack", "LabCabin.pack") + tuple(
     f"LabWorld{i}.pack" for i in worlds.MAPS
 )
+# Reserve 64 MiB for the driver, model, cabin, paint and tar overhead. Every
+# world has a known uncompressed RGB size. A fixed 160 MiB transfer limit
+# stopped a clean refresh once the Earth, Moon and cobalt sky were added.
+MAX_COMPONENT = 32 * 1024 * 1024
+MAX_ARCHIVE = 64 * 1024 * 1024 + sum(worlds.HEADER.size + 3 * w * h for _, w, h in worlds.MAPS.values())
 
 
 def bundle(records):
@@ -30,7 +35,7 @@ def bundle(records):
         for name, data in records:
             if name not in FILES or name in names or not data:
                 raise ValueError("Invalid or duplicate renderer component")
-            if len(data) > 32 * 1024 * 1024 or output.tell() + len(data) > 160 * 1024 * 1024:
+            if len(data) > MAX_COMPONENT or output.tell() + len(data) > MAX_ARCHIVE:
                 raise ValueError("Oversized renderer component")
             names.append(name)
             info = TarInfo(name=name)
@@ -39,6 +44,8 @@ def bundle(records):
             archive.addfile(info, BytesIO(data))
     if set(names) != set(FILES):
         raise ValueError("Incomplete visual refresh")
+    if output.tell() > MAX_ARCHIVE:
+        raise ValueError("Oversized rendering archive")
     payload = output.getvalue()
     return payload, sha256(payload).hexdigest()
 

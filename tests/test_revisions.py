@@ -25,6 +25,19 @@ class RevisionTests(TestCase):
                 self.assertEqual(item.mode, 0o600)
                 self.assertEqual(archive.extractfile(item).read(), expected)
 
+    def test_worlds_fit_together_and_archive_limit_includes_tar_padding(self):
+        from tools.glide import worlds
+
+        total = sum(worlds.HEADER.size + 3 * w * h for _, w, h in worlds.MAPS.values())
+        self.assertGreater(revisions.MAX_ARCHIVE, total + 40 * 1024 * 1024)
+        expected = len(revisions.bundle(self.records)[0])
+        with patch.object(revisions, "MAX_ARCHIVE", expected - 1):
+            with self.assertRaisesRegex(ValueError, "Oversized"):
+                revisions.bundle(self.records)
+        with patch.object(revisions, "MAX_COMPONENT", 3):
+            with self.assertRaisesRegex(ValueError, "Oversized"):
+                revisions.bundle(self.records)
+
     def test_no_unknown_missing_duplicate_or_empty_component(self):
         bad = [
             self.records[1:],
