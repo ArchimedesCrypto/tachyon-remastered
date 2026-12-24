@@ -225,3 +225,29 @@ Use `rtx-slide` in the [steep rear view](drive-tests.md#top-edge-during-a-steep-
 The running center captures show the drive fading during the slide, relighting on release and the background rotating during roll. No abrupt reversal or substitute hull appears in the sampled views. From presentation 4,320 to 5,400 the candidate count rose from 2,714 to 3,794 and the number drawn rose from 2,697 to 3,777. The restoration count stayed at 17. The interval includes time paused between maneuvers. These bounds and pictures cannot resolve subframe lag.
 
 Of the 17 earlier failures, five occurred during departure, 11 during the first move to the close F2 view (2,188–2,198) and one while zooming away (2,624). In that first camera change, the edge crossed the drive and rear support, then the side support. None of these are included in the slide pass. Test those transitions separately.
+
+## Europa launch and F2 transition at 2160p
+
+**Reproduction** · `rtx-key`, RTX 3090 via D3D12, 3840 × 2160 with 2880 × 2160 active, disposable Security Breach checkpoint 2. Use both fine studies from `rtx-fine`. Refreshing the renderer changed one of 26 component digests. The saved files, both model digests and both launcher selections were unchanged before entering flight.
+
+The study at `98c7c11` added a second fit for the brief sweep into F2. The full nose, drive and pod are rarely available together here. The spine, keel and nose establish an approximate basis. Other landmarks check that basis. The last verified cockpit or settled exterior can enable this check for a bounded interval. Only that permission crosses frames. A corrected view cannot renew it or supply a pose for the next view. Disabling the artwork, entering the personnel screen, seeing letterbox bars or changing ships clears it.
+
+The opening shot has its own narrow limits. A mask at logical rows 236–244, four clipped supports and the unchanged palette must agree. Roll in the eight-row strip is approximate, based on the first open view. The hardware crop limits the model and any fitted engine pass. Later in the letterboxed sequence a single triangle can remain on the drive. Use the two rear references and verify that the surviving fragment still agrees. Check the actual transformed model against the closest intervening background before drawing it in the head-on shot.
+
+| Local run | Evidence and limits |
+| --- | --- |
+| `ky3` | A moving switch worked, but halting partway exposed four missed submissions. A second switch exposed two additional edge cases. |
+| `ky4` | The moving switch and first pause passed. A different pause lost three views, with five more misses over the next 12 attempts. |
+| `ky5` | 419 of 420 candidates through the first launch. One further loss over the moving switch and 16 interrupted camera moves. The top and bottom edges crossed the hull simultaneously. |
+| `ky6` | All 421 launch fits passed. The driver had already reduced the viewport to the opening strip. Using that height as the whole screen prevented the first model draw. |
+| `ky7` | Driver `baa55a7a41405117c59447c882ae8c857077fe8979b2ec09f01ada977d60deba` drew 427 of 427 candidates through presentation 720. This included the opening at 391, one head-on correction and two port-side corrections. |
+
+Compare `ky6-ramp-shots/shot29` with `ky7-ramp-shots/shot29` using the 2880 × 320 crop beginning at (480,920). Each has exactly 35 active rows. Of 921,600 pixels, 49,187 changed by more than six channel levels. No change extended outside rows 142–176 or columns 838–2445 in that crop. The upper and lower black fields were all zeros. Both old light passes reported zero intensity at this moment. The first powered view is separate.
+
+### Twenty interrupted exterior switches
+
+1. Pause in the Security Breach cockpit before engaging autopilot. Resume and select F2 in motion. Wait for the exterior to settle. Pause again.
+2. Resume, select F1 and pause in the cockpit. Resume, hold F2 for a varying 90–280 ms and pause as the external camera sweeps around. Let the camera finish its move. Repeat 20 times. Compare `ky7-cross-shots`, `ky7-cross-view`, `ky7-cycled` and `ky7-20.log`.
+3. At presentation 4,560 the cumulative counts were 3,111 candidates, 3,111 fits, 3,111 replacements and no restorations. This includes the 427 before the first camera change and views repeated while paused. The alternate three-landmark fit handled 231 draws, including 36 single-batch engine remnants and two narrow side references. No stale pose persists when either check fails. These are counts of recognized draws. They cannot detect missing objects that never reached the candidate stage.
+
+This result covers the opening and specified F1/F2 movements on one pilot and driver. The gates, combat, other camera paths, device resets, timing and a reliable instance ID remain separate checks. See [the test protocol](../docs/flight-test.md).

@@ -4,6 +4,8 @@ Compare the coordinate space received by each of the two hardware interfaces,E02
 Solid diagnostic in the opening hangar and unpaused flight,E02,passed,plan/placement.md (solid-b)
 Kite 07 in the hangar and exterior with in-session rollback at two display sizes,E03,passed,plan/placement.md (kite-a and kite-b)
 Continuous placement during launch and sector handoff,E02,failed,plan/placement.md (rtx-fine departure)
+Europa hangar through the first letterboxed departure with the eight-row mask at 2160p,E02,passed,plan/placement.md (ky7 opening)
+One moving and twenty interrupted F1 to F2 switches before the first jump at 2160p,E02,passed,plan/placement.md (ky7-20)
 Mako in the first Alpha berth and across three identified launch detail levels at 2160p,E07,passed,plan/hub.md (s11-ramp)
 Freighter distance consistency and hull clearance through the first two jumps,E09,pending,
 Closest rear F2 view at idle and under power with reversible 2160p switch,E02,passed,plan/placement.md (chase-a and chase-b)
