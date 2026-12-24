@@ -56,3 +56,23 @@ The repeat with `d22ee8c` used the RTX 3090 at 3840 × 2160. Select each listed 
 | `ef2` | Investigate Mine Field, with training still available | 1,440 | 4,317 | 627,548 | 0 | 0 |
 
 The title, objective text, punctuation at the end of Combat Training and the 4,900 payment were checked visually. Both original pilot checkpoints matched after exit. Counts are cumulative through the last reporting interval and include screen transitions. These are isolated test copies. The retail installation was unchanged.
+
+## All nine sampled cards and two wide stills
+
+The `rv22` pass used the artwork in `2ac1f06` with 37 verified components. The new images came from the project's own Blender files and [scene recipes](../tools/studio/briefing.py). The [render command](../docs/art-workflow.md#render-a-briefing-in-blender) rebuilt all 11 editable scenes in a fresh folder at eight samples. The installed stills use 64 samples. The two wide images are separate compositions for their wider aspect ratio.
+
+| Presentation | Independent scene | Wide view |
+| --- | --- | --- |
+| Hub Escort | [Tern convoy](../assets/studies/briefings/r01/hub.png) | [Escorts in flight](../assets/studies/briefings/r01/convoy.png) |
+| The Blockade | [Ibis supply ship](../assets/studies/briefings/r01/blockade.png) | Rotating game badge |
+| GalSpan Escort | [Tern formation](../assets/studies/briefings/r01/span.png) | Rotating game badge |
+| Hospital Emergency | [Haven in the debris field](../assets/studies/briefings/r01/hospital.png) | [Rescue approach](../assets/studies/briefings/r01/rescue.png) |
+| Ring Training at Alpha | [Letzer](../assets/studies/briefings/r01/letzer.png) | Rotating course |
+| Security Breach | [Relay array](../assets/studies/briefings/r01/security.png) | Rotating game objects |
+| Ring Training in Sol | [Saturn](../assets/studies/briefings/r01/europa.png) | Sol title and moving ring |
+| Combat Training | [Practice pass](../assets/studies/briefings/r01/combat.png) | Sol title and moving drone |
+| Investigate Mine Field | [Mines](../assets/studies/briefings/r01/mines.png) | Rotating game objects |
+
+In `rv22`, hover on The Blockade and confirm Hub Escort stays selected. Click The Blockade and GalSpan Escort in order. Hold the list control, select Hospital Emergency, scroll the detail pane and select Ring Training. Each of the four selections had the expected preview key in all 15 surveys. The first 1,920 reported displays included 6,887 card and still draws, 784 moving preview backgrounds and 980,027 letters with no missing pictures or retained letters. Check the No Wingman indicator on Ring Training.
+
+Return to Hospital Emergency, move the pointer below the controls and wait for the briefing to finish. Toggle the graphics off and back on. Both enabled 3840 × 2160 captures, `rv22-hospital-ready` and `rv22-hospital-return`, had SHA-256 `2d7385892d7d92d249426f310e0b188eea32847ef29ad059f5eb7f62fd546540`. The original view differed. The 11,025 payment and targets stayed the same throughout. Checkpoint 1 was unchanged after a normal exit. The two designs for the new vessels are illustration subjects. No flight assignment follows from this test. Eligibility changes and later campaigns can bring in untested offers.

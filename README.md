@@ -22,7 +22,7 @@ The [Mako study after exile](plan/mako.md#live-exterior-berth-and-cockpit-trials
 
 The [Alpha observation deck](plan/room-tests.md) adds a full-height Blender interior, a projected chart, responsive consoles, five animated displays and a new menu. The Hangar shortcut appears with an active contract. Its [Galactic Map](plan/chart-tests.md) shows seven new star fields with live routes, rotating destination markers and a high-resolution typeface.
 
-The [station Job Board](plan/contracts.md) keeps the game's job selection, live text, payments and scrolling inside a new briefing panel. The [Tern 31 freight study](plan/studies.md) has two Blender detail levels ready to review. It has no flight assignment.
+The [station Job Board](plan/contracts.md) keeps the game's job selection, live text, payments and scrolling inside a new briefing panel. The [nine sampled offers](plan/contracts.md#all-nine-sampled-cards-and-two-wide-stills) now use Blender illustrations with separate wide scenes for Hub Escort and Hospital Emergency. [Tern 31, Ibis 22 and Haven 05](plan/studies.md) have near and far models ready to review. Their in-flight assignments remain open.
 
 [Ring Training Course](plan/letzer.md) adds a copper and cyan sky, new finishes and synchronized lights on the Letzer course. The Mako now changes detail on its way to the gate and appears in the jump tunnel. The [Star Patrol Farpost test](plan/letzer.md#alpha-to-star-patrol-farpost) follows the stern and exhaust as they pass the camera. The [highest magnification](plan/mako.md#fine-mako-from-the-alpha-cockpit) clips the outer pods.
 
