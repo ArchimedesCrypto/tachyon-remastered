@@ -38,6 +38,8 @@ bool bars=false;
 sable::OpenSky sky;
 sable::Departure departure;
 unsigned handoffs=0, transits=0, receding=0;
+bool sawSweep=false;
+unsigned wideSeen=0, wideDrawn=0;
 GLfloat shotBias=0;
 unsigned fullShots=0, middleShots=0, farShots=0;
 unsigned windshields=0;
@@ -314,7 +316,13 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
     }
     const bool second = mode()==Kite && plates::enabled() && sable::family(key.palette);
     unsigned patch = second ? sable::bit(key) : 0;
-    if ((bars || key.palette==sable::passage) && second && !patch) patch=sable::outlyingBit(key);
+    if (second && !patch) {
+        const unsigned wide=sable::outlyingBit(key);
+        if (wide && key.palette==sable::flight && !bars && !filePanels && departure.budget) {
+            sawSweep=true;
+            if (sky.full()) patch=wide;
+        } else if (bars || key.palette==sable::passage) patch=wide;
+    }
     // Ignore other quality levels and shared palettes until the first known surface.
     if (second && !candidate.batches && !patch) return;
     if (key.format != 5 || (!second && key.palette != 0x4d118319 && key.palette != 0x031d2a4e &&
@@ -516,7 +524,10 @@ void flush() {
             live = result;
             if (pairedView) ++paired;
             if (wingPalette) ++doubleDrawn;
-            if (live.support&Handoff) ++handoffs;
+            if (live.support&Handoff) {
+                ++handoffs;
+                if (sablePatches>>16) ++wideDrawn;
+            }
             if (candidate.palette==sable::passage) {
                 ++transits;
                 if (sablePatches==sable::middleMask) ++receding;
@@ -577,6 +588,8 @@ void present() {
         livePalette && (live.support&Chase));
     canopy::present();
     if (traffic.distant) ++split;
+    if (sawSweep) ++wideSeen;
+    sawSweep=false;
     ++frameNumber;
     if (clusters) ++appeared;
     if (fitted) ++accepted;
@@ -629,6 +642,10 @@ void present() {
             GlideMsg("Sable transit: through=%u drawn=%u middle=%u\n",frameNumber,transits,receding);
             transits=receding=0;
         }
+        if (wideSeen || wideDrawn) {
+            GlideMsg("Sable sweep: through=%u observed=%u drawn=%u\n",frameNumber,wideSeen,wideDrawn);
+            wideSeen=wideDrawn=0;
+        }
         if (handoffs) {
             GlideMsg("Sable departure: through=%u drawn=%u remaining=%u\n",frameNumber,handoffs,departure.budget);
             handoffs=0;
@@ -669,6 +686,8 @@ void release() {
     sky={};
     fullShots=middleShots=farShots=windshields=handoffs=transits=receding=0;
     departure={};
+    sawSweep=false;
+    wideSeen=wideDrawn=0;
     livePalette = seen = observed = 0;
     briefs=guardedMotes=guardedFlat=0;
     nextMaterial = 0;

@@ -41,8 +41,8 @@ inline unsigned bit(const materials::Key& k) {
     return 0;
 }
 
-// The departure camera has two additional detail levels. Neither is accepted
-// by the normal flight, pilot card or berth paths. Reserve disjoint bits so a
+// The ramp and the F2 sweep have two additional detail levels. Neither is
+// accepted in a pilot card or berth. Reserve disjoint bits so a
 // partial draw cannot borrow a missing surface from another detail level.
 constexpr Patch outlying[] = {
     {0x44ede53c51f349c3ULL,32,32}, {0x1bbf003ec546b614ULL,32,32},
@@ -112,16 +112,49 @@ inline bool centered(const Region& r, double left, double right, double top, dou
     return r.x0>=left && r.x1<=right && r.y0>=top && r.y1<=bottom;
 }
 
-inline bool distant(const Candidate& input, unsigned mask, Frame& out) {
+// During the first part of the F2 sweep the same camera traverses two
+// coarser levels before the familiar rear and orbit views. A material
+// match alone could be another courier anywhere in the sector. Only the
+// recent cockpit, a full-height sky and a complete, centered five-region
+// observation can reach this test.
+constexpr unsigned broadside=0x7ffu<<16;
+inline bool swingView(const Region& env, unsigned mask, Vec origin,Vec up,Vec forward) {
+    const double d=-origin.z, scale=d/focal;
+    const double x=((env.x0+env.x1)*.5-centerX)*scale;
+    const double y=((env.y0+env.y1)*.5-centerY)*scale;
+    const double w=(env.x1-env.x0)*scale, h=(env.y1-env.y0)*scale;
+    const double fore=d-1/env.q1, aft=1/env.q0-d;
+    if (!(centered(env,272,352,210,271) && x> -1.49 && x<-.42 && y>-.78 && y<.93 &&
+          w>4.62 && w<9.6 && h>3.95 && h<7.61 && fore>.58 && fore<3.15 &&
+          aft>2.17 && aft<4.29 && origin.x>-.93 && origin.x<-.39 &&
+          origin.y>-.39 && origin.y<.98 && std::fabs(up.x)<.17 &&
+          up.y>.32 && up.y<.84 && up.z>.55 && up.z<.96 &&
+          forward.x<-.31 && forward.y>-.75 && forward.y<.68 &&
+          forward.z>-.74 && forward.z<.7)) return false;
+    if (mask==farMask)
+        return d>156 && d<193 && env.points>=486 && env.points<=549 &&
+               h>6.73 && origin.y<.27 && forward.z>.35 && forward.y<-.48;
+    if (mask==crossing)
+        return d>82 && d<178 && env.points>=666 && env.points<=825 &&
+               origin.y<.45 && forward.z>-.17 && forward.y<.21;
+    if (mask==broadside)
+        return d>82 && d<138 && env.points>=663 && env.points<=759 &&
+               w>7.6 && forward.x<-.83 && forward.y>-.13 && forward.y<.49;
+    return mask==middleMask && d>81 && d<124 && env.points>=651 && env.points<=753 &&
+           origin.y>.42 && forward.y>.19 && forward.z<-.1;
+}
+
+inline bool distant(const Candidate& input, unsigned mask, Frame& out, bool swing=false) {
     const bool farLevel=mask==farMask;
     const bool toward=mask==approaching || mask==crossing;
-    if ((!farLevel && !toward && mask!=middleMask) || input.palette!=flight ||
-        input.batches!=(farLevel ? 8u : mask==approaching ? 9u : 10u)) return false;
+    const bool added=swing && mask==broadside;
+    if ((!farLevel && !toward && mask!=middleMask && !added) || input.palette!=flight ||
+        input.batches!=(farLevel ? 8u : mask==approaching ? 9u : added ? 11u : 10u)) return false;
     const Region& env=input.envelope;
     if (env.invalid || env.edge || !centered(env,204,365,212,274) ||
         !(env.q0>1./385 && env.q0<env.q1 && env.q1<1./73) ||
-        (farLevel ? (env.points<435 || env.points>564) :
-          toward ? (env.points<720 || env.points>828) : (env.points<585 || env.points>708)) ||
+        (!swing && (farLevel ? (env.points<435 || env.points>564) :
+          toward ? (env.points<720 || env.points>828) : (env.points<585 || env.points>708))) ||
         input.backgroundQ>=env.q0 || (input.foregroundQ && input.foregroundQ<=env.q1))
         return false;
     const Region* references[]={&input.nose,&input.drive,&input.pod,&input.brace,&input.post};
@@ -137,6 +170,15 @@ inline bool distant(const Candidate& input, unsigned mask, Frame& out) {
     const Vec origin=b+forward*(nozzle*size-.08)-up*(height*size+.081);
     const Vec brace=input.brace.estimate(), post=input.post.estimate();
     const double d=-origin.z;
+    if (swing) {
+        if (!(separation>1.48 && separation<1.87 && bow>3.31 && bow<4.04 &&
+              aft>3.05 && aft<3.83 && (origin-brace).length()<1.51 &&
+              (origin-post).length()<1.56 && (a-post).length()>1.66 &&
+              (a-post).length()<2.34 && (b-brace).length()>3.48 &&
+              (b-brace).length()<4.36 && swingView(env,mask,origin,up,forward))) return false;
+        out={origin,across,up,forward,size,std::fabs(span/6.26-1),unsigned(Handoff),{},Hull::Sable};
+        return true;
+    }
     // The forward view of the gate approach introduces two intermediate
     // sets of surfaces before the full detail exterior rolls past the camera.
     if (toward && !(centered(env,294,350,224,258) && up.y>.94 &&
@@ -294,7 +336,10 @@ inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out,
         (mask==0x1fff || mask==0x77ff || mask==0x37ff || mask==0x3fff);
     const bool clippedPost=spinning && input.envelope.edge && input.post.edge &&
         input.drive.complete() && input.post.points>=6 && !input.post.invalid;
-    if (cinematic && (mask>>16)) return distant(input,mask,out);
+    if (mask>>16) {
+        if (cinematic) return distant(input,mask,out);
+        return !bars && !preview && fullSky && recentCockpit && distant(input,mask,out,true);
+    }
     if (!family(input.palette) || (mask & required)!=required || mask>=1u<<15 ||
         input.batches<12 || input.batches>15 || input.nose.batches!=1 ||
         input.drive.batches>1 || input.pod.batches!=1 || input.post.batches!=1 ||

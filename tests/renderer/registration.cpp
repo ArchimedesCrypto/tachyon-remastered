@@ -1625,6 +1625,63 @@ void softContact() {
     assert(map.rgba==initial);
 }
 
+void distantSweep() {
+    using namespace sable;
+    struct Viewpoint {
+        unsigned mask, batches, points;
+        double depth, heightAtCenter, width, height;
+        Vec forward;
+    };
+    for (const Viewpoint& shot : {
+        Viewpoint{farMask,8,516,177,.02,5.4,7.16,{-.51,-.65,.55}},
+        Viewpoint{crossing,10,753,145,.08,6.9,5.55,{-.78,-.52,.35}},
+        Viewpoint{broadside,11,702,109,.47,8.9,4.29,{-.99,.14,-.07}},
+        Viewpoint{middleMask,10,696,97,.74,6.8,5.45,{-.69,.55,-.47}}
+    }) {
+        const Vec f=orbit::normalized(shot.forward);
+        const Vec up=orbit::normalized({0,std::fabs(f.z),std::fabs(f.y)});
+        const Vec center={-.67,shot.heightAtCenter,-shot.depth};
+        const Vec b=center-f*(size*nozzle-.08)+up*(size*height+.081);
+        Candidate c{};
+        c.palette=flight;
+        c.batches=shot.batches;
+        c.nose=sample(b+f*6.26);
+        c.drive=sample(b);
+        c.pod=sample(b+f*3.1-up*1.76);
+        c.brace=sample(b+f*4.08);
+        c.post=sample(b+f*4.15);
+        const double z=focal/shot.depth;
+        c.envelope.add(centerX+(-.86-shot.width*.5)*z,centerY-shot.height*z*.5,1/(shot.depth+3.2));
+        c.envelope.add(centerX+(-.86+shot.width*.5)*z,centerY+shot.height*z*.5,1/(shot.depth-2.1));
+        c.envelope.points=shot.points;
+        Frame pose{};
+        auto observe=[&](const Candidate& v) {
+            return fit(v,shot.mask,false,pose,false,true,true);
+        };
+        assert(observe(c));
+        assert((pose.origin-center).length()<.0001 && (pose.forward-f).length()<.0001);
+        assert(pose.support==Handoff && pose.hull==Hull::Sable);
+        assert(!fit(c,shot.mask,false,pose,false,true,false));
+        assert(!fit(c,shot.mask,false,pose,false,false,true));
+        assert(!fit(c,shot.mask,true,pose,false,true,true));
+        assert(!fit(c,shot.mask,false,pose,true,true,true));
+        assert(!fit(c,shot.mask|1,false,pose,false,true,true));
+        Candidate other=c;
+        other.envelope.edge=true;
+        assert(!observe(other));
+        other=c; other.envelope.x0-=25;
+        assert(!observe(other));
+        other=c; other.brace=sample(b+f*6.0);
+        assert(!observe(other));
+        other=c; other.drive.batches=2;
+        assert(!observe(other));
+        other=c; other.backgroundQ=c.envelope.q0;
+        assert(!observe(other));
+        other=c; other.palette=salvage;
+        assert(!observe(other));
+    }
+}
+
 void beforeTunnel() {
     Frame pose{};
     for (unsigned mask:{sable::approaching,sable::crossing,0x77ffu,0x7fffu,0x3fffu,0x1fffu}) {
@@ -1714,6 +1771,7 @@ void throughTunnel() {
 
 void singleDriveStudy() {
     beforeTunnel();
+    distantSweep();
     throughTunnel();
     // A fictitious turntable with a central lamp, pilot mark and low support.
     Frame pose{};
