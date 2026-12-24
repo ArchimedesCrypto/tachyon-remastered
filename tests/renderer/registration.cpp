@@ -2517,6 +2517,21 @@ void beforeTunnel() {
         c.post={};
         assert(!sable::fit(c,mask,false,pose,true));
     }
+    // Farpost, first nine-call view after the coarsest hull. Bounds only.
+    Candidate c{};
+    c.palette=sable::flight;
+    c.batches=9;
+    c.nose={320.188,237.500,.0060658744,324.062,238.750,.0061279307,42,1};
+    c.drive={312.625,235.875,.0058389837,317.375,237.188,.0059095556,9,1};
+    c.pod={309.375,241.750,.0059967875,329.688,245.000,.0060516703,57,1};
+    c.brace={309.375,236.562,.0058706691,329.688,245.812,.0061604972,261,1};
+    c.post={313.125,236.125,.0059551494,325.625,241.188,.0060965121,102,1};
+    c.envelope={309.375,235.312,.0058389837,329.688,246.250,.0061604972,765,9};
+    assert(sable::fit(c,sable::approaching,false,pose,true));
+    assert(pose.forward.z>.955 && pose.forward.z<.965);
+    assert(!sable::fit(c,sable::approaching,false,pose,false));
+    c.brace.points-=3;
+    assert(!sable::fit(c,sable::approaching,false,pose,true));
 }
 
 void throughTunnel() {
@@ -2627,7 +2642,8 @@ void singleDriveStudy() {
         assert(bars.add(1,61,0) && bars.add(638,419,0) && bars.valid());
         assert(!bars.add(319,0,0) && !bars.add(32,92,.01));
         const materials::Key approach{0x098ec6eff2b2e77aULL,0x68c69c46,128,128,5};
-        for (int y : {44,46,49,52,54,55,56,57,58,59}) {
+        assert(!bars.add(1,1,0) && !bars.add(639,479,0));
+        for (int y : {2,7,28,39,44,46,49,52,54,55,56,57,58,59}) {
             sable::Bars entering;
             assert(entering.add(1,y,0) && entering.add(639,480-y,0));
             assert(entering.arriving(approach,28) && !entering.valid());

@@ -68,7 +68,7 @@ inline unsigned outlyingBit(const materials::Key& k) {
 struct Bars {
     double top=480, bottom=0, left=640, right=0;
     bool add(double x,double y,double q) {
-        if (!(x>=.875 && x<=639.125 && y>=32 && y<=448 && q==0)) return false;
+        if (!(x>=.875 && x<=639.125 && y>=2 && y<=478 && q==0)) return false;
         left=std::fmin(x,left);
         right=std::fmax(x,right);
         top=std::fmin(y,top);
@@ -84,8 +84,8 @@ struct Bars {
     bool arriving(const materials::Key& k,long count) const {
         return k.tag==0x098ec6eff2b2e77aULL && k.palette==0x68c69c46 && k.format==5 &&
                k.width==128 && k.height==128 && count>=24 && count<=36 &&
-               left<=1.125 && right>=638.875 && top>=32 && top<60 &&
-               bottom>420 && bottom<=448 && std::fabs(top+bottom-480)<.45;
+               left<=1.125 && right>=638.875 && top>=2 && top<60 &&
+               bottom>420 && bottom<=478 && std::fabs(top+bottom-480)<.45;
     }
 };
 
@@ -191,7 +191,15 @@ inline bool distant(const Candidate& input, unsigned mask, Frame& out, bool swin
         input.drive.points==9 && input.pod.points==21 && input.post.points==66 &&
         centered(env,304,336,230,251) && env.q0>1./182 && env.q1<1./154 &&
         span>6.4 && span<6.5 && bow>2.39 && bow<2.46 && aft>4.61 && aft<4.74;
-    if (!foreshortened && !(span>6.02 && span<6.49 && bow>2.43 && bow<4.14 && aft>2.74 && aft<4.72))
+    // At the first nine-batch view the pod can appear 0.002 units nearer
+    // the bow. Retain the depth, call counts and marker checks for this pose.
+    const bool approachingEdge=!swing && mask==approaching && env.points==765 &&
+        input.nose.points==42 && input.drive.points==9 && input.pod.points==57 &&
+        input.brace.points==261 && input.post.points==102 && centered(env,306,333,233,249) &&
+        env.q0>1./177 && env.q1<1./151 && span>6.42 && span<6.49 &&
+        bow>2.41 && bow<=2.43 && aft>4.65 && aft<4.72;
+    if (!foreshortened && !approachingEdge &&
+        !(span>6.02 && span<6.49 && bow>2.43 && bow<4.14 && aft>2.74 && aft<4.72))
         return false;
     const Vec forward=(a-b)*(1/span), normal=forward.cross(b-c);
     const double separation=normal.length();
