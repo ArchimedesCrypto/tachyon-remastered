@@ -40,6 +40,7 @@ SOURCES = (
     "tunnelview.h",
     "formation.h",
     "sable.h",
+    "sable_zoom.h",
     "glazing.h",
     "depth_grid.h",
     "drive.h",

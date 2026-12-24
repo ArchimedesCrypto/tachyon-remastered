@@ -51,6 +51,19 @@ inline Pass identify(const materials::Key& k, unsigned palette, long count, bool
     return None;
 }
 
+// The Mako rear camera clips a single nozzle against the bottom edge.
+// Only the verified rear zoom can request these additional triangle counts.
+inline Pass croppedBell(const Frame& f, const materials::Key& k, unsigned palette, long count) {
+    using namespace registration;
+    if (f.hull!=Hull::Sable || (f.support&(Chase|RearZoom))!=(Chase|RearZoom) ||
+        palette!=sable::flight || k.palette!=palette || k.format!=5 ||
+        k.width!=32 || k.height!=32 || f.forward.z>=-.96 ||
+        !(f.origin.z< -5.96 && f.origin.z> -10.25)) return None;
+    if (k.tag==0x54a4f32953fa5df2ULL && count==13) return Halo;
+    if (k.tag==0xe79f86553aef16c8ULL && count>12 && count<=21) return Jet;
+    return None;
+}
+
 // In a formation the near emitter can arrive after the tail but before
 // the nose. Keep only the current light's bounds and brightness until we
 // have all three landmarks. A clipped or mixed-depth light is ineligible.
@@ -103,7 +116,7 @@ struct Sample {
     double alpha = 0;
     double closest = 1e6, farthest = 0;
     double start = 1e6, end = -1e6, radius = 0;
-    unsigned points = 0, edges = 0;
+    unsigned points = 0, edges = 0, bottom = 0;
     double lastEdge = -1e6;
 
     bool add(const Frame& at, double x, double y, double q, double r, double g, double b, double a) {
@@ -130,6 +143,7 @@ struct Sample {
         if (x<1.1 || x>638.9 || y<1.1 || y>478.9 ||
             (masked && (y<236.1 || y>243.9))) {
             ++edges;
+            if (y>478.9 && x>1.1 && x<638.9) ++bottom;
             if (axial>lastEdge) lastEdge=axial;
         }
         return true;
@@ -165,6 +179,14 @@ struct Sample {
         if (pass==Jet) return points==66 && radius>.22 && radius<1.9 &&
                               end>4 && end<6.65 && farthest<6.9;
         return false;
+    }
+    bool clippedBell(Pass pass) const {
+        if (edges<2 || bottom!=edges || closest>1.1 || start<-.9 ||
+            start>.86 || radius>1.28 || radius<.11) return false;
+        if (pass==Halo) return (points==36 || points==39) && radius>.19 &&
+                               farthest<1.62 && end<1.45;
+        return pass==Jet && points>=36 && points<=63 && farthest<4.65 &&
+               end>1.06 && end<4.55 && lastEdge>.63;
     }
     bool clippedOrbitJet() const {
         return points>96 && edges>=2 && lastEdge>2.25 && lastEdge>end-1.4 &&

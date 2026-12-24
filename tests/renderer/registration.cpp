@@ -12,6 +12,7 @@
 #include "depth_grid.h"
 #include "drive.h"
 #include "sable.h"
+#include "sable_zoom.h"
 #include "light.h"
 #include "instruments.h"
 #include "courier_dials.h"
@@ -2283,6 +2284,82 @@ void distantSweep() {
     }
 }
 
+void rearZoom() {
+    using namespace sable;
+    RearView recent;
+    recent.advance(true,true);
+    for (unsigned i=0;i<7;++i) recent.advance(true,false);
+    assert(recent.remaining==1);
+    recent.advance(true,false);
+    assert(!recent.remaining);
+    recent.advance(false,true);
+    assert(!recent.remaining);
+    for (unsigned mask:{farMask,middleMask,0x1fffu,0xfffu}) {
+        const bool wide=mask>0xffff, close=mask==0x1fff;
+        const double d=mask==farMask ? 250 : wide ? 125 : close ? 6.1 : 42;
+        const double q=focal/d;
+        const Vec f=orbit::normalized({0,.17,-1}), u{0,-f.z,f.y};
+        const Vec origin{wide ? -.13 : 0,.22,-d};
+        const Vec b=origin-f*(size*nozzle-.08)+u*(size*height+.081);
+        Candidate c{};
+        c.palette=flight;
+        c.batches=mask==farMask ? 8 : wide ? 10 : close ? 13 : 12;
+        c.nose=sample(b+f*(wide ? 6.14 : 6.28));
+        c.drive=sample(b);
+        c.brace=sample(b+f*(wide ? 4.03 : 6.65));
+        c.post=sample(b+f*(wide ? 3.90 : -.16));
+        c.pod=sample(b+f*(wide ? 2.78 : 4.10)-u*1.43);
+        c.brace.points=wide ? 177 : 15;
+        c.nose.points=wide ? 36 : 69;
+        c.pod.points=mask==farMask ? 42 : wide ? 54 : 24;
+        c.drive.points=36;
+        c.post.points=mask==farMask ? 57 : wide ? 99 : 33;
+        c.envelope.add(centerX+(origin.x-2.34)*q,close ? 130. : centerY-1.20*q,
+                       1/(d+(wide ? 5.34 : 5.2)));
+        c.envelope.add(centerX+(origin.x+2.34)*q,close ? 479. : centerY+1.62*q,
+                       1/(d-(wide ? 4.02 : 4.18)));
+        c.envelope.points=mask==farMask ? 474 : wide ? 630 : 906;
+        Frame pose{};
+        assert(rear(c,mask,pose,true) && (pose.support&RearZoom));
+        assert((pose.origin-origin).length()<1.e-6 && pose.hull==Hull::Sable);
+        assert(bool(pose.support&Chase)==!wide);
+        assert(airframe::centerDepth(pose,d));
+        assert(!airframe::centerDepth(pose,5.96));
+        assert(!rear(c,mask,pose,false));
+        assert(!rear(c,mask^1,pose,true));
+        auto changed=c;
+        changed.palette=salvage;
+        assert(!rear(changed,mask,pose,true));
+        changed=c; changed.post={};
+        assert(!rear(changed,mask,pose,true));
+        changed=c; changed.nose.edge=true;
+        assert(!rear(changed,mask,pose,true));
+        changed=c; changed.drive.batches=2;
+        assert(!rear(changed,mask,pose,true));
+        changed=c; changed.backgroundQ=c.envelope.q0;
+        assert(!rear(changed,mask,pose,true));
+        changed=c; changed.envelope.x0-=q*.65;
+        assert(!rear(changed,mask,pose,true));
+        if (!close) continue;
+        materials::Key jet{0xe79f86553aef16c8ULL,flight,32,32,5};
+        assert(drive::croppedBell(pose,jet,flight,18)==drive::Jet);
+        assert(!drive::croppedBell(pose,jet,flight,24));
+        auto plain=pose;
+        plain.support=Chase;
+        assert(!drive::croppedBell(plain,jet,flight,18));
+        assert(!airframe::centerDepth(plain,d));
+        drive::Sample s;
+        s.points=54; s.edges=6; s.bottom=6;
+        s.start=.12; s.end=1.68; s.closest=.24; s.farthest=1.77;
+        s.radius=.66; s.lastEdge=1.61;
+        assert(s.clippedBell(drive::Jet) && !s.clippedBell(drive::Halo));
+        --s.bottom;
+        assert(!s.clippedBell(drive::Jet));
+        s.bottom=s.edges; s.points=39; s.end=.32; s.farthest=.97;
+        assert(s.clippedBell(drive::Halo) && !s.clippedBell(drive::Jet));
+    }
+}
+
 void beforeTunnel() {
     Frame pose{};
     for (unsigned mask:{sable::approaching,sable::crossing,0x77ffu,0x7fffu,0x3fffu,0x1fffu}) {
@@ -2373,6 +2450,7 @@ void throughTunnel() {
 void singleDriveStudy() {
     beforeTunnel();
     distantSweep();
+    rearZoom();
     throughTunnel();
     // A fictitious turntable with a central lamp, pilot mark and low support.
     Frame pose{};

@@ -270,7 +270,7 @@ double projectedHeight(const Asset& asset, const registration::Frame& at, Vec or
                        const registration::DepthGrid& background) {
     registration::Box bounds;
     if ((at.support&registration::Corridor) ||
-        (at.hull==registration::Hull::Sable && (at.support&registration::Handoff) && origin.z>-12)) {
+        (at.hull==registration::Hull::Sable && (at.support&(registration::Handoff|registration::RearZoom)) && origin.z>-12)) {
         if (!asset.slices.project(at,origin,scale,bounds)) return 0;
     } else for (unsigned i = 0; i < 8; ++i) {
         const Vec v = origin + (at.across*(i&1 ? asset.maximum[0] : asset.minimum[0]) +

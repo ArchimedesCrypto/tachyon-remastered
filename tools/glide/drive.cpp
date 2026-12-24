@@ -70,11 +70,12 @@ bool draw(const Frame& at, Pass pass, double power) {
     const Vec aft = at.forward*(-1);
     double length = single ? 1.23+2.22*power : 1.75 + 6.1*power;
     const double gain = (single ? .56 : ((at.support & registration::Chase) ? .79 : 1.78))*std::sqrt(power);
-    const double radius = pass == Jet ? .91 : (pass == Halo ? 2.0 : .76);
+    const bool closeBell=single && (at.support&registration::RearZoom);
+    const double radius = pass == Jet ? .91 : (pass == Halo ? (closeBell ? 1.5 : 2.0) : .76);
     if (pass==Jet && (at.support & registration::Chase) && aft.z>.9) {
         for (const Vec p : mouths)
             length=std::fmin(length,(-p.z-radius-1.05)/aft.z);
-        if (!(length>1.5)) return false;
+        if (!(length>(closeBell ? .84 : 1.5))) return false;
     }
     Bounds bounds[2];
     for (unsigned i = 0; i < emitters; ++i) {

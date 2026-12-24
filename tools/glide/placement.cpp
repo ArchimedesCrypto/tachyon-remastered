@@ -7,6 +7,7 @@
 #include "tunnelview.h"
 #include "formation.h"
 #include "sable.h"
+#include "sable_zoom.h"
 #include "glazing.h"
 #include "drive.h"
 #include "light.h"
@@ -42,6 +43,8 @@ unsigned sablePatches=0;
 bool bars=false, opening=false;
 sable::OpenSky sky;
 sable::Departure departure;
+sable::RearView rear;
+unsigned rearNear=0, rearMiddle=0, rearFar=0, rearLights=0, rearJets=0, rearMisses=0;
 chaseview::Context cockpit;
 bool zoomed=false;
 unsigned approaches=0, rimOnly=0, narrowSupports=0;
@@ -367,7 +370,7 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
     unsigned patch = second ? sable::bit(key) : 0;
     if (second && !patch) {
         const unsigned wide=sable::outlyingBit(key);
-        if (wide && key.palette==sable::flight && !bars && !filePanels && departure.budget) {
+        if (wide && key.palette==sable::flight && !bars && !filePanels && (departure.budget || rear.remaining)) {
             sawSweep=true;
             if (sky.full()) patch=wide;
         } else if (bars || key.palette==sable::passage) patch=wide;
@@ -450,7 +453,8 @@ static bool engineEffect(const Frame& pose, unsigned palette, unsigned& used,
     const bool chase=(pose.support & registration::Chase)!=0;
     const bool tip=drive::orbitJet(pose,palette,used,key,count);
     const bool masked=(pose.support&Opening)!=0;
-    const auto pass = masked ? drive::openingPass(key,palette,count) :
+    const auto cropped=drive::croppedBell(pose,key,palette,count);
+    const auto pass = cropped!=drive::None ? cropped : masked ? drive::openingPass(key,palette,count) :
                       (tip ? drive::Jet : drive::identify(key,palette,count,chase));
     if (!pass || (used & pass)) return false;
     drive::Sample s;
@@ -471,13 +475,20 @@ static bool engineEffect(const Frame& pose, unsigned palette, unsigned& used,
             frameNumber, unsigned(pass), OpenGL.SrcBlend, OpenGL.DstBlend,
             s.closest, s.farthest, s.start, s.end, s.radius, mean.x, mean.y, mean.z, s.alpha/s.points);
     }
-    const bool valid=masked ? s.opening(pass) :
+    const bool rearView=(pose.support&RearZoom)!=0;
+    const bool valid=(rearView && s.edges) ? s.clippedBell(pass) :
+        cropped!=drive::None ? false : masked ? s.opening(pass) :
         (tip ? s.clippedOrbitJet() : s.belongs(pass,chase,pose.hull==Hull::Sable));
     if (!valid || !drive::draw(pose,pass,s.power())) {
         if (tip) ++clippedMisses;
+        if (rearView) ++rearMisses;
         return false;
     }
     if (tip) ++clippedJets;
+    if (rearView) {
+        if (pass==drive::Jet) ++rearJets;
+        else ++rearLights;
+    }
     if (pose.support&Corridor) {
         if (pass==drive::Jet) ++turnJets;
         else ++turnLights;
@@ -546,7 +557,8 @@ void flush() {
           sable::transit(candidate,sablePatches,result)) :
          sable::fit(candidate,sablePatches,preview,result,bars) ||
          (sky.full() && !bars && !preview && candidate.palette!=sable::berth &&
-          sable::fit(candidate,sablePatches,false,result,false,true,departure.budget!=0))) :
+          ((!filePanels && sable::rear(candidate,sablePatches,result,rear.remaining!=0)) ||
+           sable::fit(candidate,sablePatches,false,result,false,true,departure.budget!=0)))) :
         fitKite(result,preview));
     const bool clear = background.behind(candidate.envelope);
     if (pose && !preview && result.hull==Hull::Sable) result.biasUnits=shotBias;
@@ -607,6 +619,12 @@ void flush() {
             }
             if (live.support&Handoff) {
                 ++handoffs;
+                if (sablePatches>>16) ++wideDrawn;
+            }
+            if (live.support&RearZoom) {
+                if (sablePatches==sable::farMask) ++rearFar;
+                else if (sablePatches==sable::middleMask) ++rearMiddle;
+                else ++rearNear;
                 if (sablePatches>>16) ++wideDrawn;
             }
             if (candidate.palette==sable::passage) {
@@ -703,6 +721,9 @@ void flush() {
 void present() {
     if (mode() == Disabled) return;
     flush();
+    rear.advance(mode()==Kite && plates::enabled() && !bars && !filePanels && sky.full() &&
+                 !canopy::courierView() && !canopy::kiteView() && (!livePalette || livePalette==sable::flight),
+                 livePalette==sable::flight && (live.support&(Chase|RearZoom)));
     departure.advance(mode()==Kite && plates::enabled(),canopy::courierView(),
         bars || filePanels || (livePalette && live.hull!=Hull::Sable),
         livePalette && (live.support&Chase));
@@ -770,6 +791,11 @@ void present() {
             GlideMsg("Sable sweep: through=%u observed=%u drawn=%u\n",frameNumber,wideSeen,wideDrawn);
             wideSeen=wideDrawn=0;
         }
+        if (rearNear || rearMiddle || rearFar || rearMisses) {
+            GlideMsg("Sable zoom: through=%u near=%u middle=%u far=%u lights=%u jets=%u rejected=%u\n",
+                     frameNumber,rearNear,rearMiddle,rearFar,rearLights,rearJets,rearMisses);
+            rearNear=rearMiddle=rearFar=rearLights=rearJets=rearMisses=0;
+        }
         if (turns || turnMisses) {
             GlideMsg("Gate flyby: through=%u models=%u flares=%u jets=%u rejected=%u\n",
                      frameNumber,turns,turnLights,turnJets,turnMisses);
@@ -827,6 +853,8 @@ void release() {
     sky={};
     fullShots=middleShots=farShots=windshields=handoffs=transits=receding=0;
     departure={};
+    rear={};
+    rearNear=rearMiddle=rearFar=rearLights=rearJets=rearMisses=0;
     cockpit={};
     zoomed=false;
     crossing={};
