@@ -59,14 +59,15 @@ inline unsigned stillIndex(const materials::Key& k,const Rect& b) {
         if (k.tag==stills[i-cardCount]) return i+1;
     return 0;
 }
-enum Screen { UnknownScreen, Course, Union, Corporation, EuropaAGT };
+enum Screen { UnknownScreen, Course, Union, Corporation, SolPreview, SolGovernment };
 inline Screen screen(const materials::Key& k, const Rect& b) {
     if (!sprite(k,256,256) || !b.at(38,15,256,161)) return UnknownScreen;
     switch (k.tag) {
         case 0xd5c55308aea623a0ULL: return Course;
         case 0x6bd3896ed977ebf5ULL: return Union;
         case 0x5b573b133e562c68ULL: return Corporation;
-        case 0x3503754063d43787ULL: return EuropaAGT;
+        case 0x3503754063d43787ULL: return SolPreview;
+        case 0xab7ca17593f4e6c7ULL: return SolGovernment;
         default: return UnknownScreen;
     }
 }

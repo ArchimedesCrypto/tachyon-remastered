@@ -3095,7 +3095,9 @@ void jobBoard() {
     assert(screen({0xd5c55308aea623a0ULL,0,256,256,11},window)==Course);
     assert(screen({0x6bd3896ed977ebf5ULL,0,256,256,11},window)==Union);
     assert(screen({0x5b573b133e562c68ULL,0,256,256,11},window)==Corporation);
-    assert(screen({0x3503754063d43787ULL,0,256,256,11},window)==EuropaAGT);
+    assert(screen({0x3503754063d43787ULL,0,256,256,11},window)==SolPreview);
+    assert(screen({0xab7ca17593f4e6c7ULL,0,256,256,11},window)==SolGovernment);
+    assert(!screen({0xab7ca17593f4e6c7ULL,0,256,256,11},{38,15,256,160}));
     assert(!screen({0x3503754063d43787ULL,0,256,256,11},{38,15,255,161}));
     assert(!screen({0x3503754063d43787ULL,1,256,256,11},window));
     assert(!screen({0x6d8aa39e28076ca1ULL,0,256,256,11},window));
@@ -3159,6 +3161,11 @@ void jobBoard() {
             assert(i<8 && p.columns[i]<p.width && p.at(p.columns[i])==p.chars[i]);
         }
     }
+    assert(offerPage({0x5326a5b0d1571816ULL,0,64,16,2})->at(8)=='q');
+    assert(offerPage({0x8f7d69217715e9f4ULL,0,128,16,2})->at(42)=='U');
+    assert(offerPage({0xabe9cf4234fbc158ULL,0,64,16,2})->at(9)=='9');
+    assert(offerPage({0xde1070fe81765fc3ULL,0,64,16,2})->at(7)=='!');
+    assert(!chartPage({0x5326a5b0d1571816ULL,0,64,16,2})->at(8));
     assert(contractBox(Readout,{34,240,6,12}) && !contractBox(Readout,{34,241,6,12}));
     assert(contractBox(Readout,{504,334,6,12}) && !contractBox(Readout,{450,334,6,12}));
     assert(contractBox(Readout,{478,393,8,12}) && !contractBox(Readout,{478,392,8,12}));

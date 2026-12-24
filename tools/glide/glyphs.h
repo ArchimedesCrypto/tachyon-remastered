@@ -188,15 +188,16 @@ constexpr Page offerPages[] = {
     {0x8be2874a9922109cULL,128,Heading,"HIJLMNO",{1,13,20,41,51,66,78}},
     {0xdc9196d9a24e2796ULL,64,Label," ",{1}},
     {0x05a6a8f32c201633ULL,64,Readout,"abcdefg",{6,13,20,27,34,41,46}},
-    {0x5326a5b0d1571816ULL,64,Readout,"prstuvw",{1,15,21,28,35,42,49}},
+    {0x5326a5b0d1571816ULL,64,Readout,"pqrstuvw",{1,8,15,21,28,35,42,49}},
+    {0x8f7d69217715e9f4ULL,128,Readout,"PRSTUVW",{1,18,26,34,42,51,60}},
     {0xf429ef0c42e3c913ULL,64,Readout,"hijklmno",{1,8,12,16,23,27,37,44}},
     {0xe22ea67202ef14c7ULL,128,Readout,"ABCDEFG",{11,20,29,38,47,54,61}},
     {0xbef288144f6e967fULL,64,Readout,"xyz",{1,8,15}},
-    {0xabe9cf4234fbc158ULL,64,Readout,"8:",{1,17}},
+    {0xabe9cf4234fbc158ULL,64,Readout,"89:",{1,9,17}},
     {0xde566c3b46413411ULL,64,Readout,"0124567",{1,9,15,31,39,47,55}},
     {0x6bec09cbeb4689eaULL,64,Readout,"-,-.",{11,24,28,33}},
     {0xa11f53c0399a972dULL,64,Readout,"'",{8}},
-    {0xde1070fe81765fc3ULL,64,Readout," '",{1,55}},
+    {0xde1070fe81765fc3ULL,64,Readout," !'",{1,7,55}},
     {0x2ed114f197fe7defULL,64,Readout,".",{25}}
 };
 inline const Page* offerPage(const materials::Key& key) {
