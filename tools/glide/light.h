@@ -63,7 +63,7 @@ inline Overlay overlay(const materials::Key& k) {
     return Overlay::Unknown;
 }
 inline bool berthLight(const materials::Key& k,long count) {
-    return count==2 && k.tag==0xa3ad233b0d78ba2fULL && k.palette==0x822e6927 &&
+    return (count==2 || count==3) && k.tag==0xa3ad233b0d78ba2fULL && k.palette==0x822e6927 &&
            k.width==64 && k.height==64 && k.format==5;
 }
 inline bool survey(const materials::Key& k) {

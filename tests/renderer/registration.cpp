@@ -2287,7 +2287,8 @@ void distantSweep() {
 void rearZoom() {
     using namespace sable;
     const materials::Key lamp{0xa3ad233b0d78ba2fULL,0x822e6927,64,64,5};
-    assert(light::berthLight(lamp,2) && !light::berthLight(lamp,1));
+    assert(light::berthLight(lamp,2) && light::berthLight(lamp,3));
+    assert(!light::berthLight(lamp,1) && !light::berthLight(lamp,4));
     DepthGrid grid{};
     assert(grid.mark({110,9,238,131,.0084,.0084}));
     assert(grid.behind(Box{302,218,335,259,.006,.0062}));
