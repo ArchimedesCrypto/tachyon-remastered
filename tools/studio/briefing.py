@@ -1,0 +1,136 @@
+"""Build still illustrations in Blender, using only the project's independent models."""
+
+from math import radians
+from pathlib import Path
+import sys
+
+import bpy
+from mathutils import Quaternion, Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.studio import celestial, picture, stage
+
+STUDIES = Path(__file__).resolve().parents[2] / "assets/studies"
+PELAGIC = ((0.009, 0.047, 0.158), (0.077, 0.354, 0.41), (0.789, 0.899, 0.948), (0.042, 0.41, 1.02))
+OCHRE = ((0.327, 0.145, 0.084), (0.663, 0.396, 0.207), (0.88, 0.711, 0.485), (0.814, 0.536, 0.317))
+
+
+def model(key, level):
+    old = set(bpy.data.objects)
+    source = STUDIES / key / "r01" / (level + ".glb")
+    result = bpy.ops.import_scene.gltf(filepath=str(source))
+    if "FINISHED" not in result:
+        raise RuntimeError("Cannot read " + key)
+    objects = set(bpy.data.objects) - old
+    root, = [obj for obj in objects if obj.parent is None]
+    return root, sorted((o for o in objects if o.type == "MESH"), key=lambda o: o.name)
+
+
+def place(scene, root, meshes, angle, roll, xy, fraction, depth):
+    # Frame the actual projected vertices, including the near end of a long ship.
+    root.rotation_mode = "QUATERNION"
+    view = (-Vector(angle)).to_track_quat("-Z", "Y")
+    root.rotation_quaternion = Quaternion((0, 1, 0), radians(roll)) @ scene.camera.rotation_euler.to_quaternion() @ view.inverted()
+    bpy.context.view_layer.update()
+    points = []
+    for mesh in meshes:
+        world = mesh.matrix_world
+        points.extend(world @ v.co for v in mesh.data.vertices)
+    center, span = celestial.plane(scene, *xy, depth)
+    size = span * fraction / (max(v.x for v in points) - min(v.x for v in points))
+    shift = Vector((center.x, depth, center.z))
+    eye = scene.camera.location.y
+    for _ in range(4):
+        left, bottom = 1e8, 1e8
+        right, top = -1e8, -1e8
+        for v in points:
+            perspective = (depth - eye) / (shift.y + size * v.y - eye)
+            x = (shift.x + v.x * size) * perspective
+            z = (shift.z + v.z * size) * perspective
+            left, right = min(x, left), max(x, right)
+            bottom, top = min(z, bottom), max(z, top)
+        shift.x += center.x - (right + left) / 2
+        shift.z += center.z - (top + bottom) / 2
+        size *= span * fraction / (right - left)
+    root.scale = (size,) * 3
+    root.location = shift
+    bpy.context.view_layer.update()
+    return root
+
+
+def ship(scene, key, angle, roll, xy, fraction, depth=0, level="near"):
+    return place(scene, *model(key, level), angle, roll, xy, fraction, depth)
+
+
+def light(scene, warm=(1, 0.85, 0.68), cold=(0.41, 0.787, 1)):
+    picture.light(scene, "Main sequence", 40100, (-19, -17, 26), 8, warm)
+    picture.light(scene, "Blue limb", 45700, (11, 19, 14), 7, cold)
+    picture.light(scene, "Sky bounce", 18600, (32, -15, 9), 22, (0.649, 0.816, 1))
+    picture.light(scene, "Lower edge", 19000, (-12, 2, -19), 15, (0.244, 0.538, 1))
+
+
+def hub(scene):
+    celestial.space(scene, 17, (0.088, 0.101, 0.251), (0.77, 0.297, 0.144))
+    celestial.globe(scene, 317, 1.087, 0.056, 1.142, 128, *PELAGIC)
+    ship(scene, "tern", (14, -13, 7.2), 2, (0.49, 0.486), 0.876)
+    ship(scene, "sable", (16, -14, 6), -6, (0.244, 0.789), 0.271, -7)
+    light(scene)
+
+def security(scene):
+    celestial.space(scene, 6, (0.081, 0.144, 0.196), (0.269, 0.517, 0.792))
+    celestial.globe(scene, 66, 0.14, 0.041, 0.65, 144, *PELAGIC)
+    ship(scene, "relay", (8, -6, 13), -39, (0.478, 0.482), 0.56)
+    ship(scene, "relay", (11, -8, 6), -15, (0.865, 0.786), 0.164, 10)
+    ship(scene, "relay", (13, -5, 5), -58, (0.108, 0.584), 0.112, 21)
+    light(scene, (0.735, 0.81, 1), (1, 0.545, 0.217))
+
+
+def span(scene):
+    celestial.space(scene, 89, (0.264, 0.083, 0.038), (0.94, 0.644, 0.234))
+    planet, radius = celestial.globe(scene, 14, 0.738, 0.504, 0.559, 132, *OCHRE, bands=True)
+    celestial.belt(planet, radius, 451, (0.914, 0.677, 0.423))
+    ship(scene, "tern", (-19, 16, 5.8), -10, (0.477, 0.49), 0.82)
+    ship(scene, "tern", (-18, 16, 4), -11, (0.757, 0.194), 0.25, 33)
+    light(scene, (1, 0.765, 0.507), (0.986, 0.613, 0.27))
+    scene.objects["Blue limb"].location.x = -4
+    picture.look(scene.objects["Blue limb"], Vector())
+    for material in bpy.data.materials:
+        if material.name.startswith("Copper"):
+            bs = next(n for n in material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+            bs.inputs["Base Color"].default_value = (0.042, 0.145, 0.184, 1)
+        if material.name.startswith("Ceramic"):
+            bs = next(n for n in material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+            bs.inputs["Base Color"].default_value = (0.931, 0.648, 0.228, 1)
+
+
+SCENES = {"hub": hub, "security": security, "span": span}
+
+
+def render(key, destination, width, height, samples, device):
+    if not bpy.app.background or "--factory-startup" not in sys.argv:
+        raise RuntimeError("Start a fresh background Blender process")
+    output = Path(destination).resolve()
+    if output.suffix != ".png" or output.exists() or output.with_suffix(".blend").exists():
+        raise FileExistsError("Choose an unused name for a PNG and Blender scene")
+    width, height, samples = int(width), int(height), int(samples)
+    if not 1 <= samples <= 512 or not 256 <= height <= width <= 4096:
+        raise ValueError("Invalid render dimensions or samples")
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    stage.settings(scene, width, samples, device)
+    scene.render.resolution_y = height
+    scene.view_settings.exposure = -0.47
+    camera = scene.camera
+    camera.location = (0, -74, 0)
+    camera.data.lens = 67.0
+    camera.data.shift_y = 0
+    camera.data.clip_end = 1024
+    SCENES[key](scene)
+    scene.render.filepath = str(output)
+    bpy.ops.file.pack_all()
+    bpy.ops.wm.save_as_mainfile(filepath=str(output.with_suffix(".blend")), compress=True)
+    bpy.ops.render.render(write_still=True)
+
+
+if __name__ == "__main__":
+    render(*sys.argv[sys.argv.index("--") + 1 :])
