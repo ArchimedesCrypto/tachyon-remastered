@@ -91,3 +91,11 @@ Restore the disposable Hub Escort pilot in `rtx-review`. Keep both fine revision
 * **Limits.** The closest view cuts the outer pods at the edges. In the longest zoom, past the last three-dimensional level near 310 internal depth units, the game draws three tiny panels. Counting only solid hulls cannot verify that view. Keep the test separate from F2 in a crowd, arbitrary orbit angles and a proof of player identity.
 
 See [the Alpha gate](letzer.md#alpha-to-star-patrol-farpost) for the close tunnel pass and arrival.
+
+## Return to the cockpit before Farpost
+
+The first classification of five missed views in `rv12-jump` placed them in the camera move back to F1. A new capture separates the camera move from the beginning of the gate shot. In `rv14-jump` all five views had no cockpit, full sky or established letterbox. The first visible margins in the material survey were 49 and 58 pixels high. The same sky reached 60 the next time it was reported. The renderer saw 345 distant views, drew 340 and never attempted those five. Counting recognized groups alone missed this.
+
+In `rv15-jump` an earlier survey saw symmetrical margins of 7 and 28 pixels before they reached 39. The first attempt accepted 17 early frames but still missed three. One additional view at presentation 4,679 reverted to the original as the approaching ship changed from eight to nine surface calls. The distance from bow to pod on that frame measured 2.4284 units against a lower bound of 2.43. The [replay test](../tests/renderer/registration.cpp) checks the observed bounds and rejects the same group with a changed brace count. The additional case only applies to the nine-call gate view, with its own component counts and projected limits.
+
+With `d8fe934` the two complete [Farpost repeats](letzer.md#alpha-to-star-patrol-farpost) each reported 373 of 373 distant observations and seven of seven opening views. This covers the tested Alpha camera move and the following gate shot. The longer zoom beyond the solid model and other routes remain open.
