@@ -2232,12 +2232,15 @@ void distantSweep() {
     for (const Viewpoint& shot : {
         Viewpoint{farMask,8,516,177,.02,5.4,7.16,{-.51,-.65,.55}},
         Viewpoint{crossing,10,753,145,.08,6.9,5.55,{-.78,-.52,.35}},
+        Viewpoint{farMask,8,516,177,.63,5.4,7.16,{-.51,-.65,.55}},
+        Viewpoint{crossing,10,768,122,.65,5.5,7.11,{-.53,-.65,.54}},
         Viewpoint{broadside,11,702,109,.47,8.9,4.29,{-.99,.14,-.07}},
         Viewpoint{middleMask,10,696,97,.74,6.8,5.45,{-.69,.55,-.47}}
     }) {
         const Vec f=orbit::normalized(shot.forward);
         const Vec up=orbit::normalized({0,std::fabs(f.z),std::fabs(f.y)});
-        const Vec center={-.67,shot.heightAtCenter,-shot.depth};
+        const bool moving=shot.heightAtCenter>.60 && shot.forward.z>0;
+        const Vec center={moving ? .05 : -.67,shot.heightAtCenter,-shot.depth};
         const Vec b=center-f*(size*nozzle-.08)+up*(size*height+.081);
         Candidate c{};
         c.palette=flight;
@@ -2248,8 +2251,9 @@ void distantSweep() {
         c.brace=sample(b+f*4.08);
         c.post=sample(b+f*4.15);
         const double z=focal/shot.depth;
-        c.envelope.add(centerX+(-.86-shot.width*.5)*z,centerY-shot.height*z*.5,1/(shot.depth+3.2));
-        c.envelope.add(centerX+(-.86+shot.width*.5)*z,centerY+shot.height*z*.5,1/(shot.depth-2.1));
+        const double middle=moving ? -.08 : -.86;
+        c.envelope.add(centerX+(middle-shot.width*.5)*z,centerY-shot.height*z*.5,1/(shot.depth+3.2));
+        c.envelope.add(centerX+(middle+shot.width*.5)*z,centerY+shot.height*z*.5,1/(shot.depth-2.1));
         c.envelope.points=shot.points;
         Frame pose{};
         auto observe=[&](const Candidate& v) {
@@ -2557,6 +2561,50 @@ void singleDriveStudy() {
         assert(!valid());
         pass.envelope.x1-=15;
         pass.drive={};
+        assert(!valid());
+    }
+    // A high, moving switch has a centered bow and then a clipped aft post.
+    for (const bool close:{false,true}) {
+        const double d=close ? 7.9 : 60;
+        const Vec f=orbit::normalized(close ? Vec{-.44,.68,-.59} : Vec{-.53,-.63,.56});
+        const Vec u=orbit::normalized({0,std::fabs(f.z),std::fabs(f.y)});
+        const Vec origin=close ? Vec{-.49,.47,-d} : Vec{.07,.39,-d};
+        const Vec b=origin-f*(sable::nozzle*sable::size-.08)+u*(sable::height*sable::size+.081);
+        Candidate c{};
+        c.palette=sable::flight;
+        c.batches=close ? 13 : 14;
+        c.nose=sample(b+f*6.28);
+        c.drive=sample(b);
+        c.pod=sample(b+f*4.18-u*1.55);
+        c.brace=sample(b+f*6.48);
+        c.post=sample(b+u*.22);
+        if (close) {
+            c.envelope.add(86,23,1./12);
+            c.envelope.add(531,479,1./5.1);
+            c.envelope.points=1008;
+            c.post.edge=true;
+        } else {
+            c.envelope.add(288,201,1./63);
+            c.envelope.add(350,282,1./58);
+            c.envelope.points=1104;
+        }
+        const unsigned mask=close ? 0x1fff : 0x77ff;
+        auto valid=[&]{return sable::fit(c,mask,false,pose,false,true,true);};
+        assert(valid() && pose.support==Handoff && (pose.origin-origin).length()<.001);
+        assert(airframe::centerDepth(pose,d) && !airframe::centerDepth(pose,7.15));
+        auto ordinary=pose;
+        ordinary.support=0;
+        assert(!airframe::centerDepth(ordinary,7.9));
+        assert(!sable::fit(c,mask,false,pose,false,true,false));
+        assert(!sable::fit(c,mask,false,pose,false,false,true));
+        assert(!sable::fit(c,mask,true,pose,false,true,true));
+        c.envelope.x1+=98;
+        assert(!valid());
+        c.envelope.x1-=98;
+        c.drive.edge=true;
+        assert(!valid());
+        c.drive.edge=false;
+        c.post={};
         assert(!valid());
     }
     // The same profile at the side of an F2 orbit. The rear camera,

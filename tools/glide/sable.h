@@ -124,6 +124,23 @@ inline bool swingView(const Region& env, unsigned mask, Vec origin,Vec up,Vec fo
     const double y=((env.y0+env.y1)*.5-centerY)*scale;
     const double w=(env.x1-env.x0)*scale, h=(env.y1-env.y0)*scale;
     const double fore=d-1/env.q1, aft=1/env.q0-d;
+    // When the pilot is moving, the camera follows the nose further into
+    // the dive. The ship stays almost centered until the high pass ends.
+    // Its projected midline must agree with the independent marker fit.
+    if ((mask==farMask || mask==crossing) && centered(env,284,349,212,270) &&
+        origin.x>-.81 && origin.x<.21 && origin.y>-.24 && origin.y<.99 &&
+        x> -1.16 && x<.17 && y>-.41 && y<.87 &&
+        origin.x-x>.01 && origin.x-x<.47 && origin.y+y>.27 && origin.y+y<.84 &&
+        forward.x<-.32 && forward.y<-.32 && forward.y>-.73 &&
+        forward.z>.08 && forward.z<.74 && std::fabs(up.x)<.16 &&
+        up.y>.39 && up.y<.78 && up.z>.65 && up.z<.94 &&
+        w>4.73 && w<8.82 && h>5.15 && h<7.54 &&
+        fore>1.02 && fore<3.06 && aft>2.31 && aft<3.43) {
+        if (mask==farMask)
+            return d>156 && d<198 && h>6.73 && forward.z>.35 && forward.y<-.48 &&
+                   env.points>=486 && env.points<=549;
+        return d>82 && d<178 && env.points>=708 && env.points<=825;
+    }
     if (!(centered(env,272,352,210,271) && x> -1.49 && x<-.42 && y>-.78 && y<.93 &&
           w>4.62 && w<9.6 && h>3.95 && h<7.61 && fore>.58 && fore<3.15 &&
           aft>2.17 && aft<4.29 && origin.x>-.93 && origin.x<-.39 &&
@@ -325,6 +342,37 @@ inline bool departureView(const Region& env, Vec origin, Vec up, Vec forward) {
            fore>.62 && fore<4.43 && aft>2.18 && aft<5.47;
 }
 
+// Follow the same moving approach at full detail. The drive, nose, pod
+// and forward brace must remain whole. Only the aft post can graze the
+// edge as the rear camera goes under the ship.
+inline bool dive(const Region& env,unsigned mask,Vec origin,Vec up,Vec forward) {
+    const double d=-origin.z, scale=d/focal;
+    const double x=(.5*(env.x0+env.x1)-centerX)*scale;
+    const double y=(.5*(env.y0+env.y1)-centerY)*scale;
+    const double w=(env.x1-env.x0)*scale, h=(env.y1-env.y0)*scale;
+    const double fore=d-1/env.q1, aft=1/env.q0-d;
+    if (!(d>7.15 && d<95 && std::fabs(up.x)<.11 && up.y>.39 && up.y<.99 &&
+          up.z>.18 && up.z<.94 && origin.x>-.91 && origin.x<.18 &&
+          origin.y>-.4 && origin.y<.82 && forward.x<-.01 &&
+          x> -1.27 && x<.19 && y>-.61 && y<1.09 &&
+          origin.y+y>.14 && origin.y+y<1.02 &&
+          w>4.08 && w<9.42 && h>3.15 && h<7.48 &&
+          fore>.57 && fore<4.45 && aft>2.12 && aft<5.46)) return false;
+    if (mask==0x77ff)
+        return !env.edge && d>10.5 && env.points>=1017 && env.points<=1155 &&
+               forward.x<-.32 && forward.y<-.04 && forward.y>-.71 &&
+               forward.z>-.04 && forward.z<.74 && up.y<.79 &&
+               origin.x-x>.025 && origin.x-x<.54 && fore<3.18 && aft<3.5;
+    if (mask==0x37ff)
+        return !env.edge && env.points>=915 && env.points<=1095 &&
+               forward.x<-.73 && std::fabs(forward.z)<.41 && up.y<.66 &&
+               w>6.74 && h<5.96 && fore<2.29 && aft<3.33;
+    return (mask==0x1fff || mask==0x3fff) && d<14 && env.points>=831 && env.points<=1095 &&
+           forward.z<-.19 && forward.y>.13 && forward.y<.76 &&
+           std::fabs(origin.x-.94*forward.x)<.24 &&
+           (!env.edge || (d<10 && env.y1>=478.875 && env.y0>5));
+}
+
 inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out, bool bars=false,
                 bool fullSky=false, bool recentCockpit=false) {
     if (input.palette==passage) return false;
@@ -332,7 +380,7 @@ inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out,
     const bool spinning=fullSky && !bars && !preview && input.palette!=berth &&
                         orbitSet(mask,input.batches);
     const bool leaving=spinning && recentCockpit && input.palette==flight &&
-        !input.envelope.edge && input.drive.complete() &&
+        (!input.envelope.edge || ((mask==0x1fff || mask==0x3fff) && input.post.edge)) && input.drive.complete() &&
         (mask==0x1fff || mask==0x77ff || mask==0x37ff || mask==0x3fff);
     const bool clippedPost=spinning && input.envelope.edge && input.post.edge &&
         input.drive.complete() && input.post.points>=6 && !input.post.invalid;
@@ -424,8 +472,8 @@ inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out,
     const bool transition=spinning && !(error<normalLimit && orbitView(env,origin,up,forward));
     if (transition && !(leaving && error<.079 && !backup &&
         span>6.19 && span<6.39 && separation>1.36 &&
-        departureView(env,origin,up,forward))) return false;
-    if (spinning && (separation<1.26 || separation>1.66 || !(span>6.17 && span<6.59))) return false;
+        (departureView(env,origin,up,forward) || dive(env,mask,origin,up,forward)))) return false;
+    if (spinning && (separation<1.26 || separation>(transition ? 1.70 : 1.66) || !(span>6.17 && span<6.59))) return false;
     if (chase && !(d>8.5 && d<11.5 && forward.z<-.85 && std::fabs(origin.x)<.65)) return false;
     const unsigned support=transition ? unsigned(Handoff) : chase ? unsigned(Chase) :
         spinning ? ((backup ? unsigned(WithoutDrive) : 0u) | (env.edge ? unsigned(Edge) : 0u)) : 0u;

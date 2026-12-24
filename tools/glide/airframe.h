@@ -6,7 +6,10 @@ namespace airframe {
 // Measured camera limits for the study origin. A clipped stern needs
 // additional clearance on the projected model bounds before submission.
 inline bool centerDepth(const registration::Frame& at,double depth) {
-    if (at.hull==registration::Hull::Sable) return depth>8.1;
+    if (at.hull==registration::Hull::Sable) {
+        if ((at.support&registration::Handoff) && at.view.units==1) return depth>7.15;
+        return depth>8.1;
+    }
     if ((at.support&registration::Corridor) && at.view.units==1) return depth>7;
     if ((at.support&registration::Approach) && (at.support&registration::Chase) &&
         at.view.units==1) return depth>10.75;
