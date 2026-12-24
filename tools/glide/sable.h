@@ -178,7 +178,11 @@ inline bool distant(const Candidate& input, unsigned mask, Frame& out, bool swin
     for (const auto* r:references) if (r->batches!=1 || !r->complete()) return false;
     const Vec a=input.nose.estimate(), b=input.drive.estimate(), c=input.pod.estimate();
     const double span=(a-b).length(), bow=(a-c).length(), aft=(b-c).length();
-    if (!(span>6.02 && span<6.49 && bow>2.43 && bow<4.14 && aft>2.74 && aft<4.72))
+    const bool foreshortened=!swing && farLevel && env.points==507 &&
+        input.drive.points==9 && input.pod.points==21 && input.post.points==66 &&
+        centered(env,304,336,230,251) && env.q0>1./182 && env.q1<1./154 &&
+        span>6.4 && span<6.5 && bow>2.39 && bow<2.46 && aft>4.61 && aft<4.74;
+    if (!foreshortened && !(span>6.02 && span<6.49 && bow>2.43 && bow<4.14 && aft>2.74 && aft<4.72))
         return false;
     const Vec forward=(a-b)*(1/span), normal=forward.cross(b-c);
     const double separation=normal.length();
@@ -258,7 +262,7 @@ inline bool transit(const Candidate& input,unsigned mask,Frame& out) {
         if (!end && !(env.points>=612 && env.points<=720 && d>86 && d<176)) return false;
         if (!(centered(env,298,411,195,267) && origin.x>.64 && origin.x<17.1 &&
               origin.y>.12 && origin.y<7.4 && up.y>.97 && forward.z<-.96 &&
-              span<6.29 && bowSpan>3.53 && bowSpan<4.02 && tailSpan>2.71 && tailSpan<3.19 &&
+              span<6.35 && bowSpan>3.53 && bowSpan<4.11 && tailSpan>2.71 && tailSpan<3.19 &&
               (origin-brace).length()<1.17 && (origin-post).length()<1.22 &&
               w>4.44 && w<5.18 && h>2.31 && h<2.98)) return false;
     } else {
@@ -267,10 +271,10 @@ inline bool transit(const Candidate& input,unsigned mask,Frame& out) {
         if (bow) {
             const bool inbound=centered(env,176,475,167,386) && std::fabs(origin.x)<.41 &&
                 origin.y>.17 && origin.y<.59 && w>4.57 && w<5.57 && h>3.03 && h<4.11;
-            const bool crossingCamera=!hidden && centered(env,250,626,178,417) &&
+            const bool crossingCamera=!hidden && centered(env,250,638.75,178,419.125) &&
                 origin.x>.05 && origin.x<3.35 && origin.y>-.76 && origin.y<.58 &&
                 forward.x>.26 && forward.x<.49 && forward.y>-.31 &&
-                w>4.62 && w<5.92 && h>3.23 && h<4.93 && d>13;
+                w>4.62 && w<6.29 && h>3.23 && h<4.93 && d>13;
             if (!(env.points>=996 && env.points<=1125 && d>12.6 && d<32 &&
                   forward.z>.84 && forward.y<-.06 && span>6.22 &&
                   (inbound || crossingCamera))) return false;

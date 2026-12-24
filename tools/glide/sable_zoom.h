@@ -53,13 +53,18 @@ inline bool rear(const Candidate& c,unsigned mask,Frame& out,bool tracked) {
     if (wide) {
         // A flat rear view hides a row of the side pod and exposes a
         // shorter post. Check both changes before using that combination.
-        const bool level=middle && c.pod.points==48 && post.points==72 &&
+        const bool level=middle && c.pod.points==48 && (post.points==72 || post.points==75) &&
             f.y<.065 && std::fabs(f.x)<.015 && (center-support).length()<.59;
         const double bow=(a-p).length(), tailSpan=(b-p).length(), length=(a-support).length();
+        // Losing the aft tip shifts the center of the brace by half of
+        // the lost depth. Check that the opposite end stays in place.
+        const double reach=(b-brace).length();
         if (e.edge || !centered(e,295,345,222,263) ||
-            !(span<6.24 && fore>3.82 && fore<4.19 && aft>5.12 && aft<5.55 &&
-              (center-brace).length()<1.53 && (center-support).length()<1.12 &&
-              (b-brace).length()>3.46 && (b-brace).length()<4.34)) return false;
+            !(span<6.24 && fore>3.82 && fore<4.19 &&
+              (center-brace).length()<1.53 && (center-support).length()<1.12)) return false;
+        if (level ? !(aft>4.41 && aft<5.41 && reach>3.21 && reach<3.82 &&
+                      std::fabs(2*reach-aft-2.11)<.10) :
+                    !(aft>5.12 && aft<5.55 && reach>3.46 && reach<4.34)) return false;
         if (level ? !(bow>3.78 && bow<3.97 && tailSpan>2.77 && tailSpan<2.99 &&
                       length>2.61 && length<2.89) :
                     !(bow>3.53 && bow<3.81 && tailSpan>2.98 && tailSpan<3.26 &&

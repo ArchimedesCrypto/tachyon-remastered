@@ -2351,12 +2351,18 @@ void rearZoom() {
             const Vec z=orbit::normalized({0,.02,-1}), y{0,-z.z,z.y};
             const Vec lampBase=origin-z*(size*nozzle-.08)+y*(size*height+.081);
             auto level=c;
+            level.envelope.q0=1/(d+5.24);
             level.drive=sample(lampBase);
             level.nose=sample(lampBase+z*6.17);
             level.brace=sample(lampBase+z*3.67);
             level.pod=sample(lampBase+z*2.56-y*1.34);
             level.post=sample(lampBase+z*3.43);
             level.pod.points=48; level.post.points=72;
+            assert(rear(level,mask,pose,true));
+            level.post.points=75;
+            level.envelope.q0=1/(d+4.56);
+            assert(!rear(level,mask,pose,true));
+            level.brace=sample(lampBase+z*3.34);
             assert(rear(level,mask,pose,true));
             level.post.points=99;
             assert(!rear(level,mask,pose,true));

@@ -65,7 +65,7 @@ unsigned appeared = 0, accepted = 0, clusters = 0, largest = 0;
 unsigned fitted = 0;
 unsigned restored = 0, replaced = 0, interleaved = 0;
 unsigned effects = 0;
-unsigned briefs=0, corridorPasses=0;
+unsigned briefs=0, corridorPasses=0, transitLogs=0;
 unsigned guardedMotes=0, guardedFlat=0;
 unsigned directDepth=0;
 unsigned recovered[5] = {};
@@ -253,6 +253,24 @@ bool paint() { return mode() == Disabled || mode() == Marker; }
 
 bool collectLight(const materials::Key& key, const TVertexStruct* v, const TColorStruct* color,
                   const TTextureStruct* uv, long count) {
+    // When almost the entire ship has left the frame, a clipped drive
+    // can outlast the final opaque region. Keep the two observations
+    // distinct, including frames with no hull. Only the survey requests it.
+    if (transitLogs<64 && key.palette==sable::passage && !Glide.State.DepthBufferWritting &&
+        (key.tag==0x54a4f32953fa5df2ULL || key.tag==0xe79f86553aef16c8ULL) &&
+        count>0 && count<=24) {
+        static const bool survey=GetFileAttributesA("LabSurvey.enabled")!=INVALID_FILE_ATTRIBUTES;
+        light::Bounds b;
+        if (survey && b.collect(v,color,uv,count) && b.q.hi>1./29 && b.x.lo>292) {
+            ++transitLogs;
+            GlideMsg("Transit light: at=%u hull=%u wall=%d pass=%u n=%ld edge=%d "
+                     "mid=%.5f,%.5f,%.5f span=%.5f,%.5f,%.5f power=%.3f\n",
+                     frameNumber,candidate.batches,int(aperture::hasTunnel()),
+                     key.tag==0x54a4f32953fa5df2ULL ? 1u : 4u,count,b.edges,
+                     b.dx.midpoint(),b.dy.midpoint(),b.dz.midpoint(),
+                     b.dx.width(),b.dy.width(),b.dz.width(),b.r.midpoint());
+        }
+    }
     if (corridorPasses && key.palette==0xa6e066fb && count>0 && count<=72 &&
         !Glide.State.DepthBufferWritting && drive::identify(key,key.palette,count,true)) {
         --corridorPasses;
@@ -664,7 +682,7 @@ void flush() {
                 // are region extents only, with no per-vertex data or pixels.
                 const bool passing=candidate.palette==0xa6e066fb && candidate.batches>=4 &&
                     candidate.envelope.edge && candidate.drive.points && candidate.post.points;
-                if (!pose && (candidate.batches>=8 || passing)) {
+                if (!pose && (candidate.batches>=8 || passing || candidate.palette==sable::passage)) {
                     GlideMsg("Gap view: at=%u palette=%08x parts=%08x sky=%d bars=%d "
                              "budget=%u file=%u near=%.8g\n",frameNumber,candidate.palette,
                              sablePatches,int(sky.full()),int(bars),departure.budget,
@@ -836,7 +854,7 @@ void present() {
     wingPalette=wingSeen=0;
     wingOriginal=false;
     bars=opening=false;
-    corridorPasses=0;
+    corridorPasses=transitLogs=0;
     sky={};
     filePanels = 0;
     livePalette = seen = 0;
@@ -853,7 +871,7 @@ void release() {
     architecture::release();
     filePanels = previews = 0;
     bars=opening=false;
-    corridorPasses=0;
+    corridorPasses=transitLogs=0;
     sky={};
     fullShots=middleShots=farShots=windshields=handoffs=transits=receding=0;
     departure={};
