@@ -1,10 +1,34 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #pragma once
+#include <initializer_list>
 #include "instruments.h"
 #include "keychart.h"
 
 namespace lettering {
 enum Style { Small, Label, Speed, Weapon, Concourse, Readout, Heading, KeyTitle };
+
+// Keep station text tied to the live item or button that owns it. The
+// preview, both scroll tracks and the footer have independent draw calls.
+inline bool contractBox(Style style, const instruments::Rect& b) {
+    if (b.width<1 || b.width>16) return false;
+    if (style==Heading)
+        return b.height==14 && ((b.top==32 && b.left>=339 && b.right()<=617) ||
+               (b.top==393 && b.left>=66 && b.right()<=274) ||
+               (b.top==448 && b.left>=500 && b.right()<=640));
+    if (b.height!=12) return false;
+    if (style==Label)
+        return (b.top==219 && b.left>=23 && b.right()<=314) ||
+               ((b.top==157 || b.top==282 || b.top==406) && b.left>=339 && b.right()<=468);
+    if (style!=Readout) return false;
+    if (b.left>=34 && b.right()<=299 && b.top>=240 && b.bottom()<=380)
+        return (b.top-240)%12==0;
+    if (b.left<474 || b.right()>604) return false;
+    for (const int start:{61,186,310}) {
+        const int y=b.top-start;
+        if (y>=0 && y<=84 && y%12==0) return true;
+    }
+    return false;
+}
 
 // Semantic associations only. Each entry names an observed drawing surface and
 // its supported column starts. No original pixel data is needed or stored.
@@ -156,25 +180,50 @@ inline const Page* bindingPage(const materials::Key& key) {
     return p && p->style==Label ? p : nullptr;
 }
 
+// Additional observed columns for the station. Separate these from the
+// map so a new letter on one screen cannot change the other's coverage.
+constexpr Page offerPages[] = {
+    {0x9dff014f384d59c0ULL,128,Heading,"abcef",{6,15,25,43,52}},
+    {0xd51002d659e45daaULL,128,Heading,"prstu",{1,19,27,36,44}},
+    {0x8be2874a9922109cULL,128,Heading,"HIJLMNO",{1,13,20,41,51,66,78}},
+    {0xdc9196d9a24e2796ULL,64,Label," ",{1}},
+    {0x05a6a8f32c201633ULL,64,Readout,"abcdefg",{6,13,20,27,34,41,46}},
+    {0x5326a5b0d1571816ULL,64,Readout,"prstuvw",{1,15,21,28,35,42,49}},
+    {0xf429ef0c42e3c913ULL,64,Readout,"hijklmno",{1,8,12,16,23,27,37,44}},
+    {0xe22ea67202ef14c7ULL,128,Readout,"ABCDEFG",{11,20,29,38,47,54,61}},
+    {0xbef288144f6e967fULL,64,Readout,"xyz",{1,8,15}},
+    {0xabe9cf4234fbc158ULL,64,Readout,"8:",{1,17}},
+    {0xde566c3b46413411ULL,64,Readout,"04567",{1,31,39,47,55}},
+    {0x6bec09cbeb4689eaULL,64,Readout,"-,.",{11,24,33}}
+};
+inline const Page* offerPage(const materials::Key& key) {
+    if (key.format!=2 || key.palette || key.height!=16) return nullptr;
+    for (const Page& p:offerPages) if (key.tag==p.tag && key.width==p.width) return &p;
+    const auto* chart=chartPage(key);
+    if (chart) return chart;
+    const auto* detail=page(key);
+    return detail && detail->style==Label ? detail : nullptr;
+}
+
 struct Glyph {
     instruments::Panel field;
     char code;
     double opacity=1;
     template<class Triangle, class Color, class Tex>
     bool read(const Page& p, const Triangle* tri, const Color* color, const Tex* uv,
-              instruments::Offset offset={}, bool courier=false) {
+              instruments::Offset offset={}, bool courier=false, bool job=false) {
         // Text is already emitted in the observed screen position. Only
         // the bounds check for the two number displays needs normalization.
         if (!uv || !color) return false;
         const bool chart=p.style==Heading || p.style==Readout;
-        opacity=chart ? color->aa : 1;
-        if (!(opacity>=0 && opacity<=1) || !field.read(tri,color,opacity) ||
-            !p.validBox(offset.local(field.box),courier)) return false;
+        opacity=chart || job ? color->aa : 1;
+        if (!(opacity>=0 && opacity<=1) || !field.read(tri,color,opacity)) return false;
+        if (job ? !contractBox(p.style,field.box) : !p.validBox(offset.local(field.box),courier)) return false;
         const auto& b = field.box;
         const bool station=p.style==Concourse;
         // The region name grows in place. It then holds its size as the
         // game fades out the foreground and shadow in separate batches.
-        if (p.style==Heading && b.top>=32 && b.bottom()<=413 &&
+        if (!job && p.style==Heading && b.top>=32 && b.bottom()<=413 &&
             !field.signal.same(0,0,0) && !field.signal.same(.996,.996,.996)) return false;
         if (station && !field.signal.same(.220,.941,.055) && !field.signal.same(.996,.996,.996))
             return false;
@@ -201,7 +250,7 @@ struct Glyph {
         }
         // The W in the southeast region name spans 34 logical pixels
         // at full size and has an 18-wide source cell.
-        const bool wide=p.style==Heading && b.top>=32 && b.bottom()<=413 && p.at(int(start+.5))=='W';
+        const bool wide=!job && p.style==Heading && b.top>=32 && b.bottom()<=413 && p.at(int(start+.5))=='W';
         if ((b.width>28 && !wide) || std::fabs(start-std::round(start)) > .01 ||
             end <= start || end-start > (wide ? 18 : 16) ||
             bottom < (p.style==Weapon ? 8 : station ? 16 : 10) || bottom > (station ? 17 : 16)) return false;

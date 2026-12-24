@@ -139,18 +139,22 @@ Track track(const Vertex& v, const Color& c) {
 
 enum Button { None, Reset, ResetFocus, ResetDown, Back, BackFocus, BackDown };
 inline bool resetButton(Button k) { return k==Reset || k==ResetFocus || k==ResetDown; }
-inline Button button(const materials::Key& k, const Rect& b) {
+inline Button buttonFace(const materials::Key& k, bool primary) {
     if (k.width!=256 || k.height!=32 || k.format!=11 || k.palette) return None;
-    if (b.at(300,423,208,29)) {
+    if (primary) {
         if (k.tag==0x526c66219d42903dULL) return Reset;
         if (k.tag==0xdb59945fcbffe78aULL) return ResetFocus;
         if (k.tag==0x5fb02e5c76e6c66dULL) return ResetDown;
-    }
-    if (b.at(514,423,140,29)) {
+    } else {
         if (k.tag==0x8cb709b739d48411ULL) return Back;
         if (k.tag==0xc471f5cac965e443ULL) return BackFocus;
         if (k.tag==0x1eb4b2b2319b55f5ULL) return BackDown;
     }
+    return None;
+}
+inline Button button(const materials::Key& k, const Rect& b) {
+    if (b.at(300,423,208,29)) return buttonFace(k,true);
+    if (b.at(514,423,140,29)) return buttonFace(k,false);
     return None;
 }
 } // namespace navigation

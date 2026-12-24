@@ -62,18 +62,38 @@ void point(double x, double y, double s, double t) {
     glVertex2d(x,y);
 }
 
-void letter(const Glyph& glyph, Style style, bool shadow, bool bindings=false) {
+Paint offerTone(const Glyph& glyph, Style style) {
+    const auto& box=glyph.field.box;
+    const auto p=glyph.field.signal;
+    if (p.same(0,0,0)) return {.003,.011,.024};
+    if (p.same(.392,.392,.392)) return {.443,.535,.59};
+    if (style==Heading) {
+        if (box.top==32) return {.976,.995,1};
+        if (p.r>.85 && p.g>.52 && p.b<.17) return {1,.82,.421};
+        if (glyph.code=='_') return {.204,.94,1};
+        return {.927,.986,1};
+    }
+    if (style==Label) return box.top==219 ? Paint{.454,.916,.974} : Paint{1,.772,.302};
+    if (box.left<300) return box.top==240 ? Paint{1,.842,.516} : Paint{.799,.89,.927};
+    const int start=box.top>=310 ? 310 : box.top>=186 ? 186 : 61;
+    if (box.top==start) return {1,.992,.954};
+    if (box.top>=start+48) return box.left>=528 ? Paint{1,.79,.35} : Paint{.739,.849,.898};
+    return {.612,.8,.886};
+}
+
+void letter(const Glyph& glyph, Style style, bool shadow, Context context) {
+    const bool bindings=context==Bindings, job=context==Offers;
     const auto& box = glyph.field.box;
     // The game's black text pass sits two pixels below the foreground. The
     // overlay uses a single fine shadow in its place at both resolutions.
     if (bindings && glyph.field.signal.same(0,0,0)) return;
     const bool station=style==Concourse;
     const bool chart=style==Heading || style==Readout;
-    const bool region=style==Heading && box.top>=32 && box.bottom()<=413;
+    const bool region=!job && style==Heading && box.top>=32 && box.bottom()<=413;
     if (glyph.code==' ') return;
     const unsigned id = static_cast<unsigned char>(glyph.code);
     const unsigned char* m = metrics[id];
-    const double cap = box.height*(bindings ? .64 : region ? .51 : chart ? .683 : station ? .68 :
+    const double cap = box.height*(job ? (style==Heading ? .738 : .676) : bindings ? .64 : region ? .51 : chart ? .683 : station ? .68 :
                                       style==Weapon ? .87 : style==Speed ? .67 : .63);
     const double sy = cap/36.0;
     const double inkWidth = m[2]-m[0];
@@ -82,10 +102,10 @@ void letter(const Glyph& glyph, Style style, bool shadow, bool bindings=false) {
     // occupy its two logical pixels and keep the game's baseline.
     const bool symbol=style==Small && box.width==2 && (id==';' || id==39);
     const double room = symbol || (bindings && box.width<3) ? box.width : box.width-.65;
-    if (station || chart) {
-        const double gap=region ? .158*box.height : station ? 1.97 : style==Readout ? 1.17 : 1.98;
+    if (station || chart || job) {
+        const double gap=job ? (style==Heading ? 1.63 : 1.09) : region ? .158*box.height : station ? 1.97 : style==Readout ? 1.17 : 1.98;
         sx=std::fmax(.45,box.width-(glyph.code=='_' ? .26 : gap))/inkWidth;
-        if (chart && inkWidth*sx>cap*1.33) sx=cap*1.33/inkWidth;
+        if ((chart || job) && inkWidth*sx>cap*1.33) sx=cap*1.33/inkWidth;
     }
     else if (symbol || inkWidth*sx > room) sx = room/inkWidth;
     const double left = box.left+(box.width-inkWidth*sx)*.5+(shadow ? .31 : 0);
@@ -98,7 +118,8 @@ void letter(const Glyph& glyph, Style style, bool shadow, bool bindings=false) {
     Paint p = station ? (hot ? Paint{1,.728,.233} :
                       glyph.code=='_' ? Paint{.186,.877,1} : Paint{.808,.951,1}) :
                       light(glyph.field.signal);
-    if (chart) {
+    if (job) p=offerTone(glyph,style);
+    else if (chart) {
         const auto tone=glyph.field.signal;
         if (tone.same(0,0,0)) p={.003,.011,.024};
         else if (region) p={.806,.931,.99};
@@ -130,12 +151,12 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
           const TTextureStruct* uv, long count, const instruments::Offset& offset, bool courier, Context context) {
     const bool bindings=context==Bindings;
     const Page* p = bindings ? bindingPage(key) : context==Deck ? stationPage(key) :
-                    context==Chart ? chartPage(key) : page(key);
+                    context==Chart ? chartPage(key) : context==Offers ? offerPage(key) : page(key);
     if (!p || !v || !c || !uv || count < 2 || count > 384 || count % 2) return false;
     Glyph run[192]{};
     uses += unsigned(count/2);
     for (int i = 0; i < count/2; ++i) {
-        if (!run[i].read(*p,v+2*i,c+2*i,uv+2*i,offset,courier) ||
+        if (!run[i].read(*p,v+2*i,c+2*i,uv+2*i,offset,courier,context==Offers) ||
             (bindings && keychart::role(run[i].field.box,run[i].field.signal.same(0,0,0))==keychart::Other)) {
             original += unsigned(count/2);
             return false;
@@ -157,7 +178,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
     glBegin(GL_QUADS);
     for (int pass = 0; pass < 2; ++pass)
-        for (int i = 0; i < count/2; ++i) letter(run[i],p->style,pass == 0,bindings);
+        for (int i = 0; i < count/2; ++i) letter(run[i],p->style,pass == 0,context);
     glEnd();
     glPopAttrib();
     drawn += unsigned(count/2);

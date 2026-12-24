@@ -31,6 +31,9 @@ SOURCES = (
     "map_keys.h",
     "map_ui.h",
     "map_ui.cpp",
+    "terminal.h",
+    "job_board.h",
+    "job_board.cpp",
     "rooms.cpp",
     "plates.h",
     "plates.cpp",
@@ -165,7 +168,7 @@ def integrate(directory):
             )
         elif name == "GLRender.cpp":
             source = (
-                '#include "rooms.h"\n#include "map_ui.h"\n'
+                '#include "rooms.h"\n#include "map_ui.h"\n#include "job_board.h"\n'
                 '#include "plates.h"\n#include "dials.h"\n#include "canopy.h"\n#include "worlds.h"\n'
                 '#include "bolts.h"\n#include "aperture.h"\n#include "architecture.h"\n' + source
             )
@@ -240,8 +243,11 @@ def integrate(directory):
     if (OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && OpenGL.SrcBlend == GL_SRC_ALPHA &&
         (OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA || OpenGL.DstBlend == GL_ONE) &&
-        navigation::draw(materials::selected(), OGLRender.TVertex, OGLRender.TColor,
-                         OGLRender.TTexture, OGLRender.NumberOfTriangles, Glide.State.DepthBufferWritting))
+        (navigation::draw(materials::selected(), OGLRender.TVertex, OGLRender.TColor,
+                          OGLRender.TTexture, OGLRender.NumberOfTriangles, Glide.State.DepthBufferWritting) ||
+         (Glide.State.DepthBufferWritting &&
+          contracts::draw(materials::selected(), OGLRender.TVertex, OGLRender.TColor,
+                          OGLRender.TTexture, OGLRender.NumberOfTriangles))))
     {
         OGLRender.NumberOfTriangles = 0;
         return;

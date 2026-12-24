@@ -12,6 +12,7 @@
 #include "dials.h"
 #include "rooms.h"
 #include "map_ui.h"
+#include "job_board.h"
 #include "orbit.h"
 #include "light.h"
 
@@ -226,6 +227,7 @@ void batch(const TVertexStruct* triangles, const TColorStruct* colors, const TTe
 const Key& selected() { return current; }
 
 void release() {
+    contracts::release();
     navigation::release();
     rooms::release();
     dials::release();
@@ -236,6 +238,7 @@ void release() {
 }
 
 void present() {
+    contracts::present();
     navigation::present();
     rooms::present();
     dials::present();

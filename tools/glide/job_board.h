@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+// Match the station's flat job board once per presentation. The application
+// supplies the offers, status, images, button states, selection and scrolling.
+#pragma once
+#include "map_keys.h"
+struct TVertexStruct;
+struct TColorStruct;
+struct TTextureStruct;
+
+namespace contracts {
+using instruments::Rect;
+constexpr uint64_t sheet[6]={
+    0x4a5865b6f23f8070ULL,0x2903a9a7cf85ffacULL,0xe84369a231374e7aULL,
+    0x6ae566152f5da50dULL,0xd0bff2f5d582971fULL,0x61e53a3d4d8ed355ULL
+};
+
+inline bool sprite(const materials::Key& k, unsigned width, unsigned height) {
+    return k.format==11 && k.width==width && k.height==height && !k.palette;
+}
+
+enum Border { Other, Plain, Choice, Hover };
+inline Border border(const materials::Key& k) {
+    if (!sprite(k,128,128)) return Other;
+    if (k.tag==0x2690475fc5836325ULL) return Plain;
+    if (k.tag==0xcbac8418ecc55c55ULL) return Choice;
+    if (k.tag==0xb29b924116be1d45ULL) return Hover;
+    return Other;
+}
+
+inline int row(const Rect& b) {
+    if (b.left!=339 || b.width!=128 || b.height!=96) return -1;
+    return b.top==61 ? 0 : b.top==186 ? 1 : b.top==310 ? 2 : -1;
+}
+
+inline int scroll(const materials::Key& k, const Rect& b) {
+    if (!sprite(k,16,16)) return -1;
+    if (k.tag==0xaa60db7282a2ac33ULL) {
+        if (b.at(299,240,13,16)) return 0;
+        if (b.at(604,53,13,16)) return 2;
+    }
+    if (k.tag==0x9625c98f24211d58ULL) {
+        if (b.at(299,363,13,16)) return 1;
+        if (b.at(604,394,13,16)) return 3;
+    }
+    return -1;
+}
+
+inline navigation::Button action(const materials::Key& k,const Rect& b) {
+    // The two stations and the Galactic Map use the same frames and states.
+    if (b.at(66,386,208,29)) return navigation::buttonFace(k,true);
+    if (b.at(500,441,140,29)) return navigation::buttonFace(k,false);
+    return navigation::None;
+}
+
+inline unsigned bezel(const materials::Key& k, const Rect& b) {
+    if (sprite(k,256,256) && k.tag==0x8b2dfe8cc6c6b41dULL && b.at(23,0,256,204)) return 1;
+    if (sprite(k,32,256) && k.tag==0x0cbde1e551ae7378ULL && b.at(279,0,32,204)) return 2;
+    return 0;
+}
+
+bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
+          const TTextureStruct* uv, long count);
+void present();
+void release();
+} // namespace contracts

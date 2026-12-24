@@ -30,6 +30,7 @@
 #include "glazing.h"
 #include "deck.h"
 #include "map_keys.h"
+#include "job_board.h"
 
 using namespace registration;
 
@@ -3048,6 +3049,54 @@ void europaDeck() {
     assert(!frame.sol && !frame.complete());
 }
 
+void jobBoard() {
+    using namespace contracts;
+    for (int skip=-1;skip<6;++skip) {
+        navigation::TileSequence seq;
+        for (int i=0;i<6;++i) {
+            if (i==skip) continue;
+            const unsigned w=i%3==2 ? 128 : 256;
+            const Rect rect{256*(i%3),256*(i/3),int(w),i<3 ? 256 : 224};
+            materials::Key k{sheet[i],0,w,256,11};
+            auto foreign=seq;
+            assert(!foreign.accept(k,rect,navigation::base));
+            assert(seq.accept(k,rect,sheet)==(i==5 && skip<0));
+        }
+    }
+    assert(row({339,61,128,96})==0 && row({339,186,128,96})==1 && row({339,310,128,96})==2);
+    assert(row({339,311,128,96})<0 && row({340,62,126,94})<0);
+    assert(border({0x2690475fc5836325ULL,0,128,128,11})==Plain);
+    assert(border({0xcbac8418ecc55c55ULL,0,128,128,11})==Choice);
+    assert(border({0xb29b924116be1d45ULL,0,128,128,11})==Hover);
+    assert(border({0xb29b924116be1d45ULL,1,128,128,11})==Other);
+    const materials::Key a{0xaa60db7282a2ac33ULL,0,16,16,11};
+    const materials::Key b{0x9625c98f24211d58ULL,0,16,16,11};
+    assert(scroll(a,{299,240,13,16})==0 && scroll(b,{299,363,13,16})==1);
+    assert(scroll(a,{604,53,13,16})==2 && scroll(b,{604,394,13,16})==3);
+    assert(scroll(a,{604,394,13,16})<0 && scroll(b,{299,364,13,16})<0);
+    const materials::Key left{0x526c66219d42903dULL,0,256,32,11};
+    const materials::Key right{0x8cb709b739d48411ULL,0,256,32,11};
+    assert(action(left,{66,386,208,29})==navigation::Reset);
+    assert(action(right,{500,441,140,29})==navigation::Back);
+    assert(!action(right,{66,386,208,29}) && !action(left,{300,423,208,29}));
+    assert(bezel({0x8b2dfe8cc6c6b41dULL,0,256,256,11},{23,0,256,204})==1);
+    assert(bezel({0x0cbde1e551ae7378ULL,0,32,256,11},{279,0,32,204})==2);
+    assert(!bezel({0x8b2dfe8cc6c6b41dULL,0,256,256,11},{38,15,256,161}));
+    using namespace lettering;
+    for (const Page& p : offerPages) {
+        assert(offerPage({p.tag,0,p.width,16,2})==&p);
+        assert(!offerPage({p.tag,0,p.width,16,11}));
+        for (int i=0;p.chars[i];++i) {
+            assert(i<8 && p.columns[i]<p.width && p.at(p.columns[i])==p.chars[i]);
+        }
+    }
+    assert(contractBox(Readout,{34,240,6,12}) && !contractBox(Readout,{34,241,6,12}));
+    assert(contractBox(Readout,{504,334,6,12}) && !contractBox(Readout,{450,334,6,12}));
+    assert(contractBox(Heading,{443,32,10,14}) && !contractBox(Heading,{443,32,10,12}));
+    assert(contractBox(Label,{124,219,8,12}) && !contractBox(Label,{172,240,8,12}));
+    assert(contractBox(Label,{376,157,8,12}) && !contractBox(Label,{376,158,8,12}));
+}
+
 void mapGeometry() {
     using namespace navigation;
     for (int skip=-1;skip<6;++skip) {
@@ -3156,6 +3205,7 @@ void mapGeometry() {
 }
 
 int main() {
+    jobBoard();
     mapGeometry();
     alphaDeck();
     europaDeck();
