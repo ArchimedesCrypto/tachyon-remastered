@@ -214,3 +214,14 @@ The driver has demonstrated two separate fitted shapes in a frame, two independe
 ### rtx-fine departure
 
 The `rtx-fine` departure still restored 20 of 1,008 candidates through frame 1,680. The launch had an incomplete group at 1,049, an inconsistent fit at 1,258 and a clipped silhouette at 1,348. Seventeen more clipped views at the tunnel pass included frames 1,610–1,620. For much of that pass the pilot saw only the rear. The nose and outboard reference were both outside the frame. To retest, load checkpoint 2, launch from the Europa hangar, select autopilot for each leg and inspect `Hull gap` and `Fallback` through arrival in Kuiper. Look for changes in geometry, lighting and the moment the new hull appears. Retaining an original here prevents a missing hull but remains a failed continuous-placement test.
+
+### Slide in both directions
+
+Use `rtx-slide` in the [steep rear view](drive-tests.md#top-edge-during-a-steep-orbit) at 3840 × 2160, driver `781f5265231678ef4d6160e14d565726f7dfa87cf099d93fcdc7e2e6fb591c78` and both fine studies. The game is running with a disposable Security Breach pilot before the first jump. Avoid autopilot. Let the F2 camera settle before measuring this maneuver.
+
+* `sl1-slide` uses full throttle, Q and a right turn for about 1.5 seconds, releases Q and rolls with W. All 69 sampled views had complete nose, drive and outboard bounds. Estimated camera depth ranged from 25.11 to 37.29. The largest change in unit nose direction between adjacent samples was 0.085.
+* `sl1-return` rolls with E, holds Q, zooms with Insert, rotates with Page Down and turns left. Release Q and roll with E again. The second set of 76 complete observations covered depths of 25.05 to 42.33. The largest corresponding direction change was 0.042.
+
+The running center captures show the drive fading during the slide, relighting on release and the background rotating during roll. No abrupt reversal or substitute hull appears in the sampled views. From presentation 4,320 to 5,400 the candidate count rose from 2,714 to 3,794 and the number drawn rose from 2,697 to 3,777. The restoration count stayed at 17. The interval includes time paused between maneuvers. These bounds and pictures cannot resolve subframe lag.
+
+Of the 17 earlier failures, five occurred during departure, 11 during the first move to the close F2 view (2,188–2,198) and one while zooming away (2,624). In that first camera change, the edge crossed the drive and rear support, then the side support. None of these are included in the slide pass. Test those transitions separately.

@@ -16,7 +16,9 @@ Shifting radar sight and cabin during boost and bank at 640 by 480,E05,passed,pl
 Original and replacement side by side in depth,E02,passed,plan/placement.md (uf1-overlap with retained distant hull)
 Retained near hull passing in front of a new distant hull,E02,pending,
 Two craft of the same type with separate transforms,E02,passed,plan/placement.md (uf1-duo1 and uf1-twins)
-Continuous placement during slide with rotation and zoom,E02,pending,
+Continuous placement during two F2 slides with roll rotation and zoom after settling,E02,passed,plan/placement.md (sl1-slide and sl1-return)
+Transition through clipped drive into close F2 and zoom back out on first Orion switch,E02,failed,plan/placement.md (rtx-slide frames 2188 to 2624)
+Orion plume clipped against the top edge in steep rear view during cruise and slide,E12,passed,plan/drive-tests.md (rtx-slide jet-tip)
 Unfinished replacement falls back to stock,E03,passed,plan/placement.md (kite-bad in hangar and flight) and plan/plate-tests.md (plate-bad)
 Reversible equipment image at two resolutions and corrupt image fallback,E03,passed,plan/plate-tests.md (plate-a plate-b plate-bad)
 Switch exterior finishes in the Sol hangar and on the moving hull at two resolutions,E03,passed,plan/surface-trials.md (finish-a finish-b)
