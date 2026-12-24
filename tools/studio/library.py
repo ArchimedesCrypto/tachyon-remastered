@@ -132,7 +132,7 @@ def tiling(overrides):
         # These paints have authored, repeating UV0 maps. Applying this to
         # a solid color makes the controls appear to work without any effect.
         check(
-            key in {"Ceramic", "Lagoon", "Titanium", "Brass", "Ochre", "Drive", "Signal"},
+            key in {"Ceramic", "Lagoon", "Titanium", "Brass", "Ochre", "Vermilion", "Drive", "Signal"},
             f"{key} has no tiled finish",
         )
         rate = float(value)

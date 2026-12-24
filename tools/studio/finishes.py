@@ -12,6 +12,7 @@ FINISHES = {
     "Titanium": ("8d98a0", 0.86, 0.38),
     "Copper": ("f26625", 0.48, 0.30),
     "Ochre": ("c48028", 0.43, 0.414),
+    "Vermilion": ("ed4528", 0.43, 0.414),
     "Brass": ("b08450", 0.83, 0.365),
     "Glass": ("184154", 0.59, 0.128),
     "Drive": ("73f6ff", 0.15, 0.24),
@@ -121,23 +122,23 @@ def finishes(names):
         shader.inputs["Base Color"].default_value = (*color, 1)
         shader.inputs["Metallic"].default_value = metal
         shader.inputs["Roughness"].default_value = rough
-        if key in {"Ceramic", "Lagoon", "Titanium", "Ochre", "Brass"}:
+        if key in {"Ceramic", "Lagoon", "Titanium", "Ochre", "Vermilion", "Brass"}:
             diffuse = nodes.new("ShaderNodeTexImage")
             diffuse.location = (-560, 300)
             amount = 0.093 if key == "Titanium" else 0.048
-            if key == "Ochre":
+            if key in {"Ochre", "Vermilion"}:
                 colour, wear = freight_paint(hexcode)
             else:
                 colour = np.array(rgb(hexcode)) * (1 + base * amount)
             diffuse.image = texture(key + " base", colour)
             links.new(diffuse.outputs["Color"], shader.inputs["Base Color"])
-            if key in {"Titanium", "Ochre"}:
+            if key in {"Titanium", "Ochre", "Vermilion"}:
                 mr = nodes.new("ShaderNodeTexImage")
                 mr.location = (-840, -55)
                 mr.image = texture(
-                    "Freight enamel MR" if key == "Ochre" else "Rolled alloy MR",
+                    {"Ochre": "Freight enamel MR", "Vermilion": "Rescue enamel MR"}.get(key, "Rolled alloy MR"),
                     wear
-                    if key == "Ochre"
+                    if key in {"Ochre", "Vermilion"}
                     else np.concatenate([base * 0 + 1, rough + base * 0.114, metal + base * 0.03], axis=2),
                     color=False,
                 )

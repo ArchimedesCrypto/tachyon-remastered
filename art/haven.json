@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "id": "haven",
+  "revision": "r01",
+  "label": "Haven 05",
+  "type": "rescue-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 184, "triangles": 149000},
+    {"id": "far", "min_height_px": 0, "triangles": 10500}
+  ],
+  "bounds_m": [32, 18, 54],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Vermilion", "Lagoon", "Ink", "Pearl", "Titanium", "Brass", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "bridge": [0, -7.78, 5.93],
+    "intake": [0, -23.13, -0.83],
+    "rescue.port": [10.88, -0.33, -0.11],
+    "rescue.starboard": [-10.88, -0.33, -0.11],
+    "beacon": [0, 4.87, 8.26],
+    "coupler": [0, -3.4, -5.61],
+    "exhaust.port": [7.07, 24.41, -0.32],
+    "exhaust.starboard": [-7.07, 24.41, -0.32]
+  }
+}

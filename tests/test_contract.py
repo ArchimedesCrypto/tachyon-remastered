@@ -33,7 +33,7 @@ class StaticProfileTests(unittest.TestCase):
 
     def test_committed_pairs_and_review_resolution(self):
         for name, batches in (
-            ("kite", 9), ("relay", 9), ("sable", 8), ("tern", 10), ("ibis", 10)
+            ("kite", 9), ("relay", 9), ("sable", 8), ("tern", 10), ("ibis", 10), ("haven", 11)
         ):
             spec = read_design(ROOT / f"art/{name}.json")
             folder = ROOT / "assets/studies" / name / spec["revision"]

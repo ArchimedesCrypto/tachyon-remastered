@@ -212,9 +212,9 @@ def materials(doc, spec):
                 and numbers([strength], 1, 0.001, 100),
                 f"{name}: incomplete emissive map or invalid strength",
             )
-        if name in ("Ceramic", "Titanium", "Lagoon", "Brass", "Ochre"):
+        if name in ("Ceramic", "Titanium", "Lagoon", "Brass", "Ochre", "Vermilion"):
             check("baseColorTexture" in pbr, f"{name}: paint map is missing")
-        if name in {"Titanium", "Ochre"}:
+        if name in {"Titanium", "Ochre", "Vermilion"}:
             check("metallicRoughnessTexture" in pbr, f"{name}: missing metal and roughness map")
         for field, owner in [
             ("baseColorTexture", pbr),
