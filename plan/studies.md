@@ -6,6 +6,7 @@ These designs exercise the [art workflow](../docs/art-workflow.md) for [E04](epi
 | --- | --- | --- | --- | ---: |
 | [Kite 07 r01](../assets/studies/kite/r01/review.png) · [source](../assets/studies/kite/r01/source.blend) | Front, orbit, side, aft and underside checks. Revised the underside with a battery bay, service hatches and two sensors. Reduced key exposure and removed a doubled seam. The near and far exports have 95,951 and 4,808 triangles. | Pending | [Orion trial](placement.md) | 0 |
 | [Sable 18 r01](../assets/studies/sable/r01/review.png) · [source](../assets/studies/sable/r01/source.blend) | Front, overhead, chase, rear and belly checks. Adjusted serial placement, wore the enamel, added access panels and two pairs of landing pads. Near and far have 100,624 and 5,592 triangles. | Pending | [Mako trial](mako.md) | 0 |
+| [Ibis 22 r01](../assets/studies/ibis/r01/review.png) · [source](../assets/studies/ibis/r01/source.blend) | Two sealed vessels, three drives and a raised bridge. Preserved the lateral stripes on the distant hull. Added valves and rear radiators. Near and far have 92,704 and 6,044 triangles. | Pending | Unassigned | 0 |
 | [Tern 31 r01](../assets/studies/tern/r01/review.png) · [source](../assets/studies/tern/r01/source.blend) | Bow, stern, keel and far views for [E09](epics.md#e09). Added cargo door latches, forward winches, bridge framing and landing pads. Near and far have 103,026 and 4,352 triangles. | Pending | Unassigned | 0 |
 | [Relay 12 r01](../assets/studies/relay/r01/review.png) · [source](../assets/studies/relay/r01/source.blend) | Front, rear and distant checks. Adjusted the upper braces and retained more segments around the hoop in the far version. The near and far exports have 60,920 and 3,006 triangles. | Pending | Unassigned | 0 |
 
@@ -21,16 +22,19 @@ The original Kite and relay development pass ran from about 07:51 to 08:02 UTC. 
 | Metal and orange trim | [Titanium and Copper](../tools/studio/finishes.py) | Nozzles, collars and exposed machinery. Titanium combines a color map with roughness in green and metallic in blue. |
 | Luminous materials | [Drive and Signal](../tools/studio/finishes.py) | Optics, drive exit, stripes and marker lights. Intensity and bloom are provisional. |
 | Flight assemblies | [Keel and cabin](../tools/studio/kite.py), [wings and thrusters](../tools/studio/wings.py), [service parts](../tools/studio/maintenance.py) | Kite study only. Its seven new locator positions do not establish the geometry of any production ship. |
+| Supply ship | [Ibis](../tools/studio/ibis.py) and [drive hardware](../tools/studio/fleet.py) | Twin pressure vessels, valves and docking pads. Scale the shared exit shroud and aerial at assembly time. |
 | Freight components | [Tern](../tools/studio/tern.py) | Six individual cargo saddles, gantry, raised bridge, tow fittings and a pair of bell assemblies. |
 | Navigation assemblies | [Three-arm relay](../tools/studio/relay.py) | Relay study only. Sensor, beacon and coupler expose three independent attachment references. |
 
-Use these components for internal original design trials and workflow testing. Production use remains under review. The [map sizes and projected budgets](../docs/art-workflow.md#static-profile-1) apply to these four studies only. No third-party materials, fonts, models, textures, photo plates or renderer code were included in the source files.
+Use these components for internal original design trials and workflow testing. Production use remains under review. The [map sizes and projected budgets](../docs/art-workflow.md#static-profile-1) apply to these five studies only. No third-party materials, fonts, models, textures, photo plates or renderer code were included in the source files.
 
 ## Validation and next review
 
 The original files reopened with 204 objects for Kite and 103 for the relay. Each had six packed images, no linked libraries and no text blocks. An independent recipe rebuild of Kite and a re-export of the saved relay produced matching GLB hashes in both levels. Both studies retained nine material batches. All four passed the Khronos glTF validator without errors or warnings.
 
 The Tern model includes ten batches and seven maps per level. The Blender source re-exported both GLBs byte for byte. Both passed the Khronos validator with no errors or warnings. A local model packet measured 10,611,388 bytes. Its authored repeat rates of 0.67, 0.49, 0.56 and 0.50 per metre for Ceramic, Lagoon, Titanium and Brass raised the lowest predicted fifth percentile in the close 2160p views from 0.605 to 1.095 texels per pixel. The largest share below one for the painted and metal finishes fell from 74.62% to 3.56%. Review the color and pod spacing before considering this silhouette for a transport. No game placement has been assigned.
+
+The Ibis re-export matched both hashes. The two GLBs passed the Khronos validator with zero errors or warnings. Ten batches, seven maps and a 10,340,468-byte local packet. The close check on the painted and metal finishes returned a minimum fifth percentile of 1.520 with no measurable area below one. The phosphor maps are separate. A bow, side, stern and keel review identified the disappearing stripes on the distant model. The correction retained both white panel bands on each side and changed the tank sections from ten to sixteen sides at distance.
 
 Changing an Ink roughness setting in a disposable Blender edit produced a usable candidate. Moving the port muzzle by 25 mm failed with a named anchor error, leaving the current selection unchanged. A damaged candidate fell back to its working predecessor in [the automated test](../tests/test_library.py).
 
@@ -72,6 +76,7 @@ All versions in this table remain open for review. “None” means the artist h
 | Kite 07 fine | `bd78b29d47b3f010` · `91e8fe5431a7c78a` | Same geometry, three UV changes | [Two live poses](placement.md#two-independent-replacements-in-kuiper). Assess fine lines in a moving profile. Check the clipped jet. | None | 0 |
 | Sable 18 r01 | `dc6b7a627e405a2e` · `35056ebd56e3f7c9` | `sable`, [single bell and pods](../art/sable.json) | [Handoff and first exterior](mako.md). Check the bell diameter against the pilot's preferred silhouette. | None | 0 |
 | Sable 18 fine | `dc740a4acf65f152` · `50903decd95b2902` | Same geometry, two UV changes | `rtx-review` private `sable-aft` comparison. Check the brass finish at close range and the first exterior switch. | None | 0 |
+| Ibis 22 r01 | `677df21de89aaeea` · `eec44e1d37428259` | `fleet`, `ibis` and [eight references](../art/ibis.json) | Offline review. Inspect the exposed service lines and thermal vanes. | None | 0 |
 | Tern 31 r01 | `871a89d3d55a69e9` · `7d96d3a9011df9aa` | `tern`, [six attachment references](../art/tern.json) | Offline model review. Compare the forward pressure hull with the cargo saddles and inspect drive spacing. | None | 0 |
 | Relay 12 r01 | `4d5926bdc78ab189` · `631adda0717a6dc1` | `relay` and [beacon mounts](../art/relay.json) | Offline Blender and GLB. Review hoop and arm thickness. | None | 0 |
 | Relay 12 fine | `4f2c03c4208d530b` · `d3d56a7de85ee6a1` | Same geometry, three UV changes | Offline [projected coverage](#projected-detail-at-2160p). Test the flashing cells at a distance before use. | None | 0 |

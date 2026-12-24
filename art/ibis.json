@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "id": "ibis",
+  "revision": "r01",
+  "label": "Ibis 22",
+  "type": "supply-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 154, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [16.2, 10.5, 28.6],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Copper", "Lagoon", "Ink", "Pearl", "Titanium", "Brass", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "bridge": [0, -6.97, 2.41],
+    "transfer.port": [4.12, -9.5, -0.73],
+    "transfer.starboard": [-4.12, -9.5, -0.73],
+    "beacon": [0, 4.37, 5.12],
+    "exhaust.center": [0, 13.21, -0.72],
+    "exhaust.port": [4.12, 11.11, -0.73],
+    "exhaust.starboard": [-4.12, 11.11, -0.73],
+    "receiver": [0, -13.8, 0.32]
+  }
+}
