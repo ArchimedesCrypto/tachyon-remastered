@@ -86,7 +86,8 @@ struct Frame {
 };
 
 enum Support : unsigned { WithoutDrive = 1, WithoutPod = 2, Close = 4, Edge = 8, Chase = 16, Handoff = 32,
-                          Approach = 64, Departure = 128, Opening = 256 };
+                          Approach = 64, Departure = 128, Opening = 256,
+                          Corridor = 512 };
 
 inline bool orient(Vec a, Vec b, Vec c, bool useBrace, Frame& out) {
     const double span = (a-b).length();

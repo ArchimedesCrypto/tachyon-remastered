@@ -454,6 +454,42 @@ void chaseView() {
     assert(!bad.fit(p));
 }
 
+void passingBounds() {
+    Frame at{};
+    at.across={.8,0,-.6};
+    at.up={0,1,0};
+    at.forward={.6,0,.8};
+    const Vec center{.5,0,-8};
+    at.support=Corridor;
+    assert(airframe::centerDepth(at,8) && !airframe::centerDepth(at,7));
+    at.view=personnel;
+    assert(!airframe::centerDepth(at,8));
+    at.view={};
+    at.support=WithoutDrive;
+    assert(!airframe::centerDepth(at,8));
+    airframe::Slices slices{};
+    Box empty{};
+    assert(!slices.project(at,center,1,empty));
+    // Combining the wide wing and the nose invents a point at z=+1.8.
+    // Both parts themselves are safely in front of the near plane.
+    const float marks[][3]={{-7,1,-1},{7,-1,-1},{0,1,7},{0,-1,7},{0,0,-7}};
+    Box complete{};
+    for (const auto& m:marks) slices.add(m);
+    assert(slices.project(at,center,1,complete));
+    for (const auto& m:marks) {
+        const Vec p=center+at.across*m[0]+at.up*m[1]+at.forward*m[2];
+        const double q=-1/p.z;
+        const double x=centerX+focal*p.x*q, y=centerY-focal*p.y*q;
+        assert(q>=complete.farQ && q<=complete.nearQ);
+        assert(x>=complete.left && x<=complete.right && y>=complete.top && y<=complete.bottom);
+    }
+    // A real point approaching the camera still rejects the entire draw.
+    const float nearPoint[3]={-3,0,7};
+    slices.add(nearPoint);
+    Box failed{};
+    assert(!slices.project(at,center,1,failed));
+}
+
 void maskedLaunch() {
     using namespace launchmask;
     assert(opening(false,8,1,236,639,244));
@@ -2720,6 +2756,7 @@ int main() {
     softContact();
     passage();
     chaseView();
+    passingBounds();
     maskedLaunch();
     launchViews();
     sternTransition();

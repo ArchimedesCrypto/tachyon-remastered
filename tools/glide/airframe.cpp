@@ -53,6 +53,7 @@ struct Asset {
     GLint transform, lens, tint, emission, attributes, enabled, position, normal, texcoord;
     uint32_t threshold;
     float minimum[3], maximum[3];
+    Slices slices;
 };
 struct Study {
     const char* label;
@@ -184,7 +185,9 @@ bool upload(Study& study, const shape::Model& model) {
         Level& level = asset.levels[i];
         for (const auto& p : model.levels[i].parts) {
             if (!uploadPart(asset, level.parts[level.count++], p)) return false;
-            if (!i) for (const auto& v : p.vertices) {
+            for (const auto& v : p.vertices) {
+                asset.slices.add(v.position);
+                if (i) continue;
                 for (int axis = 0; axis < 3; ++axis) {
                     if (v.position[axis] < asset.minimum[axis]) asset.minimum[axis] = v.position[axis];
                     if (v.position[axis] > asset.maximum[axis]) asset.maximum[axis] = v.position[axis];
@@ -266,7 +269,9 @@ void column(GLfloat* out, Vec v, float w) {
 double projectedHeight(const Asset& asset, const registration::Frame& at, Vec origin, double scale,
                        const registration::DepthGrid& background) {
     registration::Box bounds;
-    for (unsigned i = 0; i < 8; ++i) {
+    if (at.support&registration::Corridor) {
+        if (!asset.slices.project(at,origin,scale,bounds)) return 0;
+    } else for (unsigned i = 0; i < 8; ++i) {
         const Vec v = origin + (at.across*(i&1 ? asset.maximum[0] : asset.minimum[0]) +
             at.up*(i&2 ? asset.maximum[1] : asset.minimum[1]) +
             at.forward*(i&4 ? asset.maximum[2] : asset.minimum[2]))*scale;
