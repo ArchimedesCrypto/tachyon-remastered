@@ -158,3 +158,9 @@ Restore `kite-b` checkpoint 2 to `rtx-key`. From the cockpit on the way out of E
 * `exterior-controls` showed the same last rows over the Orion's two bright engines. Closing the overlay returned to F2.
 
 At the 840th chart display, 1,158,364 submitted text cells including spaces and shadows had passed the dedicated check, with zero retained. This cumulative count includes paused and repeated displays. Other flight text still had fallback cells. These checks cover one English pilot at 2160p. Test a changed binding, the original 640 × 480 viewport and the Mako before claiming broader support.
+
+## Orion launcher and target readouts
+
+In `rtx-type` the Security pilot entered Europa with eight Sunspots and twelve Tigers. Select the secondary weapon twice in F1. In the 2160p pairs `ty1-sunspots` and `ty1-twelve` the active counter changed from 8 to 12. Both stayed right aligned, clear of the green lamp and charge scale. The single leading blank page is left untouched. Only the three logical cells at x 178, 184, 190 on row 454 accept these digits on Orion. They remain outside the Mako layout.
+
+The first Kuiper target in `ty1-libra` retained the hyphen between its group and number. The same small font table also covers the lowercase y seen in an earlier frigate encounter. The first run of `01bb2a0f8a9d` still retained nine cells out of 220 per paused display over the interval ending at 1,200. Investigate those separately. These checks cover the English Security loadout and initial target only.

@@ -66,8 +66,13 @@ struct Page {
         if (style == Speed && courier) return box.width==6 && box.height==14 &&
             ((box.top==340 && box.left>=240 && box.right()<=281) ||
              (box.top==452 && box.left>=143 && box.right()<=184));
-        if (style == Speed) return box.width == 6 && box.height == 14 && box.top == 362 &&
-            ((box.left >= 183 && box.right() <= 224) || (box.left >= 419 && box.right() <= 460));
+        if (style == Speed) {
+            if (box.width!=6 || box.height!=14) return false;
+            // The Orion reserves three cells for the active launcher's rounds.
+            if (box.top==454) return box.left==178 || box.left==184 || box.left==190;
+            return box.top==362 && ((box.left>=183 && box.right()<=224) ||
+                (box.left>=419 && box.right()<=460));
+        }
         return box.height == 12 || (style == Label && box.height == 15);
     }
 };
@@ -83,6 +88,7 @@ constexpr Page pages[] = {
     {0x1f7a3c5aa89ee4c0ULL, 64, Label, "hijklmno", {1,8,12,16,23,27,37,44}},
     {0x203eba1023957fe6ULL, 64, Small, "89:;", {1,8,15,18}},
     {0x31db39b440d25272ULL, 64, Small, " '", {1,46}},
+    {0x3498f4a233dbd967ULL, 64, Small, "y", {7}},
     {0x222a73f981634c2aULL, 64, Weapon, "AE", {6,26}},
     {0x3b5267e85c9b80d3ULL, 64, Label, "Y", {10}},
     {0x3b58cdc4d39cc01bULL, 64, Label, "89", {1,10}},
@@ -95,7 +101,7 @@ constexpr Page pages[] = {
     {0x8f7d69217715e9f4ULL, 128, Label, "PRSTUVW", {1,18,26,34,42,51,60}},
     {0x9dde73d0c421b51cULL, 64, Speed, "01234567", {1,8,15,22,29,36,43,50}},
     {0xaa5c205480ba2890ULL, 64, Small, "hijklmno", {1,7,10,14,20,23,31,37}},
-    {0xafe416ee832a7b9bULL, 64, Small, "./", {28,31}},
+    {0xafe416ee832a7b9bULL, 64, Small, "-./", {23,28,31}},
     {0xbc8e627d9ecf7432ULL, 64, Small, "pqrstuv", {1,7,13,18,24,29,35}},
     {0xc38c42504725271dULL, 128, Label, "PQRSTUVW", {1,9,19,28,37,45,54,63}},
     {0xcca6ab140fdd6bd8ULL, 64, Small, "HIJKLMNO", {1,8,12,18,25,31,40,47}},

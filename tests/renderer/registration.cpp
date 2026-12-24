@@ -1405,6 +1405,14 @@ void flightLetters() {
     const Page* digits = page({0x9dde73d0c421b51cULL,0,64,16,2});
     assert(digits && digits->at(1) == '0' && digits->at(29) == '4');
     assert(digits->at(50) == '7' && !digits->at(51));
+    assert(page({0x3498f4a233dbd967ULL,0,64,16,2})->at(7)=='y');
+    assert(page({0xafe416ee832a7b9bULL,0,64,16,2})->at(23)=='-');
+    for (int x:{178,184,190}) {
+        assert(digits->validBox({x,454,6,14}));
+        assert(!digits->validBox({x,454,6,14},true));
+        assert(!digits->validBox({x+1,454,6,14}));
+        assert(!digits->validBox({x,453,6,14}));
+    }
     assert(digits->validBox({426,362,6,14}) && !digits->validBox({426,363,6,14}));
     assert(digits->validBox({275,340,6,14},true) && digits->validBox({160,452,6,14},true));
     assert(!digits->validBox({275,340,6,14}) && !digits->validBox({426,362,6,14},true));
