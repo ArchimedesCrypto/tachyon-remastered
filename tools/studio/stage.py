@@ -97,7 +97,7 @@ def realize(scene, kit):
         if finish not in mats:
             mats[finish] = surface(finish)
         name = section + " | " + finish
-        mesh = part_mesh(name, body, mats[finish])
+        mesh = part_mesh(name, body, mats[finish], 0.37)
         obj = item(name, mesh, sections[section])
         if bevel:
             mod = obj.modifiers.new("Edge radius", "BEVEL")
