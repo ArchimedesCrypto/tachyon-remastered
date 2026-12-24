@@ -8,7 +8,7 @@ import bpy
 from mathutils import Quaternion, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tools.studio import celestial, picture, stage
+from tools.studio import celestial, course, picture, stage
 
 STUDIES = Path(__file__).resolve().parents[2] / "assets/studies"
 PELAGIC = ((0.009, 0.047, 0.158), (0.077, 0.354, 0.41), (0.789, 0.899, 0.948), (0.042, 0.41, 1.02))
@@ -103,7 +103,52 @@ def span(scene):
             bs.inputs["Base Color"].default_value = (0.931, 0.648, 0.228, 1)
 
 
-SCENES = {"hub": hub, "security": security, "span": span}
+def prop(scene, kit, angle, roll, xy, fraction, depth):
+    old = set(scene.objects)
+    stage.realize(scene, kit)
+    meshes = sorted(set(scene.objects) - old, key=lambda o: o.name)
+    root = stage.item(kit.group, None, scene.collection)
+    for mesh in meshes:
+        mesh.parent = root
+    return place(scene, root, meshes, angle, roll, xy, fraction, depth)
+
+
+def mines(scene):
+    celestial.space(scene, 145, (0.184, 0.059, 0.299), (0.735, 0.309, 0.928))
+    celestial.globe(scene, 606, 0.931, 0.075, 0.746, 121, *PELAGIC)
+    for i,(x,y,w) in enumerate(((0.339,0.496,0.544),(0.728,0.688,0.228),(0.814,0.332,0.139),
+                                  (0.579,0.897,0.068),(0.517,0.082,0.08),(0.899,0.763,0.066))):
+        prop(scene,course.mine(),(8-3*i,-6,8+i%3),-17+21*i,(x,y),w,i*6)
+    light(scene,(0.907,0.787,1),(0.158,0.618,1))
+
+
+def training(scene, sol):
+    if sol:
+        celestial.space(scene, 801, (0.073,0.097,0.321), (0.44,0.49,1))
+        planet, radius = celestial.globe(scene, 106, 0.869, 0.791, 0.419, 144, *OCHRE, bands=True)
+        celestial.belt(planet, radius, 231, (0.747,0.575,0.401))
+        series = [(0.301,0.536,0.456), (0.563,0.383,0.257), (0.731,0.248,0.148),
+                  (0.837,0.185,0.088), (0.914,0.158,0.051)]
+    else:
+        celestial.space(scene, 99, (0.512,0.149,0.051), (1.3,0.62,0.134))
+        celestial.globe(scene, 26, 0.028, 0.006, 0.961, 144, *PELAGIC)
+        series = [(0.674,0.536,0.532), (0.348,0.471,0.25), (0.221,0.337,0.147),
+                  (0.14,0.217,0.082), (0.1,0.124,0.04)]
+    for i,(x,y,w) in enumerate(series):
+        prop(scene,course.checkpoint("Ice" if sol else "Amber",not sol),
+             ((18 if sol else -11)+0.31*i, 6-i*1.1, 16), (22 if sol else -12)+5*i,(x,y),w,i*11)
+    light(scene)
+
+
+def letzer(scene):
+    training(scene, False)
+
+
+def europa(scene):
+    training(scene, True)
+
+
+SCENES = {"hub": hub, "security": security, "span": span, "mines": mines, "letzer": letzer, "europa": europa}
 
 
 def render(key, destination, width, height, samples, device):
