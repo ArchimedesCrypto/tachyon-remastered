@@ -56,7 +56,7 @@ unsigned approaches=0, rimOnly=0, narrowSupports=0;
 unsigned handoffs=0, transits=0, receding=0;
 unsigned launchBank=0, launchFront=0, launchTip=0;
 bool sawSweep=false;
-unsigned wideSeen=0, wideDrawn=0;
+unsigned wideSeen=0, wideDrawn=0, sweepReports=0;
 GLfloat shotBias=0;
 unsigned fullShots=0, middleShots=0, farShots=0;
 unsigned windshields=0;
@@ -811,6 +811,14 @@ void present() {
     if (bars || sky.full() || filePanels || (livePalette && livePalette!=sable::passage))
         trailing=0;
     else if (trailing) --trailing;
+    if (sawSweep && (!livePalette || !(live.support&(Handoff|RearZoom))) &&
+        sweepReports<32 && GetFileAttributesA("LabSurvey.enabled")!=INVALID_FILE_ATTRIBUTES) {
+        ++sweepReports;
+        GlideMsg("Sweep context: at=%u sky=%d bars=%d cockpit=%d file=%u rear=%u launch=%u "
+                 "groups=%u fits=%u palette=%08x support=%x\n",frameNumber,int(sky.full()),int(bars),
+                 int(canopy::courierView()),filePanels,rear.remaining,departure.budget,
+                 clusters,fitted,livePalette,livePalette ? live.support : 0);
+    }
     rear.advance(mode()==Kite && plates::enabled() && !bars && !filePanels && sky.full() &&
                  !canopy::courierView() && !canopy::kiteView() && (!livePalette || livePalette==sable::flight),
                  livePalette==sable::flight && (live.support&(Chase|RearZoom)));
@@ -960,7 +968,7 @@ void release() {
     launchBank=launchFront=launchTip=0;
     approaches=rimOnly=narrowSupports=0;
     sawSweep=false;
-    wideSeen=wideDrawn=0;
+    wideSeen=wideDrawn=sweepReports=0;
     livePalette = seen = observed = 0;
     briefs=guardedMotes=guardedFlat=0;
     nextMaterial = 0;
