@@ -5,6 +5,7 @@
 #include <GL/glext.h>
 #include "GLRender.h"
 #include "glyphs.h"
+#include "materials.h"
 #include "lettering.h"
 
 namespace lettering {
@@ -14,6 +15,24 @@ GLuint face = 0;
 bool tried = false;
 unsigned drawn = 0, original = 0, frames = 0, uses = 0;
 using instruments::Paint;
+unsigned missedPages=0;
+uint64_t misses[16]{};
+
+// On an explicitly surveyed frame record the first unsuccessful cell
+// on each page. Do not log a run of text, atlas contents or strings.
+void rejected(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c,
+              const TTextureStruct* t,instruments::Offset offset,long count) {
+    if (!materials::surveyFrame() || missedPages>=16) return;
+    for (unsigned i=0;i<missedPages;++i) if (misses[i]==key.tag) return;
+    misses[missedPages++]=key.tag;
+    instruments::Panel panel{};
+    const bool flat=panel.read(v,c,c->aa,640,96);
+    const auto box=flat ? offset.local(panel.box) : instruments::Rect{};
+    const double s=t->aoow>0 ? key.width*std::fmin(t->as,std::fmin(t->bs,t->cs))/t->aoow : -1;
+    GlideMsg("Type miss: page=%016llx column=%.2f count=%ld flat=%d local=%d,%d,%d,%d "
+             "alpha=%.3f offset=%d,%d\n",key.tag,s,count/2,int(flat),box.left,box.top,
+             box.width,box.height,c->aa,offset.x,offset.y);
+}
 
 bool available() {
     if (tried) return face != 0;
@@ -161,8 +180,9 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     Glyph run[192]{};
     uses += unsigned(count/2);
     for (int i = 0; i < count/2; ++i) {
-        if (!run[i].read(*p,v+2*i,c+2*i,uv+2*i,offset,courier,context==Offers) ||
+        if (!run[i].read(*p,v+2*i,c+2*i,uv+2*i,offset,courier,context==Offers,context==Flight) ||
             (bindings && keychart::role(run[i].field.box,run[i].field.signal.same(0,0,0))==keychart::Other)) {
+            rejected(key,v+2*i,c+2*i,uv+2*i,offset,count);
             original += unsigned(count/2);
             return false;
         }
@@ -231,12 +251,13 @@ void present() {
     if (uses && (++frames == 1 || frames % 240 == 0))
         GlideMsg("Type: displays=%u cells=%u fallback=%u last=%u\n",frames,drawn,original,uses);
     uses = 0;
+    missedPages = 0;
 }
 
 void release() {
     if (face) glDeleteTextures(1,&face);
     face = 0;
     tried = false;
-    frames = drawn = original = uses = 0;
+    frames = drawn = original = uses = missedPages = 0;
 }
 } // namespace lettering

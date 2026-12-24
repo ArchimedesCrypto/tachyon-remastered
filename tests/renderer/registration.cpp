@@ -1479,6 +1479,26 @@ void flightLetters() {
     Color c[] = {a,a};
     Glyph g{};
     assert(g.read(*digits,v,c,uv) && g.code == '0');
+    const Page* small=page({0x665df5ab08816c2cULL,0,64,16,2});
+    assert(small && small->style==Small);
+    for (const auto& at:{instruments::Rect{-44,212,6,12},{-2,80,6,12},{638,260,6,12},
+                        {651,81,6,12},{2,-3,6,12},{304,477,6,12}}) {
+        const double x=at.left,y=at.top;
+        Tri v2[]={{x,y,0,x+6,y,0,x,y+12,0},{x+6,y,0,x+6,y+12,0,x,y+12,0}};
+        instruments::Rect clipped{};
+        assert(!instruments::rectangle(v2,clipped));
+        assert(!g.read(*small,v2,c,uv));
+        assert(g.read(*small,v2,c,uv,{},false,false,true));
+        assert(g.code=='P' && g.field.box.at(at.left,at.top,6,12));
+        assert(!g.read(*digits,v2,c,uv,{},false,false,true));
+        v2[0].ax+=.25;
+        assert(!g.read(*small,v2,c,uv,{},false,false,true));
+        v2[0].ax=x;
+        v2[1].bz=.1;
+        assert(!g.read(*small,v2,c,uv,{},false,false,true));
+    }
+    Tri stale[]={{-97,220,0,-91,220,0,-97,232,0},{-91,220,0,-91,232,0,-97,232,0}};
+    assert(!g.read(*small,stale,c,uv,{},false,false,true));
     for (auto& t:v) { ++t.ax; ++t.bx; ++t.cx; --t.ay; --t.by; --t.cy; }
     assert(!g.read(*digits,v,c,uv));
     assert(g.read(*digits,v,c,uv,{1,-1}) && g.field.box.at(427,361,6,14));

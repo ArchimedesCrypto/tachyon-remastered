@@ -31,17 +31,18 @@ struct Rect {
 };
 
 template<class Triangle>
-bool rectangle(const Triangle* tri, Rect& r, int rightLimit=640) {
-    if (!tri) return false;
-    int left = 640, top = 480, right = 0, bottom = 0;
+bool rectangle(const Triangle* tri, Rect& r, int rightLimit=640, int margin=0) {
+    if (!tri || margin<0 || margin>96 || rightLimit<1 || rightLimit>2048) return false;
+    int left=rightLimit+margin, top=480+margin, right=-margin, bottom=-margin;
     int x[6], y[6];
     for (int i = 0; i < 2; ++i) {
         const auto& t = tri[i];
         if (t.az != 0 || t.bz != 0 || t.cz != 0) return false;
         const double px[] = {t.ax,t.bx,t.cx}, py[] = {t.ay,t.by,t.cy};
         for (int j = 0; j < 3; ++j) {
-            if (!(px[j] >= 0 && px[j] <= rightLimit && py[j] >= 0 && py[j] <= 480)) return false;
-            const int ix = int(px[j]+.5), iy = int(py[j]+.5);
+            if (!(px[j]>=-margin && px[j]<=rightLimit+margin &&
+                  py[j]>=-margin && py[j]<=480+margin)) return false;
+            const int ix=int(std::round(px[j])), iy=int(std::round(py[j]));
             if (std::fabs(px[j]-ix) > .01 || std::fabs(py[j]-iy) > .01) return false;
             x[3*i+j] = ix;
             y[3*i+j] = iy;
@@ -78,8 +79,8 @@ struct Panel {
     Rect box;
     Paint signal;
     template<class Triangle, class Color>
-    bool read(const Triangle* vertices, const Color* colors, double opacity=1, int rightLimit=640) {
-        if (!colors || !rectangle(vertices, box, rightLimit)) return false;
+    bool read(const Triangle* vertices, const Color* colors, double opacity=1, int rightLimit=640, int margin=0) {
+        if (!colors || !rectangle(vertices, box, rightLimit, margin)) return false;
         signal = {colors->ar, colors->ag, colors->ab};
         if (!(signal.r >= 0 && signal.r <= 1 && signal.g >= 0 && signal.g <= 1 &&
               signal.b >= 0 && signal.b <= 1)) return false;

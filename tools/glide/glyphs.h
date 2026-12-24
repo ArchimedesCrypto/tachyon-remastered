@@ -222,13 +222,17 @@ struct Glyph {
     unsigned copies=1;
     template<class Triangle, class Color, class Tex>
     bool read(const Page& p, const Triangle* tri, const Color* color, const Tex* uv,
-              instruments::Offset offset={}, bool courier=false, bool job=false) {
+              instruments::Offset offset={}, bool courier=false, bool job=false, bool flight=false) {
         // Text is already emitted in the observed screen position. Only
         // the bounds check for the two number displays needs normalization.
         if (!uv || !color) return false;
         const bool chart=p.style==Heading || p.style==Readout;
         opacity=chart || job ? color->aa : 1;
-        if (!(opacity>=0 && opacity<=1) || !field.read(tri,color,opacity)) return false;
+        // Names over distant contacts can straddle the view. The driver
+        // clips the complete triangles in the same viewport as the world.
+        // Never relax the bounds of counters, controls or menu captions.
+        const int margin=flight && !job && p.style==Small ? 96 : 0;
+        if (!(opacity>=0 && opacity<=1) || !field.read(tri,color,opacity,640,margin)) return false;
         if (job ? !contractBox(p.style,field.box) : !p.validBox(offset.local(field.box),courier)) return false;
         const auto& b = field.box;
         const bool station=p.style==Concourse;

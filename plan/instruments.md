@@ -164,3 +164,9 @@ At the 840th chart display, 1,158,364 submitted text cells including spaces and 
 In `rtx-type` the Security pilot entered Europa with eight Sunspots and twelve Tigers. Select the secondary weapon twice in F1. In the 2160p pairs `ty1-sunspots` and `ty1-twelve` the active counter changed from 8 to 12. Both stayed right aligned, clear of the green lamp and charge scale. The single leading blank page is left untouched. Only the three logical cells at x 178, 184, 190 on row 454 accept these digits on Orion. They remain outside the Mako layout.
 
 The first Kuiper target in `ty1-libra` retained the hyphen between its group and number. The same small font table also covers the lowercase y seen in an earlier frigate encounter. The first run of `01bb2a0f8a9d` still retained nine cells out of 220 per paused display over the interval ending at 1,200. Investigate those separately. These checks cover the English Security loadout and initial target only.
+
+### Contact labels at the edge of the viewport
+
+The requested `rtx-turn` survey of `tu1-in` identified six batches totalling nine cells on the small type pages. Their leading rectangles were outside the flight viewport. The earlier `ty1-libra` summary shows the leftmost projected coordinate at -44. The name was legible after turning and centering the target. None of the nine cells came from the launcher readout.
+
+Flight names using small print now admit a margin of 96 logical pixels. They keep their actual positions so the existing viewport does the clipping. Other styles, instruments and menus retain the normal boundary. The checker still requires integer coordinates, matching triangles, a single supported cell and uniform opacity. A requested survey records at most one failure per page for up to 16 pages per frame. No strings or font image data are retained. Synthetic tests cover all four edges, fully off-screen letters, invalid depth and fractional coordinates.

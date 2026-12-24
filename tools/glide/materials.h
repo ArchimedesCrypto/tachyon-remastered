@@ -6,6 +6,7 @@ struct TTextureStruct;
 namespace materials {
 struct Key;
 const Key& selected();
+bool surveyFrame();
 void release();
 void upload(unsigned texture, unsigned width, unsigned height, int format,
             unsigned palette, const unsigned char* pixels, unsigned available);

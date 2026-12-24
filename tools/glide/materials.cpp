@@ -225,6 +225,7 @@ void batch(const TVertexStruct* triangles, const TColorStruct* colors, const TTe
 }
 
 const Key& selected() { return current; }
+bool surveyFrame() { return collecting; }
 
 void release() {
     contracts::release();
