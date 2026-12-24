@@ -215,6 +215,59 @@ void formationDepth() {
     assert(!view.solve(c,trailing,other));
 }
 
+void orbitPlume() {
+    const double c=std::sqrt(.75);
+    Frame f={{0,.65,-26.6},{1,0,0},{0,c,-.5},{0,-.5,-c},.757,.01,0};
+    constexpr unsigned palette=0x4d118319, lit=drive::Halo|drive::Diffuser;
+    const materials::Key key{0x8d91e5450354201cULL,palette,64,64,5};
+    assert(drive::orbitJet(f,palette,lit,key,48));
+    assert(!drive::orbitJet(f,palette,drive::Halo,key,48));
+    assert(!drive::orbitJet(f,palette,lit|drive::Jet,key,48));
+    assert(!drive::orbitJet(f,palette,lit,key,32));
+    assert(!drive::orbitJet(f,palette,lit,key,73));
+    assert(!drive::orbitJet(f,1,lit,key,48));
+    Frame other=f;
+    other.hull=Hull::Sable;
+    assert(!drive::orbitJet(other,palette,lit,key,48));
+    other=f;
+    other.origin.z=-160;
+    assert(!drive::orbitJet(other,palette,lit,key,48));
+    other=f;
+    other.forward.z=.5;
+    assert(!drive::orbitJet(other,palette,lit,key,48));
+    auto halo=key;
+    halo.tag=0x79babb1c74271c2eULL;
+    assert(!drive::orbitJet(f,palette,lit,halo,48));
+
+    drive::Sample jet;
+    const Vec base=drive::socket(f,0);
+    // Solve the sight line at the top clip plane to get a real screen
+    // intersection rather than setting the edge counter in the test.
+    const double angle=(centerY-1)/focal;
+    const double exit=(-base.z*angle-base.y)/(.5+c*angle);
+    assert(exit>4.5 && exit<6.1);
+    for (unsigned i=0;i<144;++i) {
+        const Vec v=base-f.forward*(i%3 ? exit : .05)+f.across*(i%2 ? .8 : -.7);
+        const double q=-1/v.z;
+        const double y=i%3 ? 1 : centerY-focal*v.y*q;
+        assert(jet.add(f,centerX+focal*v.x*q,y,q,.42,.42,.42,1));
+    }
+    assert(!jet.belongs(drive::Jet));
+    assert(jet.clippedOrbitJet() && std::fabs(jet.lastEdge-exit)<1e-8);
+    auto wrong=jet;
+    wrong.edges=0;
+    assert(!wrong.clippedOrbitJet());
+    wrong=jet;
+    wrong.lastEdge-=1.6;
+    assert(!wrong.clippedOrbitJet());
+    wrong=jet;
+    wrong.radius=2.1;
+    assert(!wrong.clippedOrbitJet());
+    wrong=jet;
+    wrong.closest=1.6;
+    assert(!wrong.clippedOrbitJet());
+}
+
 void exhaust(const Frame& pose) {
     const Vec base = pose.world(0, 0, -6.75);
     const Vec port = drive::socket(pose, -1), starboard = drive::socket(pose, 1);
@@ -2199,6 +2252,7 @@ int main() {
     alphaDeck();
     europaDeck();
     formationDepth();
+    orbitPlume();
     singleDriveStudy();
     courierCabin(canopy::Courier::palette);
     courierCabin(canopy::Courier::salvage);

@@ -76,12 +76,27 @@ struct PendingHalo {
     }
 };
 
+// On a steep rear orbit the old plume can leave the viewport before
+// either new emitter. A clipped plume can have more than 32 triangles.
+// Require both preceding light passes on this very hull. The geometric
+// test below must then prove the cut is at the remote end of the jet.
+inline bool orbitJet(const Frame& pose,unsigned palette,unsigned drawn,
+                     const materials::Key& k,long count) {
+    if (pose.hull!=registration::Hull::Kite || palette!=0x4d118319 ||
+        (pose.support & registration::Chase) || count<=32 || count>72 ||
+        (drawn & (Halo|Diffuser|Jet))!=(Halo|Diffuser) ||
+        identify(k,palette,count,true)!=Jet) return false;
+    const double d=-socket(pose,0).z;
+    return d>6.5 && d<44 && pose.forward.z<-.42;
+}
+
 struct Sample {
     Vec rgb{};
     double alpha = 0;
     double closest = 1e6, farthest = 0;
     double start = 1e6, end = -1e6, radius = 0;
     unsigned points = 0, edges = 0;
+    double lastEdge = -1e6;
 
     bool add(const Frame& at, double x, double y, double q, double r, double g, double b, double a) {
         using namespace registration;
@@ -102,7 +117,10 @@ struct Sample {
         rgb = rgb + Vec{r,g,b};
         alpha += a;
         ++points;
-        if (x<1.1 || x>638.9 || y<1.1 || y>478.9) ++edges;
+        if (x<1.1 || x>638.9 || y<1.1 || y>478.9) {
+            ++edges;
+            if (axial>lastEdge) lastEdge=axial;
+        }
         return true;
     }
 
@@ -129,6 +147,10 @@ struct Sample {
         default:
             return false;
         }
+    }
+    bool clippedOrbitJet() const {
+        return points>96 && edges>=2 && lastEdge>2.25 && lastEdge>end-1.4 &&
+               belongs(Jet,true);
     }
     double power() const { return points ? (rgb.x + rgb.y + rgb.z) / (3*points) : 0; }
 };

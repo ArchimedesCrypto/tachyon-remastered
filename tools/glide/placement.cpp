@@ -26,6 +26,7 @@ Candidate candidate, wing;
 bool wingOriginal=false;
 unsigned wingChecked=0, wingRestored=0, wingDrawn=0, doubleDrawn=0;
 unsigned interruptedPairs=0, sampledPairs=0;
+unsigned clippedJets=0, clippedMisses=0;
 Frame wingPose{};
 unsigned wingPalette=0, wingSeen=0;
 formation::Traffic traffic;
@@ -390,7 +391,8 @@ static bool engineEffect(const Frame& pose, unsigned palette, unsigned& used,
                          const materials::Key& key, const TVertexStruct* v, const TColorStruct* color, long count) {
     if (!palette || !v || !color) return false;
     const bool chase=(pose.support & registration::Chase)!=0;
-    const auto pass = drive::identify(key, palette, count, chase);
+    const bool tip=drive::orbitJet(pose,palette,used,key,count);
+    const auto pass = tip ? drive::Jet : drive::identify(key, palette, count, chase);
     if (!pass || (used & pass)) return false;
     drive::Sample s;
     for (long i = 0; i < count; ++i) {
@@ -410,9 +412,14 @@ static bool engineEffect(const Frame& pose, unsigned palette, unsigned& used,
             frameNumber, unsigned(pass), OpenGL.SrcBlend, OpenGL.DstBlend,
             s.closest, s.farthest, s.start, s.end, s.radius, mean.x, mean.y, mean.z, s.alpha/s.points);
     }
-    if (!s.belongs(pass,chase,pose.hull==Hull::Sable)) return false;
+    const bool valid=tip ? s.clippedOrbitJet() : s.belongs(pass,chase,pose.hull==Hull::Sable);
+    if (!valid || !drive::draw(pose,pass,s.power())) {
+        if (tip) ++clippedMisses;
+        return false;
+    }
+    if (tip) ++clippedJets;
     used |= pass;
-    return drive::draw(pose, pass, s.power());
+    return true;
 }
 
 bool effect(const materials::Key& key, const TVertexStruct* v, const TColorStruct* color, long count) {
@@ -591,6 +598,10 @@ void present() {
                 frameNumber,split,kept,grouped,paired,uncertain);
             kept=split=grouped=uncertain=paired=0;
         }
+        if (clippedJets || clippedMisses) {
+            GlideMsg("Clipped jets: through=%u drawn=%u original=%u\n",frameNumber,clippedJets,clippedMisses);
+            clippedJets=clippedMisses=0;
+        }
         if (delayed || declined) {
             GlideMsg("Early lights: through=%u held=%u mounted=%u refused=%u\n",
                      frameNumber,delayed,mounted,declined);
@@ -674,6 +685,7 @@ void release() {
     wingOriginal=false;
     wingChecked=wingRestored=wingDrawn=doubleDrawn=0;
     interruptedPairs=sampledPairs=0;
+    clippedJets=clippedMisses=0;
     early={};
     delayed=mounted=declined=haloReports=0;
     kept=split=grouped=uncertain=paired=tailLights=swaps=0;
