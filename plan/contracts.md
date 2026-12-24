@@ -43,3 +43,16 @@ The private `rv18` surveys included the selected title and the preview layers. T
 With `f845bba`, the first seven illustrations loaded in the 33-component study. In `rv19`, scroll the GalSpan job from the bottom of the list to the top, open Hospital Emergency, hold the detail arrow and select Ring Training. Through 2,400 board presentations the lab counted 4,795 new cards, 1,122 animated background panels, no missing image requests and 1,249,245 replaced cells of text. The two new Alpha pictures at the top of the list were Hub Escort and GalSpan Escort. The course was also new at the bottom. Two offers still used their original cards. The active job remained Hub Escort.
 
 In `rv20`, change one low bit of the **local test copy** of the third packet after its checksum was written. Only `LabBrief3.pack` changed. The unmodified packet for Hub Escort displayed 479 times and the invalid GalSpan packet fell back 479 times by presentation 480. The refresh in `rv21` restored the original 33-component bundle digest. Across the first 240 presentations it showed 478 cards without fallback. The 4K screenshots taken with the pointer on The Blockade before damage and after recovery were byte-identical (SHA-256 prefix `61a50c26868c2e50cd14641d`). All three menu exits retained the same checkpoint and both local detail selections.
+
+## Europa before and after Security Breach
+
+The two Sol checkpoints put the same illustrations into different rows. In `ec2`, 121 consecutive surveys of Ring Training found an employer title in 35 samples and a different background with a rotating model in the other 86. The flat Sol title now has an independent orbital symbol. The game chooses when to replace that title with the moving ring or training drone. The AGT badge, spy probe and mine are moving game objects on the same new grid.
+
+The repeat with `d22ee8c` used the RTX 3090 at 3840 × 2160. Select each listed offer and hold the briefing scroll control through the last line. Leave the current assignment unchanged and exit through the menus.
+
+| Pilot | Offers tested | Reported frames | Card draws | New glyphs | Retained glyphs | Missing cards |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `ec3` | Security Breach, Ring Training Course and Combat Training | 1,680 | 5,037 | 869,348 | 0 | 0 |
+| `ef2` | Investigate Mine Field, with training still available | 1,440 | 4,317 | 627,548 | 0 | 0 |
+
+The title, objective text, punctuation at the end of Combat Training and the 4,900 payment were checked visually. Both original pilot checkpoints matched after exit. Counts are cumulative through the last reporting interval and include screen transitions. These are isolated test copies. The retail installation was unchanged.
