@@ -40,4 +40,6 @@ The first jump of Hub Escort uses the same tunnel camera family as the earlier t
 
 5. Repeat with `239fc2c` (driver SHA-256 `ca8751d02567b0155d8f706f3f9dc06a52a6e01e29129dca8561b1650c7ea2b8`). In `rv10-jump` both tunnel intervals counted 155 drawings in total. The last interval included 11 clipped hulls, ten flares, 11 jets and three separate plumes. The single restoration from the [return zoom](mako.md#fine-mako-from-the-alpha-cockpit) did not increase during travel. On arrival the active objective changed to escort the Venetian.
 
+6. On `73b34e4` (driver SHA-256 `1df46f01663fff96889b0a80d46d8178fc23afa89251fbe3f80a8baf060191a4`), `rv12-jump` ended with all 1,593 recognized groups drawn through frame 2,040. Of those, 120 were in the tunnel. The edge counter reported nine hulls, nine flares, nine jets and three separate plumes. The independent 223-sample survey timed out. The renderer log, arrival survey and 109 private camera captures survived. Keep the five observations outside the fit on the way back into F1 open.
+
 These observations use private local flight captures, with the original simulation controlling travel and objective changes. They do not establish the accuracy of every crossing or of all cinematics.
