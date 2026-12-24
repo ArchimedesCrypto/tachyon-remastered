@@ -4,6 +4,7 @@
 #include "registration.h"
 #include "chaseview.h"
 #include "launchmask.h"
+#include "tunnelview.h"
 #include "formation.h"
 #include "sable.h"
 #include "glazing.h"
@@ -33,6 +34,8 @@ Frame wingPose{};
 unsigned wingPalette=0, wingSeen=0;
 formation::Traffic traffic;
 drive::PendingHalo early;
+tunnelview::Crossing crossing;
+unsigned turns=0, turnLights=0, turnJets=0, turnMisses=0;
 unsigned delayed=0, mounted=0, declined=0, haloReports=0;
 unsigned kept=0, split=0, grouped=0, uncertain=0, paired=0, tailLights=0, swaps=0;
 unsigned sablePatches=0;
@@ -254,12 +257,39 @@ bool collectLight(const materials::Key& key, const TVertexStruct* v, const TColo
                      span.dx.width(),span.dy.width(),span.dz.width(),span.r.midpoint());
     }
     if (mode()!=Kite || !staged || rejected || !candidate.batches || filePanels) return false;
+    // The first glow and optional diffuser precede the shaft. Defer
+    // those two only in a clipped tunnel pass, never in a formation.
+    if (candidate.palette==tunnelview::palette && key.palette==candidate.palette &&
+        !traffic.distant && !wing.batches && !sablePatches && !bars && !sky.full() &&
+        !Glide.State.DepthBufferWritting && OpenGL.SrcBlend==GL_SRC_ALPHA &&
+        OpenGL.DstBlend==GL_ONE && tunnelview::eligible(candidate,aperture::hasTunnel())) {
+        const auto pass=tunnelview::identify(key,count);
+        Frame plain{};
+        if (pass && (crossing.halo || (pass==drive::Halo && !candidate.fit(plain) &&
+                                        !tunnelview::bow(candidate,plain,true)))) {
+            auto measured=crossing;
+            light::Bounds span;
+            if (!span.collect(v,color,uv,count) || !measured.observe(candidate,pass,span)) {
+                ++turnMisses;
+                return false;
+            }
+            if (pass==drive::Jet) {
+                // The normal batch boundary resolves the opaque layer.
+                // Submit the new plume only after a successful model draw.
+                crossing=measured;
+                return false;
+            }
+            if (!aperture::hold(key,v,color,uv,count,unsigned(pass))) return false;
+            crossing=measured;
+            return true;
+        }
+    }
     if (!traffic.distant || !traffic.separate(candidate) || Glide.State.DepthBufferWritting ||
         !early.accepts(key,count,candidate)) return aperture::hold(key,v,color,uv,count);
     light::Bounds box;
     drive::PendingHalo measured;
     if (!box.collect(v,color,uv,count) || !measured.measure(box,candidate.drive) ||
-        !aperture::hold(key,v,color,uv,count,true)) {
+        !aperture::hold(key,v,color,uv,count,drive::Halo)) {
         ++declined;
         static const bool study=GetFileAttributesA("LabSurvey.enabled")!=INVALID_FILE_ATTRIBUTES;
         if (study && haloReports<12) {
@@ -447,6 +477,10 @@ static bool engineEffect(const Frame& pose, unsigned palette, unsigned& used,
         return false;
     }
     if (tip) ++clippedJets;
+    if (pose.support&Corridor) {
+        if (pass==drive::Jet) ++turnJets;
+        else ++turnLights;
+    }
     used |= pass;
     return true;
 }
@@ -475,6 +509,17 @@ bool glazingPass(const TVertexStruct* v, const TColorStruct* color, long count) 
     return true;
 }
 
+static bool fitKite(Frame& result,bool preview) {
+    if (preview) return candidate.inset(result);
+    if (candidate.fit(result)) return true;
+    if (mode()!=Kite || filePanels || traffic.distant || wing.batches) return false;
+    if (bars) return candidate.launch(result,bars);
+    if (sky.full()) return chaseview::fit(candidate,result,true,cockpit.remaining!=0);
+    if (opening) return launchmask::fit(candidate,result,opening);
+    const bool wall=aperture::hasTunnel();
+    return crossing.ready ? crossing.fit(candidate,result,wall) : tunnelview::bow(candidate,result,wall);
+}
+
 void flush() {
     canopy::flush();
     if (!candidate.batches) {
@@ -501,11 +546,7 @@ void flush() {
          sable::fit(candidate,sablePatches,preview,result,bars) ||
          (sky.full() && !bars && !preview && candidate.palette!=sable::berth &&
           sable::fit(candidate,sablePatches,false,result,false,true,departure.budget!=0))) :
-        (preview ? candidate.inset(result) : candidate.fit(result) ||
-         (mode()==Kite && !filePanels && !traffic.distant &&
-          (bars ? candidate.launch(result,bars) :
-           (opening && !sky.full() ? launchmask::fit(candidate,result,opening) :
-            chaseview::fit(candidate,result,sky.full(),cockpit.remaining!=0))))));
+        fitKite(result,preview));
     const bool clear = background.behind(candidate.envelope);
     if (pose && !preview && result.hull==Hull::Sable) result.biasUnits=shotBias;
     const bool fit = pose && clear && std::isfinite(result.biasUnits);
@@ -633,7 +674,20 @@ void flush() {
         seen|=drive::Halo;
         ++mounted;
     }
-    aperture::finish(emitted);
+    unsigned delivered=emitted ? unsigned(drive::Halo) : 0;
+    if (livePalette==candidate.palette && (live.support&Corridor)) {
+        ++turns;
+        for (const auto pass:{drive::Halo,drive::Diffuser}) {
+            const double power=pass==drive::Halo ? crossing.halo : crossing.diffuser;
+            if (power && drive::draw(live,pass,power)) {
+                seen|=pass;
+                delivered|=pass;
+                ++turnLights;
+            }
+        }
+    }
+    aperture::finish(delivered);
+    crossing={};
     early={};
     staged = false;
     rejected = true; // at most one verified pair per display frame
@@ -712,6 +766,11 @@ void present() {
             GlideMsg("Sable sweep: through=%u observed=%u drawn=%u\n",frameNumber,wideSeen,wideDrawn);
             wideSeen=wideDrawn=0;
         }
+        if (turns || turnMisses) {
+            GlideMsg("Gate flyby: through=%u models=%u flares=%u jets=%u rejected=%u\n",
+                     frameNumber,turns,turnLights,turnJets,turnMisses);
+            turns=turnLights=turnJets=turnMisses=0;
+        }
         if (launchBank || launchFront || launchTip) {
             GlideMsg("Sol launch: through=%u front=%u tip=%u bank=%u\n",
                      frameNumber,launchFront,launchTip,launchBank);
@@ -765,6 +824,8 @@ void release() {
     fullShots=middleShots=farShots=windshields=handoffs=transits=receding=0;
     departure={};
     cockpit={};
+    crossing={};
+    turns=turnLights=turnJets=turnMisses=0;
     launchBank=launchFront=launchTip=0;
     approaches=rimOnly=narrowSupports=0;
     sawSweep=false;

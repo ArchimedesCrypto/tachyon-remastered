@@ -177,8 +177,8 @@ inline bool canHold(Pass pass) {
 bool draw(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c,
           const TTextureStruct* uv,long count);
 bool hold(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c,
-          const TTextureStruct* uv,long count,bool propulsion=false);
+          const TTextureStruct* uv,long count,unsigned propulsion=0);
 bool hasTunnel();
-void finish(bool haloDrawn=false);
+void finish(unsigned deliveredLights=0);
 void release();
 } // namespace aperture

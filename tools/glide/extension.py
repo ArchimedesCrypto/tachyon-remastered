@@ -37,6 +37,7 @@ SOURCES = (
     "registration.h",
     "chaseview.h",
     "launchmask.h",
+    "tunnelview.h",
     "formation.h",
     "sable.h",
     "glazing.h",

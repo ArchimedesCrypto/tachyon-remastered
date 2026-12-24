@@ -6,6 +6,7 @@
 #include "registration.h"
 #include "chaseview.h"
 #include "launchmask.h"
+#include "tunnelview.h"
 #include "airframe.h"
 #include "formation.h"
 #include "depth_grid.h"
@@ -452,6 +453,142 @@ void chaseView() {
     bad=c;
     bad.brace=sample(b+Vec{4.2,0,-6.5});
     assert(!bad.fit(p));
+}
+
+void tunnelCamera() {
+    using namespace tunnelview;
+    const Vec tail{3.2,-.8,-10.5};
+    Candidate c{};
+    c.palette=palette;
+    c.batches=5;
+    c.envelope.add(475,209,1./11.8);
+    c.envelope.add(639,386,1./9.25);
+    c.envelope.points=315;
+    const auto window=[](Vec b,double width,double height,double depth) {
+        Region r{};
+        const double x=centerX-focal*b.x/b.z;
+        const double y=centerY+focal*b.y/b.z;
+        r.add(x-width,y-height,1./(-b.z+depth));
+        r.add(x+width,y+height,1./(-b.z-depth));
+        return r;
+    };
+    c.drive=window(tail,34,42,.7);
+    c.drive.points=174;
+    c.drive.batches=2;
+    c.post=window(tail+Vec{.8,0,0},10,31,.6);
+    c.post.x0-=639-c.post.x1;
+    c.post.x1=639;
+    c.post.edge=true;
+    c.post.batches=1;
+    c.post.points=57;
+    Frame at{};
+    assert(!c.fit(at) && eligible(c,true) && !eligible(c,false));
+    for (int i=0;i<6;++i) {
+        Candidate bad=c;
+        if (i==0) bad.backgroundQ=.0001;
+        if (i==1) bad.drive.batches=1;
+        if (i==2) bad.post.edge=false;
+        if (i==3) bad.envelope.x1=610;
+        if (i==4) bad.palette=0x4d118319;
+        if (i==5) bad.envelope.points=222;
+        assert(!eligible(bad,true));
+    }
+    const auto bounds=[](Vec v,Vec size,int count) {
+        light::Bounds b;
+        b.points=count;
+        b.a={1,1};
+        b.r=b.g=b.b={.75,.75};
+        b.q={1./12,1./9};
+        b.dx={v.x-.5*size.x,v.x+.5*size.x};
+        b.dy={v.y-.5*size.y,v.y+.5*size.y};
+        b.dz={v.z-.5*size.z,v.z+.5*size.z};
+        return b;
+    };
+    const auto halo=bounds(tail-Vec{.56,-.1,0},{2.2,3,2},48);
+    const auto diff=bounds(tail-Vec{.32,0,0},{.9,1.6,1.7},72);
+    const auto jet=bounds(tail-Vec{2.7,0,0},{5.6,1.5,1.8},96);
+    Crossing shot;
+    assert(!shot.observe(c,drive::Jet,jet) && !shot.observe(c,drive::Diffuser,diff));
+    assert(shot.observe(c,drive::Halo,halo) && !shot.observe(c,drive::Halo,halo));
+    assert(!shot.fit(c,at,true));
+    Crossing partial=shot;
+    assert(partial.observe(c,drive::Jet,jet) && partial.fit(c,at,true));
+    partial=shot;
+    const materials::Key thin{0x36b58b65c19a3e25ULL,palette,32,32,5};
+    assert(tunnelview::identify(thin,12)==drive::Diffuser);
+    assert(drive::identify(thin,palette,12)==drive::None);
+    auto slice=diff;
+    slice.points=36;
+    slice.x={486,492};
+    slice.dx={2.55,2.95};
+    assert(partial.observe(c,drive::Diffuser,slice));
+    partial=shot;
+    slice.x.hi=524;
+    assert(!partial.observe(c,drive::Diffuser,slice));
+    assert(shot.observe(c,drive::Diffuser,diff));
+    auto off=jet;
+    off.edges=3;
+    assert(!shot.observe(c,drive::Jet,off));
+    off=jet;
+    off.b={.2,.2};
+    assert(!shot.observe(c,drive::Jet,off));
+    off=jet;
+    off.dx={-1,1};
+    assert(!shot.observe(c,drive::Jet,off));
+    assert(shot.observe(c,drive::Jet,jet) && !shot.observe(c,drive::Jet,jet));
+    assert(!shot.fit(c,at,false) && shot.fit(c,at,true));
+    assert(at.support==(Corridor|Edge) && at.forward.x>.999 &&
+           (at.world(0,0,-6.75)-tail).length()<1e-8);
+    assert(airframe::centerDepth(at,10.5));
+    Candidate other=c;
+    other.post.x0-=175;
+    assert(!shot.fit(other,at,true));
+    shot={};
+    assert(!shot.ready && !shot.fit(c,at,true));
+
+    // A complete centerline at the far end can resolve before the jet.
+    Candidate q{};
+    q.palette=palette;
+    q.batches=27;
+    q.envelope.add(391,187,1./43);
+    q.envelope.add(639,288,1./21);
+    q.envelope.points=1035;
+    const Vec b{5.4,-.22,-29.5}, f{.495,.17,-std::sqrt(1-.495*.495-.17*.17)};
+    const Vec raw=horizon(f), x=raw*(1/raw.length()), up=f.cross(x);
+    q.drive=window(b,28,23,.95);
+    q.drive.batches=2;
+    q.drive.points=207;
+    q.post=window(b+f*1.7-up*.18,44,25,1.1);
+    q.post.batches=1;
+    q.post.points=51;
+    q.spine=sample(b+f*4.74+x*.26+up*.78);
+    q.spine.points=18;
+    q.crown=sample(b+f*4.18+x*.32+up*1.05);
+    q.crown.points=12;
+    q.nose=sample(b+f*11.10);
+    q.nose.points=27;
+    assert(!q.fit(at) && !bow(q,at,false) && bow(q,at,true));
+    assert((at.forward-f).length()<1.e-8 && (at.support&Corridor));
+    other=q;
+    other.spine.x0-=40;
+    assert(!bow(other,at,true));
+    other=q;
+    other.crown.edge=true;
+    assert(!bow(other,at,true));
+    other=q;
+    other.post.points=9;
+    assert(!bow(other,at,true));
+    q.pod=sample(b-x*6.48+f*7.77);
+    q.pod.x0-=639-q.pod.x1;
+    q.pod.x1=639;
+    q.pod.points=141;
+    q.pod.edge=true;
+    q.envelope.points=1191;
+    q.brace=sample(b-x*3.1+f*7.4);
+    q.brace.points=3;
+    assert(bow(q,at,true));
+    q.pod.q0=q.pod.q1=.028;
+    assert(!bow(q,at,true));
 }
 
 void passingBounds() {
@@ -2756,6 +2893,7 @@ int main() {
     softContact();
     passage();
     chaseView();
+    tunnelCamera();
     passingBounds();
     maskedLaunch();
     launchViews();
