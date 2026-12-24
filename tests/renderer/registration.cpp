@@ -453,6 +453,90 @@ void chaseView() {
     assert(!bad.fit(p));
 }
 
+void launchViews() {
+    const auto facing=[](bool bank,double depth) {
+        Candidate c{};
+        c.palette=0x4d118319;
+        c.batches=29;
+        const Vec a=bank ? Vec{-std::sqrt(.84),0,-.4} : Vec{0,.1,std::sqrt(.99)};
+        const Vec x=bank ? Vec{a.z,0,-a.x} : Vec{1,0,0};
+        const Vec u=a.cross(x);
+        const Vec center{bank ? -.25*depth : 0,0,-depth};
+        const Vec b=center-a*(11.32*6.75/14.95);
+        const double z=(11.32*11.32+10.17*10.17-7.31*7.31)/(2*11.32);
+        const double width=std::sqrt(10.17*10.17-z*z);
+        c.pod=sample(b-x*width+a*z);
+        c.drive=sample(b);
+        c.drive.points=bank ? 180 : 36;
+        c.nose=sample(b+a*11.32);
+        c.nose.points=bank ? 42 : 84;
+        c.brace=sample(b-x*3.115+u*.281+a*7.423);
+        c.brace.points=bank ? 9 : 30;
+        c.post=sample(b+x*.032-u*.151+a*1.701);
+        c.post.points=bank ? 48 : 18;
+        c.chin=sample(center-u*.54+a*3.65);
+        c.chin.points=bank ? 48 : 108;
+        c.spine=sample(center+u*.805-a*.383);
+        c.spine.points=18;
+        c.crown=sample(center+u*1.055-a*.793);
+        c.crown.points=12;
+        c.envelope.add(bank ? 1 : 278,bank ? 218 : 232,1./(depth+(bank ? 10 : 6)));
+        c.envelope.add(bank ? 247 : 361,bank ? 265 : 249,1./(depth+(bank ? -6 : -13)));
+        c.envelope.points=bank ? 1224 : 1380;
+        return c;
+    };
+    Candidate front=facing(false,143);
+    Frame f{};
+    front.backgroundQ=1./152;
+    assert(!front.fit(f) && !front.launch(f,false) && front.launch(f,true));
+    assert(f.support==Departure && f.backdropQ==front.backgroundQ);
+    assert(f.clears(1./150) && !f.clears(1./152) && !f.clears(1./153));
+    Candidate c=front;
+    c.backgroundQ=1./149.2;
+    assert(!c.launch(f,true));
+    c=front;
+    c.foregroundQ=.9;
+    assert(!c.launch(f,true));
+    c=front;
+    c.crown={};
+    assert(!c.launch(f,true));
+
+    Candidate tip=facing(false,111);
+    tip.drive.x0+=.92;
+    tip.drive.x1-=.92;
+    tip.drive.y0+=.95;
+    tip.drive.y1-=.95;
+    tip.drive.points=3;
+    assert(!tip.fit(f) && !tip.launch(f,false) && tip.launch(f,true));
+    assert(f.support==(Departure|WithoutDrive));
+    c=tip;
+    c.drive.x0+=8;
+    c.drive.x1+=8;
+    assert(!c.launch(f,true));
+    c=tip;
+    c.drive.points=4;
+    assert(!c.launch(f,true));
+    c=tip;
+    c.drive.invalid=true;
+    assert(!c.launch(f,true));
+
+    Candidate bank=facing(true,42);
+    assert(!bank.fit(f) && !bank.launch(f,false) && bank.launch(f,true));
+    assert(f.support==(Departure|Edge));
+    c=bank;
+    c.envelope.x0=12;
+    assert(!c.launch(f,true));
+    c=bank;
+    c.brace.add(1,240,.02);
+    assert(!c.launch(f,true));
+    c=bank;
+    c.palette=0;
+    assert(!c.launch(f,true));
+    c=bank;
+    c.batches++;
+    assert(!c.launch(f,true));
+}
+
 void sternTransition() {
     chaseview::Context context;
     context.advance(true,true,false,false);
@@ -2530,6 +2614,7 @@ int main() {
     softContact();
     passage();
     chaseView();
+    launchViews();
     sternTransition();
     pulses();
     roundWorld();

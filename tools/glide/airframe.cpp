@@ -273,7 +273,7 @@ double projectedHeight(const Asset& asset, const registration::Frame& at, Vec or
         if ((at.support&registration::Approach) && !(v.z < -3)) return 0;
         if (!bounds.project(v, at.view)) return 0;
     }
-    if (!background.behind(bounds)) return 0;
+    if (!at.clears(bounds.farQ) || !background.behind(bounds)) return 0;
     if (at.view.units != 1 && (bounds.left < 274 || bounds.right > 616 ||
                                bounds.top < 280 || bounds.bottom > 392)) return 0;
     return (bounds.bottom-bounds.top)*OpenGL.WindowHeight/480.0;

@@ -76,13 +76,17 @@ struct Frame {
     View view{};
     Hull hull = Hull::Kite;
     float biasUnits = 0;
+    // When the departing camera has less than the usual background
+    // clearance, the actual replacement bounds must clear this plane.
+    double backdropQ = 0;
+    bool clears(double farQ) const { return farQ>backdropQ; }
     Vec world(double x, double y, double z) const {
         return origin + (across*x + up*y + forward*z) * scale;
     }
 };
 
 enum Support : unsigned { WithoutDrive = 1, WithoutPod = 2, Close = 4, Edge = 8, Chase = 16, Handoff = 32,
-                          Approach = 64 };
+                          Approach = 64, Departure = 128 };
 
 inline bool orient(Vec a, Vec b, Vec c, bool useBrace, Frame& out) {
     const double span = (a-b).length();
@@ -135,7 +139,57 @@ struct Candidate {
         }
     }
 
-    bool fit(Frame& out) const {
+    bool fit(Frame& out) const { return solve(out,false,false); }
+
+    // Extra evidence for two letterboxed Sol launch angles. This path
+    // runs only after the ordinary fit has failed, with one hull in view.
+    bool launch(Frame& out,bool bars) const {
+        if (!bars || palette!=0x4d118319 || batches!=29 || envelope.invalid ||
+            foregroundQ || !(backgroundQ>=0 && backgroundQ<envelope.q0) ||
+            !nose.complete() || drive.invalid || !pod.complete() || !brace.complete() ||
+            !post.complete() || spine.batches!=1 || !spine.complete() || spine.points!=18 ||
+            crown.batches!=1 || !crown.complete() || crown.points!=12 ||
+            chin.batches!=1 || !chin.complete()) return false;
+        const auto& e=envelope;
+        const bool bank=e.edge && e.x0<=1.125 && e.x1>208 && e.x1<265 &&
+            e.y0>205 && e.y1<278 && e.points>=1152 && e.points<=1296 &&
+            e.q0>1./56 && e.q1<1./33 && nose.points>=39 && nose.points<=48 &&
+            drive.complete() && drive.points>=159 && drive.points<=201 &&
+            brace.points>=6 && brace.points<=15 && post.points>=42 && post.points<=60;
+        const bool head=!e.edge && e.x0>261 && e.x1<376 && e.y0>226 && e.y1<254 &&
+            e.points>=1332 && e.points<=1452 && e.q0>1./157 && e.q1<1./87 &&
+            nose.points>=78 && nose.points<=90 && chin.points>=99 && chin.points<=135 &&
+            brace.points>=24 && brace.points<=36 && post.points>=9 && post.points<=24;
+        if (!bank && !head) return false;
+        const bool tip=head && drive.batches==1 && drive.points==3 && !drive.edge &&
+            drive.x1-drive.x0>0 && drive.x1-drive.x0<.65 &&
+            drive.y1-drive.y0>0 && drive.y1-drive.y0<.5 &&
+            drive.q0>=e.q0 && drive.q1<=e.q1;
+        if (head && !tip && !(drive.complete() && drive.points>=21 && drive.points<=60))
+            return false;
+        // A single triangle is too small for a reliable center. Locate
+        // the sockets from the rear support, then check the fragment.
+        Candidate measured=*this;
+        if (tip) measured.drive={};
+        Frame q{};
+        if (!measured.solve(q,bank,head) || q.error>.04 || q.up.y<.94) return false;
+        const double d=-q.origin.z;
+        if (bank && !(d>40 && d<46 && q.forward.x<-.81 && q.forward.z<-.26 &&
+                      q.forward.z>-.59 && std::fabs(q.forward.y)<.12 &&
+                      std::fabs(q.origin.y)<.55 && std::fabs(q.origin.x/d+.25)<.033))
+            return false;
+        if (head && !(d>99 && d<150 && q.forward.z>.96 && std::fabs(q.origin.x)<.48 &&
+                      std::fabs(q.origin.y)<.32 && std::fabs(q.forward.x)<.09 &&
+                      q.forward.y>.025 && q.forward.y<.21)) return false;
+        if (tip && (drive.estimate()-q.world(0,0,-6.75)).length()>.84) return false;
+        q.backdropQ=backgroundQ;
+        q.support|=Departure;
+        out=q;
+        return true;
+    }
+
+private:
+    bool solve(Frame& out,bool bank,bool head) const {
         if (batches < 18 || batches > 32 || nose.batches != 1 || pod.batches > 1 ||
             drive.batches > 2 || brace.batches > 1 || post.batches > 1 ||
             !nose.complete() || drive.invalid || pod.invalid || brace.invalid || post.invalid ||
@@ -173,7 +227,7 @@ struct Candidate {
         if (d <= 16) pose.support |= Close;
         if (envelope.edge) pose.support |= Edge;
         if (pose.support) {
-            if (!supported || (envelope.edge && d > 40)) return false;
+            if (!supported || (envelope.edge && d > 40 && !bank)) return false;
             const Vec left = b - pose.across*3.115 + pose.up*.281 + pose.forward*7.423;
             const Vec aft = b + pose.across*.032 - pose.up*.151 + pose.forward*1.701;
             if (!((brace.estimate()-left).length() <= .40 && (post.estimate()-aft).length() <= .50))
@@ -204,7 +258,7 @@ struct Candidate {
         // Longest complete-view extremum in the calibration sample was 13.60 units.
         if (!(1/envelope.q0 < d + 15 && 1/envelope.q1 > d - 15 &&
               1/envelope.q1 > 3)) return false;
-        if (backgroundQ >= envelope.q0 || backgroundQ * (d + 12) >= 1.0) return false;
+        if (backgroundQ >= envelope.q0 || backgroundQ * (d + (head ? 7 : 12)) >= 1.0) return false;
         if (foregroundQ && foregroundQ <= envelope.q1) return false;
         const double x = centerX + pose.origin.x*focal/d, y = centerY - pose.origin.y*focal/d;
         const double offAxis = std::fmax(std::fabs(pose.origin.x), std::fabs(pose.origin.y))/d;
@@ -215,6 +269,7 @@ struct Candidate {
         return true;
     }
 
+public:
     bool inset(Frame& out) const {
         // The Personnel File draws a rotating, double-scale preview. Its pose is
         // solved in the normal camera convention after checking the observed panel.

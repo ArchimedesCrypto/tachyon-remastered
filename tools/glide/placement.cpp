@@ -41,6 +41,7 @@ sable::Departure departure;
 chaseview::Context cockpit;
 unsigned approaches=0, rimOnly=0, narrowSupports=0;
 unsigned handoffs=0, transits=0, receding=0;
+unsigned launchBank=0, launchFront=0, launchTip=0;
 bool sawSweep=false;
 unsigned wideSeen=0, wideDrawn=0;
 GLfloat shotBias=0;
@@ -484,8 +485,9 @@ void flush() {
          (sky.full() && !bars && !preview && candidate.palette!=sable::berth &&
           sable::fit(candidate,sablePatches,false,result,false,true,departure.budget!=0))) :
         (preview ? candidate.inset(result) : candidate.fit(result) ||
-         (mode()==Kite && !bars && !filePanels && !traffic.distant &&
-          chaseview::fit(candidate,result,sky.full(),cockpit.remaining!=0))));
+         (mode()==Kite && !filePanels && !traffic.distant &&
+          (bars ? candidate.launch(result,bars) :
+                  chaseview::fit(candidate,result,sky.full(),cockpit.remaining!=0)))));
     const bool clear = background.behind(candidate.envelope);
     if (pose && !preview && result.hull==Hull::Sable) result.biasUnits=shotBias;
     const bool fit = pose && clear && std::isfinite(result.biasUnits);
@@ -529,6 +531,11 @@ void flush() {
             live = result;
             if (pairedView) ++paired;
             if (wingPalette) ++doubleDrawn;
+            if (live.support&Departure) {
+                if (live.support&Edge) ++launchBank;
+                else if (live.support&WithoutDrive) ++launchTip;
+                else ++launchFront;
+            }
             if (live.support&Approach) {
                 ++approaches;
                 if (candidate.drive.batches==1) ++rimOnly;
@@ -679,6 +686,11 @@ void present() {
             GlideMsg("Sable sweep: through=%u observed=%u drawn=%u\n",frameNumber,wideSeen,wideDrawn);
             wideSeen=wideDrawn=0;
         }
+        if (launchBank || launchFront || launchTip) {
+            GlideMsg("Sol launch: through=%u front=%u tip=%u bank=%u\n",
+                     frameNumber,launchFront,launchTip,launchBank);
+            launchFront=launchTip=launchBank=0;
+        }
         if (approaches) {
             GlideMsg("Stern: through=%u drawn=%u rim=%u narrow=%u remaining=%u\n",
                      frameNumber,approaches,rimOnly,narrowSupports,cockpit.remaining);
@@ -725,6 +737,7 @@ void release() {
     fullShots=middleShots=farShots=windshields=handoffs=transits=receding=0;
     departure={};
     cockpit={};
+    launchBank=launchFront=launchTip=0;
     approaches=rimOnly=narrowSupports=0;
     sawSweep=false;
     wideSeen=wideDrawn=0;
