@@ -58,7 +58,7 @@ unsigned appeared = 0, accepted = 0, clusters = 0, largest = 0;
 unsigned fitted = 0;
 unsigned restored = 0, replaced = 0, interleaved = 0;
 unsigned effects = 0;
-unsigned briefs=0;
+unsigned briefs=0, corridorPasses=0;
 unsigned guardedMotes=0, guardedFlat=0;
 unsigned directDepth=0;
 unsigned recovered[5] = {};
@@ -242,6 +242,17 @@ bool paint() { return mode() == Disabled || mode() == Marker; }
 
 bool collectLight(const materials::Key& key, const TVertexStruct* v, const TColorStruct* color,
                   const TTextureStruct* uv, long count) {
+    if (corridorPasses && key.palette==0xa6e066fb && count>0 && count<=72 &&
+        !Glide.State.DepthBufferWritting && drive::identify(key,key.palette,count,true)) {
+        --corridorPasses;
+        light::Bounds span;
+        if (span.collect(v,color,uv,count))
+            GlideMsg("Gap drive: at=%u pass=%u n=%ld edge=%d mid=%.4f,%.4f,%.4f "
+                     "span=%.4f,%.4f,%.4f power=%.3f\n",frameNumber,
+                     unsigned(drive::identify(key,key.palette,count,true)),count,span.edges,
+                     span.dx.midpoint(),span.dy.midpoint(),span.dz.midpoint(),
+                     span.dx.width(),span.dy.width(),span.dz.width(),span.r.midpoint());
+    }
     if (mode()!=Kite || !staged || rejected || !candidate.batches || filePanels) return false;
     if (!traffic.distant || !traffic.separate(candidate) || Glide.State.DepthBufferWritting ||
         !early.accepts(key,count,candidate)) return aperture::hold(key,v,color,uv,count);
@@ -585,11 +596,17 @@ void flush() {
                          int(candidate.envelope.edge),guardedMotes,guardedFlat);
                 // Bound the diagnostics to the same 192 survey failures. These
                 // are region extents only, with no per-vertex data or pixels.
-                if (!pose && candidate.batches>=8) {
+                const bool passing=candidate.palette==0xa6e066fb && candidate.batches>=4 &&
+                    candidate.envelope.edge && candidate.drive.points && candidate.post.points;
+                if (!pose && (candidate.batches>=8 || passing)) {
                     GlideMsg("Gap view: at=%u palette=%08x parts=%08x sky=%d bars=%d "
                              "budget=%u file=%u near=%.8g\n",frameNumber,candidate.palette,
                              sablePatches,int(sky.full()),int(bars),departure.budget,
                              filePanels,candidate.foregroundQ);
+                    if (passing) {
+                        GlideMsg("Gap corridor: at=%u queued=%d\n",frameNumber,int(aperture::hasTunnel()));
+                        corridorPasses=3;
+                    }
                     if (!sablePatches && cockpit.remaining)
                         GlideMsg("Stern gap: at=%u remaining=%u\n",frameNumber,cockpit.remaining);
                     unsigned id=0;
@@ -726,6 +743,7 @@ void present() {
     wingPalette=wingSeen=0;
     wingOriginal=false;
     bars=opening=false;
+    corridorPasses=0;
     sky={};
     filePanels = 0;
     livePalette = seen = 0;
@@ -742,6 +760,7 @@ void release() {
     architecture::release();
     filePanels = previews = 0;
     bars=opening=false;
+    corridorPasses=0;
     sky={};
     fullShots=middleShots=farShots=windshields=handoffs=transits=receding=0;
     departure={};
