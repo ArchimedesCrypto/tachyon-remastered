@@ -5,7 +5,7 @@
 #include "keychart.h"
 
 namespace lettering {
-enum Style { Small, Label, Speed, Weapon, Concourse, Readout, Heading, KeyTitle };
+enum Style { Small, Label, Speed, Weapon, Concourse, Readout, Heading, KeyTitle, ExitCell };
 
 // Keep station text tied to the live item or button that owns it. The
 // preview, both scroll tracks and the footer have independent draw calls.
@@ -44,6 +44,9 @@ struct Page {
     }
     bool validBox(const instruments::Rect& box, bool courier=false) const {
         if (box.width<1) return false;
+        if (style==ExitCell)
+            return keychart::exitRole(box,false)!=keychart::Unused ||
+                   keychart::exitRole(box,true)!=keychart::Unused;
         if (style==KeyTitle)
             return keychart::role(box,false)==keychart::Title ||
                    keychart::role(box,true)==keychart::Title;
@@ -184,6 +187,31 @@ inline const Page* bindingPage(const materials::Key& key) {
     for (const Page& p:bindingPages) if (key.tag==p.tag && key.width==p.width) return &p;
     const Page* p=page(key);
     return p && p->style==Label ? p : nullptr;
+}
+
+// Flight confirmation text is selected by the game, including the two
+// available input keys. Keep the punctuation local to this exact layout.
+constexpr Page exitPages[] = {
+    {0x840be22d22958cf1ULL,128,ExitCell,"QTU",{12,47,58}},
+    {0x8be2874a9922109cULL,128,ExitCell,"IM",{13,51}},
+    {0xfe22909d8c493468ULL,128,ExitCell," ",{1}},
+    {0x5c25866e34863105ULL,128,ExitCell,"AEG",{15,63,83}},
+    {0x62fb1f6b33e3a24aULL,128,ExitCell,":",{23}},
+    {0xe22ea67202ef14c7ULL,128,ExitCell,"A",{11}},
+    {0xf429ef0c42e3c913ULL,64,ExitCell,"hilmno",{1,8,23,27,37,44}},
+    {0x05a6a8f32c201633ULL,64,ExitCell,"abcdefg",{6,13,20,27,34,41,46}},
+    {0x5326a5b0d1571816ULL,64,ExitCell,"pqrstuw",{1,8,15,21,28,35,49}},
+    {0xde1070fe81765fc3ULL,64,ExitCell," ",{1}},
+    {0xbef288144f6e967fULL,64,ExitCell,"y",{8}},
+    {0x6bec09cbeb4689eaULL,64,ExitCell,"./",{33,37}},
+    {0xabe9cf4234fbc158ULL,64,ExitCell,"?",{46}},
+    {0x3b5267e85c9b80d3ULL,64,ExitCell,"Y[]",{10,27,38}},
+    {0x1916932f176172a7ULL,128,ExitCell,"N",{48}}
+};
+inline const Page* exitPage(const materials::Key& key) {
+    if (key.format!=2 || key.palette || key.height!=16) return nullptr;
+    for (const Page& p:exitPages) if (key.tag==p.tag && key.width==p.width) return &p;
+    return nullptr;
 }
 
 // Additional observed columns for the station. Separate these from the

@@ -106,7 +106,7 @@ void letter(const Glyph& glyph, Style style, bool shadow, Context context) {
     const auto& box = glyph.field.box;
     // The game's black text pass sits two pixels below the foreground. The
     // overlay uses a single fine shadow in its place at both resolutions.
-    if (bindings && glyph.field.signal.same(0,0,0)) return;
+    if ((bindings || context==ExitPrompt) && glyph.field.signal.same(0,0,0)) return;
     const bool station=style==Concourse;
     const bool chart=style==Heading || style==Readout;
     const bool region=!job && style==Heading && box.top>=32 && box.bottom()<=413;
@@ -139,7 +139,13 @@ void letter(const Glyph& glyph, Style style, bool shadow, Context context) {
     Paint p = station ? (hot ? Paint{1,.728,.233} :
                       glyph.code=='_' ? Paint{.186,.877,1} : Paint{.808,.951,1}) :
                       light(glyph.field.signal);
-    if (job) p=offerTone(glyph,style);
+    if (context==ExitPrompt) {
+        switch (keychart::exitRole(box,false)) {
+        case keychart::Warning: p={.5,.369,.159}; break;
+        case keychart::Decision: p={.182,.49,.489}; break;
+        default: p={.444,.479,.5}; break;
+        }
+    } else if (job) p=offerTone(glyph,style);
     else if (chart) {
         const auto tone=glyph.field.signal;
         if (tone.same(0,0,0)) p={.003,.011,.024};
@@ -174,14 +180,17 @@ void letter(const Glyph& glyph, Style style, bool shadow, Context context) {
 bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
           const TTextureStruct* uv, long count, const instruments::Offset& offset, bool courier, Context context) {
     const bool bindings=context==Bindings;
-    const Page* p = bindings ? bindingPage(key) : context==Deck ? stationPage(key) :
+    const Page* p = context==ExitPrompt ? exitPage(key) :
+                    bindings ? bindingPage(key) : context==Deck ? stationPage(key) :
                     context==Chart ? chartPage(key) : context==Offers ? offerPage(key) : page(key);
     if (!p || !v || !c || !uv || count < 2 || count > 384 || count % 2) return false;
     Glyph run[192]{};
     uses += unsigned(count/2);
     for (int i = 0; i < count/2; ++i) {
         if (!run[i].read(*p,v+2*i,c+2*i,uv+2*i,offset,courier,context==Offers,context==Flight) ||
-            (bindings && keychart::role(run[i].field.box,run[i].field.signal.same(0,0,0))==keychart::Other)) {
+            (bindings && keychart::role(run[i].field.box,run[i].field.signal.same(0,0,0))==keychart::Other) ||
+            (context==ExitPrompt &&
+             keychart::exitRole(run[i].field.box,run[i].field.signal.same(0,0,0))==keychart::Unused)) {
             rejected(key,v+2*i,c+2*i,uv+2*i,offset,count);
             original += unsigned(count/2);
             return false;

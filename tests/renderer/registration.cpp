@@ -1411,6 +1411,33 @@ void commandOverlay() {
             assert(p.columns[j]<p.width && p.columns[j]>0);
         }
     }
+    Window prompt;
+    for (int i=0;i<6;++i) heading[i].box=exitTab[i];
+    assert(prompt.accept(heading,6)==ExitTab && prompt.confirmation());
+    assert(!prompt.accept(rows,9));
+    for (int i=0;i<9;++i) rows[i].box=exitBody[i];
+    for (Panel& item:rows) {
+        item.box.top++;
+        assert(!prompt.accept(rows,9));
+        item.box.top--;
+    }
+    assert(prompt.accept(rows,9)==ExitBody && prompt.confirmation());
+    assert(!prompt.accept(heading,6) && !prompt.accept(rows,9));
+    assert(exitRole({207,73,12,14},false)==Warning && exitRole({209,75,12,14},true)==Warning);
+    assert(exitRole({210,98,8,12},false)==Message && exitRole({363,124,6,12},true)==Message);
+    assert(exitRole({318,148,8,12},true)==Decision && exitRole({304,146,4,12},false)==Decision);
+    assert(exitRole({305,146,4,12},false)==Unused && exitRole({326,148,8,12},false)==Unused);
+    assert(exitRole({304,146,8,12},false)==Unused && exitRole({209,98,6,12},false)==Unused);
+    for (const auto& p:lettering::exitPages) {
+        assert(lettering::exitPage({p.tag,0,p.width,16,2})==&p);
+        assert(!lettering::exitPage({p.tag,1,p.width,16,2}));
+        assert(!lettering::exitPage({p.tag,0,p.width,16,11}));
+        assert(!p.validBox({218,97,8,12}));
+        for (int j=0;j<8 && p.chars[j];++j) assert(p.at(p.columns[j])==p.chars[j]);
+    }
+    const auto* keys=lettering::exitPage({0x3b5267e85c9b80d3ULL,0,64,16,2});
+    assert(keys && keys->at(27)=='[' && keys->at(38)==']' && !keys->at(28));
+    assert(!lettering::page({keys->tag,0,64,16,2})->at(27));
     const auto* separator=lettering::bindingPage({0xecb5ccaefb63c995ULL,0,64,16,2});
     assert(separator && separator->at(28)=='|');
     assert(!lettering::page({separator->tag,0,64,16,2})->at(28));

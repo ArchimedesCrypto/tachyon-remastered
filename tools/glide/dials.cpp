@@ -26,6 +26,7 @@ Offset offset;
 unsigned shifted=0;
 keychart::Window help;
 unsigned lists=0, cells=0, kept=0;
+unsigned confirmations=0, exitCells=0, exitRetained=0;
 
 struct Drawing {
     bool moved;
@@ -64,6 +65,42 @@ bool commands(const materials::Key& k,const TVertexStruct* v,const TColorStruct*
     const auto part=help.accept(p,count/2);
     if (part==keychart::Unknown) return false;
     Drawing state(true);
+    if (part==keychart::ExitTab) {
+        color({.018,.049,.077},.992);
+        facet({{200,88},{200,75},{205,70},{300,70},{308,78},{308,88}});
+        color(amber);
+        tile(205,70,95,.7);
+        line(200.5,75,205,70.5,1.1);
+        tile(200,75,1,13);
+        color(edge);
+        line(300,70.3,307.8,78,.7);
+        return true;
+    }
+    if (part==keychart::ExitBody) {
+        color({.006,.019,.034},.966);
+        facet({{200,88},{434,88},{440,94},{440,164},{434,170},{206,170},{200,164}});
+        color(edge);
+        tile(200,88,234,.7);
+        line(434,88.35,439.65,94,.7);
+        tile(439.3,94,.7,70);
+        tile(200,89,.7,75);
+        tile(206,169.3,228,.7);
+        line(200.35,164,206,169.65,.7);
+        line(434,169.65,439.65,164,.7);
+        color(amber);
+        tile(200,88,108,1.1);
+        color(cold,.26);
+        tile(210,139,220,.6);
+        color({.035,.127,.163});
+        facet({{296,147},{300,143},{344,143},{344,157},{340,161},{296,161}});
+        color(ice);
+        tile(296,148,1,13);
+        tile(343,143,1,13);
+        color(edge,.46);
+        tile(210,151,78,.6);
+        tile(352,151,78,.6);
+        return true;
+    }
     if (part==keychart::Tab) {
         color(ink,.98);
         facet({{120,43},{120,25},{125,20},{232,20},{243,31},{243,43}});
@@ -613,6 +650,11 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
         count < 2 || count % 2) return false;
     if (key.height==64 && keychart::sheet(key)) return commands(key,v,c,count);
     if (help.stage!=keychart::Unknown && key.height==16 && key.format==2) {
+        if (help.confirmation()) {
+            const bool ok=lettering::draw(key,v,c,uv,count,{},false,lettering::ExitPrompt);
+            (ok ? exitCells : exitRetained)+=unsigned(count/2);
+            return ok;
+        }
         const bool ok=lettering::draw(key,v,c,uv,count,{},false,lettering::Bindings);
         (ok ? cells : kept)+=unsigned(count/2);
         return ok;
@@ -655,6 +697,8 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
 }
 
 void present() {
+    if (help.stage==keychart::ExitBody && (++confirmations==1 || confirmations%120==0))
+        GlideMsg("Exit prompt: displays=%u drawn=%u retained=%u\n",confirmations,exitCells,exitRetained);
     if (help.stage==keychart::Body && (++lists==1 || lists%120==0))
         GlideMsg("Bindings: displays=%u drawn=%u retained=%u\n",lists,cells,kept);
     help={};
@@ -671,6 +715,7 @@ void present() {
 void release() {
     help={};
     lists=cells=kept=0;
+    confirmations=exitCells=exitRetained=0;
     lettering::release();
     frames = seen = shifted = 0;
     offset={};
