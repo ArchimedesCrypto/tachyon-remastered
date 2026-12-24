@@ -20,6 +20,7 @@ Effect queued[capacity]={};
 GLuint lists=0;
 int pending=0;
 unsigned resolved=0,batches=0,held[Count]={},overflow=0;
+bool painted=false;
 int highWater=0;
 
 bool prepare() {
@@ -142,6 +143,7 @@ bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
     const Pass p=fx.pass;
     if (!p || !supported()) return false;
     const bool ok=blendMatches(p) && submit(fx,v,c,uv,count);
+    if (ok && (p==Tunnel || p==Wake)) painted=true;
     if (ok) ++drawn[p]; else ++rejected[p];
     const unsigned seen=drawn[p]+rejected[p];
     if (seen==1 || (ok && drawn[p]==1) || (!ok && rejected[p]==1) || seen%1000==0) {
@@ -202,6 +204,9 @@ bool hold(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
 
 // An animated wall queued within this particular group distinguishes a
 // transit shot from the same paint family in a normal exterior view.
+bool paintedTunnel() { return painted; }
+void endFrame() { painted=false; }
+
 bool hasTunnel() {
     for (int i=0;i<pending;++i)
         if (queued[i].pass==Tunnel || queued[i].pass==Wake) return true;
@@ -245,6 +250,7 @@ void finish(unsigned deliveredLights) {
 }
 
 void release() {
+    endFrame();
     if (lists) glDeleteLists(lists,capacity);
     lists=resolved=batches=overflow=0;
     pending=highWater=0;

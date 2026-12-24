@@ -13,6 +13,7 @@
 #include "drive.h"
 #include "sable.h"
 #include "sable_zoom.h"
+#include "sable_pass.h"
 #include "light.h"
 #include "instruments.h"
 #include "courier_dials.h"
@@ -2387,6 +2388,61 @@ void rearZoom() {
     }
 }
 
+void clippedMako() {
+    using namespace sablepass;
+    const materials::Key jet{0xe79f86553aef16c8ULL,sable::passage,32,32,5};
+    assert(identify(jet,18)==drive::Jet && !identify(jet,22));
+    Candidate c{};
+    c.batches=3;
+    c.palette=sable::passage;
+    c.envelope.add(515,210,1./9.9);
+    c.envelope.add(639,329,1./8.1);
+    c.envelope.points=99;
+    c.drive=sample({3.7,-.44,-8.93});
+    c.drive.points=18;
+    c.post=sample({3.39,-.31,-8.83});
+    c.post.points=30;
+    assert(eligible(c,0x442,true));
+    assert(!eligible(c,0x442,false) && !eligible(c,0x642,true));
+    auto light=[](Vec center,Vec size,int n,int edges) {
+        light::Bounds b{};
+        b.dx={center.x-size.x*.5,center.x+size.x*.5};
+        b.dy={center.y-size.y*.5,center.y+size.y*.5};
+        b.dz={center.z-size.z*.5,center.z+size.z*.5};
+        b.q={-1/b.dz.lo,-1/b.dz.hi};
+        b.points=3*n;
+        b.edges=edges;
+        b.r=b.g=b.b={.87,.87};
+        b.a={1,1};
+        return b;
+    };
+    auto halo=light({3.4,-.34,-9.3},{1.07,1.05,.26},4,0);
+    auto shaft=light({2.33,-.15,-9.58},{3.,.93,1.8},12,0);
+    Flyby cross;
+    Frame pose{};
+    assert(cross.observe(drive::Halo,halo));
+    assert(!cross.observe(drive::Halo,halo) && !cross.fit(c,0x442,true,pose));
+    auto other=shaft; other.g={0,0};
+    assert(!cross.observe(drive::Jet,other));
+    assert(cross.observe(drive::Jet,shaft));
+    assert(!cross.observe(drive::Jet,shaft));
+    assert(!cross.fit(c,0x442,false,pose));
+    assert(cross.fit(c,0x442,true,pose));
+    assert(pose.hull==Hull::Sable && (pose.support&Corridor));
+    assert(pose.forward.x>.86 && std::fabs(pose.up.length()-1)<1.e-6);
+    assert(airframe::centerDepth(pose,7.85) && !airframe::centerDepth(pose,7.15));
+    c.post={};
+    assert(!cross.fit(c,0x442,true,pose));
+    auto cut=light({4.42,-.4,-10.74},{1.7,.41,.82},18,30);
+    cut.x={540,639}; cut.y={240,284};
+    assert(trail(cut,true,true,pose));
+    assert(!trail(cut,false,true,pose) && !trail(cut,true,false,pose));
+    cut.x.hi=638;
+    assert(!trail(cut,true,true,pose));
+    cut.x.hi=639; cut.edges=0;
+    assert(!trail(cut,true,true,pose));
+}
+
 void beforeTunnel() {
     Frame pose{};
     for (unsigned mask:{sable::approaching,sable::crossing,0x77ffu,0x7fffu,0x3fffu,0x1fffu}) {
@@ -2478,6 +2534,7 @@ void singleDriveStudy() {
     beforeTunnel();
     distantSweep();
     rearZoom();
+    clippedMako();
     throughTunnel();
     // A fictitious turntable with a central lamp, pilot mark and low support.
     Frame pose{};

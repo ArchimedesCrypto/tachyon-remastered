@@ -41,6 +41,7 @@ SOURCES = (
     "formation.h",
     "sable.h",
     "sable_zoom.h",
+    "sable_pass.h",
     "glazing.h",
     "depth_grid.h",
     "drive.h",

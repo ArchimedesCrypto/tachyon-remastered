@@ -8,6 +8,7 @@
 #include "formation.h"
 #include "sable.h"
 #include "sable_zoom.h"
+#include "sable_pass.h"
 #include "glazing.h"
 #include "drive.h"
 #include "light.h"
@@ -36,6 +37,10 @@ unsigned wingPalette=0, wingSeen=0;
 formation::Traffic traffic;
 drive::PendingHalo early;
 tunnelview::Crossing crossing;
+sablepass::Flyby flyby;
+unsigned edgeShips=0, edgeLights=0, edgeJets=0, trails=0, edgeDeclined=0;
+unsigned trailing=0;
+bool drewTrail=false;
 unsigned turns=0, turnLights=0, turnJets=0, turnMisses=0;
 unsigned delayed=0, mounted=0, declined=0, haloReports=0;
 unsigned kept=0, split=0, grouped=0, uncertain=0, paired=0, tailLights=0, swaps=0;
@@ -216,7 +221,11 @@ bool intervening(const materials::Key& k, const TVertexStruct* v, long count) {
         !bars && !filePanels && sky.full() && light::berthLight(k,count);
     // The launch gantry and the lights in a jump tunnel span a wide depth range.
     // Guard the partially observed envelope before drawing any of this batch.
-    if (mode() == Kite && (panel || tunnel || lamp || flat)) {
+    // A clipped dust streak may miss the light queue at the closest
+    // zoom. Only retain it early when both hulls clear the covered cells.
+    const bool rearDust=streak && rear.remaining && candidate.palette==sable::flight &&
+        !bars && !filePanels && sky.full() && count<=8;
+    if (mode() == Kite && (panel || tunnel || lamp || rearDust || flat)) {
         if (flat && staged && depthBatch(v,count) && scene::opaqueDepth()) {
             // Stay on the live target. The original layer and new hull both
             // compare against these depth writes at actual fragment positions.
@@ -281,6 +290,43 @@ bool collectLight(const materials::Key& key, const TVertexStruct* v, const TColo
                      unsigned(drive::identify(key,key.palette,count,true)),count,span.edges,
                      span.dx.midpoint(),span.dy.midpoint(),span.dz.midpoint(),
                      span.dx.width(),span.dy.width(),span.dz.width(),span.r.midpoint());
+    }
+    if (mode()==Kite && !filePanels && !sky.full() && !bars && !traffic.distant && !wing.batches &&
+        !Glide.State.DepthBufferWritting && OpenGL.SrcBlend==GL_SRC_ALPHA &&
+        OpenGL.DstBlend==GL_ONE && key.palette==sable::passage) {
+        const auto pass=sablepass::identify(key,count);
+        if (trailing && pass==drive::Jet && !candidate.batches && !livePalette && !drewTrail) {
+            light::Bounds b;
+            Frame plume{};
+            if (b.collect(v,color,uv,count) &&
+                sablepass::trail(b,true,aperture::paintedTunnel(),plume) &&
+                drive::draw(plume,pass,tunnelview::power(b))) {
+                ++trails;
+                drewTrail=true;
+                return true;
+            }
+            ++edgeDeclined;
+            return false;
+        }
+        if (pass && staged && !rejected && sablepass::eligible(candidate,sablePatches,
+                                                              aperture::hasTunnel())) {
+            auto next=flyby;
+            light::Bounds b;
+            if (!b.collect(v,color,uv,count) || !next.observe(pass,b)) {
+                ++edgeDeclined;
+                return false;
+            }
+            if (pass==drive::Halo) {
+                if (!aperture::hold(key,v,color,uv,count,unsigned(pass))) return false;
+                flyby=next;
+                return true;
+            }
+            // Resolve the opaque group and the queued halo first. Preserve
+            // the original shaft if either the pose or submission fails.
+            flyby=next;
+            flush();
+            return livePalette==sable::passage && (live.support&Corridor) && (seen&drive::Jet);
+        }
     }
     if (mode()!=Kite || !staged || rejected || !candidate.batches || filePanels) return false;
     // The first glow and optional diffuser precede the shaft. Defer
@@ -576,7 +622,8 @@ void flush() {
     const bool pose = !rejected && (!pairedView || traffic.separate(candidate)) && (sablePatches ?
         (candidate.palette==sable::passage ?
          (!filePanels && !sky.full() && aperture::hasTunnel() &&
-          sable::transit(candidate,sablePatches,result)) :
+          (sable::transit(candidate,sablePatches,result) ||
+           flyby.fit(candidate,sablePatches,true,result))) :
          sable::fit(candidate,sablePatches,preview,result,bars) ||
          (sky.full() && !bars && !preview && candidate.palette!=sable::berth &&
           ((!filePanels && sable::rear(candidate,sablePatches,result,rear.remaining!=0)) ||
@@ -718,7 +765,22 @@ void flush() {
         ++mounted;
     }
     unsigned delivered=emitted ? unsigned(drive::Halo) : 0;
-    if (livePalette==candidate.palette && (live.support&Corridor)) {
+    if (livePalette==sable::passage && livePalette==candidate.palette && (live.support&Corridor)) {
+        ++edgeShips;
+        if (candidate.envelope.x0>460 && candidate.envelope.q1>1./12.8) trailing=9;
+        for (const auto pass:{drive::Halo,drive::Jet}) {
+            const double power=pass==drive::Halo ? flyby.halo : flyby.powerJet;
+            if (!power) continue;
+            if (!drive::draw(live,pass,power)) {
+                ++edgeDeclined;
+                continue;
+            }
+            delivered|=pass;
+            seen|=pass;
+            if (pass==drive::Jet) ++edgeJets;
+            else ++edgeLights;
+        }
+    } else if (livePalette==candidate.palette && (live.support&Corridor)) {
         ++turns;
         for (const auto pass:{drive::Halo,drive::Diffuser}) {
             const double power=pass==drive::Halo ? crossing.halo : crossing.diffuser;
@@ -730,6 +792,7 @@ void flush() {
         }
     }
     aperture::finish(delivered);
+    flyby={};
     crossing={};
     early={};
     staged = false;
@@ -741,8 +804,13 @@ void flush() {
 }
 
 void present() {
+    aperture::endFrame();
     if (mode() == Disabled) return;
     flush();
+    drewTrail=false;
+    if (bars || sky.full() || filePanels || (livePalette && livePalette!=sable::passage))
+        trailing=0;
+    else if (trailing) --trailing;
     rear.advance(mode()==Kite && plates::enabled() && !bars && !filePanels && sky.full() &&
                  !canopy::courierView() && !canopy::kiteView() && (!livePalette || livePalette==sable::flight),
                  livePalette==sable::flight && (live.support&(Chase|RearZoom)));
@@ -818,6 +886,11 @@ void present() {
                      frameNumber,rearNear,rearMiddle,rearFar,rearLights,rearJets,rearMisses);
             rearNear=rearMiddle=rearFar=rearLights=rearJets=rearMisses=0;
         }
+        if (edgeShips || trails || edgeDeclined) {
+            GlideMsg("Sable flyby: through=%u hulls=%u flares=%u jets=%u trails=%u rejected=%u\n",
+                     frameNumber,edgeShips,edgeLights,edgeJets,trails,edgeDeclined);
+            edgeShips=edgeLights=edgeJets=trails=edgeDeclined=0;
+        }
         if (turns || turnMisses) {
             GlideMsg("Gate flyby: through=%u models=%u flares=%u jets=%u rejected=%u\n",
                      frameNumber,turns,turnLights,turnJets,turnMisses);
@@ -881,6 +954,9 @@ void release() {
     zoomed=false;
     crossing={};
     turns=turnLights=turnJets=turnMisses=0;
+    flyby={};
+    trailing=edgeShips=edgeLights=edgeJets=trails=edgeDeclined=0;
+    drewTrail=false;
     launchBank=launchFront=launchTip=0;
     approaches=rimOnly=narrowSupports=0;
     sawSweep=false;

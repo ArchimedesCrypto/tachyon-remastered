@@ -8,7 +8,8 @@ namespace airframe {
 inline bool centerDepth(const registration::Frame& at,double depth) {
     if (at.hull==registration::Hull::Sable) {
         if ((at.support&registration::RearZoom) && at.view.units==1) return depth>5.96;
-        if ((at.support&registration::Handoff) && at.view.units==1) return depth>7.15;
+        if ((at.support&(registration::Handoff|registration::Corridor)) && at.view.units==1)
+            return depth>7.15;
         return depth>8.1;
     }
     if ((at.support&registration::Corridor) && at.view.units==1) return depth>7;
