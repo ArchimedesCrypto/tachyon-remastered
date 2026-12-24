@@ -14,7 +14,7 @@ The [Sol sky study](plan/world-tests.md) adds procedural cloud belts, a coastal 
 
 The [laser study](plan/laser-tests.md) covers cyan, violet, amber, red and green pulses. Paired shots test visual alignment. Muzzle and impact timing checks are still open.
 
-The [Sol flight display](plan/instruments.md) adds an independently drawn sight, radar grid, hull and shield indicators, charge ladders, power rows and high-resolution lettering. The game continues to supply all readings. Some glyphs, target details and views retain their original presentation.
+The [Sol flight display](plan/instruments.md) adds an independently drawn sight, radar grid, hull and shield indicators, charge ladders, power rows and high-resolution lettering. The [F12 key chart](plan/instruments.md#live-f12-key-chart) shows live assignments on a dark panel in cockpit and exterior views. The game continues to supply all readings. Some glyphs, target details and views retain their original presentation.
 
 On the prepared Windows machine, open **[Play-Tachyon.cmd](Play-Tachyon.cmd)** with Docker Desktop running. Read the [controls and setup](docs/play.md) before launching. Use **Ctrl+M** for mouse steering, **Ctrl+R** to switch the art and **Ctrl+Enter** for a borderless window. Exit from the title screen to [retain the local pilot](docs/play.md#inspect-or-recover-a-checkpoint). The viewer carries the game's own sound. [Playback checks](plan/viewer-tests.md) used virtual devices.
 

@@ -145,3 +145,16 @@ Use the [same pilot and build as the two slides](placement.md#slide-in-both-dire
 F10 removed the objective block in `sl1-objectives`. Open F12, inspect the flight bindings with the arrow keys, close with Escape and press F10 again. The same Kuiper objective reappeared. In `sl1-bareturn` hold Q and steer right with the trim hidden. Restore the trim with F1, slide to the left and roll right in `sl1-revive`. The radar, hull and sight groups registered on 7,920 of 7,920 HUD presentations. The cockpit had 1,440 matches with zero restorations, including many paused frames. A stationary but displaced frame can count as moving. The two counts differ because the HUD stays visible with the cockpit hidden.
 
 The [external camera zoom](placement.md#slide-in-both-directions) was checked separately. The keyboard and relative mouse supplied input in this run. This does not establish joystick response, aiming under magnification or a full-screen 16:9 projection.
+
+### Live F12 key chart
+
+The [overlay](../tools/glide/keychart.h) checks six title rectangles and nine body rectangles in drawing order. It recognizes the actual row positions, including a separate shadow pass, and resets at the end of each presentation. The body has 30 action rows, alternating backgrounds, bright assignment text and a separate navigation strip. The view uses the same Barlow type as the other instruments. No key assignments, command names or controller choices are supplied by the add-on. Glyphs outside the observed layout or an unrecognized material retain their own rendering. The overlay stays fixed during console movement and does not need a visible cockpit.
+
+Restore `kite-b` checkpoint 2 to `rtx-key`. From the cockpit on the way out of Europa, press F12. Scroll with Down while running. Pause to inspect each page. Use `python -m tools.lab --session rtx-key pair controls` with a different unused name for each comparison, then Escape to return to flight. Repeat in F2. Driver `e1acbe8e4d49db4507b8a9459055a58a202d445e7304f889f2394a307f467f7c` from `cac394f` replaced only the driver in the 26-file manifest. Every pilot file and both studio selections matched before and after the update.
+
+* `controls` compared weapon and throttle rows in front of Jupiter. Check the shifted punctuation, paired brackets, binding separators and the multiple fire controls at native scale.
+* `steering` covered the slide, roll, zoom and camera rows. Blank assignments remained empty. The two columns were readable over the planet and lower console.
+* `comms` covered the last rows, including punctuation, number pad names, voice control text and combined key presses. No network or voice service was used.
+* `exterior-controls` showed the same last rows over the Orion's two bright engines. Closing the overlay returned to F2.
+
+At the 840th chart display, 1,158,364 submitted text cells including spaces and shadows had passed the dedicated check, with zero retained. This cumulative count includes paused and repeated displays. Other flight text still had fallback cells. These checks cover one English pilot at 2160p. Test a changed binding, the original 640 × 480 viewport and the Mako before claiming broader support.

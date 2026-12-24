@@ -8,6 +8,7 @@ Mako in the first Alpha berth and across three identified launch detail levels a
 Freighter distance consistency and hull clearance through the first two jumps,E09,pending,
 Closest rear F2 view at idle and under power with reversible 2160p switch,E02,passed,plan/placement.md (chase-a and chase-b)
 Mako sight at zero engine throttle with both laser and shield allocation empty,E05,passed,plan/instruments.md (s13-both-empty)
+F12 controls over Jupiter and the exterior engines across three scroll positions,E05,passed,plan/instruments.md (rtx-key ky2)
 F1 cockpit trim and F10 objective switches with two slides and paired art switch,E05,passed,plan/instruments.md (rtx-slide trim-off)
 Cockpit and HUD input parity for mouse and joystick through all zoom and rear views,E05,pending,
 Sol sight and shield bounds plus full-frame reversible switch at both display sizes,E05,passed,plan/instruments.md (cue-b and hud-b)
