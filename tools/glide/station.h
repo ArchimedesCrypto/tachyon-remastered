@@ -40,8 +40,7 @@ struct Draw {
     ~Draw() { glPopAttrib(); }
 };
 
-inline bool backdrop(surface::Map& picture, unsigned index) {
-    const GLuint texture=surface::texture(picture,"Room","BAY1",index);
+inline bool picture(GLuint texture,double left,double top,double right,double bottom) {
     if (!texture) return false;
     Draw state;
     glDisable(GL_BLEND);
@@ -50,12 +49,16 @@ inline bool backdrop(surface::Map& picture, unsigned index) {
     glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
     glColor4f(1,1,1,1);
     glBegin(GL_QUADS);
-    glTexCoord2d(0,0); glVertex2d(0,0);
-    glTexCoord2d(1,0); glVertex2d(640,0);
-    glTexCoord2d(1,1); glVertex2d(640,480);
-    glTexCoord2d(0,1); glVertex2d(0,480);
+    glTexCoord2d(0,0); glVertex2d(left,top);
+    glTexCoord2d(1,0); glVertex2d(right,top);
+    glTexCoord2d(1,1); glVertex2d(right,bottom);
+    glTexCoord2d(0,1); glVertex2d(left,bottom);
     glEnd();
     return true;
+}
+
+inline bool backdrop(surface::Map& image, unsigned index) {
+    return picture(surface::texture(image,"Room","BAY1",index),0,0,640,480);
 }
 
 inline void shimmer(double x, double y, double w, double h, Paint tint, double strength) {

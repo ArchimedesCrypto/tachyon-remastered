@@ -11,19 +11,40 @@ using namespace terminal;
 constexpr double full=240./255;
 struct Frame {
     navigation::TileSequence tiles;
-    bool active=false, pointer=false;
+    bool active=false, pointer=false, screenDrawn=false;
+    unsigned covered=0;
     unsigned bezel=0, buttons=0, scroll=0, rows=0, focus=0, hover=0;
 } frame;
 struct Stats {
     unsigned shown=0, complete=0, cursors=0, choices=0, hover=0, letters=0, retained=0;
-    unsigned stripes=0;
+    unsigned stripes=0, pictures=0, missing=0, monitors=0, slots=0;
 } stats;
+
+surface::Map images[sizeof(cards)/sizeof(cards[0])]={};
+
+bool illustrate(const materials::Key& key,const Rect& box) {
+    const unsigned index=cardIndex(key), bit=position(box);
+    if (!index || !bit || (frame.covered&bit)) return false;
+    auto& image=images[index-1];
+    image.width=768;
+    image.height=576;
+    const GLuint source=surface::texture(image,"Brief","ART1",index);
+    if (!station::picture(source,box.left,box.top,box.right(),box.bottom())) {
+        ++stats.missing;
+        return false;
+    }
+    ++stats.pictures;
+    stats.slots|=1u<<(index-1);
+    frame.covered|=bit;
+    return true;
+}
 
 // This empty preview is covered naturally when the application submits
 // a briefing, an animation, or a still at the measured picture aperture.
-void standby() {
+void standby(Screen face=UnknownScreen) {
+    const Paint tint=face==Union ? amber : face==Corporation ? blue : sea;
     gradient(38,15,294,176,ink,plate);
-    shimmer(166,92,123,77,sea,.126);
+    shimmer(166,92,123,77,tint,face ? .288 : .126);
     color(pale,.098);
     for (int i=-7;i<=7;++i) line(166+16*i,17,166+16*i,174,.28);
     for (int i=-4;i<=4;++i) line(39,95+16*i,293,95+16*i,.28);
@@ -36,6 +57,25 @@ void standby() {
     for (int i=0;i<72;++i) {
         const double a=degree*(i*5),d=(i%9 ? 59 : 62);
         line(166+57*std::cos(a),91+57*std::sin(a),166+d*std::cos(a),91+d*std::sin(a),.5);
+    }
+    if (face) {
+        color(tint,.84);
+        brackets(44,21,288,170,7,.85);
+        for (int i=0;i<11;++i) {
+            const int y=41+i*10;
+            const double d=i%5==0 ? 6 : 2;
+            tile(49,y,d,.61);
+            tile(283-d,y,d,.61);
+        }
+        if (face==Union || face==Corporation) {
+            color(ink,.925);
+            tile(72,153,188,17);
+            color(tint);
+            line(72,153,260,153,.54);
+            color(white);
+            caption(face==Union ? "BORA MINING GUILD" : "GALSPAN CORPORATION",166,161.4,8.2,175,.21);
+        }
+        return;
     }
     color(sea,.88);
     arc(166,91,24,24,-44,103,.8);
@@ -202,6 +242,8 @@ bool draw(const materials::Key& k, const TVertexStruct* v, const TColorStruct* c
         return ok;
     }
     if (k.format!=11) return false;
+    if (k.height==128 && count==2 && cardIndex(k) && p.read(v,c) && p.signal.same(full,full,full))
+        return illustrate(k,p.box);
     if (k.height==16 || k.height==128) return frameParts(k,v,c,count);
     if (count!=2) return false;
     if (k.height==32 && p.read(v,c,150./255) && p.signal.same(full,full,full)) {
@@ -214,6 +256,14 @@ bool draw(const materials::Key& k, const TVertexStruct* v, const TColorStruct* c
         return true;
     }
     if (k.height==256 && p.read(v,c) && p.signal.same(full,full,full)) {
+        const auto face=screen(k,p.box);
+        if (face && !frame.screenDrawn) {
+            Draw state;
+            standby(face);
+            frame.screenDrawn=true;
+            ++stats.monitors;
+            return true;
+        }
         const unsigned bit=bezel(k,p.box);
         if (!bit || (frame.bezel&bit)) return false;
         frame.bezel|=bit;
@@ -244,14 +294,21 @@ void present() {
         stats.cursors+=frame.pointer;
         stats.choices+=frame.focus!=0;
         stats.hover+=frame.hover!=0;
-        if (++stats.shown==1 || stats.shown%240==0)
+        if (++stats.shown==1 || stats.shown%240==0) {
             GlideMsg("Contracts: frames=%u controls=%u cursors=%u selected=%u hover=%u letters=%u "
                      "retained=%u rail=%u last=%x/%x/%x/%x/%x/%x\n",stats.shown,stats.complete,stats.cursors,
                      stats.choices,stats.hover,stats.letters,stats.retained,stats.stripes,
                      frame.bezel,frame.buttons,frame.scroll,frame.rows,frame.focus,frame.hover);
+            GlideMsg("Illustrations: frames=%u shown=%u missing=%u monitors=%u slots=%x rows=%x\n",
+                     stats.shown,stats.pictures,stats.missing,stats.monitors,stats.slots,frame.covered);
+        }
     }
     frame={};
 }
 
-void release() { frame={}; stats={}; }
+void release() {
+    for (auto& image:images) surface::release(image);
+    frame={};
+    stats={};
+}
 } // namespace contracts

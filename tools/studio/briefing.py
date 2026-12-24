@@ -148,7 +148,43 @@ def europa(scene):
     training(scene, True)
 
 
-SCENES = {"hub": hub, "security": security, "span": span, "mines": mines, "letzer": letzer, "europa": europa}
+def pulse(source, target, color, radius, start, end):
+    vector = target - source
+    center = source + vector * ((start + end) / 2)
+    for scale, power, fraction in ((1.0, 22, 1), (0.5, 54, 0.95)):
+        bpy.ops.mesh.primitive_cylinder_add(
+            vertices=12, radius=radius * scale, depth=(end - start) * fraction * vector.length, location=center
+        )
+        beam = bpy.context.object
+        beam.name = "Practice bolt"
+        beam.rotation_mode = "QUATERNION"
+        beam.rotation_quaternion = vector.to_track_quat("Z", "Y")
+        material = bpy.data.materials.new("Phosphor")
+        shader = celestial.Shader(material)
+        shader.wire(shader.node("OutputMaterial").inputs[0], shader.glow((*color,1),power))
+        beam.data.materials.append(material)
+
+
+def combat(scene):
+    celestial.space(scene, 26, (0.109,0.054,0.176), (0.512,0.19,0.063))
+    celestial.globe(scene, 113, 0.881, -0.117, 0.864, 122, *PELAGIC)
+    fighter = ship(scene,"kite",(-11,16,11),7,(0.327,0.334),0.577)
+    opponent = ship(scene,"sable",(14,-13,7),-12,(0.793,0.775),0.278,13)
+    for s in (-1,1):
+        a = fighter.matrix_world @ Vector((s*3.36,-4.72,-0.20))
+        b = opponent.matrix_world @ Vector((s*1.08,0,0.18))
+        pulse(a,b,(0.048,0.74,1),0.095,0.18,0.401)
+        pulse(a,b,(0.088,0.774,1),0.077,0.55,0.684)
+        lamp = bpy.data.lights.new("Muzzle spill", "POINT")
+        lamp.energy = 87
+        lamp.color = (0.045,0.764,1)
+        lamp.shadow_soft_size = 0.65
+        light_obj = stage.item(lamp.name, lamp, scene.collection)
+        light_obj.location = a + (b-a)*0.045
+    light(scene)
+
+
+SCENES = {"hub": hub, "security": security, "span": span, "mines": mines, "letzer": letzer, "europa": europa, "combat": combat}
 
 
 def render(key, destination, width, height, samples, device):

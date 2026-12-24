@@ -32,6 +32,34 @@ inline int row(const Rect& b) {
     return b.top==61 ? 0 : b.top==186 ? 1 : b.top==310 ? 2 : -1;
 }
 
+// The same picture may move between rows or remain selected off the list.
+// These are stable artwork slots. The two training stations have distinct pictures.
+constexpr uint64_t cards[]={
+    0xc2c01edbd3de0d36ULL,0,0xb45b44f77e185faeULL,0,0x83910b1b21b4cd6eULL,
+    0x69662384d95c18f9ULL,0xdb97d8c52bb22fb7ULL,0x00e552110fc7fcbfULL,0xbb93517a54ddc867ULL
+};
+inline unsigned cardIndex(const materials::Key& k) {
+    if (!sprite(k,128,128) || !k.tag) return 0;
+    for (unsigned i=0;i<sizeof(cards)/sizeof(cards[0]);++i)
+        if (k.tag==cards[i]) return i+1;
+    return 0;
+}
+inline unsigned position(const Rect& b) {
+    if (b.left!=340 || b.width!=126 || b.height!=94) return 0;
+    return b.top==62 ? 1u : b.top==187 ? 2u : b.top==311 ? 4u : 0u;
+}
+enum Screen { UnknownScreen, Course, Union, Corporation, EuropaAGT };
+inline Screen screen(const materials::Key& k, const Rect& b) {
+    if (!sprite(k,256,256) || !b.at(38,15,256,161)) return UnknownScreen;
+    switch (k.tag) {
+        case 0xd5c55308aea623a0ULL: return Course;
+        case 0x6bd3896ed977ebf5ULL: return Union;
+        case 0x5b573b133e562c68ULL: return Corporation;
+        case 0x3503754063d43787ULL: return EuropaAGT;
+        default: return UnknownScreen;
+    }
+}
+
 enum Arrow { Unknown, Up, Down, UpFocus, DownFocus, UpHeld, DownHeld };
 inline Arrow rockerFace(const materials::Key& k) {
     if (!sprite(k,16,16)) return Unknown;

@@ -3079,6 +3079,26 @@ void europaDeck() {
 
 void jobBoard() {
     using namespace contracts;
+    for (unsigned i=0;i<sizeof(cards)/sizeof(cards[0]);++i) {
+        materials::Key k{cards[i],0,128,128,11};
+        assert(cardIndex(k)==(cards[i] ? i+1 : 0));
+        k.palette=3;
+        assert(!cardIndex(k));
+        k.palette=0;
+        k.height=256;
+        assert(!cardIndex(k));
+    }
+    assert(position({340,62,126,94})==1 && position({340,187,126,94})==2);
+    assert(position({340,311,126,94})==4 && !position({340,310,126,94}));
+    assert(!position({339,61,128,96}) && !position({38,15,256,161}));
+    const Rect window{38,15,256,161};
+    assert(screen({0xd5c55308aea623a0ULL,0,256,256,11},window)==Course);
+    assert(screen({0x6bd3896ed977ebf5ULL,0,256,256,11},window)==Union);
+    assert(screen({0x5b573b133e562c68ULL,0,256,256,11},window)==Corporation);
+    assert(screen({0x3503754063d43787ULL,0,256,256,11},window)==EuropaAGT);
+    assert(!screen({0x3503754063d43787ULL,0,256,256,11},{38,15,255,161}));
+    assert(!screen({0x3503754063d43787ULL,1,256,256,11},window));
+    assert(!screen({0x6d8aa39e28076ca1ULL,0,256,256,11},window));
     struct Stripe { double ax,ay,az,bx,by,bz; };
     struct Tint { double ar,ag,ab,aa,br,bg,bb,ba; };
     Tint t{0,132./256,37./256,0,0,132./256,37./256,0};

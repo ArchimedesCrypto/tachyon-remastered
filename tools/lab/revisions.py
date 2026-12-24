@@ -4,7 +4,7 @@ from hashlib import sha256
 from io import BytesIO
 from tarfile import TarFile, TarInfo
 
-from tools.glide import build, cabin, model, plates, rooms, worlds
+from tools.glide import briefings, build, cabin, model, plates, rooms, worlds
 
 
 def artwork(viewer, *, kite_revision=None, sable_revision=None):
@@ -15,6 +15,8 @@ def artwork(viewer, *, kite_revision=None, sable_revision=None):
     yield "LabSable.pack", model.pack("sable", sable_revision)[1]
     yield "LabCabin.pack", cabin.pack()
     yield "LabSableCabin.pack", cabin.pack(cabin.SABLE)
+    for index in briefings.PICTURES:
+        yield f"LabBrief{index}.pack", briefings.pack(index)
     for index in rooms.ROOMS:
         yield f"LabRoom{index}.pack", rooms.pack(index)
     for index, (name, _, _) in worlds.MAPS.items():
@@ -29,14 +31,16 @@ FILES = (
     "LabCabin.pack",
     "LabSableCabin.pack",
     *(f"LabRoom{i}.pack" for i in rooms.ROOMS),
+    *(f"LabBrief{i}.pack" for i in briefings.PICTURES),
     *(f"LabWorld{i}.pack" for i in worlds.MAPS),
 )
 # Reserve 32 MiB per hull, plus space for the driver, cabin, paint and tar headers. Every
-# room and world has a known uncompressed RGB size. A fixed 160 MiB transfer limit
+# room, world and illustration has a known uncompressed RGB size. A fixed 160 MiB transfer limit
 # stopped a clean refresh once the Earth, Moon and cobalt sky were added.
 MAX_COMPONENT = 32 * 1024 * 1024
 MAX_ARCHIVE = 4 * MAX_COMPONENT + sum(
-    worlds.HEADER.size + 3 * w * h for _, w, h in (*worlds.MAPS.values(), *rooms.ROOMS.values())
+    worlds.HEADER.size + 3 * w * h
+    for _, w, h in (*worlds.MAPS.values(), *rooms.ROOMS.values(), *briefings.PICTURES.values())
 )
 
 
