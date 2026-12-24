@@ -173,8 +173,16 @@ inline Effect identify(const materials::Key& k,long n,bool blended,bool depthWri
 // The ends of a streak can cross the viewport between two hull draws.
 // Only the measured additive effects tolerate a cropped UV margin.
 inline bool croppedStreak(Pass pass,const light::Bounds& b) {
-    return (pass==Mote || pass==Drift) && b.edges>=2 && b.points>=6 &&
-           b.points<=(pass==Mote ? 96 : 24) && b.q.lo>0 && b.q.hi<=1 &&
+    // A passing streak can reach the near plane before it meets a screen
+    // edge. Keep the original submitted depth so OpenGL clips it. For an
+    // interior hit require one full two-triangle dust chart.
+    if (pass!=Mote && pass!=Drift) return false;
+    const bool nearDust=pass==Drift && b.q.lo>0 && b.q.lo<.85 && b.q.hi>=.85 && b.q.hi<=1.5;
+    if (nearDust && !b.edges)
+        return b.points==6 && std::fabs(b.u.lo-.0005)<.0002 && std::fabs(b.u.hi-.9995)<.0002 &&
+               std::fabs(b.v.lo-.0837)<.0002 && std::fabs(b.v.hi-.9163)<.0002;
+    return b.edges>=2 && b.points>=6 &&
+           b.points<=(pass==Mote ? 96 : 24) && b.q.lo>0 && (b.q.hi<=1 || nearDust) &&
            b.u.width()>.001 && b.v.width()>.001 &&
            b.u.lo>=-.15 && b.u.hi<=1.15 && b.v.lo>=-.15 && b.v.hi<=1.15;
 }

@@ -2145,6 +2145,27 @@ void passage() {
         cropped.q={.024,.51};
         cropped.u.lo=-.55;
         assert(!croppedStreak(Mote,cropped));
+
+        light::Bounds near;
+        assert(!near.add(150,300,1.05,.5,.5,1,1,1,1,1));
+        assert(near.add(150,300,1.05,.5,.5,1,1,1,1,1,true));
+        assert(!near.add(150,300,1.51,.5,.5,1,1,1,1,1,true));
+        near.q={.43,1.0595};
+        near.u={.0005,.9995};
+        near.v={.08369,.91629};
+        near.points=6;
+        assert(croppedStreak(Drift,near) && !croppedStreak(Mote,near));
+        near.q.hi=.98;
+        assert(croppedStreak(Drift,near));
+        near.q.hi=1.452;
+        near.u.lo=.0015;
+        assert(!croppedStreak(Drift,near));
+        near.edges=2;
+        assert(croppedStreak(Drift,near));
+        near.q.hi=1.51;
+        assert(!croppedStreak(Drift,near));
+        near.q={1.01,1.2};
+        assert(!croppedStreak(Drift,near));
     }
     assert(!identify(dust,16,true).pass);
     auto transientTest=[](materials::Key k, Pass pass) {

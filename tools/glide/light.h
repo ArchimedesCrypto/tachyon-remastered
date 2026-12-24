@@ -20,8 +20,8 @@ struct Bounds {
     Interval x,y,q,u,v,r,g,b,a,dx,dy,dz;
     int points=0, edges=0;
     bool add(double sx, double sy, double z, double s, double t, double w,
-             double red, double green, double blue, double alpha) {
-        if (!(sx>=.8 && sx<=639.2 && sy>=.8 && sy<=479.2 && z>=.00001 && z<=1 &&
+             double red, double green, double blue, double alpha, bool drifting=false) {
+        if (!(sx>=.8 && sx<=639.2 && sy>=.8 && sy<=479.2 && z>=.00001 && z<=(drifting ? 1.5 : 1) &&
               w>0 && std::fabs(s/w)<=100 && std::fabs(t/w)<=100 &&
               red>=0 && red<=1.01 && green>=0 && green<=1.01 &&
               blue>=0 && blue<=1.01 && alpha>=0 && alpha<=1.01)) return false;
@@ -36,16 +36,16 @@ struct Bounds {
         return true;
     }
     template<class Position, class Color, class UV>
-    bool collect(const Position* p,const Color* c,const UV* uv,long count,bool sky=false) {
+    bool collect(const Position* p,const Color* c,const UV* uv,long count,bool sky=false,bool drifting=false) {
         if (!p || !c || !uv || count<=0 || count>2048) return false;
         for (long i=0;i<count;++i) {
             const auto& t=uv[i]; const auto& v=p[i]; const auto& k=c[i];
             if (sky && (v.az!=0 || v.bz!=0 || v.cz!=0)) return false;
             // For a light on the background there is no physical depth.
             // Measure only the chart and the directions on the unit plane.
-            if (!add(v.ax,v.ay,sky?1:v.az,t.as,t.at,t.aoow,k.ar,k.ag,k.ab,k.aa) ||
-                !add(v.bx,v.by,sky?1:v.bz,t.bs,t.bt,t.boow,k.br,k.bg,k.bb,k.ba) ||
-                !add(v.cx,v.cy,sky?1:v.cz,t.cs,t.ct,t.coow,k.cr,k.cg,k.cb,k.ca)) return false;
+            if (!add(v.ax,v.ay,sky?1:v.az,t.as,t.at,t.aoow,k.ar,k.ag,k.ab,k.aa,drifting) ||
+                !add(v.bx,v.by,sky?1:v.bz,t.bs,t.bt,t.boow,k.br,k.bg,k.bb,k.ba,drifting) ||
+                !add(v.cx,v.cy,sky?1:v.cz,t.cs,t.ct,t.coow,k.cr,k.cg,k.cb,k.ca,drifting)) return false;
         }
         return true;
     }
