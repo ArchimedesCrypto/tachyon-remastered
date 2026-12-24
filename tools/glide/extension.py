@@ -8,6 +8,8 @@ HERE = Path(__file__).resolve().parent
 SOURCES = (
     "materials.h",
     "materials.cpp",
+    "cadence.h",
+    "cadence.cpp",
     "instruments.h",
     "keychart.h",
     "courier_dials.h",

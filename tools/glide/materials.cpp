@@ -7,6 +7,7 @@
 #include "GlOgl.h"
 #include "GLRender.h"
 #include "materials.h"
+#include "cadence.h"
 #include "plates.h"
 #include "instruments.h"
 #include "dials.h"
@@ -228,6 +229,7 @@ const Key& selected() { return current; }
 bool surveyFrame() { return collecting; }
 
 void release() {
+    cadence::cancel();
     contracts::release();
     navigation::release();
     rooms::release();
@@ -239,6 +241,7 @@ void release() {
 }
 
 void present() {
+    if (enabled()) cadence::present(plates::enabled());
     contracts::present();
     navigation::present();
     rooms::present();

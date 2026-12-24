@@ -7,7 +7,7 @@ import subprocess
 import sys
 from tools.glide.plates import STUDIES
 from .session import Desktop, SHAPES
-from . import pilots
+from . import cadence, pilots
 from .optics import calibrate
 from .markers import PLATES, stage_plate
 from .survey import survey
@@ -94,6 +94,9 @@ def main(argv=None):
         "survey", help="Save a private one-frame table of aggregate material use"
     )
     sample.add_argument("title")
+    timing = actions.add_parser("timing", help="Measure live Glide draw intervals on a survey desktop")
+    timing.add_argument("title")
+    timing.add_argument("--frames", type=int, default=240, help="Number of intervals (30 to 3600)")
     optics = actions.add_parser(
         "calibrate", help="Estimate the 640 x 480 projection from private surveys"
     )
@@ -213,6 +216,10 @@ def main(argv=None):
         elif args.action == "survey":
             path, groups = survey(desk, args.title)
             print(f"{groups} material groups in {path}")
+        elif args.action == "timing":
+            path, summary = cadence.capture(desk, args.title, args.frames)
+            print(json.dumps(summary, sort_keys=True))
+            print(path)
         elif args.action in {"click", "move"}:
             desk.mouse(args.x, args.y, args.action == "click")
         elif args.action == "look":

@@ -211,7 +211,7 @@ Use the [Orion review sheet](orion.md) to record artist decisions and live resul
 <a id="e17"></a>
 ## E17. Performance, reliability and device coverage
 
-- [ ] E17.1 Establish comparable original and updated captures. Record GPU, driver, quality settings, display mode, median and slow-frame times, memory and original simulation cadence.
+- [ ] E17.1 Establish comparable original and updated captures. Record GPU, driver, quality settings, display mode, median and slow-frame times, memory and original simulation cadence. [Frame measurements](performance.md)
 - [ ] E17.2 Set the target after measurement. Test native 3840 × 2160, lower resolutions, focus changes, window transitions, device resets and resource streaming within the measured address-space limit.
 - [ ] E17.3 Stress a dense fight, repeated docking, reloads, gate travel, prolonged flight, fog and station menus. Track stalls, leaks, audio drift and frame-dependent behavior.
 - [ ] E17.4 Verify fallback on unsupported hardware. Repeat on a second configuration before making cross-device claims. Repeat final acceptance after the last content updates.

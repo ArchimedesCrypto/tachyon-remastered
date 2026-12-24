@@ -39,7 +39,7 @@ The [Europa hangar and approach](plan/yard-tests.md) now have new surface finish
 | [Research and prior work](docs/research.md) | Pinned format notes, community projects, graphics compatibility and gaps in campaign coverage |
 | [Orion review sheet](plan/orion.md) and [revision process](plan/reviews.md) | The first exterior, cockpit, surfaces and in-flight decisions |
 | [Fleet](plan/fleet.csv) · [Objects](plan/objects.csv) · [Resources](plan/resources.csv) | 11 flyable designs, 239 sector labels and 4,825 candidate resource names |
-| [Comparison tests](plan/coverage.csv) and [flight protocol](docs/flight-test.md) | Original behavior, 4K framing, control response, audio, timing and rollback |
+| [Comparison tests](plan/coverage.csv), [flight protocol](docs/flight-test.md) and [timing](plan/performance.md) | Original behavior, 4K framing, control response, audio, timing and rollback |
 | [Disposable flight lab](docs/compatibility-lab.md) | Repeat the Sol opening with a fresh profile and read-only game files |
 | [Local Glide renderer](docs/glide.md) | Compile a pinned 32-bit OpenGLide driver and verify it in the lab |
 | [Blender workflow](docs/art-workflow.md) · [Study reviews](plan/studies.md) | Edit, validate, render and roll back three independent 3D designs |
