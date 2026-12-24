@@ -574,9 +574,49 @@ void sternTransition() {
     assert(fits(q) && (result.support&WithoutDrive));
     q.drive.points=9;
     assert(!fits(q));
+    q.drive.y0=476;
+    assert(!fits(q));
+    q.pod=region(exhaust-x*6.28+high*8.04+top*.1,132);
+    q.drive.points=6;
+    assert(fits(q));
+    q.pod=region(exhaust-x*5.1+high*8.04+top*.1,132);
+    assert(!fits(q));
     q.drive.points=18;
     q.drive.x0+=22;
     q.drive.x1+=22;
+    assert(!fits(q));
+
+    // The nose just grazes the left edge before the sockets leave the
+    // picture. A complete drive and the remote pod must agree with it.
+    q=c;
+    const Vec heading{-std::sqrt(.9),.3,-.1};
+    const Vec partial=Vec{0,.48,.88}.cross(heading);
+    const Vec across=partial*(1/partial.length()), up=heading.cross(across);
+    const Vec pos{-.31,-.32,-13.75}, ridge2=pos+up*.805-heading*.383;
+    const Vec sockets=pos-heading*(11.32*6.75/14.95);
+    q.batches=26;
+    q.spine=region(ridge2,18);
+    q.chin=region(ridge2-up*1.36+heading*4.04,60);
+    q.nose=region(ridge2-up*.805+heading*6.615,105);
+    q.nose.x1+=q.nose.x0-1;
+    q.nose.x0=1;
+    q.nose.edge=true;
+    q.brace=region(ridge2-across*3.1-up*.64+heading*2.62,24);
+    q.crown=region(ridge2+up*.25-heading*.41,12);
+    q.drive=region(sockets,132);
+    q.drive.batches=2;
+    q.post=region(sockets+heading*1.701-up*.151,30);
+    q.pod=region(sockets-across*6.52+heading*7.37-up*.45,114);
+    q.pod.y1+=q.pod.y0-1;
+    q.pod.y0=1;
+    q.pod.edge=true;
+    q.envelope={};
+    q.envelope.add(1,1,1./18.6);
+    q.envelope.add(615,479,1./12.2);
+    q.envelope.points=1221;
+    assert(fits(q));
+    q.drive.x0-=23;
+    q.drive.x1-=23;
     assert(!fits(q));
 }
 

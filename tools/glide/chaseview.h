@@ -25,8 +25,9 @@ inline bool bounded(const Region& r,unsigned least,unsigned most) {
 }
 
 // The F2 camera crosses the edge of both aft references at once. Solve
-// a new basis from three complete centerline regions. Their transverse
-// separation fixes roll. Use independent regions to reject a mixed group.
+// a new basis from three centerline regions. Their transverse separation
+// fixes roll. A grazing tip or tiny remnant of the drive needs independent
+// confirmation on the opposite side of the ship.
 inline bool fit(const Candidate& c,Frame& out,bool fullSky,bool recent) {
     const Region& e=c.envelope;
     if (!recent || !fullSky || c.palette!=0x4d118319 || c.batches<26 || c.batches>28 ||
@@ -37,22 +38,26 @@ inline bool fit(const Candidate& c,Frame& out,bool fullSky,bool recent) {
     const bool slim=c.brace.points==3;
     const bool lowerRim=c.drive.batches==1 && c.drive.edge && c.post.edge &&
         c.drive.y0>436 && c.drive.y1>=478.875 && c.drive.points<=66;
-    const bool upperRim=c.pod.edge && c.pod.y0<=1.125 && c.pod.y1<62 &&
-        c.drive.complete() && c.post.complete();
-    if ((c.batches==26 && !lowerRim) || (!clipped && !slim) || (clipped && !e.edge) || (!lowerRim && c.drive.batches!=2) ||
+    const bool upperRim=c.pod.edge && c.pod.y0<=1.125 && c.pod.y1<85 &&
+        c.drive.batches==2 && c.drive.points>=102 && c.post.points>=27;
+    const bool grazing=c.nose.edge && c.nose.x0<=1.125 && c.nose.x1>42 &&
+        c.nose.x1<77 && c.nose.y0>99 && c.nose.y1<224 &&
+        c.drive.complete() && c.post.complete() && upperRim;
+    const bool sliver=lowerRim && c.drive.points<15 && c.drive.y0>470 && c.pod.complete();
+    if ((c.batches==26 && !lowerRim && !grazing) || (!clipped && !slim) || (clipped && !e.edge) || (!lowerRim && c.drive.batches!=2) ||
         c.post.batches!=1 || c.pod.batches!=1 || c.brace.batches!=1 ||
         c.spine.batches!=1 || c.chin.batches!=1 || c.crown.batches!=1 || c.nose.batches!=1 ||
-        !c.nose.complete() || !c.spine.complete() || !c.chin.complete() || !c.crown.complete() ||
+        !(grazing ? bounded(c.nose,93,111) : c.nose.complete()) || !c.spine.complete() || !c.chin.complete() || !c.crown.complete() ||
         c.spine.points!=18 || c.crown.points!=12 || c.chin.points<30 || c.chin.points>66 ||
-        c.nose.points<9 || c.nose.points>90 || c.brace.edge ||
-        !bounded(c.brace,3,27) || !bounded(c.drive,lowerRim ? 15 : 24,231) ||
+        c.nose.points<9 || (!grazing && c.nose.points>90) || c.brace.edge ||
+        !bounded(c.brace,3,27) || !bounded(c.drive,sliver ? 6 : (lowerRim ? 15 : 24),231) ||
         !bounded(c.post,24,96) || !bounded(c.pod,upperRim ? 72 : 99,174)) return false;
 
     const Vec b=c.spine.estimate(), a=c.nose.estimate()-b, lower=c.chin.estimate()-b;
     const double span=a.length();
     // Two extents of the forward reference appear as its far face turns
     // away. Neither changes the physical size of the model.
-    const double reach=span>6.4 ? 6.615 : 6.185;
+    const double reach=(grazing || span>6.4) ? 6.615 : 6.185;
     const double chord=std::sqrt(reach*reach+.805*.805);
     const double error=std::fabs(span/chord-1);
     const Vec side=a.cross(lower);
@@ -63,8 +68,8 @@ inline bool fit(const Candidate& c,Frame& out,bool fullSky,bool recent) {
     const Vec up=forward.cross(across);
     const Vec origin=b-up*.805+forward*.383;
     const double d=-origin.z;
-    if (!(d>10.35 && d<16.75 && std::fabs(origin.x)<.62 && std::fabs(origin.y)<.52 &&
-          forward.x>-.96 && forward.x<.075 && forward.y>.145 && forward.y<.795 &&
+    if (!(d>(sliver ? 10.1 : 10.35) && d<16.75 && std::fabs(origin.x)<.62 && std::fabs(origin.y)<.52 &&
+          forward.x>(grazing ? -1. : -.96) && forward.x<.075 && forward.y>.145 && forward.y<.795 &&
           forward.z<-.015 && up.x>-.13 && up.x<.31 && up.y>.395 && up.z>.1 &&
           1./e.q1<d-.65 && 1./e.q1>d-6.55 && 1./e.q0>d+3.15 && 1./e.q0<d+14.65))
         return false;
@@ -81,11 +86,20 @@ inline bool fit(const Candidate& c,Frame& out,bool fullSky,bool recent) {
     const Vec drive=origin-forward*(6.75*scale);
     if (!((c.drive.estimate()-drive).length()<(c.drive.edge ? 1.27 : .65) &&
           (c.post.estimate()-drive+up*.151-forward*1.701).length()<.79)) return false;
+    if (grazing || sliver || (upperRim && c.pod.points<99 &&
+                              (!c.drive.complete() || !c.post.complete()))) {
+        const Vec sidePod=c.pod.estimate()-drive;
+        if (!(dot(sidePod,across)>-6.97 && dot(sidePod,across)<-6.14 &&
+              std::fabs(dot(sidePod,up))<.95 && dot(sidePod,forward)>6.87 &&
+              dot(sidePod,forward)<8.15)) return false;
+    }
+    if (grazing && !(forward.x<-.89 && forward.y<.43 && d>12 &&
+                   (c.drive.estimate()-drive).length()<.39 && error<.041)) return false;
     const double left=centerX+drive.x*focal/(-drive.z);
     const double top=centerY-drive.y*focal/(-drive.z);
     // A remaining sliver at the lower edge can show only the far side
     // of the socket. The independent 3D distance check still applies.
-    const double margin=lowerRim ? 32 : 8;
+    const double margin=sliver ? 46 : (lowerRim ? 32 : 8);
     if (!(left>c.drive.x0-margin && left<c.drive.x1+margin && top>c.drive.y0-8 &&
           top<c.drive.y1+(c.drive.edge ? 126 : 8))) return false;
     unsigned flags=Approach|Chase;
