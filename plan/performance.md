@@ -21,3 +21,22 @@ python -m tools.lab --session bench timing berth-4-on --frames 360
 - The `art` state tracks the active study switch at each draw. A mixed result includes a switch, so measure it separately. An off run in the same process retains loaded study resources and the graphics wrapper. A separate process with no visual packs is needed to compare startup and resident memory.
 - The rate is the count divided by total elapsed seconds. The median is the midpoint of the ordered observations. P95 and P99 are nearest-rank interval lengths. Include the longest frame, counts above 50 and 100 milliseconds and repeated passes. Pool the recorded intervals when combining passes.
 - The process working set and available virtual address space are sampled before and after the measured window. They are reported by the test operating system and can include cached resources. Zero or unavailable working set and private usage values are shown as unknown. Address space is distinct from physical and graphics memory.
+
+## First 4K desktop comparison
+
+The `rtx-bench` run used the i9-11900K host, Windows build 26200, NVIDIA RTX 3090 with driver 621.24 and Wine 11 through the [Mesa D3D12 path](../docs/gpu.md). Xvfb ran at 3840 × 2160 with the 4:3 view at 2880 × 2160. The interactive viewer was disconnected. No other flight client was running. Driver `bb1cbd9886ec` had 37 visual components in the lab. The disposable test pilot loaded Security Breach from `kite-b` checkpoint 2.
+
+Each view used four 360-interval windows in on, off, off, on order. At the berth leave the hangar moving. Launch and pause in the forward cockpit at the Kuiper objective with Jupiter ahead (`be1-launch`). Switch to F2 and let the powered stern view settle (`be1-rear`). Lighting in the jets can still change. The following rows each pool 720 intervals in milliseconds. The rate uses elapsed time in both windows together.
+
+| View | Study | fps | Median | P95 | P99 | Longest | Above 50 ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Hangar | off | 27.93 | 35.72 | 38.09 | 39.62 | 40.93 | 0 |
+| Hangar | on | 24.44 | 40.88 | 42.69 | 43.86 | 46.90 | 0 |
+| F1 | off | 14.64 | 68.05 | 70.92 | 73.01 | 82.31 | 720 |
+| F1 | on | 14.32 | 69.57 | 72.59 | 75.84 | 99.45 | 720 |
+| F2 | off | 14.02 | 71.17 | 73.81 | 77.68 | 87.37 | 720 |
+| F2 | on | 13.09 | 76.12 | 79.76 | 85.75 | 98.86 | 720 |
+
+All 4,320 intervals took less than 100 ms. Every F1 and F2 interval exceeded 50 ms in this scene. The two F1 and two F2 trials with the study disabled also took more than 50 ms per frame. A faster model alone cannot deliver 60 fps in this configuration. Measure presentation separately and minimize the cost of transferring the main view before setting a target.
+
+With the packs resident, the hangar working set was 335.58 MiB, and both flight views read 348.68 MiB. The available virtual address space was approximately 1,699 MiB in flight. Wine returned zero for private usage. No memory limit, budget or leak conclusion follows from these short runs. The test omits sound, active controls, a live observer, other graphics devices and actual simulation cadence. It also leaves both side bands black.
