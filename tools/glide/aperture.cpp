@@ -21,6 +21,7 @@ GLuint lists=0;
 int pending=0;
 unsigned resolved=0,batches=0,held[Count]={},overflow=0;
 bool painted=false;
+unsigned clipped=0, streakReports=0;
 int highWater=0;
 
 bool prepare() {
@@ -51,7 +52,21 @@ bool valid(Effect& fx,const TVertexStruct* v,const TColorStruct* c,const TTextur
         return ok && box.u.width()>0 && box.v.width()>0 && box.u.lo>-.12 && box.v.lo>-.12 &&
                box.u.hi<1.12 && box.v.hi<1.12;
     }
-    if (!box.collect(v,c,uv,count) || !(box.q.hi<.85 && box.u.width()>0 && box.v.width()>0))
+    const bool collected=box.collect(v,c,uv,count);
+    if ((fx.pass==Mote || fx.pass==Drift) && (!collected || box.q.hi>=.85 ||
+        box.u.lo<-.004 || box.u.hi>1.004 || box.v.lo<-.004 || box.v.hi>1.004)) {
+        const bool cropped=collected && croppedStreak(fx.pass,box);
+        if (cropped) ++clipped;
+        static const bool survey=GetFileAttributesA("LabSurvey.enabled")!=INVALID_FILE_ATTRIBUTES;
+        if (survey && streakReports<16) {
+            ++streakReports;
+            GlideMsg("Streak: pass=%u n=%ld valid=%d edge=%d q=%.5f..%.5f uv=%.5f..%.5f/%.5f..%.5f cropped=%d\n",
+                     unsigned(fx.pass),count,int(collected),box.edges,box.q.lo,box.q.hi,
+                     box.u.lo,box.u.hi,box.v.lo,box.v.hi,int(cropped));
+        }
+        return cropped;
+    }
+    if (!collected || !(box.q.hi<.85 && box.u.width()>0 && box.v.width()>0))
         return false;
     if (masked(fx.pass)) return chartFits(fx.pass,box);
     if (fx.pass==Flood)
@@ -252,6 +267,8 @@ void finish(unsigned deliveredLights) {
 void release() {
     endFrame();
     if (lists) glDeleteLists(lists,capacity);
+    if (clipped) GlideMsg("Streak: accepted=%u\n",clipped);
+    clipped=streakReports=0;
     lists=resolved=batches=overflow=0;
     pending=highWater=0;
     if (program) api.deleteProgram(program);

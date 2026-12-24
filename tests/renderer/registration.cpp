@@ -2124,6 +2124,28 @@ void passage() {
     assert(identify({0x3aa8babd9d1d864bULL,0xc3ede574,16,32,5},4,true).pass==Mote);
     const materials::Key dust{0x2ea1c6c1a6015fe8ULL,0x85d20256,8,32,5};
     assert(identify(dust,2,true).pass==Drift && !identify(dust,2,false).pass);
+    {
+        light::Bounds cropped;
+        cropped.u={-.026,.91};
+        cropped.v={.09,1.06};
+        cropped.q={.024,.051};
+        cropped.points=21;
+        cropped.edges=6;
+        assert(croppedStreak(Mote,cropped) && croppedStreak(Drift,cropped));
+        assert(!croppedStreak(Wake,cropped));
+        cropped.edges=0;
+        assert(!croppedStreak(Mote,cropped));
+        cropped.edges=6;
+        cropped.points=27;
+        assert(!croppedStreak(Drift,cropped));
+        cropped.q={1,1};
+        assert(croppedStreak(Mote,cropped));
+        cropped.q.hi=1.001;
+        assert(!croppedStreak(Mote,cropped));
+        cropped.q={.024,.51};
+        cropped.u.lo=-.55;
+        assert(!croppedStreak(Mote,cropped));
+    }
     assert(!identify(dust,16,true).pass);
     auto transientTest=[](materials::Key k, Pass pass) {
         assert(identify(k,2,true).pass==pass && !canHold(pass));

@@ -170,6 +170,14 @@ inline Effect identify(const materials::Key& k,long n,bool blended,bool depthWri
         k.tag==0x2ea1c6c1a6015fe8ULL) return {Drift};
     return {};
 }
+// The ends of a streak can cross the viewport between two hull draws.
+// Only the measured additive effects tolerate a cropped UV margin.
+inline bool croppedStreak(Pass pass,const light::Bounds& b) {
+    return (pass==Mote || pass==Drift) && b.edges>=2 && b.points>=6 &&
+           b.points<=(pass==Mote ? 96 : 24) && b.q.lo>0 && b.q.hi<=1 &&
+           b.u.width()>.001 && b.v.width()>.001 &&
+           b.u.lo>=-.15 && b.u.hi<=1.15 && b.v.lo>=-.15 && b.v.hi<=1.15;
+}
 inline bool canHold(Pass pass) {
     return pass==Mote || pass==Drift || pass==Veil || pass==Beacon || pass==Glint ||
            pass==Tunnel || pass==Wake || pass==Flood || masked(pass);
