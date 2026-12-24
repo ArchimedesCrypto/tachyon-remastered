@@ -4,6 +4,8 @@
 #include <initializer_list>
 #include <limits>
 #include "registration.h"
+#include "chaseview.h"
+#include "airframe.h"
 #include "formation.h"
 #include "depth_grid.h"
 #include "drive.h"
@@ -449,6 +451,133 @@ void chaseView() {
     bad=c;
     bad.brace=sample(b+Vec{4.2,0,-6.5});
     assert(!bad.fit(p));
+}
+
+void sternTransition() {
+    chaseview::Context context;
+    context.advance(true,true,false,false);
+    assert(context.remaining==144);
+    for (int n=0;n<144;++n) context.advance(true,false,false,false);
+    assert(!context.remaining);
+    context.advance(true,false,false,true);
+    assert(context.remaining==36);
+    context.advance(true,true,true,false);
+    assert(!context.remaining);
+    context.advance(false,true,false,true);
+    assert(!context.remaining);
+
+    // Synthetic centerline and side confirmations in a pitched close
+    // view, unrelated to the screen bounds of any individual game frame.
+    const Vec f{0,.28,-.96}, x{-1,0,0};
+    const Vec u=f.cross(x), center{0,0,-11.6};
+    const Vec b=center+u*.805-f*.383;
+    const auto region=[](Vec at, unsigned points) {
+        Region r=sample(at);
+        r.points=points;
+        return r;
+    };
+    Candidate c{};
+    c.palette=0x4d118319;
+    c.batches=28;
+    c.spine=region(b,18);
+    c.chin=region(b-u*1.3+f*3.95,42);
+    c.nose=region(b-u*.805+f*6.185,21);
+    c.brace=region(b-x*3.1-u*1.05+f*2.56,9);
+    c.crown=region(b+u*.25-f*.41,12);
+    const Vec tail=center-f*(11.32*6.75/14.95);
+    c.drive=region(tail,186);
+    c.drive.batches=2;
+    c.post=region(tail+f*1.701-u*.151,54);
+    c.pod=region({5,0,-12},138);
+    c.pod.add(639,260,1./12);
+    c.envelope.add(33,120,1./25);
+    c.envelope.add(639,449,1./5.9);
+    c.envelope.points=1110;
+    Frame result{};
+    const auto fits=[&](Candidate q) { return chaseview::fit(q,result,true,true); };
+    assert(fits(c));
+    assert((result.origin-center).length()<1e-7 && (result.forward-f).length()<1e-7);
+    assert((result.up-u).length()<1e-7 && (result.support&Approach) && (result.support&Chase));
+    assert(airframe::centerDepth(result,11.35) && !airframe::centerDepth(result,10.75));
+    Frame plain=result;
+    plain.support=Chase;
+    assert(!airframe::centerDepth(plain,11.35) && airframe::centerDepth(plain,12.01));
+    plain.support=Approach;
+    assert(!airframe::centerDepth(plain,11.35));
+    plain.support=Approach|Chase;
+    plain.view=personnel;
+    assert(!airframe::centerDepth(plain,11.35));
+    assert(!chaseview::fit(c,result,false,true) && !chaseview::fit(c,result,true,false));
+    Candidate q=c;
+    q.spine.add(639,140,.08);
+    assert(!fits(q));
+    q=c;
+    q.crown.x1+=50;
+    assert(!fits(q));
+    q=c;
+    q.post=region(tail+u*1.3,51);
+    assert(!fits(q));
+    q=c;
+    q.drive.batches=1;
+    assert(!fits(q));
+    q=c;
+    q.brace.points=3;
+    assert(!fits(q));
+    q=c;
+    q.chin=region(b+f*4,36);
+    assert(!fits(q));
+    q=c;
+    q.foregroundQ=c.envelope.q1;
+    assert(!fits(q));
+    q=c;
+    q.backgroundQ=c.envelope.q0;
+    assert(!fits(q));
+    q=c;
+    q.palette=0;
+    assert(!fits(q));
+    q=c;
+    q.nose.batches=2;
+    assert(!fits(q));
+    q=c;
+    q.pod={};
+    assert(!fits(q));
+    q.pod.add(333,1,1./12);
+    q.pod.add(444,39,1./12);
+    q.pod.batches=1;
+    q.pod.points=78;
+    assert(fits(q));
+    q.pod.y1=95;
+    assert(!fits(q));
+    q.pod.y1=39;
+    q.batches=26;
+    assert(!fits(q));
+
+    // A steeper turn can leave just one emitter region at the bottom.
+    q=c;
+    const Vec high{0,.6,-.8}, top=high.cross(x);
+    const Vec ridge=center+top*.805-high*.383;
+    q.batches=26;
+    q.spine=region(ridge,18);
+    q.chin=region(ridge-top*1.3+high*3.95,42);
+    q.nose=region(ridge-top*.805+high*6.185,21);
+    q.brace=region(ridge-x*3.1-top*1.05+high*2.56,9);
+    q.crown=region(ridge+top*.25-high*.41,12);
+    const Vec exhaust=center-high*(11.32*6.75/14.95);
+    q.post=region(exhaust+high*1.701-top*.151,54);
+    q.post.add(320,479,q.post.q0);
+    q.envelope.add(358,479,q.post.q0);
+    q.drive={};
+    q.drive.add(341,466,-1/exhaust.z);
+    q.drive.add(358,479,-1/exhaust.z);
+    q.drive.batches=1;
+    q.drive.points=18;
+    assert(fits(q) && (result.support&WithoutDrive));
+    q.drive.points=9;
+    assert(!fits(q));
+    q.drive.points=18;
+    q.drive.x0+=22;
+    q.drive.x1+=22;
+    assert(!fits(q));
 }
 
 void depthLimits() {
@@ -2361,6 +2490,7 @@ int main() {
     softContact();
     passage();
     chaseView();
+    sternTransition();
     pulses();
     roundWorld();
     forwardView();

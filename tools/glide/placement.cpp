@@ -2,6 +2,7 @@
 // Test placement within the driver's normal scene pass, with the application's depth buffer.
 #include <initializer_list>
 #include "registration.h"
+#include "chaseview.h"
 #include "formation.h"
 #include "sable.h"
 #include "glazing.h"
@@ -37,6 +38,8 @@ unsigned sablePatches=0;
 bool bars=false;
 sable::OpenSky sky;
 sable::Departure departure;
+chaseview::Context cockpit;
+unsigned approaches=0, rimOnly=0, narrowSupports=0;
 unsigned handoffs=0, transits=0, receding=0;
 bool sawSweep=false;
 unsigned wideSeen=0, wideDrawn=0;
@@ -480,7 +483,9 @@ void flush() {
          sable::fit(candidate,sablePatches,preview,result,bars) ||
          (sky.full() && !bars && !preview && candidate.palette!=sable::berth &&
           sable::fit(candidate,sablePatches,false,result,false,true,departure.budget!=0))) :
-        (preview ? candidate.inset(result) : candidate.fit(result)));
+        (preview ? candidate.inset(result) : candidate.fit(result) ||
+         (mode()==Kite && !bars && !filePanels && !traffic.distant &&
+          chaseview::fit(candidate,result,sky.full(),cockpit.remaining!=0))));
     const bool clear = background.behind(candidate.envelope);
     if (pose && !preview && result.hull==Hull::Sable) result.biasUnits=shotBias;
     const bool fit = pose && clear && std::isfinite(result.biasUnits);
@@ -524,6 +529,11 @@ void flush() {
             live = result;
             if (pairedView) ++paired;
             if (wingPalette) ++doubleDrawn;
+            if (live.support&Approach) {
+                ++approaches;
+                if (candidate.drive.batches==1) ++rimOnly;
+                if (candidate.brace.points==3) ++narrowSupports;
+            }
             if (live.support&Handoff) {
                 ++handoffs;
                 if (sablePatches>>16) ++wideDrawn;
@@ -564,9 +574,12 @@ void flush() {
                              "budget=%u file=%u near=%.8g\n",frameNumber,candidate.palette,
                              sablePatches,int(sky.full()),int(bars),departure.budget,
                              filePanels,candidate.foregroundQ);
+                    if (!sablePatches && cockpit.remaining)
+                        GlideMsg("Stern gap: at=%u remaining=%u\n",frameNumber,cockpit.remaining);
                     unsigned id=0;
                     for (const Region* r:{&candidate.nose,&candidate.drive,&candidate.pod,
-                         &candidate.brace,&candidate.post,&candidate.envelope}) {
+                         &candidate.brace,&candidate.post,&candidate.envelope,&candidate.spine,
+                         &candidate.chin,&candidate.crown}) {
                         if (r->points && !r->invalid)
                             GlideMsg("Gap region: at=%u id=%u n=%u points=%u box=%.3f,%.3f,%.3f,%.3f "
                                      "q=%.8g,%.8g\n",frameNumber,id,r->batches,r->points,
@@ -603,6 +616,9 @@ void present() {
     departure.advance(mode()==Kite && plates::enabled(),canopy::courierView(),
         bars || filePanels || (livePalette && live.hull!=Hull::Sable),
         livePalette && (live.support&Chase));
+    cockpit.advance(mode()==Kite && plates::enabled(),canopy::kiteView(),
+        bars || filePanels || canopy::courierView() || (livePalette && live.hull!=Hull::Kite),
+        livePalette && (live.support&Chase) && !(live.support&Approach));
     canopy::present();
     if (traffic.distant) ++split;
     if (sawSweep) ++wideSeen;
@@ -663,6 +679,11 @@ void present() {
             GlideMsg("Sable sweep: through=%u observed=%u drawn=%u\n",frameNumber,wideSeen,wideDrawn);
             wideSeen=wideDrawn=0;
         }
+        if (approaches) {
+            GlideMsg("Stern: through=%u drawn=%u rim=%u narrow=%u remaining=%u\n",
+                     frameNumber,approaches,rimOnly,narrowSupports,cockpit.remaining);
+            approaches=rimOnly=narrowSupports=0;
+        }
         if (handoffs) {
             GlideMsg("Sable departure: through=%u drawn=%u remaining=%u\n",frameNumber,handoffs,departure.budget);
             handoffs=0;
@@ -703,6 +724,8 @@ void release() {
     sky={};
     fullShots=middleShots=farShots=windshields=handoffs=transits=receding=0;
     departure={};
+    cockpit={};
+    approaches=rimOnly=narrowSupports=0;
     sawSweep=false;
     wideSeen=wideDrawn=0;
     livePalette = seen = observed = 0;

@@ -81,7 +81,8 @@ struct Frame {
     }
 };
 
-enum Support : unsigned { WithoutDrive = 1, WithoutPod = 2, Close = 4, Edge = 8, Chase = 16, Handoff = 32 };
+enum Support : unsigned { WithoutDrive = 1, WithoutPod = 2, Close = 4, Edge = 8, Chase = 16, Handoff = 32,
+                          Approach = 64 };
 
 inline bool orient(Vec a, Vec b, Vec c, bool useBrace, Frame& out) {
     const double span = (a-b).length();
@@ -100,6 +101,7 @@ inline bool orient(Vec a, Vec b, Vec c, bool useBrace, Frame& out) {
 
 struct Candidate {
     Region nose, drive, pod, brace, post, envelope;
+    Region spine, chin, crown;
     unsigned batches = 0;
     uint32_t palette = 0;
     double backgroundQ = 0;
@@ -126,6 +128,9 @@ struct Candidate {
         case 0xeb6837404713fdaaULL: return &pod;
         case 0xff0bd792818904d0ULL: return &brace;
         case 0x567074d460099229ULL: return &post;
+        case 0x5e8d0d20f063ceadULL: return &spine;
+        case 0x98526882b910e360ULL: return &chin;
+        case 0x78fc2876d4907f3bULL: return &crown;
         default: return nullptr;
         }
     }

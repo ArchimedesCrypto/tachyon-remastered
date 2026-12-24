@@ -25,7 +25,7 @@ struct Bands {
 };
 Bands front{"LabCabin.pack"}, cabin{"LabSableCabin.pack"};
 Courier courier;
-bool showingCourier=false;
+bool showingCourier=false, showingKite=false;
 unsigned postGlass=0;
 Layer pending = NoLayer;
 Motion motion;
@@ -139,6 +139,7 @@ void display(const Bands& bands) {
 } // namespace
 
 bool courierView() { return showingCourier; }
+bool kiteView() { return showingKite; }
 
 Result submit(const materials::Key& key, const TVertexStruct* v, long count, bool textured) {
     const bool secondary=courier.phase || (textured && !pending && key.tag==Courier::first);
@@ -226,6 +227,7 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
         }
         pending = NoLayer;
         display(front);
+        showingKite=true;
         if (motion.moving()) ++moving;
         motion={};
         ++completed;
@@ -255,7 +257,7 @@ void flush() {
 }
 
 void present() {
-    showingCourier=false;
+    showingCourier=showingKite=false;
     courier={};
     if (matched != reported && (matched == 1 || matched % 240 == 0)) {
         GlideMsg("Cabin: matched=%u displayed=%u restored=%u unsupported=%u moving=%u\n",
@@ -272,7 +274,7 @@ void release() {
         band->tried=false;
     }
     postGlass=0;
-    showingCourier=false;
+    showingCourier=showingKite=false;
     courier={};
     motion={};
     moving=0;

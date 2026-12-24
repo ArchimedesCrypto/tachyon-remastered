@@ -270,6 +270,7 @@ double projectedHeight(const Asset& asset, const registration::Frame& at, Vec or
         const Vec v = origin + (at.across*(i&1 ? asset.maximum[0] : asset.minimum[0]) +
             at.up*(i&2 ? asset.maximum[1] : asset.minimum[1]) +
             at.forward*(i&4 ? asset.maximum[2] : asset.minimum[2]))*scale;
+        if ((at.support&registration::Approach) && !(v.z < -3)) return 0;
         if (!bounds.project(v, at.view)) return 0;
     }
     if (!background.behind(bounds)) return 0;
@@ -295,9 +296,7 @@ bool draw(const registration::Frame& at, const registration::DepthGrid& backgrou
     const double scale = single ? at.scale : drive::modelScale;
     const Vec origin = single ? at.origin :
         at.world(0,0,-6.75) + (at.forward*6.75 - at.up*.04)*scale;
-    // A close orbit can bring Sable slightly nearer than the rear chase.
-    // projectedHeight still tests all eight transformed corners before drawing.
-    if (!(origin.z < (single ? -8.1 : -12))) return false;
+    if (!centerDepth(at,-origin.z)) return false;
     GLfloat matrix[16];
     const double size = scale*at.view.units;
     column(matrix, at.across*size, 0);
