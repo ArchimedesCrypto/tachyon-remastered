@@ -32,7 +32,7 @@ class StaticProfileTests(unittest.TestCase):
         cls.doc, cls.blob = unpack_glb((cls.folder / "far.glb").read_bytes())
 
     def test_committed_pairs_and_review_resolution(self):
-        for name, batches in (("kite", 9), ("relay", 9), ("sable", 8)):
+        for name, batches in (("kite", 9), ("relay", 9), ("sable", 8), ("tern", 10)):
             spec = read_design(ROOT / f"art/{name}.json")
             folder = ROOT / "assets/studies" / name / spec["revision"]
             stats = verify_pair(folder, spec)

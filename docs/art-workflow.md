@@ -1,6 +1,6 @@
 # Working on a model
 
-[Sable 18](../assets/studies/sable/r01/review.png) · [Kite 07](../assets/studies/kite/r01/review.png) · [Navigation study](../assets/studies/relay/r01/review.png) · [Review record](../plan/studies.md) · [E04](../plan/epics.md#e04)
+[Sable 18](../assets/studies/sable/r01/review.png) · [Kite 07](../assets/studies/kite/r01/review.png) · [Tern 31](../assets/studies/tern/r01/review.png) · [Navigation study](../assets/studies/relay/r01/review.png) · [Review record](../plan/studies.md) · [E04](../plan/epics.md#e04)
 
 The studies are new objects for testing the art workflow. The lab uses them as optional visual studies. Each needs separate approval for production. Their names identify the designs only. All of the commands below run outside the game.
 
@@ -8,6 +8,7 @@ The studies are new objects for testing the art workflow. The lab uses them as o
 | --- | --- | --- | --- |
 | Kite 07 | [Blender](../assets/studies/kite/r01/source.blend) | [Near](../assets/studies/kite/r01/near.glb) · [Far](../assets/studies/kite/r01/far.glb) | [kite.json](../art/kite.json) |
 | Sable 18 | [Blender](../assets/studies/sable/r01/source.blend) | [Near](../assets/studies/sable/r01/near.glb) · [Far](../assets/studies/sable/r01/far.glb) | [sable.json](../art/sable.json) |
+| Tern 31 | [Blender](../assets/studies/tern/r01/source.blend) | [Near](../assets/studies/tern/r01/near.glb) · [Far](../assets/studies/tern/r01/far.glb) | [tern.json](../art/tern.json) |
 | Wayfinding relay 12 | [Blender](../assets/studies/relay/r01/source.blend) | [Near](../assets/studies/relay/r01/near.glb) · [Far](../assets/studies/relay/r01/far.glb) | [relay.json](../art/relay.json) |
 
 ## Edit one study
@@ -119,7 +120,7 @@ python -m tools.lab --session finish-test start --glide --gpu --uhd --study enam
 python -m tools.lab --session finish-test launch
 ```
 
-After quitting normally you can update that same lab with `python -m tools.lab --session finish-test relaunch --refresh-art --kite-revision bundled --sable-revision TOKEN`. These are local study identifiers. A missing or broken explicit revision stops the update. Omitting an option resolves the corresponding current selection. A plain relaunch without an art refresh preserves the previously staged packs. The relay remains an offline study. Neither option updates the studio selection.
+After quitting normally you can update that same lab with `python -m tools.lab --session finish-test relaunch --refresh-art --kite-revision bundled --sable-revision TOKEN`. These are local study identifiers. A missing or broken explicit revision stops the update. Omitting an option resolves the corresponding current selection. A plain relaunch without an art refresh preserves the previously staged packs. Tern 31 and the relay remain offline models. To build Tern with its fitted UV rates, use `python -m tools.studio build tern`. Its [recipe](../tools/studio/tern.py) contains the four default rates. Neither option updates the studio selection.
 
 ## Compare a paused game view
 

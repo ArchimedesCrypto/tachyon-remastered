@@ -9,7 +9,7 @@ import bmesh
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tools.studio import kite, relay, sable
+from tools.studio import kite, relay, sable, tern
 from tools.studio.finishes import finishes
 from tools.studio.parts import finish_set
 
@@ -174,8 +174,9 @@ def main(design_path, directory, mode="create", tiling="{}"):
         if (folder / target).exists():
             raise FileExistsError(folder / target)
     if mode == "create":
-        build = {"kite": kite.build, "relay": relay.build, "sable": sable.build}
-        make_source(design, build[design["id"]], json.loads(tiling))
+        build = {"kite": kite.build, "relay": relay.build, "sable": sable.build, "tern": tern.build}
+        defaults = tern.TILING if design["id"] == "tern" else {}
+        make_source(design, build[design["id"]], {**defaults, **json.loads(tiling)})
     elif mode != "export":
         raise ValueError("Unknown author action")
     if bpy.data.libraries or bpy.data.texts or any(img.packed_file is None for img in bpy.data.images):

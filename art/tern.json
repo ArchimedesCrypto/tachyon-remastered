@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "tern",
+  "revision": "r01",
+  "label": "Tern 31",
+  "type": "cargo-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 152, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [12.0, 9.0, 30.5],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Copper", "Lagoon", "Ink", "Pearl", "Titanium", "Brass", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "bridge": [0, -11.45, 1.16],
+    "lock": [0, -7.38, 2.32],
+    "beacon": [0, 9.03, 4.26],
+    "exhaust.port": [3.2, 14.21, 0.1],
+    "exhaust.starboard": [-3.2, 14.21, 0.1],
+    "cradle": [0, -0.45, -2.37]
+  }
+}
