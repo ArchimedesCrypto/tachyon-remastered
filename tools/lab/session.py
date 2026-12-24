@@ -561,6 +561,26 @@ class Desktop:
             state,
         ).strip()
 
+    def foreground(self, state):
+        """A survey request only. Other camera views keep their normal art settings."""
+        require(state in ("original", "study", "status"), "Choose original, study or status")
+        return self.run(
+            "sh",
+            "-ec",
+            """
+            test -f LabSurvey.enabled && test -f LabShape.kite && test -f LabArt.enabled ||
+                { echo 'Start a Kite study with --survey first' >&2; exit 1; }
+            case "$1" in
+                original) if ! test -f LabPair.original; then set -C; : > LabPair.original; fi ;;
+                study) if test -f LabPair.original; then unlink LabPair.original; fi ;;
+            esac
+            if test -f LabPair.original; then echo 'Requested original'; else echo 'Requested study'; fi
+            if test -f OpenGLid.log; then grep -a '^Depth trial:' OpenGLid.log | tail -4; fi
+            """,
+            "foreground",
+            state,
+        ).strip()
+
     def mouse(self, x, y, click):
         require(0 <= x < WIDTH and 0 <= y < HEIGHT, "Pick a point on the test display")
         args = ["xdotool", "mousemove", str(x), str(y)]

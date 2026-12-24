@@ -15,6 +15,16 @@ inline bool lowerDetail(const materials::Key& k) {
            (k.tag==0xb7b24e379d25879dULL && k.width==32 && k.height==64);
 }
 
+// The survey asks for a measurement on the first pair and then at a low
+// cadence, even if an unchanged paused view is held for several minutes.
+struct DepthTrial {
+    unsigned pairs=0;
+    bool sample() { return pairs++%12==0; }
+    static int hidden(int before, int after) {
+        return before>=0 && after>=0 && after<=before ? before-after : -1;
+    }
+};
+
 struct Traffic {
     unsigned distant=0;
     double nearest=0;

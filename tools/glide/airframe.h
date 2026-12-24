@@ -53,5 +53,8 @@ bool available();
 unsigned footprint(bool single);
 bool draw(const registration::Frame& pose, const registration::DepthGrid& background,
           bool distant=false);
+// Optional survey. Replay the last distant mesh with all writes masked.
+// Return -1 if the driver cannot measure the surviving depth samples.
+int visibleSamples(const registration::Frame& pose, const registration::DepthGrid& background);
 void release();
 }

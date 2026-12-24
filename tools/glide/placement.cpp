@@ -35,6 +35,8 @@ unsigned clippedJets=0, clippedMisses=0;
 Frame wingPose{};
 unsigned wingPalette=0, wingSeen=0;
 formation::Traffic traffic;
+formation::DepthTrial depthTrial;
+unsigned retainedFront=0;
 drive::PendingHalo early;
 tunnelview::Crossing crossing;
 sablepass::Flyby flyby;
@@ -669,7 +671,23 @@ void flush() {
         } else keepDistant();
     }
     if (staged) {
-        if (fit && mode() == Solid) {
+        // Survey only. Never suppress either candidate in order to take a
+        // measurement. The distant model has to have drawn successfully.
+        const bool originalFront=fit && pairedView && wingPalette && mode()==Kite &&
+            GetFileAttributesA("LabSurvey.enabled")!=INVALID_FILE_ATTRIBUTES &&
+            GetFileAttributesA("LabPair.original")!=INVALID_FILE_ATTRIBUTES;
+        if (originalFront) {
+            const bool sample=depthTrial.sample();
+            const int before=sample ? airframe::visibleSamples(wingPose,background) : -1;
+            scene::restore();
+            ++retainedFront;
+            if (sample) {
+                const int after=airframe::visibleSamples(wingPose,background);
+                GlideMsg("Depth trial: frame=%u front=%.3f rear=%.3f before=%d after=%d hidden=%d\n",
+                         frameNumber,-result.origin.z,-wingPose.origin.z,before,after,
+                         formation::DepthTrial::hidden(before,after));
+            }
+        } else if (fit && mode() == Solid) {
             marker(result, true);
             ++replaced;
         } else if (fit && mode() == Kite && airframe::draw(result, background)) {
@@ -876,6 +894,10 @@ void present() {
             GlideMsg("Contacts: through=%u farFirst=%u distantGlows=%u\n",frameNumber,swaps,tailLights);
             swaps=tailLights=0;
         }
+        if (retainedFront) {
+            GlideMsg("Original front: through=%u drawn=%u\n",frameNumber,retainedFront);
+            retainedFront=0;
+        }
         if (wingChecked || wingRestored || wingDrawn || doubleDrawn) {
             GlideMsg("Wing: through=%u fitsTried=%u original=%u distant=%u both=%u\n",
                      frameNumber,wingChecked,wingRestored,wingDrawn,doubleDrawn);
@@ -1000,6 +1022,8 @@ void release() {
     wingOriginal=false;
     wingChecked=wingRestored=wingDrawn=doubleDrawn=0;
     interruptedPairs=sampledPairs=0;
+    depthTrial={};
+    retainedFront=0;
     clippedJets=clippedMisses=0;
     early={};
     delayed=mounted=declined=haloReports=0;

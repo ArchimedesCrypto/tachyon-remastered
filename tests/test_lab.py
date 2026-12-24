@@ -46,6 +46,22 @@ class IsolationTests(unittest.TestCase):
             "Mounts": [{"Type": "bind", "Destination": name, "RW": False} for name in self.files],
         }
 
+    @patch("tools.lab.session.local_docker", return_value=["docker"])
+    def test_retaining_a_foreground_hull_is_an_isolated_survey_request(self, _docker):
+        desk = session.Desktop("case")
+        with patch.object(desk, "run", return_value="Requested study") as cmd:
+            with self.assertRaisesRegex(ValueError, "Choose original"):
+                desk.foreground("other")
+            cmd.assert_not_called()
+            for state in ("original", "study", "status"):
+                self.assertEqual(desk.foreground(state), "Requested study")
+                self.assertEqual(cmd.call_args.args[-2:], ("foreground", state))
+                script = cmd.call_args.args[2]
+                for marker in ("LabSurvey.enabled", "LabShape.kite", "LabArt.enabled", "LabPair.original"):
+                    self.assertIn(marker, script)
+                self.assertNotIn("LabArt.disabled", script)
+                self.assertNotIn("LabShape.pack", script)
+
     def test_only_selected_files_in_private_session(self):
         self.assertEqual({p.name for p in self.files.values()}, {"space.exe", "Tachyon.pff", "TEST.PAK"})
         self.assertEqual(session.check_isolation(self.info, self.name, self.files), "4" * 64)

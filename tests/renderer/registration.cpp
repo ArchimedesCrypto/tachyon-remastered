@@ -68,6 +68,12 @@ Candidate triangle(double angle) {
 
 void formationDepth() {
     using namespace formation;
+    DepthTrial trial;
+    for (int i=0;i<27;++i) assert(trial.sample()==(i%12==0));
+    assert(DepthTrial::hidden(2383,1181)==1202);
+    assert(DepthTrial::hidden(3,3)==0 && DepthTrial::hidden(731,0)==731);
+    assert(DepthTrial::hidden(2,3)==-1 && DepthTrial::hidden(-1,-1)==-1);
+    assert(DepthTrial::hidden(-1,4)==-1 && DepthTrial::hidden(42,-1)==-1);
     constexpr unsigned agt=0x4d118319;
     const materials::Key low{0x99c6b828b58928d1ULL,agt,16,16,5};
     // An early engine light can wait for the last opaque part, provided

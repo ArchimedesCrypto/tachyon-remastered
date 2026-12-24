@@ -292,7 +292,8 @@ unsigned footprint(bool single) {
     return study.ready ? study.asset.footprint : 0;
 }
 
-bool draw(const registration::Frame& at, const registration::DepthGrid& background, bool distant) {
+static bool submit(const registration::Frame& at, const registration::DepthGrid& background,
+                   bool distant, bool survey) {
     const bool single=at.hull==registration::Hull::Sable;
     auto& study=single ? sable : kite;
     if (!study.tried) prepare(study);
@@ -316,11 +317,16 @@ bool draw(const registration::Frame& at, const registration::DepthGrid& backgrou
     if ((at.support&registration::Opening) && !scene::clipOpening()) return false;
     int& previous=study.previous[distant ? 1 : 0];
     const double boundary = asset.threshold * (previous == 0 ? .90 : 1.0);
-    const int index = height >= boundary ? 0 : 1;
-    if (!study.samples[index])
-        GlideMsg("Model: drawing %s at %.1f px with %s\n",index ? "far" : "near",height,study.label);
-    previous=index;
-    ++study.samples[index];
+    const int index = survey ? previous : (height >= boundary ? 0 : 1);
+    if (survey) {
+        if (index<0 || index>1) return false;
+        glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
+    } else {
+        if (!study.samples[index])
+            GlideMsg("Model: drawing %s at %.1f px with %s\n",index ? "far" : "near",height,study.label);
+        previous=index;
+        ++study.samples[index];
+    }
 
     glDisable(GL_FOG);
     glDisable(GL_LIGHTING);
@@ -329,8 +335,8 @@ bool draw(const registration::Frame& at, const registration::DepthGrid& backgrou
     scene::hullOffset(at.biasUnits);
     glDisable(GL_COLOR_SUM);
     glEnable(GL_DEPTH_TEST);
-    glDepthFunc(GL_LEQUAL);
-    glDepthMask(GL_TRUE);
+    glDepthFunc(survey ? GL_EQUAL : GL_LEQUAL);
+    glDepthMask(survey ? GL_FALSE : GL_TRUE);
     glEnable(GL_CULL_FACE);
     glFrontFace(GL_CCW);
     glCullFace(GL_BACK);
@@ -340,12 +346,46 @@ bool draw(const registration::Frame& at, const registration::DepthGrid& backgrou
     const Level& level = asset.levels[index];
     for (unsigned i = 0; i < level.count; ++i)
         if (!level.parts[i].material.blend) render(asset, level.parts[i]);
+    if (survey) return true;
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
     for (unsigned i = 0; i < level.count; ++i)
         if (level.parts[i].material.blend) render(asset, level.parts[i]);
     return true;
+}
+
+bool draw(const registration::Frame& at, const registration::DepthGrid& background, bool distant) {
+    return submit(at,background,distant,false);
+}
+
+// This query is deliberately synchronous and runs only in the opt-in survey.
+// It submits the same opaque triangles at the same depth with no framebuffer
+// writes. GPU sample counts may include shared edges or multisampling.
+int visibleSamples(const registration::Frame& at, const registration::DepthGrid& background) {
+    if (!kite.ready || at.hull!=registration::Hull::Kite || kite.previous[1]<0) return -1;
+    PFNGLGENQUERIESPROC create;
+    PFNGLGETQUERYIVPROC inspect;
+    PFNGLBEGINQUERYPROC start;
+    PFNGLENDQUERYPROC finish;
+    PFNGLGETQUERYOBJECTUIVPROC result;
+    PFNGLDELETEQUERIESPROC remove;
+    if (!entry(create,"glGenQueries") || !entry(inspect,"glGetQueryiv") ||
+        !entry(start,"glBeginQuery") || !entry(finish,"glEndQuery") ||
+        !entry(result,"glGetQueryObjectuiv") || !entry(remove,"glDeleteQueries")) return -1;
+    GLint active=0, bits=0;
+    inspect(GL_SAMPLES_PASSED,GL_CURRENT_QUERY,&active);
+    inspect(GL_SAMPLES_PASSED,GL_QUERY_COUNTER_BITS,&bits);
+    if (active || bits<=0) return -1;
+    GLuint id=0, count=0;
+    create(1,&id);
+    if (!id) return -1;
+    start(GL_SAMPLES_PASSED,id);
+    const bool submitted=submit(at,background,true,true);
+    finish(GL_SAMPLES_PASSED);
+    if (submitted) result(id,GL_QUERY_RESULT,&count);
+    remove(1,&id);
+    return submitted && count<0x80000000u ? int(count) : -1;
 }
 
 void release() {

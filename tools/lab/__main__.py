@@ -74,6 +74,8 @@ def main(argv=None):
     marker.add_argument("slot", choices=sorted(PLATES))
     artwork = actions.add_parser("art", help="Request or inspect the reversible visual study")
     artwork.add_argument("state", choices=("on", "off", "status"))
+    front = actions.add_parser("foreground", help="Choose the near hull in a verified two-ship survey")
+    front.add_argument("state", choices=("original", "study", "status"))
     review = actions.add_parser("pair", help="Save a private side-by-side review of a paused view")
     review.add_argument("title", help="New short lowercase label for this comparison")
     check = actions.add_parser(
@@ -177,6 +179,8 @@ def main(argv=None):
             from .review import pair
 
             print(pair(desk, args.title))
+        elif args.action == "foreground":
+            print(desk.foreground(args.state))
         elif args.action == "art":
             print(desk.artwork(args.state))
         elif args.action == "info":
