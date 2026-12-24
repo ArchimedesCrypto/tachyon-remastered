@@ -210,9 +210,13 @@ bool intervening(const materials::Key& k, const TVertexStruct* v, long count) {
     const bool panel = overlay == light::Overlay::Gantry || overlay == light::Overlay::Lattice;
     const bool tunnel = !flat && k.tag == 0x3aa8babd9d1d864bULL && k.palette == 0xc3ede574 &&
         k.format == 5 && k.width == 16 && k.height == 32 && !write;
+    // Alpha's lamp can fall between medium-detail surfaces. It stays
+    // live. Check its screen coverage against both old and new bounds.
+    const bool lamp=!write && !flat && (sablePatches>>16) && candidate.palette==sable::flight &&
+        !bars && !filePanels && sky.full() && light::berthLight(k,count);
     // The launch gantry and the lights in a jump tunnel span a wide depth range.
     // Guard the partially observed envelope before drawing any of this batch.
-    if (mode() == Kite && (panel || tunnel || flat)) {
+    if (mode() == Kite && (panel || tunnel || lamp || flat)) {
         if (flat && staged && depthBatch(v,count) && scene::opaqueDepth()) {
             // Stay on the live target. The original layer and new hull both
             // compare against these depth writes at actual fragment positions.

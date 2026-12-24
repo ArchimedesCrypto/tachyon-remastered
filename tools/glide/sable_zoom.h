@@ -44,24 +44,30 @@ inline bool rear(const Candidate& c,unsigned mask,Frame& out,bool tracked) {
     const double y=(.5*(e.y0+e.y1)-centerY)*scale;
     const double w=(e.x1-e.x0)*scale, h=(e.y1-e.y0)*scale;
     const double fore=d-1/e.q1, aft=1/e.q0-d;
-    if (!(std::fabs(f.x)<.036 && f.y>.015 && f.y<.255 && f.z<-.966 &&
-          std::fabs(u.x)<.075 && u.y>.956 && u.z>.01 && u.z<.26 &&
+    if (!(std::fabs(f.x)<.036 && f.y>-.01 && f.y<.255 && f.z<-.966 &&
+          std::fabs(u.x)<.075 && u.y>.956 && u.z>-.01 && u.z<.26 &&
           std::fabs(center.x)<.36 && center.y>-.08 && center.y<.86 &&
           std::fabs(center.x-x)<.12 && center.y+y>.28 && center.y+y<1.04 &&
           w>4.4 && w<4.93 && h>2.39 && h<3.72)) return false;
     const Vec brace=c.brace.estimate(), support=post.estimate();
     if (wide) {
+        // A flat rear view hides a row of the side pod and exposes a
+        // shorter post. Check both changes before using that combination.
+        const bool level=middle && c.pod.points==48 && post.points==72 &&
+            f.y<.065 && std::fabs(f.x)<.015 && (center-support).length()<.59;
+        const double bow=(a-p).length(), tailSpan=(b-p).length(), length=(a-support).length();
         if (e.edge || !centered(e,295,345,222,263) ||
             !(span<6.24 && fore>3.82 && fore<4.19 && aft>5.12 && aft<5.55 &&
-              (a-p).length()>3.53 && (a-p).length()<3.81 &&
-              (b-p).length()>2.98 && (b-p).length()<3.26 &&
               (center-brace).length()<1.53 && (center-support).length()<1.12 &&
-              (a-support).length()>2.08 && (a-support).length()<2.44 &&
               (b-brace).length()>3.46 && (b-brace).length()<4.34)) return false;
+        if (level ? !(bow>3.78 && bow<3.97 && tailSpan>2.77 && tailSpan<2.99 &&
+                      length>2.61 && length<2.89) :
+                    !(bow>3.53 && bow<3.81 && tailSpan>2.98 && tailSpan<3.26 &&
+                      length>2.08 && length<2.44)) return false;
         if (far ? !(d>151 && d<326 && e.points>=438 && e.points<=516 &&
-                    c.pod.points==42 && post.points==57) :
+                    c.pod.points==42 && (post.points==54 || post.points==57)) :
                   !(d>81 && d<177 && e.points>=594 && e.points<=690 &&
-                    c.pod.points==54 && post.points>=81 && post.points<=105)) return false;
+                    (level || (c.pod.points==54 && post.points>=81 && post.points<=105)))) return false;
     } else {
         if (!(d>5.96 && d<99 && e.points>=816 && e.points<=966 && span>6.2 &&
               c.brace.points==15 && c.nose.points>=63 && c.nose.points<=78 &&

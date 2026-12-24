@@ -2286,6 +2286,12 @@ void distantSweep() {
 
 void rearZoom() {
     using namespace sable;
+    const materials::Key lamp{0xa3ad233b0d78ba2fULL,0x822e6927,64,64,5};
+    assert(light::berthLight(lamp,2) && !light::berthLight(lamp,1));
+    DepthGrid grid{};
+    assert(grid.mark({110,9,238,131,.0084,.0084}));
+    assert(grid.behind(Box{302,218,335,259,.006,.0062}));
+    assert(!grid.behind(Box{228,119,335,259,.006,.0062}));
     RearView recent;
     recent.advance(true,true);
     for (unsigned i=0;i<7;++i) recent.advance(true,false);
@@ -2340,6 +2346,20 @@ void rearZoom() {
         assert(!rear(changed,mask,pose,true));
         changed=c; changed.envelope.x0-=q*.65;
         assert(!rear(changed,mask,pose,true));
+        if (mask==middleMask) {
+            const Vec z=orbit::normalized({0,.02,-1}), y{0,-z.z,z.y};
+            const Vec lampBase=origin-z*(size*nozzle-.08)+y*(size*height+.081);
+            auto level=c;
+            level.drive=sample(lampBase);
+            level.nose=sample(lampBase+z*6.17);
+            level.brace=sample(lampBase+z*3.67);
+            level.pod=sample(lampBase+z*2.56-y*1.34);
+            level.post=sample(lampBase+z*3.43);
+            level.pod.points=48; level.post.points=72;
+            assert(rear(level,mask,pose,true));
+            level.post.points=99;
+            assert(!rear(level,mask,pose,true));
+        }
         if (!close) continue;
         materials::Key jet{0xe79f86553aef16c8ULL,flight,32,32,5};
         assert(drive::croppedBell(pose,jet,flight,18)==drive::Jet);
