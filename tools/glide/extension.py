@@ -9,6 +9,7 @@ SOURCES = (
     "materials.h",
     "materials.cpp",
     "instruments.h",
+    "keychart.h",
     "courier_dials.h",
     "dials.h",
     "dials.cpp",

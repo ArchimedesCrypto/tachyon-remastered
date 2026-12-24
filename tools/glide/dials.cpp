@@ -7,6 +7,7 @@
 #include "GLRender.h"
 #include "instruments.h"
 #include "display.h"
+#include "keychart.h"
 #include "courier_dials.h"
 #include "canopy.h"
 #include "airframe.h"
@@ -23,11 +24,14 @@ unsigned calls[GaugeCount] = {};
 unsigned seen = 0, frames = 0;
 Offset offset;
 unsigned shifted=0;
+keychart::Window help;
+unsigned lists=0, cells=0, kept=0;
 
 struct Drawing {
-    Drawing() {
+    bool moved;
+    explicit Drawing(bool fixed=false):moved(!fixed && offset.moved()) {
         glPushAttrib(GL_ALL_ATTRIB_BITS);
-        if (offset.moved()) {
+        if (moved) {
             glMatrixMode(GL_MODELVIEW);
             glPushMatrix();
             glTranslated(offset.x,offset.y,0);
@@ -45,10 +49,62 @@ struct Drawing {
         glShadeModel(GL_SMOOTH);
     }
     ~Drawing() {
-        if (offset.moved()) glPopMatrix();
+        if (moved) glPopMatrix();
         glPopAttrib();
     }
 };
+
+// The key chart is fixed to the screen even when the console moves. Its
+// rows, key assignments, shortcut text and paging still come from the game.
+bool commands(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,long count) {
+    if (!keychart::sheet(k) || (count!=12 && count!=18)) return false;
+    Panel p[9];
+    for (long i=0;i<count/2;++i)
+        if (!p[i].read(v+2*i,c+2*i)) return false;
+    const auto part=help.accept(p,count/2);
+    if (part==keychart::Unknown) return false;
+    Drawing state(true);
+    if (part==keychart::Tab) {
+        color(ink,.98);
+        facet({{120,43},{120,25},{125,20},{232,20},{243,31},{243,43}});
+        color(edge);
+        line(125,20,232,20,.65);
+        color(ice);
+        tile(120,26,1.6,17);
+        line(120.6,25.6,125.5,20.7,1.6);
+        return true;
+    }
+    color({.008,.024,.043},.925);
+    facet({{120,43},{525,43},{530,48},{530,441},{524,447},{125,447},{120,442}});
+    color({.048,.132,.183});
+    facet({{120,43},{525,43},{530,48},{530,64},{120,64}});
+    color(edge);
+    tile(120,43,405,.5);
+    tile(120,63.5,410,.5);
+    color(ice);
+    tile(120,43,123,.82);
+    tile(120,43,1.6,21);
+    for (int row=0;row<30;++row) {
+        const double y=65.5+row*12;
+        if (row%2==0) {
+            color({.123,.255,.322},.24);
+            tile(121,y,408,12);
+        }
+        color(row%5==0 ? edge : cold,row%5==0 ? .85 : .19);
+        tile(122.5,y+5.35,row%5==0 ? 2.9 : 1.65,1.1);
+    }
+    color({.025,.068,.106},.95);
+    facet({{120,426},{530,426},{530,441},{524,447},{125,447},{120,442}});
+    color(edge,.89);
+    tile(120,426,410,.6);
+    tile(120,64,.55,378);
+    tile(529.45,64,.55,377);
+    tile(125,446.45,399,.55);
+    color(amber);
+    line(120.35,441.8,125,446.45,.9);
+    line(524,446.45,529.65,440.8,.9);
+    return true;
+}
 
 void sight(const Rect& b) {
     const double x = b.left + .5*b.width, y = b.top + .5*b.height;
@@ -555,6 +611,12 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
         Glide.WindowWidth != 640 || Glide.WindowHeight != 480 ||
         Glide.State.OriginInformation != GR_ORIGIN_UPPER_LEFT ||
         count < 2 || count % 2) return false;
+    if (key.height==64 && keychart::sheet(key)) return commands(key,v,c,count);
+    if (help.stage!=keychart::Unknown && key.height==16 && key.format==2) {
+        const bool ok=lettering::draw(key,v,c,uv,count,{},false,lettering::Bindings);
+        (ok ? cells : kept)+=unsigned(count/2);
+        return ok;
+    }
     if (key.height == 16 && (seen & (1u << Backing)))
         return lettering::draw(key,v,c,uv,count,offset,canopy::courierView());
     if (canopy::courierView()) return courierDraw(key,v,c,count);
@@ -593,6 +655,9 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
 }
 
 void present() {
+    if (help.stage==keychart::Body && (++lists==1 || lists%120==0))
+        GlideMsg("Bindings: displays=%u drawn=%u retained=%u\n",lists,cells,kept);
+    help={};
     lettering::present();
     using namespace instruments;
     if (seen && (++frames == 1 || frames % 240 == 0))
@@ -604,6 +669,8 @@ void present() {
 }
 
 void release() {
+    help={};
+    lists=cells=kept=0;
     lettering::release();
     frames = seen = shifted = 0;
     offset={};

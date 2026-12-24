@@ -62,15 +62,18 @@ void point(double x, double y, double s, double t) {
     glVertex2d(x,y);
 }
 
-void letter(const Glyph& glyph, Style style, bool shadow) {
+void letter(const Glyph& glyph, Style style, bool shadow, bool bindings=false) {
     const auto& box = glyph.field.box;
+    // The game's black text pass sits two pixels below the foreground. The
+    // overlay uses a single fine shadow in its place at both resolutions.
+    if (bindings && glyph.field.signal.same(0,0,0)) return;
     const bool station=style==Concourse;
     const bool chart=style==Heading || style==Readout;
     const bool region=style==Heading && box.top>=32 && box.bottom()<=413;
     if (glyph.code==' ') return;
     const unsigned id = static_cast<unsigned char>(glyph.code);
     const unsigned char* m = metrics[id];
-    const double cap = box.height*(region ? .51 : chart ? .683 : station ? .68 :
+    const double cap = box.height*(bindings ? .64 : region ? .51 : chart ? .683 : station ? .68 :
                                       style==Weapon ? .87 : style==Speed ? .67 : .63);
     const double sy = cap/36.0;
     const double inkWidth = m[2]-m[0];
@@ -78,7 +81,7 @@ void letter(const Glyph& glyph, Style style, bool shadow) {
     // Subsystem prompts use very narrow punctuation cells. Let each mark
     // occupy its two logical pixels and keep the game's baseline.
     const bool symbol=style==Small && box.width==2 && (id==';' || id==39);
-    const double room = symbol ? box.width : box.width-.65;
+    const double room = symbol || (bindings && box.width<3) ? box.width : box.width-.65;
     if (station || chart) {
         const double gap=region ? .158*box.height : station ? 1.97 : style==Readout ? 1.17 : 1.98;
         sx=std::fmax(.45,box.width-(glyph.code=='_' ? .26 : gap))/inkWidth;
@@ -107,6 +110,15 @@ void letter(const Glyph& glyph, Style style, bool shadow) {
         else if (tone.r>.85 && tone.g>.55 && tone.b<.1) p={1,.79,.296};
         else p=glyph.code=='_' ? Paint{.216,.938,1} : Paint{.93,.968,1};
     }
+    if (bindings) {
+        switch (keychart::role(box,false)) {
+        case keychart::Title: p={.47,.49,.5}; break;
+        case keychart::Head: p={.34,.427,.47}; break;
+        case keychart::Binding: p={.16,.475,.46}; break;
+        case keychart::Guide: p={.5,.387,.174}; break;
+        default: p={.445,.465,.485}; break;
+        }
+    }
     if (shadow) glColor4d(0,.004,.008,(region ? 0 : .94)*glyph.opacity);
     else glColor4d(p.r,p.g,p.b,glyph.opacity);
     point(x0,y0,s0,t0); point(x1,y0,s1,t0);
@@ -116,12 +128,15 @@ void letter(const Glyph& glyph, Style style, bool shadow) {
 
 bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
           const TTextureStruct* uv, long count, const instruments::Offset& offset, bool courier, Context context) {
-    const Page* p = context==Deck ? stationPage(key) : context==Chart ? chartPage(key) : page(key);
+    const bool bindings=context==Bindings;
+    const Page* p = bindings ? bindingPage(key) : context==Deck ? stationPage(key) :
+                    context==Chart ? chartPage(key) : page(key);
     if (!p || !v || !c || !uv || count < 2 || count > 384 || count % 2) return false;
     Glyph run[192]{};
     uses += unsigned(count/2);
     for (int i = 0; i < count/2; ++i) {
-        if (!run[i].read(*p,v+2*i,c+2*i,uv+2*i,offset,courier)) {
+        if (!run[i].read(*p,v+2*i,c+2*i,uv+2*i,offset,courier) ||
+            (bindings && keychart::role(run[i].field.box,run[i].field.signal.same(0,0,0))==keychart::Other)) {
             original += unsigned(count/2);
             return false;
         }
@@ -142,7 +157,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
     glBegin(GL_QUADS);
     for (int pass = 0; pass < 2; ++pass)
-        for (int i = 0; i < count/2; ++i) letter(run[i],p->style,pass == 0);
+        for (int i = 0; i < count/2; ++i) letter(run[i],p->style,pass == 0,bindings);
     glEnd();
     glPopAttrib();
     drawn += unsigned(count/2);

@@ -759,6 +759,49 @@ void courierInstruments() {
     assert(courier::identify(sheetFor(corners),trim,2,shift,ready)==Skip);
 }
 
+void commandOverlay() {
+    using namespace keychart;
+    const materials::Key k{0x0b23d3fd2f722a6dULL,0,64,64,2};
+    assert(keychart::sheet(k) && !keychart::sheet({k.tag,1,64,64,2}) &&
+           !keychart::sheet({k.tag,0,64,32,2}) && !keychart::sheet({k.tag,0,64,64,11}));
+    Panel heading[6], rows[9];
+    for (int j=0;j<6;++j) heading[j]={tab[j],{0,0,.251}};
+    for (int j=0;j<9;++j) rows[j]={body[j],{0,0,.251}};
+    Window w;
+    assert(!w.accept(nullptr,6) && !w.accept(rows,9));
+    assert(!w.accept(heading,5) && w.accept(heading,6)==Tab);
+    assert(!w.accept(heading,6));
+    for (auto& p:rows) {
+        ++p.box.left;
+        assert(!w.accept(rows,9));
+        --p.box.left;
+        p.signal.r=.05;
+        assert(!w.accept(rows,9));
+        p.signal.r=0;
+    }
+    assert(w.accept(rows,9)==Body && !w.accept(rows,9));
+    w={};
+    assert(!w.accept(rows,9));
+    assert(role({128,24,13,17},false)==Title && role({130,26,13,17},true)==Title);
+    assert(role({515,51,9,15},true)==Head && role({232,429,16,15},true)==Guide);
+    assert(role({129,66,7,12},false)==Action && role({521,416,3,12},true)==Binding);
+    assert(role({129,66,7,12},true)==Other && role({128,67,7,12},false)==Other);
+    assert(role({524,416,3,12},true)==Other && role({130,428,7,12},true)==Other);
+    for (const auto& p:lettering::bindingPages) {
+        assert(lettering::bindingPage({p.tag,0,p.width,16,2})==&p);
+        assert(!lettering::bindingPage({p.tag,1,p.width,16,2}));
+        assert(!lettering::bindingPage({p.tag,0,p.width,32,2}));
+        for (int j=0;j<8 && p.chars[j];++j) {
+            assert(p.at(p.columns[j])==p.chars[j]);
+            assert(p.columns[j]<p.width && p.columns[j]>0);
+        }
+    }
+    const auto* separator=lettering::bindingPage({0xecb5ccaefb63c995ULL,0,64,16,2});
+    assert(separator && separator->at(28)=='|');
+    assert(!lettering::page({separator->tag,0,64,16,2})->at(28));
+    assert(!lettering::bindingPage({0x9dde73d0c421b51cULL,0,64,16,2}));
+}
+
 void flightLetters() {
     using namespace lettering;
     for (const Page& p : pages) {
@@ -2322,6 +2365,7 @@ int main() {
     roundWorld();
     forwardView();
     flightLetters();
+    commandOverlay();
     instrumentsInFlight();
     courierInstruments();
     depthLimits();

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #pragma once
 #include "instruments.h"
+#include "keychart.h"
 
 namespace lettering {
-enum Style { Small, Label, Speed, Weapon, Concourse, Readout, Heading };
+enum Style { Small, Label, Speed, Weapon, Concourse, Readout, Heading, KeyTitle };
 
 // Semantic associations only. Each entry names an observed drawing surface and
 // its supported column starts. No original pixel data is needed or stored.
@@ -19,6 +20,9 @@ struct Page {
     }
     bool validBox(const instruments::Rect& box, bool courier=false) const {
         if (box.width<1) return false;
+        if (style==KeyTitle)
+            return keychart::role(box,false)==keychart::Title ||
+                   keychart::role(box,true)==keychart::Title;
         if (style==Heading && box.top>=32 && box.bottom()<=413)
             return box.width<=(tag==0x840be22d22958cf1ULL ? 34 : 28) &&
                    box.height>=1 && box.height<=28 && box.left>=19 && box.right()<=620;
@@ -128,6 +132,28 @@ inline const Page* page(const materials::Key& key) {
         return nullptr;
     for (const Page& p : pages) if (p.tag == key.tag && p.width == key.width) return &p;
     return nullptr;
+}
+
+// Additional verified punctuation and larger title cells from the control
+// overlay. No default assignments, localized strings or input state live here.
+constexpr Page bindingPages[] = {
+    {0x8be2874a9922109cULL,128,KeyTitle,"HK",{1,29}},
+    {0x5c25866e34863105ULL,128,KeyTitle,"ACE",{15,40,63}},
+    {0x5c4ecd332f2d65e4ULL,128,KeyTitle,"Y",{14}},
+    {0x840be22d22958cf1ULL,128,KeyTitle,"RT",{25,47}},
+    {0x62fb1f6b33e3a24aULL,128,KeyTitle,":",{23}},
+    {0xdc9196d9a24e2796ULL,64,Label," '",{1,54}},
+    {0x0f013187786421e0ULL,64,Label,"*+-./",{11,17,28,33,37}},
+    {0x3b58cdc4d39cc01bULL,64,Label,"89;<>",{1,10,23,27,41}},
+    {0x8315297d48451552ULL,64,Label,"`abcdefg",{1,6,13,20,27,34,41,47}},
+    {0xecb5ccaefb63c995ULL,64,Label,"xyz|",{1,9,16,28}},
+};
+
+inline const Page* bindingPage(const materials::Key& key) {
+    if (key.format!=2 || key.palette || key.height!=16) return nullptr;
+    for (const Page& p:bindingPages) if (key.tag==p.tag && key.width==p.width) return &p;
+    const Page* p=page(key);
+    return p && p->style==Label ? p : nullptr;
 }
 
 struct Glyph {
