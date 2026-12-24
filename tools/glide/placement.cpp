@@ -3,6 +3,7 @@
 #include <initializer_list>
 #include "registration.h"
 #include "chaseview.h"
+#include "launchmask.h"
 #include "formation.h"
 #include "sable.h"
 #include "glazing.h"
@@ -35,7 +36,7 @@ drive::PendingHalo early;
 unsigned delayed=0, mounted=0, declined=0, haloReports=0;
 unsigned kept=0, split=0, grouped=0, uncertain=0, paired=0, tailLights=0, swaps=0;
 unsigned sablePatches=0;
-bool bars=false;
+bool bars=false, opening=false;
 sable::OpenSky sky;
 sable::Departure departure;
 chaseview::Context cockpit;
@@ -285,6 +286,8 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
                bounds.add(t.cx,t.cy,t.cz);
         }
         bars=ok && bounds.valid();
+        if (ok && launchmask::opening(OpenGL.Texture,count,bounds.left,bounds.top,
+                                      bounds.right,bounds.bottom)) opening=true;
     }
     if (!candidate.batches && mode() == Kite && OpenGL.Texture && OpenGL.Blend &&
         Glide.State.DepthBufferWritting && Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
@@ -404,7 +407,9 @@ static bool engineEffect(const Frame& pose, unsigned palette, unsigned& used,
     if (!palette || !v || !color) return false;
     const bool chase=(pose.support & registration::Chase)!=0;
     const bool tip=drive::orbitJet(pose,palette,used,key,count);
-    const auto pass = tip ? drive::Jet : drive::identify(key, palette, count, chase);
+    const bool masked=(pose.support&Opening)!=0;
+    const auto pass = masked ? drive::openingPass(key,palette,count) :
+                      (tip ? drive::Jet : drive::identify(key,palette,count,chase));
     if (!pass || (used & pass)) return false;
     drive::Sample s;
     for (long i = 0; i < count; ++i) {
@@ -417,14 +422,15 @@ static bool engineEffect(const Frame& pose, unsigned palette, unsigned& used,
     if (OpenGL.SrcBlend != GL_SRC_ALPHA || OpenGL.DstBlend != GL_ONE)
         return false;
     static const bool study = GetFileAttributesA("LabSurvey.enabled") != INVALID_FILE_ATTRIBUTES;
-    if (study && (!(observed & pass) || frameNumber % 120 == 0)) {
+    if (study && (masked || !(observed & pass) || frameNumber % 120 == 0)) {
         observed |= pass;
         const Vec mean = s.rgb * (1.0/s.points);
         GlideMsg("Drive: frame=%u pass=%u blend=%x/%x span=%.2f..%.2f axial=%.2f..%.2f radius=%.2f rgba=%.3f,%.3f,%.3f,%.3f\n",
             frameNumber, unsigned(pass), OpenGL.SrcBlend, OpenGL.DstBlend,
             s.closest, s.farthest, s.start, s.end, s.radius, mean.x, mean.y, mean.z, s.alpha/s.points);
     }
-    const bool valid=tip ? s.clippedOrbitJet() : s.belongs(pass,chase,pose.hull==Hull::Sable);
+    const bool valid=masked ? s.opening(pass) :
+        (tip ? s.clippedOrbitJet() : s.belongs(pass,chase,pose.hull==Hull::Sable));
     if (!valid || !drive::draw(pose,pass,s.power())) {
         if (tip) ++clippedMisses;
         return false;
@@ -487,7 +493,8 @@ void flush() {
         (preview ? candidate.inset(result) : candidate.fit(result) ||
          (mode()==Kite && !filePanels && !traffic.distant &&
           (bars ? candidate.launch(result,bars) :
-                  chaseview::fit(candidate,result,sky.full(),cockpit.remaining!=0)))));
+           (opening && !sky.full() ? launchmask::fit(candidate,result,opening) :
+            chaseview::fit(candidate,result,sky.full(),cockpit.remaining!=0))))));
     const bool clear = background.behind(candidate.envelope);
     if (pose && !preview && result.hull==Hull::Sable) result.biasUnits=shotBias;
     const bool fit = pose && clear && std::isfinite(result.biasUnits);
@@ -531,6 +538,8 @@ void flush() {
             live = result;
             if (pairedView) ++paired;
             if (wingPalette) ++doubleDrawn;
+            if (live.support&Opening)
+                GlideMsg("Sol opening: frame=%u strip=8\n",frameNumber);
             if (live.support&Departure) {
                 if (live.support&Edge) ++launchBank;
                 else if (live.support&WithoutDrive) ++launchTip;
@@ -716,7 +725,7 @@ void present() {
     wing={};
     wingPalette=wingSeen=0;
     wingOriginal=false;
-    bars=false;
+    bars=opening=false;
     sky={};
     filePanels = 0;
     livePalette = seen = 0;
@@ -732,7 +741,7 @@ void release() {
     aperture::release();
     architecture::release();
     filePanels = previews = 0;
-    bars=false;
+    bars=opening=false;
     sky={};
     fullShots=middleShots=farShots=windshields=handoffs=transits=receding=0;
     departure={};

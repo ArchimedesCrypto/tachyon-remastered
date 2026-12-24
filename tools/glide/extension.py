@@ -36,6 +36,7 @@ SOURCES = (
     "plates.cpp",
     "registration.h",
     "chaseview.h",
+    "launchmask.h",
     "formation.h",
     "sable.h",
     "glazing.h",

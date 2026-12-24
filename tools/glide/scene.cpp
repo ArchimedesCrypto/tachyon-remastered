@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <utility>
 #include "scene.h"
+#include "launchmask.h"
 
 namespace scene {
 Api api = {};
@@ -228,6 +229,18 @@ bool opaqueDepth() {
     glGetBooleanv(GL_DEPTH_WRITEMASK,&depth);
     return !target && buffer==GL_BACK && !current && compare==GLint(layer.compare) &&
            depth && write[0] && write[1] && write[2] && write[3]==layer.write[3];
+}
+
+bool clipOpening() {
+    // grClipWindow already maps the logical opening onto a narrow
+    // viewport. Convert logical coordinates using the full drawable.
+    const GLint view[]={0,0,GLint(OpenGL.WindowWidth),GLint(OpenGL.WindowHeight)};
+    GLint rect[4]{};
+    glGetIntegerv(glIsEnabled(GL_SCISSOR_TEST) ? GL_SCISSOR_BOX : GL_VIEWPORT,rect);
+    if (!launchmask::intersect(view,rect)) return false;
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(rect[0],rect[1],rect[2],rect[3]);
+    return true;
 }
 
 void restore(bool distant) {

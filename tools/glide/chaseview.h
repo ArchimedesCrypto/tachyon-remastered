@@ -43,8 +43,11 @@ inline bool fit(const Candidate& c,Frame& out,bool fullSky,bool recent) {
     const bool grazing=c.nose.edge && c.nose.x0<=1.125 && c.nose.x1>42 &&
         c.nose.x1<77 && c.nose.y0>99 && c.nose.y1<224 &&
         c.drive.complete() && c.post.complete() && upperRim;
+    const bool bothEdges=c.batches==26 && c.drive.batches==2 &&
+        c.drive.edge && c.post.edge && c.drive.y0>408 && c.drive.y1>=478.875 &&
+        c.pod.edge && c.pod.y0<=1.125 && c.pod.y1<146;
     const bool sliver=lowerRim && c.drive.points<15 && c.drive.y0>470 && c.pod.complete();
-    if ((c.batches==26 && !lowerRim && !grazing) || (!clipped && !slim) || (clipped && !e.edge) || (!lowerRim && c.drive.batches!=2) ||
+    if ((c.batches==26 && !lowerRim && !grazing && !bothEdges) || (!clipped && !slim) || (clipped && !e.edge) || (!lowerRim && c.drive.batches!=2) ||
         c.post.batches!=1 || c.pod.batches!=1 || c.brace.batches!=1 ||
         c.spine.batches!=1 || c.chin.batches!=1 || c.crown.batches!=1 || c.nose.batches!=1 ||
         !(grazing ? bounded(c.nose,93,111) : c.nose.complete()) || !c.spine.complete() || !c.chin.complete() || !c.crown.complete() ||
@@ -86,7 +89,7 @@ inline bool fit(const Candidate& c,Frame& out,bool fullSky,bool recent) {
     const Vec drive=origin-forward*(6.75*scale);
     if (!((c.drive.estimate()-drive).length()<(c.drive.edge ? 1.27 : .65) &&
           (c.post.estimate()-drive+up*.151-forward*1.701).length()<.79)) return false;
-    if (grazing || sliver || (upperRim && c.pod.points<99 &&
+    if (grazing || sliver || bothEdges || (upperRim && c.pod.points<99 &&
                               (!c.drive.complete() || !c.post.complete()))) {
         const Vec sidePod=c.pod.estimate()-drive;
         if (!(dot(sidePod,across)>-6.97 && dot(sidePod,across)<-6.14 &&

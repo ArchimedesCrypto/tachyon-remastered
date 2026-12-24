@@ -62,6 +62,8 @@ bool begin(bool first, bool distant=false);
 // Exchange targets only when a wholly distant group arrived first.
 bool moveDistant();
 bool opaqueDepth();
+// Caller restores all scissor state after the current draw.
+bool clipOpening();
 void end();
 void restore(bool distant=false);
 void release();

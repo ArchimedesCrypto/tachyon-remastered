@@ -306,6 +306,8 @@ bool draw(const registration::Frame& at, const registration::DepthGrid& backgrou
 
     const double height = projectedHeight(asset, at, origin, scale, background);
     if (!(height > 0)) return false;
+    Bindings bindings;
+    if ((at.support&registration::Opening) && !scene::clipOpening()) return false;
     int& previous=study.previous[distant ? 1 : 0];
     const double boundary = asset.threshold * (previous == 0 ? .90 : 1.0);
     const int index = height >= boundary ? 0 : 1;
@@ -314,7 +316,6 @@ bool draw(const registration::Frame& at, const registration::DepthGrid& backgrou
     previous=index;
     ++study.samples[index];
 
-    Bindings bindings;
     glDisable(GL_FOG);
     glDisable(GL_LIGHTING);
     glDisable(GL_ALPHA_TEST);

@@ -88,6 +88,10 @@ bool draw(const Frame& at, Pass pass, double power) {
     if (current || framebuffer || buffer != GL_BACK || !prepare()) return false;
 
     glPushAttrib(GL_ALL_ATTRIB_BITS);
+    if ((at.support&registration::Opening) && !scene::clipOpening()) {
+        glPopAttrib();
+        return false;
+    }
     glDisable(GL_TEXTURE_2D);
     glDisable(GL_LIGHTING);
     glDisable(GL_FOG);

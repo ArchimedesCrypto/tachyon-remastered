@@ -20,6 +20,14 @@ inline Vec socket(const Frame& at, double side) {
     return at.world(0,0,-6.75) + at.across * (side * 2.12 * modelScale);
 }
 
+inline Pass openingPass(const materials::Key& k, unsigned palette, long count) {
+    if (palette!=0x4d118319 || palette!=k.palette || k.format!=5 ||
+        k.width!=64 || k.height!=64) return None;
+    if (k.tag==0x79babb1c74271c2eULL && count==19) return Halo;
+    if (k.tag==0x8d91e5450354201cULL && count==22) return Jet;
+    return None;
+}
+
 inline Pass identify(const materials::Key& k, unsigned palette, long count, bool chase=false) {
     if (!palette || palette != k.palette || k.format != 5 || k.width != k.height) return None;
     if (sable::family(palette)) {
@@ -103,6 +111,8 @@ struct Sample {
         if (!(q > .0001 && q < 1 && x >= 1 && x <= 639 && y >= 1 && y <= 479 &&
               r >= 0 && r <= 1.001 && g >= 0 && g <= 1.001 && b >= 0 && b <= 1.001 &&
               a >= .999 && a <= 1.001 && std::fabs(r-g) < .01 && std::fabs(g-b) < .01)) return false;
+        const bool masked=at.support&Opening;
+        if (masked && !(y>=235.91 && y<=244.09)) return false;
         const Vec p = {(x-centerX)/(focal*q), (centerY-y)/(focal*q), -1/q};
         const Vec offset = p - socket(at,0);
         const double d = offset.length();
@@ -117,7 +127,8 @@ struct Sample {
         rgb = rgb + Vec{r,g,b};
         alpha += a;
         ++points;
-        if (x<1.1 || x>638.9 || y<1.1 || y>478.9) {
+        if (x<1.1 || x>638.9 || y<1.1 || y>478.9 ||
+            (masked && (y<236.1 || y>243.9))) {
             ++edges;
             if (axial>lastEdge) lastEdge=axial;
         }
@@ -147,6 +158,13 @@ struct Sample {
         default:
             return false;
         }
+    }
+    bool opening(Pass pass) const {
+        if (edges<3 || closest>1.35 || start< -1.65 || start>1.1) return false;
+        if (pass==Halo) return points==57 && radius>.66 && radius<2.4 && farthest<2.9;
+        if (pass==Jet) return points==66 && radius>.22 && radius<1.9 &&
+                              end>4 && end<6.65 && farthest<6.9;
+        return false;
     }
     bool clippedOrbitJet() const {
         return points>96 && edges>=2 && lastEdge>2.25 && lastEdge>end-1.4 &&

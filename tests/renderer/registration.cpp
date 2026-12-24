@@ -5,6 +5,7 @@
 #include <limits>
 #include "registration.h"
 #include "chaseview.h"
+#include "launchmask.h"
 #include "airframe.h"
 #include "formation.h"
 #include "depth_grid.h"
@@ -453,6 +454,79 @@ void chaseView() {
     assert(!bad.fit(p));
 }
 
+void maskedLaunch() {
+    using namespace launchmask;
+    assert(opening(false,8,1,236,639,244));
+    assert(!opening(true,8,1,236,639,244));
+    assert(!opening(false,6,1,236,639,244));
+    assert(!opening(false,8,1,235,639,245));
+    int full[]={480,0,2880,2160}, bounds[]={0,0,3840,2160};
+    assert(intersect(full,bounds));
+    assert(bounds[0]==0 && bounds[1]==1063 && bounds[2]==3840 && bounds[3]==35);
+    int near[]={640,1070,900,33};
+    assert(intersect(full,near));
+    assert(near[0]==640 && near[1]==1070 && near[2]==900 && near[3]==28);
+    int far[]={480,1120,2800,240};
+    assert(!intersect(full,far));
+    int small[]={0,0,640,480};
+    assert(intersect(small,small));
+    assert(small[1]==236 && small[3]==8);
+
+    const auto strip=[](double x,double depth,unsigned count,double width) {
+        Region r{};
+        const double mid=320+focal*x/depth;
+        r.add(mid-width,236,1./(depth+.045));
+        r.add(mid+width,244,1./(depth-.045));
+        r.points=count;
+        r.batches=1;
+        return r;
+    };
+    Candidate c{};
+    c.batches=20;
+    c.palette=0x4d118319;
+    c.envelope.add(184,236,1./42.2);
+    c.envelope.add(545,244,1./34);
+    c.envelope.points=525;
+    c.drive=strip(-6.4,36,84,10);
+    c.drive.batches=2;
+    c.chin=strip(2.18,38,36,8);
+    c.post=strip(-4.57,35.56,18,23);
+    c.brace=strip(1.06,34.18,15,1.7);
+    c.brace.y0=242.95;
+    Frame f{};
+    assert(!c.fit(f) && !fit(c,f,false) && fit(c,f,true));
+    assert(f.support==Opening && (f.world(0,0,-6.75)-c.drive.estimate()).length()<1.e-7);
+    Candidate q=c;
+    q.nose=strip(5,32,6,11);
+    assert(!fit(q,f,true));
+    q=c;
+    q.post.x1+=24;
+    assert(!fit(q,f,true));
+    q=c;
+    q.chin.y1+=1;
+    assert(!fit(q,f,true));
+    q=c;
+    q.drive.points-=3;
+    assert(!fit(q,f,true));
+    q=c;
+    q.foregroundQ=.1;
+    assert(!fit(q,f,true));
+
+    const materials::Key halo{0x79babb1c74271c2eULL,c.palette,64,64,5};
+    const materials::Key jet{0x8d91e5450354201cULL,c.palette,64,64,5};
+    assert(drive::openingPass(halo,c.palette,19)==drive::Halo);
+    assert(drive::openingPass(halo,c.palette,16)==drive::None);
+    assert(drive::openingPass(jet,c.palette,22)==drive::Jet);
+    assert(drive::openingPass(jet,0,22)==drive::None);
+    drive::Sample light{};
+    assert(!light.add(f,180,235,1./36,.5,.5,.5,1));
+    for (int i=0;i<57;++i)
+        assert(light.add(f,196-i%8,(i%2) ? 236 : 244,1./(36+i%2),.5,.5,.5,1));
+    assert(light.opening(drive::Halo) && !light.opening(drive::Jet));
+    light.edges=0;
+    assert(!light.opening(drive::Halo));
+}
+
 void launchViews() {
     const auto facing=[](bool bank,double depth) {
         Candidate c{};
@@ -701,6 +775,38 @@ void sternTransition() {
     assert(fits(q));
     q.drive.x0-=23;
     q.drive.x1-=23;
+    assert(!fits(q));
+
+    // A simultaneous cut across the top pod and both aft references.
+    const Vec steep{-.55,.7,-std::sqrt(1-.55*.55-.7*.7)};
+    const Vec axis=Vec{.19,.63,.76}.cross(steep);
+    const Vec h=axis*(1/axis.length()), v=steep.cross(h);
+    const Vec mid{-.48,-.1,-11.1}, highRidge=mid+v*.805-steep*.383;
+    const Vec jets=mid-steep*(11.32*6.75/14.95);
+    q.spine=region(highRidge,18);
+    q.chin=region(highRidge-v*1.36+steep*4.09,60);
+    q.nose=region(highRidge-v*.805+steep*6.615,90);
+    q.brace=region(highRidge-h*3.12-v*.31+steep*2.8,21);
+    q.crown=region(highRidge+v*.27-steep*.39,12);
+    q.post=region(jets+steep*1.86+v*.08,72);
+    q.drive=region(jets-h*.63+v*.37+steep*.5,123);
+    q.drive.x0-=29;
+    q.drive.x1+=29;
+    q.drive.batches=2;
+    for (Region* r:{&q.post,&q.drive}) {
+        r->y0-=479-r->y1;
+        r->y1=479;
+        r->edge=true;
+    }
+    q.pod=region(jets-h*6.5+v*.38+steep*7.43,144);
+    q.pod.y1+=q.pod.y0-1;
+    q.pod.y0=1;
+    q.pod.edge=true;
+    q.envelope.q0=1./16.5;
+    q.envelope.q1=1./8.1;
+    assert(fits(q));
+    q.pod.x0-=70;
+    q.pod.x1-=70;
     assert(!fits(q));
 }
 
@@ -2614,6 +2720,7 @@ int main() {
     softContact();
     passage();
     chaseView();
+    maskedLaunch();
     launchViews();
     sternTransition();
     pulses();
