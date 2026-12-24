@@ -72,11 +72,11 @@ inline void key(const instruments::Rect& b, navigation::Button kind) {
     glPopMatrix();
 }
 
-inline void rocker(const instruments::Rect& b, bool down, bool hot=false) {
-    const double x=b.left+.5*b.width,y=b.top+.5*b.height,d=down ? 1 : -1;
+inline void rocker(const instruments::Rect& b, bool down, bool hot=false, bool pressed=false) {
+    const double x=b.left+.5*b.width,y=b.top+.5*b.height+(pressed ? 1. : 0.),d=down ? 1 : -1;
     color(hot ? amber : steel,hot ? .25 : .38);
     tile(b.left,b.top,b.width,b.height);
-    color(hot ? amber : ice);
+    color(pressed ? white : hot ? amber : ice);
     for (double dir:{-1.,1.}) line(x+dir*3.52,y-d*1.88,x,y+d*1.64,1.37);
 }
 } // namespace terminal

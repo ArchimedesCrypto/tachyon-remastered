@@ -32,13 +32,27 @@ inline int row(const Rect& b) {
     return b.top==61 ? 0 : b.top==186 ? 1 : b.top==310 ? 2 : -1;
 }
 
+enum Arrow { Unknown, Up, Down, UpFocus, DownFocus, UpHeld, DownHeld };
+inline Arrow rockerFace(const materials::Key& k) {
+    if (!sprite(k,16,16)) return Unknown;
+    switch (k.tag) {
+        case 0xaa60db7282a2ac33ULL: return Up;
+        case 0x9625c98f24211d58ULL: return Down;
+        case 0xb13bfb14982c08adULL: return UpFocus;
+        case 0xb4999f6e06841fe5ULL: return DownFocus;
+        case 0x113e1b0c952e8746ULL: return UpHeld;
+        case 0xae8e841a11b91e33ULL: return DownHeld;
+        default: return Unknown;
+    }
+}
+
 inline int scroll(const materials::Key& k, const Rect& b) {
-    if (!sprite(k,16,16)) return -1;
-    if (k.tag==0xaa60db7282a2ac33ULL) {
+    const auto face=rockerFace(k);
+    if (face==Up || face==UpFocus || face==UpHeld) {
         if (b.at(299,240,13,16)) return 0;
         if (b.at(604,53,13,16)) return 2;
     }
-    if (k.tag==0x9625c98f24211d58ULL) {
+    if (face==Down || face==DownFocus || face==DownHeld) {
         if (b.at(299,363,13,16)) return 1;
         if (b.at(604,394,13,16)) return 3;
     }
@@ -60,6 +74,7 @@ inline unsigned bezel(const materials::Key& k, const Rect& b) {
 
 bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
           const TTextureStruct* uv, long count);
+bool indicator(const TVertexStruct& v, const TColorStruct& c);
 void present();
 void release();
 } // namespace contracts

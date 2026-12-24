@@ -302,7 +302,10 @@ def integrate(directory):
                 anchor = f"    glBegin( {primitive} );"
                 before = "    placement::flush();\n"
                 if primitive == "GL_LINES":
-                    before += "    if (!OpenGL.Texture && navigation::connection(*pV,*pC)) return;\n"
+                    before += (
+                        "    if (!OpenGL.Texture && (navigation::connection(*pV,*pC) || "
+                        "contracts::indicator(*pV,*pC))) return;\n"
+                    )
                 source = substitute(source, anchor, before + anchor)
         elif name == "grguSstGlide.cpp":
             anchor = "    Glide.State.OriginInformation = origin;"

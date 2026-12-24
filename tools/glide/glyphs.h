@@ -25,7 +25,7 @@ inline bool contractBox(Style style, const instruments::Rect& b) {
     if (b.left<474 || b.right()>604) return false;
     for (const int start:{61,186,310}) {
         const int y=b.top-start;
-        if (y>=0 && y<=84 && y%12==0) return true;
+        if ((y>=0 && y<=84 && y%12==0) || y==83) return true;
     }
     return false;
 }
@@ -193,8 +193,11 @@ constexpr Page offerPages[] = {
     {0xe22ea67202ef14c7ULL,128,Readout,"ABCDEFG",{11,20,29,38,47,54,61}},
     {0xbef288144f6e967fULL,64,Readout,"xyz",{1,8,15}},
     {0xabe9cf4234fbc158ULL,64,Readout,"8:",{1,17}},
-    {0xde566c3b46413411ULL,64,Readout,"04567",{1,31,39,47,55}},
-    {0x6bec09cbeb4689eaULL,64,Readout,"-,.",{11,24,33}}
+    {0xde566c3b46413411ULL,64,Readout,"0124567",{1,9,15,31,39,47,55}},
+    {0x6bec09cbeb4689eaULL,64,Readout,"-,-.",{11,24,28,33}},
+    {0xa11f53c0399a972dULL,64,Readout,"'",{8}},
+    {0xde1070fe81765fc3ULL,64,Readout," '",{1,55}},
+    {0x2ed114f197fe7defULL,64,Readout,".",{25}}
 };
 inline const Page* offerPage(const materials::Key& key) {
     if (key.format!=2 || key.palette || key.height!=16) return nullptr;
@@ -209,6 +212,7 @@ struct Glyph {
     instruments::Panel field;
     char code;
     double opacity=1;
+    unsigned copies=1;
     template<class Triangle, class Color, class Tex>
     bool read(const Page& p, const Triangle* tri, const Color* color, const Tex* uv,
               instruments::Offset offset={}, bool courier=false, bool job=false) {
@@ -255,7 +259,9 @@ struct Glyph {
             end <= start || end-start > (wide ? 18 : 16) ||
             bottom < (p.style==Weapon ? 8 : station ? 16 : 10) || bottom > (station ? 17 : 16)) return false;
         code = p.at(int(start+.5));
-        return code != 0;
+        // The ellipsis arrives as one cell. Render three regular periods.
+        copies=job && p.tag==0x2ed114f197fe7defULL && code=='.' ? 3 : 1;
+        return code!=0 && (copies==1 || b.width==9);
     }
 };
 } // namespace lettering

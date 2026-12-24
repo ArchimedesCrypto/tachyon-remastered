@@ -3073,6 +3073,10 @@ void jobBoard() {
     const materials::Key b{0x9625c98f24211d58ULL,0,16,16,11};
     assert(scroll(a,{299,240,13,16})==0 && scroll(b,{299,363,13,16})==1);
     assert(scroll(a,{604,53,13,16})==2 && scroll(b,{604,394,13,16})==3);
+    assert(scroll({0x113e1b0c952e8746ULL,0,16,16,11},{604,53,13,16})==2);
+    assert(rockerFace({0xb4999f6e06841fe5ULL,0,16,16,11})==DownFocus);
+    assert(scroll({0xae8e841a11b91e33ULL,0,16,16,11},{299,363,13,16})==1);
+    assert(scroll({0xb13bfb14982c08adULL,0,16,16,11},{299,363,13,16})<0);
     assert(scroll(a,{604,394,13,16})<0 && scroll(b,{299,364,13,16})<0);
     const materials::Key left{0x526c66219d42903dULL,0,256,32,11};
     const materials::Key right{0x8cb709b739d48411ULL,0,256,32,11};
@@ -3092,6 +3096,7 @@ void jobBoard() {
     }
     assert(contractBox(Readout,{34,240,6,12}) && !contractBox(Readout,{34,241,6,12}));
     assert(contractBox(Readout,{504,334,6,12}) && !contractBox(Readout,{450,334,6,12}));
+    assert(contractBox(Readout,{478,393,8,12}) && !contractBox(Readout,{478,392,8,12}));
     assert(contractBox(Heading,{443,32,10,14}) && !contractBox(Heading,{443,32,10,12}));
     assert(contractBox(Label,{124,219,8,12}) && !contractBox(Label,{172,240,8,12}));
     assert(contractBox(Label,{376,157,8,12}) && !contractBox(Label,{376,158,8,12}));

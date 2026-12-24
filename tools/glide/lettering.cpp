@@ -76,6 +76,7 @@ Paint offerTone(const Glyph& glyph, Style style) {
     if (style==Label) return box.top==219 ? Paint{.454,.916,.974} : Paint{1,.772,.302};
     if (box.left<300) return box.top==240 ? Paint{1,.842,.516} : Paint{.799,.89,.927};
     const int start=box.top>=310 ? 310 : box.top>=186 ? 186 : 61;
+    if (p.same(.996,.361,.016)) return {1,.612,.277};
     if (box.top==start) return {1,.992,.954};
     if (box.top>=start+48) return box.left>=528 ? Paint{1,.79,.35} : Paint{.739,.849,.898};
     return {.612,.8,.886};
@@ -97,6 +98,7 @@ void letter(const Glyph& glyph, Style style, bool shadow, Context context) {
                                       style==Weapon ? .87 : style==Speed ? .67 : .63);
     const double sy = cap/36.0;
     const double inkWidth = m[2]-m[0];
+    const double advance=double(box.width)/glyph.copies;
     double sx = sy;
     // Subsystem prompts use very narrow punctuation cells. Let each mark
     // occupy its two logical pixels and keep the game's baseline.
@@ -104,11 +106,11 @@ void letter(const Glyph& glyph, Style style, bool shadow, Context context) {
     const double room = symbol || (bindings && box.width<3) ? box.width : box.width-.65;
     if (station || chart || job) {
         const double gap=job ? (style==Heading ? 1.63 : 1.09) : region ? .158*box.height : station ? 1.97 : style==Readout ? 1.17 : 1.98;
-        sx=std::fmax(.45,box.width-(glyph.code=='_' ? .26 : gap))/inkWidth;
+        sx=std::fmax(.45,advance-(glyph.code=='_' ? .26 : gap))/inkWidth;
         if ((chart || job) && inkWidth*sx>cap*1.33) sx=cap*1.33/inkWidth;
     }
     else if (symbol || inkWidth*sx > room) sx = room/inkWidth;
-    const double left = box.left+(box.width-inkWidth*sx)*.5+(shadow ? .31 : 0);
+    const double left = box.left+(advance-inkWidth*sx)*.5+(shadow ? .31 : 0);
     const double base = box.top+box.height*(region ? .74 : style == Weapon ? .93 : .81)+(shadow ? .69 : 0);
     const double x0 = left-sx, x1 = left+sx*(inkWidth+1);
     const double y0 = base+sy*(m[1]-48), y1 = base+sy*(m[3]-46);
@@ -142,8 +144,11 @@ void letter(const Glyph& glyph, Style style, bool shadow, Context context) {
     }
     if (shadow) glColor4d(0,.004,.008,(region ? 0 : .94)*glyph.opacity);
     else glColor4d(p.r,p.g,p.b,glyph.opacity);
-    point(x0,y0,s0,t0); point(x1,y0,s1,t0);
-    point(x1,y1,s1,t1); point(x0,y1,s0,t1);
+    for (unsigned i=0;i<glyph.copies;++i) {
+        const double dx=i*advance;
+        point(x0+dx,y0,s0,t0); point(x1+dx,y0,s1,t0);
+        point(x1+dx,y1,s1,t1); point(x0+dx,y1,s0,t1);
+    }
 }
 } // namespace
 
