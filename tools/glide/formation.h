@@ -15,11 +15,14 @@ inline bool lowerDetail(const materials::Key& k) {
            (k.tag==0xb7b24e379d25879dULL && k.width==32 && k.height==64);
 }
 
-// The survey asks for a measurement on the first pair and then at a low
-// cadence, even if an unchanged paused view is held for several minutes.
+// A fast crossing may last less than a dozen frames. Sample the first
+// burst in full, then limit synchronous readbacks during long pauses.
 struct DepthTrial {
     unsigned pairs=0;
-    bool sample() { return pairs++%12==0; }
+    bool sample() {
+        const unsigned index=pairs++;
+        return index<96 || index%12==0;
+    }
     static int hidden(int before, int after) {
         return before>=0 && after>=0 && after<=before ? before-after : -1;
     }

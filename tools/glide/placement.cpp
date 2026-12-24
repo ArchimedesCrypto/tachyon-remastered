@@ -600,7 +600,8 @@ static bool fitKite(Frame& result,bool preview) {
     if (candidate.fit(result)) return true;
     if (mode()!=Kite || filePanels || traffic.distant || wing.batches) return false;
     if (bars) return candidate.launch(result,bars);
-    if (sky.full()) return chaseview::fit(candidate,result,true,cockpit.remaining!=0);
+    if (sky.full()) return chaseview::fit(candidate,result,true,cockpit.remaining!=0) ||
+                           chaseview::inclined(candidate,result);
     if (opening) return launchmask::fit(candidate,result,opening);
     const bool wall=aperture::hasTunnel();
     return crossing.ready ? crossing.fit(candidate,result,wall) : tunnelview::bow(candidate,result,wall);

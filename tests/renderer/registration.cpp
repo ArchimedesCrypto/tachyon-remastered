@@ -69,7 +69,7 @@ Candidate triangle(double angle) {
 void formationDepth() {
     using namespace formation;
     DepthTrial trial;
-    for (int i=0;i<27;++i) assert(trial.sample()==(i%12==0));
+    for (int i=0;i<135;++i) assert(trial.sample()==(i<96 || i%12==0));
     assert(DepthTrial::hidden(2383,1181)==1202);
     assert(DepthTrial::hidden(3,3)==0 && DepthTrial::hidden(731,0)==731);
     assert(DepthTrial::hidden(2,3)==-1 && DepthTrial::hidden(-1,-1)==-1);
@@ -791,6 +791,58 @@ void launchViews() {
     c=bank;
     c.batches++;
     assert(!c.launch(f,true));
+}
+
+void inclinedOrbit() {
+    // Project a test rig through several pitches. The bow point is a
+    // check only. Moving it within tolerance must not steer the ship.
+    for (double pitch:{.52,.55,.58}) {
+        const Vec forward={-.275,pitch,std::sqrt(1-.275*.275-pitch*pitch)};
+        const Vec lateral=Vec{0,1,0}.cross(forward);
+        const Vec across=lateral*(1/lateral.length());
+        const Vec up=forward.cross(across), origin={.4,-.45,-38};
+        const Vec b=origin-forward*(11.32/14.95*6.75);
+        auto part=[&](double x,double y,double z,unsigned count) {
+            Region r=sample(b+across*x+up*y+forward*z);
+            r.points=count;
+            return r;
+        };
+        Candidate c{};
+        c.palette=0x4d118319;
+        c.batches=27;
+        c.nose=part(0,0,11.62,3);
+        c.drive=part(0,0,0,102);
+        c.drive.batches=2;
+        c.pod=part(-6.60,0,7.75,69);
+        c.brace=part(-3.32,0,7.28,12);
+        c.post=part(0,-.62,1.73,9);
+        c.spine=part(0,.883,4.81,18);
+        c.chin=part(-.21,-.36,8.63,75);
+        c.crown=part(.14,1.14,4.38,12);
+        c.envelope={132,64,1./44,475,348,1./26,1071,27};
+        Frame pose{};
+        auto fits=[&](const Candidate& q) { return chaseview::inclined(q,pose); };
+        assert(!c.fit(pose) && fits(c));
+        assert(pose.support==Inclined && (pose.origin-origin).length()<1.e-6);
+        assert((pose.forward-forward).length()<1.e-6 && (pose.up-up).length()<1.e-6);
+        Candidate q=c;
+        q.nose=part(-.14,.02,11.62,3);
+        assert(fits(q) && (pose.origin-origin).length()<1.e-6 && pose.error>.01);
+        q.nose=part(.3,.05,11.62,3);
+        assert(!fits(q));
+        q=c; q.envelope.edge=true; assert(!fits(q));
+        q=c; q.nose.invalid=true; assert(!fits(q));
+        q=c; q.nose.points=6; assert(!fits(q));
+        q=c; q.pod.batches=2; assert(!fits(q));
+        q=c; q.spine.x0+=4; assert(!fits(q));
+        q=c; q.crown=part(.14,1.52,4.38,12); assert(!fits(q));
+        q=c; q.chin.q0=c.envelope.q0-.0001; assert(!fits(q));
+        q=c; q.brace=part(-2.84,0,7.28,12); assert(!fits(q));
+        q=c; q.post=part(0,.1,1.73,9); assert(!fits(q));
+        q=c; q.backgroundQ=1./45; assert(!fits(q));
+        q=c; q.foregroundQ=.05; assert(!fits(q));
+        q=c; q.palette=0; assert(!fits(q));
+    }
 }
 
 void sternTransition() {
@@ -3317,6 +3369,7 @@ int main() {
     passingBounds();
     maskedLaunch();
     launchViews();
+    inclinedOrbit();
     sternTransition();
     pulses();
     roundWorld();

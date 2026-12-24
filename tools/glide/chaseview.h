@@ -42,6 +42,62 @@ inline bool bounded(const Region& r,unsigned least,unsigned most) {
            r.q1<1.7*r.q0;
 }
 
+// During a steep orbit the nose can shrink to a single triangle. Solve
+// from the engine pair, spine and side pod instead. The other landmarks,
+// including that triangle, must then agree in the new ship basis.
+inline bool inclined(const Candidate& c,Frame& out) {
+    const auto& e=c.envelope;
+    if (c.palette!=0x4d118319 || c.batches!=27 || e.batches!=c.batches ||
+        e.invalid || e.edge || e.points<1032 || e.points>1128 ||
+        !(e.q0>1./48 && e.q0<1./38 && e.q1>1./31 && e.q1<1./22 &&
+          e.x0>100 && e.x1<508 && e.y0>32 && e.y1<410 && e.x1-e.x0>200 &&
+          e.y1-e.y0>165) || c.foregroundQ || !(c.backgroundQ>=0 && c.backgroundQ<e.q0))
+        return false;
+    const auto within=[&](const Region& r,unsigned batches,unsigned least,unsigned most) {
+        return r.batches==batches && r.points>=least && r.points<=most && r.points%3==0 &&
+            !r.invalid && !r.edge && r.x0>=e.x0 && r.x1<=e.x1 && r.y0>=e.y0 && r.y1<=e.y1 &&
+            r.x1-r.x0>.1 && r.y1-r.y0>.1 && r.q0>=e.q0 && r.q0<=r.q1 && r.q1<=e.q1;
+    };
+    if (!within(c.nose,1,3,3) || !within(c.drive,2,93,117) || !within(c.pod,1,63,78) ||
+        !within(c.brace,1,9,21) || !within(c.post,1,6,15) || !within(c.spine,1,18,18) ||
+        !within(c.chin,1,69,81) || !within(c.crown,1,12,12)) return false;
+
+    const Vec b=c.drive.estimate(), crest=c.spine.estimate()-b, side=b-c.pod.estimate();
+    const double chord=crest.length();
+    if (!(chord>4.74 && chord<5.04)) return false;
+    const Vec along=crest*(1/chord), lateral=side-along*dot(along,side);
+    const double width=lateral.length();
+    if (!(width>6.51 && width<6.96)) return false;
+    // The spine sits above the centerline. Its pitch changes the direction
+    // of the pod projected into the plane perpendicular to the spine.
+    constexpr double rise=.883, reach=4.81, span=6.60, ahead=7.75;
+    const double slant=std::sqrt(reach*reach+rise*rise);
+    const double lift=rise*ahead/slant;
+    const Vec across=(lateral*span-along.cross(lateral)*lift)*
+                     (1/(width*std::sqrt(span*span+lift*lift)));
+    const Vec forward=(along*reach-along.cross(across)*rise)*(1/slant);
+    const Vec up=forward.cross(across);
+    constexpr double scale=11.32/14.95;
+    const Vec center=b+forward*(scale*6.75);
+    if (!(center.z< -33 && center.z> -43 && std::fabs(center.x)<1.4 &&
+          std::fabs(center.y)<1.4 && forward.z>.715 && forward.z<.87 &&
+          forward.y>.41 && forward.y<.68 && forward.x<-.12 && forward.x>-.45 &&
+          up.y>.67 && up.z<-.42 && std::fabs(up.x)<.25 &&
+          1./e.q0+center.z<7 && 1./e.q1+center.z> -14 &&
+          c.backgroundQ*(-center.z+12)<1.0)) return false;
+    double worst=0;
+    const auto agrees=[&](const Region& r,double x,double y,double z) {
+        const double residual=(r.estimate()-b-across*x-up*y-forward*z).length();
+        if (residual>worst) worst=residual;
+        return residual<.26;
+    };
+    if (!agrees(c.pod,-span,0,ahead) || !agrees(c.nose,0,0,11.62) ||
+        !agrees(c.brace,-3.32,0,7.28) || !agrees(c.post,0,-.62,1.73) ||
+        !agrees(c.chin,-.21,-.36,8.63) || !agrees(c.crown,.14,1.14,4.38)) return false;
+    out={center,across,up,forward,scale,worst/11.32,Inclined};
+    return true;
+}
+
 // The F2 camera crosses the edge of both aft references at once. Solve
 // a new basis from three centerline regions. Their transverse separation
 // fixes roll. A grazing tip or tiny remnant of the drive needs independent
