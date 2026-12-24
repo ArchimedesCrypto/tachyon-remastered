@@ -137,3 +137,11 @@ The second attempt on the same driver reached 25,680 matched views across both f
 ### First uninterrupted Kuiper checkpoint
 
 `rtx-fine` on driver `98b2a1017d4efd06a4efc758440cc9e870f330cc1d8673d307cad1491fb72376` showed 11,520 matched and displayed cockpit views, including 978 accepted views in motion, at the second [two-ship comparison](placement.md#repeatable-switch-at-two-depths). No restorations or unsupported layouts were recorded at that checkpoint. The run includes several long pauses. It covers F1, boost and banking during the hunt for the Libra, Banshee and Griffon groups, and repeated switches to and from external views. The graphics path cannot observe cockpit updates while the bands are absent.
+
+### F1 trim and F10 objectives in Sol
+
+Use the [same pilot and build as the two slides](placement.md#slide-in-both-directions). Return from F2 with F1. Press F1 again to hide the upper band and lower console. The radar, sight, weapons, velocity, allocation rows, warning lights, shields and course sit over space. In `sl1-trimview` the velocity was 540, thrust was 100 and the route pointed to Kuiper. Use `python -m tools.lab --session rtx-slide pair trim-off` for the original and new display at that pose.
+
+F10 removed the objective block in `sl1-objectives`. Open F12, inspect the flight bindings with the arrow keys, close with Escape and press F10 again. The same Kuiper objective reappeared. In `sl1-bareturn` hold Q and steer right with the trim hidden. Restore the trim with F1, slide to the left and roll right in `sl1-revive`. The radar, hull and sight groups registered on 7,920 of 7,920 HUD presentations. The cockpit had 1,440 matches with zero restorations, including many paused frames. A stationary but displaced frame can count as moving. The two counts differ because the HUD stays visible with the cockpit hidden.
+
+The [external camera zoom](placement.md#slide-in-both-directions) was checked separately. The keyboard and relative mouse supplied input in this run. This does not establish joystick response, aiming under magnification or a full-screen 16:9 projection.
