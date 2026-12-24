@@ -3102,6 +3102,10 @@ void jobBoard() {
     assert(!screen({0x3503754063d43787ULL,1,256,256,11},window));
     assert(!screen({0x6d8aa39e28076ca1ULL,0,256,256,11},window));
     assert(stillIndex({0x6d8aa39e28076ca1ULL,0,256,256,11},window)==10);
+    assert(stillIndex({0x9162f33790c20b70ULL,0,256,256,11},window)==11);
+    assert(cardIndex({0x2aa93aa666527aa4ULL,0,128,128,11})==4);
+    assert(!stillIndex({0x2aa93aa666527aa4ULL,0,128,128,11},window));
+    assert(!stillIndex({0x9162f33790c20b70ULL,0,256,256,11},{38,14,256,161}));
     assert(!stillIndex({0x6d8aa39e28076ca1ULL,0,128,128,11},window));
     assert(!stillIndex({0x6d8aa39e28076ca1ULL,0,256,256,11},{37,15,256,161}));
     assert(!stillIndex({0x6bd3896ed977ebf5ULL,0,256,256,11},window));

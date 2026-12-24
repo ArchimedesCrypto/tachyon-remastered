@@ -13,6 +13,12 @@ The studies are new objects for testing the art workflow. The lab uses them as o
 | Tern 31 | [Blender](../assets/studies/tern/r01/source.blend) | [Near](../assets/studies/tern/r01/near.glb) · [Far](../assets/studies/tern/r01/far.glb) | [tern.json](../art/tern.json) |
 | Wayfinding relay 12 | [Blender](../assets/studies/relay/r01/source.blend) | [Near](../assets/studies/relay/r01/near.glb) · [Far](../assets/studies/relay/r01/far.glb) | [relay.json](../art/relay.json) |
 
+## Render a briefing in Blender
+
+Run `python -m tools.studio briefings hospital rescue --device OPTIX` to build both Hospital Emergency images. Use `all` by itself to rebuild every illustration in the [inventory](../tools/glide/briefings.py). Omit the device option for CPU rendering. The default is 64 Cycles samples. For a quick look pass `--samples 8`.
+
+Each run creates a fresh folder under `.local/studio/briefings` with an editable, packed scene, PNG and log per image. The command checks each PNG with the game's add-on packet encoder. It leaves the committed art and active selections untouched. Rebuilds use the bundled study models, independent of any flight selections. Inspect the new pictures at the list size and the wide briefing size before copying selected PNGs into [the artwork folder](../assets/studies/briefings/r01).
+
 ## Edit one study
 
 1. Open `source.blend` in Blender 3.3.1, the version used for these files. Save an editable copy in `.local/`. The `near` and `far` collections contain the two models. Only the first is initially visible. Enable the second in the Outliner when simplifying the geometry. Keep both in the same location.

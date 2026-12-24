@@ -22,6 +22,16 @@ def show(spec, token, folder, stats):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, prog="python -m tools.studio")
     actions = parser.add_subparsers(dest="action", required=True)
+    from tools.glide.briefings import PICTURES
+
+    records = {spec[0]: (slot, spec) for slot, spec in PICTURES.items()}
+    cards = actions.add_parser(
+        "briefings", help="Render editable station illustrations in a fresh folder"
+    )
+    cards.add_argument("names", nargs="+", choices=(*records, "all"))
+    cards.add_argument("--blender", type=Path)
+    cards.add_argument("--samples", type=int, choices=(8, 16, 32, 64, 128, 192, 256), default=64)
+    cards.add_argument("--device", choices=("CPU", "CUDA", "OPTIX"), default="CPU")
     room = actions.add_parser("room", help="Build an editable station set and a 4:3 Cycles plate")
     room.add_argument("name", choices=("alpha", "europa"))
     room.add_argument("--blender", type=Path)
@@ -88,6 +98,27 @@ def main(argv=None):
             sub.add_argument("--device", choices=("CPU", "CUDA", "OPTIX"), default="CPU")
     args = parser.parse_args(argv)
     try:
+        if args.action == "briefings":
+            from tools.glide.rgb import encode
+
+            names = tuple(records) if args.names == ["all"] else args.names
+            check("all" not in names and len(set(names)) == len(names), "Choose unique names or all")
+            out = ROOT / ".local" / "studio" / "briefings" / stamp()
+            out.mkdir(exist_ok=False, parents=True)
+            for name in names:
+                slot, spec = records[name]
+                dest = out / (name + ".png")
+                blender(
+                    "briefing.py",
+                    [name, dest, spec[1], spec[2], args.samples, args.device],
+                    dest.with_suffix(".log"),
+                    path=args.blender,
+                    timeout=3600,
+                )
+                check(dest.with_suffix(".blend").is_file(), "Missing editable scene for " + name)
+                encode(b"ART1", slot, spec, dest)
+                print(dest, flush=True)
+            return 0
         if args.action == "room":
             out = ROOT / ".local" / "studio" / "station" / args.name / stamp()
             out.mkdir(parents=True, exist_ok=False)
@@ -183,7 +214,7 @@ def main(argv=None):
             )
             print(dest)
         return 0
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, ImportError, subprocess.SubprocessError) as exc:
         print(f"Studio failed: {exc}", file=sys.stderr)
         return 1
 
