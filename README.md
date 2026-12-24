@@ -10,7 +10,7 @@ A 4K visual add-on project for an installed copy of *Tachyon: The Fringe*. The o
 
 ## Fly the local study
 
-The [Sol sky study](plan/world-tests.md) adds procedural cloud belts, a coastal world, rocky surfaces, a sun and the Kuiper sky. The [first gate crossings](plan/gate-tests.md) add ceramic casing and use the game's timing to light the opening and two tunnel layers. Some camera angles still expose the original background.
+The [Sol sky study](plan/world-tests.md) adds procedural cloud belts, a coastal world, rocky surfaces, a sun and the Kuiper sky. The [first gate crossings](plan/gate-tests.md) add ceramic casing and use the game's timing to light the opening and two tunnel layers. The [Europa to Kuiper flight](plan/placement.md#return-from-zoom-and-kuiper-flyby) now carries the new Orion study through two zooms and the close gate flyby. Some camera angles still expose the original background.
 
 The [laser study](plan/laser-tests.md) covers cyan, violet, amber, red and green pulses. Paired shots test visual alignment. Muzzle and impact timing checks are still open.
 

@@ -3,7 +3,8 @@ Fresh Sol start and first Orion exterior,E02,passed,plan/sol-control.md (SOL-SW1
 Compare the coordinate space received by each of the two hardware interfaces,E02,passed,plan/graphics-paths.md (fvf-a and survey-a)
 Solid diagnostic in the opening hangar and unpaused flight,E02,passed,plan/placement.md (solid-b)
 Kite 07 in the hangar and exterior with in-session rollback at two display sizes,E03,passed,plan/placement.md (kite-a and kite-b)
-Continuous placement during launch and sector handoff,E02,failed,plan/placement.md (rtx-fine departure)
+Continuous placement during launch and sector handoff,E02,passed,plan/placement.md (rtx-fine departure retested in ky12-jump)
+Powered twin jets through 17 clipped views during the first Kuiper flyby,E12,passed,plan/placement.md (ky12-jump)
 Europa hangar through the first letterboxed departure with the eight-row mask at 2160p,E02,passed,plan/placement.md (ky7 opening)
 One moving and twenty interrupted F1 to F2 switches before the first jump at 2160p,E02,passed,plan/placement.md (ky7-20)
 Mako in the first Alpha berth and across three identified launch detail levels at 2160p,E07,passed,plan/hub.md (s11-ramp)
@@ -21,7 +22,7 @@ Original and replacement side by side in depth,E02,passed,plan/placement.md (uf1
 Retained near hull passing in front of a new distant hull,E02,pending,
 Two craft of the same type with separate transforms,E02,passed,plan/placement.md (uf1-duo1 and uf1-twins)
 Continuous placement during two F2 slides with roll rotation and zoom after settling,E02,passed,plan/placement.md (sl1-slide and sl1-return)
-Transition through clipped drive into close F2 and zoom back out on first Orion switch,E02,failed,plan/placement.md (rtx-slide frames 2188 to 2624)
+Transition through clipped drive into close F2 and zoom back out on first Orion switch,E02,passed,plan/placement.md (rtx-slide frames 2188 to 2624 retested in ky12-zoom and ky12-range)
 Orion plume clipped against the top edge in steep rear view during cruise and slide,E12,passed,plan/drive-tests.md (rtx-slide jet-tip)
 Unfinished replacement falls back to stock,E03,passed,plan/placement.md (kite-bad in hangar and flight) and plan/plate-tests.md (plate-bad)
 Reversible equipment image at two resolutions and corrupt image fallback,E03,passed,plan/plate-tests.md (plate-a plate-b plate-bad)

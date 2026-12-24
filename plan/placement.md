@@ -251,3 +251,19 @@ Compare `ky6-ramp-shots/shot29` with `ky7-ramp-shots/shot29` using the 2880 × 3
 3. At presentation 4,560 the cumulative counts were 3,111 candidates, 3,111 fits, 3,111 replacements and no restorations. This includes the 427 before the first camera change and views repeated while paused. The alternate three-landmark fit handled 231 draws, including 36 single-batch engine remnants and two narrow side references. No stale pose persists when either check fails. These are counts of recognized draws. They cannot detect missing objects that never reached the candidate stage.
 
 This result covers the opening and specified F1/F2 movements on one pilot and driver. The gates, combat, other camera paths, device resets, timing and a reliable instance ID remain separate checks. See [the test protocol](../docs/flight-test.md).
+
+## Return from zoom and Kuiper flyby
+
+The new test follows the [failed departure](#rtx-fine-departure) using the same disposable Security Breach pilot, both fine studies and the 2160p setup above. Start at Europa, enter the external view, move out with Insert and back in with Page Up, and repeat from steady chase. Switch to F1, press A for the gate and let the cutaway return control to the cockpit. Compare the full journey with the earlier narrow tests.
+
+| Run | What the private log and captures show |
+| --- | --- |
+| `ky7-gate` | 15 restored views during the crossing, starting at presentation 4,976. The original single exhaust was visible. |
+| `ky8-jump` to `ky10-jump` | As the hull crossed the right edge, the count of rejected views fell from 16 to six to one. The last failure had a visible nose, a clipped pod and a short side support. |
+| `ky11-jump` | All 16 close passes drew with 26 light layers and 16 powered pairs. Frames 1,168–1,169 and 1,645–1,647 had already fallen back on return from the two zooms before the jump. Shots 60, 63–65 and 67 show the gate approach, close pass and exit. |
+| `ky12-zoom` and `ky12-range` | The first checkpoint recorded 827 placements out of 827. After both movements the count reached 2,856 of 2,856. Fifteen stern corrections included five narrow fits. |
+| `ky12-jump` | At presentation 4,080 the driver had drawn all 3,235 recognized groups, including 17 tunnel corrections, 28 light layers and 17 powered pairs. No restored group or rejected tunnel pass was recorded. `ky12-past` shows the cockpit and the live probe objective after the jump. Returning through the menus retained the same pilot checkpoint. |
+
+`bd1bcb3` checks the depth of the actual wing sections before allowing a close pass. `e4e1c60` uses the visible nose or the axis of the current jet inside the identified tunnel, with independent depth and support checks. `e8175f0` lets a complete, centered rear view refresh the short allowance for a partially visible stern. A fitted fallback cannot renew its own time limit. The desktop playback copy now uses the tested driver SHA-256 `9df0c8112850e72ca37983a5bc671ad8e3c0bc3c2f4d5c328d41681328928812`.
+
+These counts include paused frames. They measure the recognized groups on one route and cannot identify a completely unobserved ship. Live controls, other gates, multiple identical craft and continuous frame times still need independent checks.
