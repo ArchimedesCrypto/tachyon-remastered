@@ -186,6 +186,22 @@ void batch(const TVertexStruct* triangles, const TColorStruct* colors, const TTe
                      p.signal.r,p.signal.g,p.signal.b,colors[j].aa);
         }
     }
+    // For a requested layout check, distinguish flat overlay panels that use
+    // one sheet at multiple sizes. Log at most 96 rectangles and no texels.
+    const bool overlay=key.format==2 && !key.palette && key.width==64 && key.height==64;
+    if (overlay && colors && depthWrite && blended && depthMode==2 && count%2==0) {
+        for (long j=0; j<count && panels<96; j+=2) {
+            const auto& c=colors[j];
+            instruments::Panel p;
+            if (!p.read(triangles+j,colors+j,c.aa)) continue;
+            const auto& b=p.box;
+            GlideMsg("Overlay: sheet=%016llx batch=%u part=%ld/%ld box=%d,%d,%d,%d "
+                     "color=%.3f,%.3f,%.3f,%.3f blend=%x/%x\n",
+                     key.tag,g.batches,1+j/2,count/2,b.left,b.top,b.width,b.height,
+                     c.ar,c.ag,c.ab,c.aa,OpenGL.SrcBlend,OpenGL.DstBlend);
+            ++panels;
+        }
+    }
     const auto sheet = instruments::sheet(key);
     if (colors && sheet && depthWrite && blended && depthMode == 2 && count % 2 == 0) {
         for (long j = 0; j < count && panels < 96; j += 2) {

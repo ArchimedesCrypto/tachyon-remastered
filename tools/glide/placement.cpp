@@ -557,6 +557,23 @@ void flush() {
                          int(rejected),candidate.batches,candidate.envelope.points,
                          candidate.envelope.q0,candidate.envelope.q1,candidate.backgroundQ,
                          int(candidate.envelope.edge),guardedMotes,guardedFlat);
+                // Bound the diagnostics to the same 192 survey failures. These
+                // are region extents only, with no per-vertex data or pixels.
+                if (!pose && candidate.batches>=8) {
+                    GlideMsg("Gap view: at=%u palette=%08x parts=%08x sky=%d bars=%d "
+                             "budget=%u file=%u near=%.8g\n",frameNumber,candidate.palette,
+                             sablePatches,int(sky.full()),int(bars),departure.budget,
+                             filePanels,candidate.foregroundQ);
+                    unsigned id=0;
+                    for (const Region* r:{&candidate.nose,&candidate.drive,&candidate.pod,
+                         &candidate.brace,&candidate.post,&candidate.envelope}) {
+                        if (r->points && !r->invalid)
+                            GlideMsg("Gap region: at=%u id=%u n=%u points=%u box=%.3f,%.3f,%.3f,%.3f "
+                                     "q=%.8g,%.8g\n",frameNumber,id,r->batches,r->points,
+                                     r->x0,r->y0,r->x1,r->y1,r->q0,r->q1);
+                        ++id;
+                    }
+                }
             }
             scene::restore();
             ++restored;
