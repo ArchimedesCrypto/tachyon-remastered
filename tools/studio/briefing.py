@@ -184,7 +184,30 @@ def combat(scene):
     light(scene)
 
 
-SCENES = {"hub": hub, "security": security, "span": span, "mines": mines, "letzer": letzer, "europa": europa, "combat": combat}
+def blockade(scene):
+    celestial.space(scene, 334, (0.011,0.248,0.271), (0.403,0.89,0.842))
+    celestial.globe(scene, 315, -0.05, 0.183, 0.895, 152, *OCHRE)
+    ship(scene, "ibis", (-16, -14, 8), 5, (0.489,0.475),0.788)
+    ship(scene, "sable", (-16,-14,7),-2,(0.817,0.791),0.196,11)
+    light(scene,(0.994,0.825,0.708),(0.431,0.947,0.968))
+
+
+def convoy(scene):
+    celestial.space(scene, 997, (0.069,0.105,0.284), (0.837,0.372,0.561))
+    celestial.globe(scene, 97, 0.094, 1.027, 0.625, 144, *OCHRE)
+    cargo = ship(scene, "tern", (-16, 15, 5), -6, (0.692,0.551),0.552,15)
+    escort = ship(scene, "sable", (-6,14,7), -12, (0.207,0.299),0.364,-13)
+    ship(scene, "sable", (-4,17,4), -19, (0.593,0.842),0.137,28)
+    for s in (-1,1):
+        muzzle = escort.matrix_world @ Vector((s*2.46,-4.39,-0.39))
+        goal = escort.matrix_world @ Vector((s*2.46,-26,-0.39))
+        pulse(muzzle,goal,(0.067,0.746,1),0.057,0.097,0.346)
+    horizon = celestial.plane(scene,1.083,1.169,40)[0]
+    pulse(horizon, cargo.location + Vector((0,0,3)),(1,0.078,0.029),0.054,0.367,0.681)
+    light(scene,(1,0.789,0.625),(0.312,0.568,1))
+
+
+SCENES = {"hub": hub, "security": security, "span": span, "mines": mines, "letzer": letzer, "europa": europa, "combat": combat, "blockade": blockade, "convoy": convoy}
 
 
 def render(key, destination, width, height, samples, device):

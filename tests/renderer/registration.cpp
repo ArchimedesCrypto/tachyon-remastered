@@ -3099,6 +3099,10 @@ void jobBoard() {
     assert(!screen({0x3503754063d43787ULL,0,256,256,11},{38,15,255,161}));
     assert(!screen({0x3503754063d43787ULL,1,256,256,11},window));
     assert(!screen({0x6d8aa39e28076ca1ULL,0,256,256,11},window));
+    assert(stillIndex({0x6d8aa39e28076ca1ULL,0,256,256,11},window)==10);
+    assert(!stillIndex({0x6d8aa39e28076ca1ULL,0,128,128,11},window));
+    assert(!stillIndex({0x6d8aa39e28076ca1ULL,0,256,256,11},{37,15,256,161}));
+    assert(!stillIndex({0x6bd3896ed977ebf5ULL,0,256,256,11},window));
     struct Stripe { double ax,ay,az,bx,by,bz; };
     struct Tint { double ar,ag,ab,aa,br,bg,bb,ba; };
     Tint t{0,132./256,37./256,0,0,132./256,37./256,0};

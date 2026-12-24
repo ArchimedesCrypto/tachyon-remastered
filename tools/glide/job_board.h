@@ -35,7 +35,7 @@ inline int row(const Rect& b) {
 // The same picture may move between rows or remain selected off the list.
 // These are stable artwork slots. The two training stations have distinct pictures.
 constexpr uint64_t cards[]={
-    0xc2c01edbd3de0d36ULL,0,0xb45b44f77e185faeULL,0,0x83910b1b21b4cd6eULL,
+    0xc2c01edbd3de0d36ULL,0x4608741984a37fffULL,0xb45b44f77e185faeULL,0,0x83910b1b21b4cd6eULL,
     0x69662384d95c18f9ULL,0xdb97d8c52bb22fb7ULL,0x00e552110fc7fcbfULL,0xbb93517a54ddc867ULL
 };
 inline unsigned cardIndex(const materials::Key& k) {
@@ -47,6 +47,17 @@ inline unsigned cardIndex(const materials::Key& k) {
 inline unsigned position(const Rect& b) {
     if (b.left!=340 || b.width!=126 || b.height!=94) return 0;
     return b.top==62 ? 1u : b.top==187 ? 2u : b.top==311 ? 4u : 0u;
+}
+// A static illustration can cover the whole window. A moving badge is
+// rendered separately and uses screen() below, even after the list scrolls.
+constexpr uint64_t stills[]={0x6d8aa39e28076ca1ULL};
+constexpr unsigned cardCount=sizeof(cards)/sizeof(cards[0]);
+constexpr unsigned fileCount=cardCount+sizeof(stills)/sizeof(stills[0]);
+inline unsigned stillIndex(const materials::Key& k,const Rect& b) {
+    if (!sprite(k,256,256) || !b.at(38,15,256,161)) return 0;
+    for (unsigned i=cardCount;i<fileCount;++i)
+        if (k.tag==stills[i-cardCount]) return i+1;
+    return 0;
 }
 enum Screen { UnknownScreen, Course, Union, Corporation, EuropaAGT };
 inline Screen screen(const materials::Key& k, const Rect& b) {

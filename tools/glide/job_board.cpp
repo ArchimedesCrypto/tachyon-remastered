@@ -20,19 +20,21 @@ struct Stats {
     unsigned stripes=0, pictures=0, missing=0, monitors=0, slots=0;
 } stats;
 
-surface::Map images[sizeof(cards)/sizeof(cards[0])]={};
+surface::Map images[fileCount]={};
 
 bool illustrate(const materials::Key& key,const Rect& box) {
-    const unsigned index=cardIndex(key), bit=position(box);
-    if (!index || !bit || (frame.covered&bit)) return false;
+    const unsigned still=stillIndex(key,box);
+    const unsigned index=still ? still : cardIndex(key), bit=still ? 8 : position(box);
+    if (!index || !bit || (frame.covered&bit) || (still && frame.screenDrawn)) return false;
     auto& image=images[index-1];
-    image.width=768;
-    image.height=576;
+    image.width=still ? 1280 : 768;
+    image.height=still ? 805 : 576;
     const GLuint source=surface::texture(image,"Brief","ART1",index);
     if (!station::picture(source,box.left,box.top,box.right(),box.bottom())) {
         ++stats.missing;
         return false;
     }
+    if (still) frame.screenDrawn=true;
     ++stats.pictures;
     stats.slots|=1u<<(index-1);
     frame.covered|=bit;
@@ -256,6 +258,7 @@ bool draw(const materials::Key& k, const TVertexStruct* v, const TColorStruct* c
         return true;
     }
     if (k.height==256 && p.read(v,c) && p.signal.same(full,full,full)) {
+        if (stillIndex(k,p.box)) return illustrate(k,p.box);
         const auto face=screen(k,p.box);
         if (face && !frame.screenDrawn) {
             Draw state;
