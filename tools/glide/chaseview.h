@@ -17,6 +17,24 @@ struct Context {
     }
 };
 
+// A long zoom can spend several seconds outside the close-view range.
+// Recognize an ordinary, centered stern view anew as the camera returns.
+// Never refresh the allowance using a pose inferred by the fallback.
+inline bool zoom(const Candidate& c,const Frame& pose,bool fullSky,bool single) {
+    return fullSky && single && c.palette==0x4d118319 && c.batches==28 &&
+           pose.hull==Hull::Kite && !pose.support && pose.view.units==1 &&
+           c.nose.complete() && c.nose.points==9 && c.drive.complete() &&
+           c.drive.batches==2 && c.pod.complete() && c.post.complete() &&
+           c.spine.complete() && c.spine.points==18 && c.crown.complete() &&
+           c.crown.points==12 && c.brace.batches==1 && c.brace.points==3 &&
+           !c.brace.invalid && !c.brace.edge && pose.error<.05 &&
+           pose.origin.z< -16 && pose.origin.z> -65 &&
+           std::fabs(pose.origin.x)<.24 && std::fabs(pose.origin.y)<.25 &&
+           std::fabs(pose.forward.x)<.022 && pose.forward.y>.11 &&
+           pose.forward.y<.212 && pose.forward.z<-.97 && pose.up.y>.94 &&
+           std::fabs(pose.up.x)<.22;
+}
+
 inline double dot(Vec a,Vec b) { return a.x*b.x+a.y*b.y+a.z*b.z; }
 inline bool bounded(const Region& r,unsigned least,unsigned most) {
     return !r.invalid && r.points>=least && r.points<=most &&

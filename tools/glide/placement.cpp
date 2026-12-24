@@ -43,6 +43,7 @@ bool bars=false, opening=false;
 sable::OpenSky sky;
 sable::Departure departure;
 chaseview::Context cockpit;
+bool zoomed=false;
 unsigned approaches=0, rimOnly=0, narrowSupports=0;
 unsigned handoffs=0, transits=0, receding=0;
 unsigned launchBank=0, launchFront=0, launchTip=0;
@@ -588,6 +589,8 @@ void flush() {
             ++replaced;
         } else if (fit && mode() == Kite && airframe::draw(result, background)) {
             live = result;
+            zoomed=chaseview::zoom(candidate,live,sky.full(),!pairedView && !preview &&
+                                   !bars && !filePanels && !sablePatches);
             if (pairedView) ++paired;
             if (wingPalette) ++doubleDrawn;
             if (live.support&Opening)
@@ -705,7 +708,8 @@ void present() {
         livePalette && (live.support&Chase));
     cockpit.advance(mode()==Kite && plates::enabled(),canopy::kiteView(),
         bars || filePanels || canopy::courierView() || (livePalette && live.hull!=Hull::Kite),
-        livePalette && (live.support&Chase) && !(live.support&Approach));
+        livePalette && (zoomed || ((live.support&Chase) && !(live.support&Approach))));
+    zoomed=false;
     canopy::present();
     if (traffic.distant) ++split;
     if (sawSweep) ++wideSeen;
@@ -824,6 +828,7 @@ void release() {
     fullShots=middleShots=farShots=windshields=handoffs=transits=receding=0;
     departure={};
     cockpit={};
+    zoomed=false;
     crossing={};
     turns=turnLights=turnJets=turnMisses=0;
     launchBank=launchFront=launchTip=0;
