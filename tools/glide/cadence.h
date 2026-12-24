@@ -4,5 +4,7 @@
 // on the graphics context. A driver restart discards a partial sample.
 namespace cadence {
 void present(bool enabled);
+void beforeSwap();
+void afterSwap();
 void cancel();
 }

@@ -317,6 +317,7 @@ def integrate(directory):
                 source, anchor, "    placement::release();\n    materials::release();\n" + anchor
             )
         elif name == "grguBuffer.cpp":
+            source = '#include "cadence.h"\n' + source
             if source.count("    RenderDrawTriangles( );") != 3:
                 raise ValueError("Unexpected OpenGLide buffer boundaries")
             source = source.replace(
@@ -325,7 +326,8 @@ def integrate(directory):
             source = substitute(
                 source,
                 "    SwapBuffers( );",
-                "    placement::present();\n    materials::present();\n    SwapBuffers( );",
+                "    placement::present();\n    materials::present();\n    cadence::beforeSwap();\n"
+                "    SwapBuffers( );\n    cadence::afterSwap();",
             )
         elif name == "grguLfb.cpp":
             anchor = "    RenderDrawTriangles( );"

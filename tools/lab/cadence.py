@@ -25,12 +25,13 @@ class Sample:
     start: Memory
     end: Memory
     intervals: tuple[tuple[int, int], ...]
+    swaps: tuple[int, ...] = ()
 
     def summary(self):
         times = sorted(ticks * 1000 / self.frequency for ticks, _ in self.intervals)
         states = {state for _, state in self.intervals}
         count = len(times)
-        return {
+        summary = {
             "frames": count,
             "art": "mixed" if len(states) != 1 else ("on" if 1 in states else "off"),
             "seconds": round(sum(times) / 1000, 4),
@@ -45,6 +46,18 @@ class Sample:
             "committed_mib": round(self.end.committed / 2**20, 2) or None,
             "available_mib": round(self.end.available / 2**20, 2) if self.end.space else None,
         }
+        if self.swaps:
+            swap_times = [s * 1000 / self.frequency for s in self.swaps]
+            other = [
+                (t - s) * 1000 / self.frequency
+                for (t, _), s in zip(self.intervals, self.swaps, strict=True)
+            ]
+            summary.update(
+                swap_median_ms=round(median(swap_times), 3),
+                other_median_ms=round(median(other), 3),
+                swap_percent=round(100 * sum(swap_times) / sum(times), 2),
+            )
+        return summary
 
 
 def parse(report, frames):
@@ -72,16 +85,21 @@ def parse(report, frames):
         )
         return m
 
-    count, clock = numbers(lines[0], "cadence-1", 2)
+    detailed = lines[0].startswith("cadence-2\t")
+    count, clock = numbers(lines[0], "cadence-2" if detailed else "cadence-1", 2)
     require(count == frames and 0 < clock <= 10**12, "Unexpected timing header")
     first = memory(lines[1], "start")
     last = memory(lines[2], "end")
     intervals = []
+    swaps = []
     for i, line in enumerate(lines[3:], 1):
-        ticks, state = numbers(line, str(i), 2)
+        ticks, state, *swap = numbers(line, str(i), 3 if detailed else 2)
+        if swap:
+            require(0 <= swap[0] <= ticks, "Invalid swap duration")
+            swaps.append(swap[0])
         require(0 < ticks <= clock * 600 and state in (0, 1), "Invalid frame interval")
         intervals.append((ticks, state))
-    return Sample(clock, first, last, tuple(intervals))
+    return Sample(clock, first, last, tuple(intervals), tuple(swaps))
 
 
 REQUEST = """
@@ -124,7 +142,7 @@ def capture(desktop, title, frames=240):
         "timeout", str(wait), "sh", "-ec", REQUEST, "cadence", token, str(frames), timeout=wait + 10
     )
     sample = parse(report, frames)
-    data = {"version": 1, "summary": sample.summary(), **asdict(sample)}
+    data = {"version": 2 if sample.swaps else 1, "summary": sample.summary(), **asdict(sample)}
     with path.open("x", encoding="ascii", newline="") as stream:
         json.dump(data, stream, separators=(",", ":"), allow_nan=False)
         stream.write("\n")

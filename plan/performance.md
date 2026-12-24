@@ -40,3 +40,17 @@ Each view used four 360-interval windows in on, off, off, on order. At the berth
 All 4,320 intervals took less than 100 ms. Every F1 and F2 interval exceeded 50 ms in this scene. The two F1 and two F2 trials with the study disabled also took more than 50 ms per frame. A faster model alone cannot deliver 60 fps in this configuration. Measure presentation separately and minimize the cost of transferring the main view before setting a target.
 
 With the packs resident, the hangar working set was 335.58 MiB, and both flight views read 348.68 MiB. The available virtual address space was approximately 1,699 MiB in flight. Wine returned zero for private usage. No memory limit, budget or leak conclusion follows from these short runs. The test omits sound, active controls, a live observer, other graphics devices and actual simulation cadence. It also leaves both side bands black.
+
+## Where does the time go?
+
+Report version 2 measures the duration of the existing `SwapBuffers` call using the same performance clock. The end of that call is paired with its enclosing draw interval. Retain version 1 for the earlier captures without inventing a swap measurement. The remaining time includes the simulation, rendering and any earlier driver synchronization. It cannot be assigned to a single subsystem.
+
+Driver `be3796ef3758` replaced only the DLL after a normal exit. The pilot checkpoint matched the starting one (`db85492ac4626634`), and all other components matched. The follow-up `be2` pass sampled 180 intervals per view.
+
+| View | Study | Median interval | Median swap | Median remainder | Share spent swapping |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Hangar | on | 41.12 ms | 17.34 ms | 23.76 ms | 42.20% |
+| F1 | on | 69.71 ms | 13.37 ms | 56.28 ms | 19.22% |
+| F1 | off | 68.43 ms | 12.52 ms | 55.95 ms | 18.30% |
+
+The percentages divide total time spent in the call by total elapsed time. Independent medians need not add up. Even removing the entire swap duration would leave more than 55 ms per typical F1 draw under these conditions. Explore the common draw path before reducing the detail of the new ship.

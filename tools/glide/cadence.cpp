@@ -40,9 +40,10 @@ struct Capture {
     unsigned size=0, used=0;
     char token[17]{};
     Memory initial{};
-    LARGE_INTEGER previous{},rate{};
+    LARGE_INTEGER previous{},rate{},submitted{};
+    LONGLONG swapTicks=-1;
 } sample;
-struct Interval { LONGLONG ticks; bool enabled; };
+struct Interval { LONGLONG ticks,swap; bool enabled; };
 Interval intervals[capacity]{};
 
 bool start() {
@@ -77,11 +78,12 @@ void finish(const char* failure=nullptr) {
     if (file) {
         if (failure) std::fprintf(file,"failed\t%s\n",failure);
         else {
-            std::fprintf(file,"cadence-1\t%u\t%lld\n",sample.size,sample.rate.QuadPart);
+            std::fprintf(file,"cadence-2\t%u\t%lld\n",sample.size,sample.rate.QuadPart);
             sample.initial.print(file,"start");
             last.print(file,"end");
             for (unsigned i=0;i<sample.used;++i)
-                std::fprintf(file,"%u\t%lld\t%u\n",i+1,intervals[i].ticks,unsigned(intervals[i].enabled));
+                std::fprintf(file,"%u\t%lld\t%u\t%lld\n",i+1,intervals[i].ticks,
+                             unsigned(intervals[i].enabled),intervals[i].swap);
         }
         const int failed=std::ferror(file);
         if (std::fclose(file) || failed || !MoveFileA(temp,ready)) DeleteFileA(temp);
@@ -92,6 +94,21 @@ void finish(const char* failure=nullptr) {
 
 void cancel() {
     if (sample.size) finish("reset");
+}
+
+void beforeSwap() {
+    if (sample.size && !QueryPerformanceCounter(&sample.submitted)) finish("clock");
+}
+
+void afterSwap() {
+    if (!sample.size) return;
+    LARGE_INTEGER returned{};
+    if (!QueryPerformanceCounter(&returned) || sample.submitted.QuadPart<sample.previous.QuadPart ||
+        returned.QuadPart<sample.submitted.QuadPart) {
+        finish("clock");
+        return;
+    }
+    sample.swapTicks=returned.QuadPart-sample.submitted.QuadPart;
 }
 
 void present(bool enabled) {
@@ -109,7 +126,13 @@ void present(bool enabled) {
         finish("clock");
         return;
     }
-    intervals[sample.used++]={now.QuadPart-sample.previous.QuadPart,enabled};
+    const auto elapsed=now.QuadPart-sample.previous.QuadPart;
+    if (sample.swapTicks<0 || sample.swapTicks>elapsed) {
+        finish("clock");
+        return;
+    }
+    intervals[sample.used++]={elapsed,sample.swapTicks,enabled};
+    sample.swapTicks=-1;
     sample.previous=now;
     if (sample.used==sample.size) finish();
 }

@@ -36,6 +36,21 @@ class CadenceTests(unittest.TestCase):
         self.assertEqual(cadence.parse(report([0] * 30), 30).summary()["art"], "off")
         self.assertEqual(cadence.parse(report([0, 1] * 15), 30).summary()["art"], "mixed")
 
+    def test_swap_cost_is_matched_to_the_measured_interval(self):
+        lines = report().replace("cadence-1", "cadence-2").splitlines()
+        data = "\n".join(lines[:3] + [line + "\t1" for line in lines[3:]])
+        sample = cadence.parse(data, 30)
+        self.assertEqual(len(sample.swaps), 30)
+        stats = sample.summary()
+        self.assertEqual(stats["swap_median_ms"], 1)
+        self.assertEqual(stats["other_median_ms"], 14.5)
+        self.assertEqual(stats["swap_percent"], 5.41)
+        self.assertNotIn("swap_percent", cadence.parse(report(), 30).summary())
+        with self.assertRaises(ValueError):
+            cadence.parse(data.replace("\n1\t1\t1\t1", "\n1\t1\t1\t2"), 30)
+        with self.assertRaises(ValueError):
+            cadence.parse(data + "\t0", 30)
+
     def test_truncated_reordered_or_invalid_measurements_do_not_count(self):
         good = report()
         for bad in (
