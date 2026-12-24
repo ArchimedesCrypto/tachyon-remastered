@@ -16,7 +16,7 @@ struct Frame {
 } frame;
 struct Stats {
     unsigned shown=0, complete=0, cursors=0, choices=0, hover=0, letters=0, retained=0;
-    unsigned railSamples=0;
+    unsigned stripes=0;
 } stats;
 
 // This empty preview is covered naturally when the application submits
@@ -224,13 +224,18 @@ bool draw(const materials::Key& k, const TVertexStruct* v, const TColorStruct* c
 
 bool indicator(const TVertexStruct& v, const TColorStruct& c) {
     if (!frame.active) return false;
-    static const bool survey=GetFileAttributesA("LabSurvey.enabled")!=INVALID_FILE_ATTRIBUTES;
-    if (survey && stats.railSamples<32) {
-        ++stats.railSamples;
-        GlideMsg("Rail: %.2f,%.2f..%.2f,%.2f q=%.3f..%.3f rgba=%.4f,%.4f,%.4f,%.4f blend=%x/%x\n",
-                 v.ax,v.ay,v.bx,v.by,v.az,v.bz,c.ar,c.ag,c.ab,c.aa,OpenGL.SrcBlend,OpenGL.DstBlend);
+    const int i=railColumn(v,c);
+    if (i<0) return false;
+    Draw state;
+    color(i==4 ? ice : i>=3 && i<=5 ? sea : steel,i==4 ? .89 : .75);
+    tile(v.ax,v.ay,1,v.by-v.ay);
+    if (i>0 && i<8 && v.by-v.ay>14) {
+        const double cy=.5*(v.ay+v.by);
+        color(pale);
+        for (double delta:{-3.,0.,3.}) tile(v.ax,cy+delta,1,.61);
     }
-    return false;
+    ++stats.stripes;
+    return true;
 }
 
 void present() {
@@ -241,8 +246,8 @@ void present() {
         stats.hover+=frame.hover!=0;
         if (++stats.shown==1 || stats.shown%240==0)
             GlideMsg("Contracts: frames=%u controls=%u cursors=%u selected=%u hover=%u letters=%u "
-                     "retained=%u last=%x/%x/%x/%x/%x/%x\n",stats.shown,stats.complete,stats.cursors,
-                     stats.choices,stats.hover,stats.letters,stats.retained,
+                     "retained=%u rail=%u last=%x/%x/%x/%x/%x/%x\n",stats.shown,stats.complete,stats.cursors,
+                     stats.choices,stats.hover,stats.letters,stats.retained,stats.stripes,
                      frame.bezel,frame.buttons,frame.scroll,frame.rows,frame.focus,frame.hover);
     }
     frame={};

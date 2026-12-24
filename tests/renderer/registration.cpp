@@ -2626,6 +2626,18 @@ void singleDriveStudy() {
         assert(!bars.valid());
         assert(bars.add(1,61,0) && bars.add(638,419,0) && bars.valid());
         assert(!bars.add(319,0,0) && !bars.add(32,92,.01));
+        const materials::Key approach{0x098ec6eff2b2e77aULL,0x68c69c46,128,128,5};
+        for (int y : {44,46,49,52,54,55,56,57,58,59}) {
+            sable::Bars entering;
+            assert(entering.add(1,y,0) && entering.add(639,480-y,0));
+            assert(entering.arriving(approach,28) && !entering.valid());
+            auto unrelated=approach;
+            unrelated.palette++;
+            assert(!entering.arriving(unrelated,28) && !entering.arriving(approach,2));
+            entering.top-=1;
+            assert(!entering.arriving(approach,28));
+        }
+        assert(!bars.arriving(approach,28));
         sable::Bars narrow;
         assert(narrow.add(101,61,0) && narrow.add(148,419,0) && !narrow.valid());
         unsigned seen=0;
@@ -3051,6 +3063,19 @@ void europaDeck() {
 
 void jobBoard() {
     using namespace contracts;
+    struct Stripe { double ax,ay,az,bx,by,bz; };
+    struct Tint { double ar,ag,ab,aa,br,bg,bb,ba; };
+    Tint t{0,132./256,37./256,0,0,132./256,37./256,0};
+    for (int i=0;i<=8;++i) {
+        assert(railColumn(Stripe{606.+i,70,1,606.+i,264,1},t)==i);
+        assert(railColumn(Stripe{301.+i,260,1,301.+i,361,1},t)==i);
+    }
+    assert(railColumn(Stripe{305,70,1,305,264,1},t)<0);
+    assert(railColumn(Stripe{606,70,1,606,396,1},t)<0);
+    assert(railColumn(Stripe{610,70,1,611,264,1},t)<0);
+    assert(railColumn(Stripe{610,70,.2,610,264,1},t)<0);
+    t.bg=.8;
+    assert(railColumn(Stripe{610,70,1,610,264,1},t)<0);
     for (int skip=-1;skip<6;++skip) {
         navigation::TileSequence seq;
         for (int i=0;i<6;++i) {

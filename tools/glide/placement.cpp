@@ -59,6 +59,8 @@ bool sawSweep=false;
 unsigned wideSeen=0, wideDrawn=0, sweepReports=0;
 GLfloat shotBias=0;
 unsigned fullShots=0, middleShots=0, farShots=0;
+bool earlyBorder=false;
+unsigned borderViews=0,borderDraws=0;
 unsigned windshields=0;
 DepthGrid background;
 unsigned backgrounds = 0, overlaps = 0, unresolved = 0;
@@ -398,7 +400,9 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
             ok=ok && bounds.add(t.ax,t.ay,t.az) && bounds.add(t.bx,t.by,t.bz) &&
                bounds.add(t.cx,t.cy,t.cz);
         }
-        bars=ok && bounds.valid();
+        const bool entering=ok && OpenGL.Texture && bounds.arriving(key,count);
+        bars=ok && (bounds.valid() || entering);
+        earlyBorder=entering;
         if (ok && launchmask::opening(OpenGL.Texture,count,bounds.left,bounds.top,
                                       bounds.right,bounds.bottom)) opening=true;
     }
@@ -811,6 +815,11 @@ void present() {
     if (bars || sky.full() || filePanels || (livePalette && livePalette!=sable::passage))
         trailing=0;
     else if (trailing) --trailing;
+    if (earlyBorder) {
+        ++borderViews;
+        if (livePalette==sable::flight && live.hull==Hull::Sable) ++borderDraws;
+        earlyBorder=false;
+    }
     if (sawSweep && (!livePalette || !(live.support&(Handoff|RearZoom))) &&
         sweepReports<32 && GetFileAttributesA("LabSurvey.enabled")!=INVALID_FILE_ATTRIBUTES) {
         ++sweepReports;
@@ -884,6 +893,10 @@ void present() {
         if (transits) {
             GlideMsg("Sable transit: through=%u drawn=%u middle=%u\n",frameNumber,transits,receding);
             transits=receding=0;
+        }
+        if (borderViews) {
+            GlideMsg("Approach bars: through=%u screens=%u hulls=%u\n",frameNumber,borderViews,borderDraws);
+            borderViews=borderDraws=0;
         }
         if (wideSeen || wideDrawn) {
             GlideMsg("Sable sweep: through=%u observed=%u drawn=%u\n",frameNumber,wideSeen,wideDrawn);
@@ -969,6 +982,8 @@ void release() {
     approaches=rimOnly=narrowSupports=0;
     sawSweep=false;
     wideSeen=wideDrawn=sweepReports=0;
+    earlyBorder=false;
+    borderViews=borderDraws=0;
     livePalette = seen = observed = 0;
     briefs=guardedMotes=guardedFlat=0;
     nextMaterial = 0;

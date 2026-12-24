@@ -59,6 +59,18 @@ inline int scroll(const materials::Key& k, const Rect& b) {
     return -1;
 }
 
+// The original thumb consists of nine adjacent vertical strokes. Preserve
+// its live position and size. The right control is independent of the text.
+template<class Vertices,class Color>
+int railColumn(const Vertices& v,const Color& c) {
+    if (v.ax!=v.bx || v.ax!=std::floor(v.ax) || v.az!=1 || v.bz!=1 || !(v.ay<v.by) ||
+        c.ar!=0 || c.br!=0 || c.aa!=0 || c.ba!=0 || c.ag!=c.bg || c.ab!=c.bb ||
+        !instruments::Paint{c.ar,c.ag,c.ab}.same(0,132./256,37./256)) return -1;
+    if (v.ax>=606 && v.ax<=614 && v.ay>=70 && v.by<=394) return int(v.ax)-606;
+    if (v.ax>=301 && v.ax<=309 && v.ay>=257 && v.by<=363) return int(v.ax)-301;
+    return -1;
+}
+
 inline navigation::Button action(const materials::Key& k,const Rect& b) {
     // The two stations and the Galactic Map use the same frames and states.
     if (b.at(66,386,208,29)) return navigation::buttonFace(k,true);

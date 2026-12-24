@@ -68,7 +68,7 @@ inline unsigned outlyingBit(const materials::Key& k) {
 struct Bars {
     double top=480, bottom=0, left=640, right=0;
     bool add(double x,double y,double q) {
-        if (!(x>=.875 && x<=639.125 && y>=60 && y<=420 && q==0)) return false;
+        if (!(x>=.875 && x<=639.125 && y>=32 && y<=448 && q==0)) return false;
         left=std::fmin(x,left);
         right=std::fmax(x,right);
         top=std::fmin(y,top);
@@ -76,7 +76,16 @@ struct Bars {
         return true;
     }
     bool valid() const {
-        return right-left>145 && top<=81 && bottom>=399 && std::fabs(top+bottom-480)<.45;
+        return right-left>145 && top>=60 && top<=81 && bottom>=399 && bottom<=420 &&
+               std::fabs(top+bottom-480)<.45;
+    }
+    // The Alpha gate shot opens with a whole-width sky. Its symmetrical
+    // black margins are still growing during the first distant hulls.
+    bool arriving(const materials::Key& k,long count) const {
+        return k.tag==0x098ec6eff2b2e77aULL && k.palette==0x68c69c46 && k.format==5 &&
+               k.width==128 && k.height==128 && count>=24 && count<=36 &&
+               left<=1.125 && right>=638.875 && top>=32 && top<60 &&
+               bottom>420 && bottom<=448 && std::fabs(top+bottom-480)<.45;
     }
 };
 
