@@ -77,6 +77,8 @@ Mako first shipyard thumbnail and plan switch with unchanged labels and bars at 
 Alpha observation deck with all eight hover phases and contract-dependent hangar availability,E13,passed,plan/room-tests.md (od6-room and od8)
 Seven Galactic Map regions with a route change reset and original-art switch from Alpha,E13,passed,plan/chart-tests.md (og11)
 Alpha Job Board hover held arrows long briefing payment and return to active Mako berth,E13,passed,plan/contracts.md (rv13 to rv15)
+Alpha station card scrolling and separate animated preview backgrounds,E13,passed,plan/contracts.md (rv18 and rv19)
+Independent fallback and exact 4K recovery for a damaged GalSpan illustration,E14,passed,plan/contracts.md (rv19 to rv21)
 Maps job board news and debrief states,E13,pending,
 All observed portraits information panels and stills,E14,pending,
 Nebulae dust and dense asteroid sectors,E11,pending,

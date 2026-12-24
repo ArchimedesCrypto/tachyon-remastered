@@ -25,3 +25,21 @@ The two station samples have nine distinct 126 × 94 card illustrations in three
 | Europa | Security Breach, Ring Training Course, Combat Training, Investigate Mine Field | `eu3-jobs-00`, `df1-job-preview` |
 
 The two training courses use different art. Other locations, alternate languages, changes in eligible jobs and campaign branches remain open. See [the room](room-tests.md), [the map](chart-tests.md) and [the Mako](mako.md) for adjacent screens. The original materials are compared only inside the offline study.
+
+## Card, preview and recovery checks
+
+The independent [Blender briefing scenes](../tools/studio/briefing.py) use project models, procedural stars, planets and the [hazard and course kits](../tools/studio/course.py). The game remains responsible for the typewriter, focus, selected offer, list, fees and 3D objects. The card is a 768 × 576 opaque RGB still fitted into the 126 × 94 aperture. The larger still uses 1280 × 805 for an exact 256 × 161 aspect ratio. Each surface has a fixed slot, expected dimensions and checksum. Its code is independent of which row the game currently uses.
+
+The private `rv18` surveys included the selected title and the preview layers. Two early short clicks hovered over the card and left the previous preview up. Holding the pointer down for 240 ms and checking the selected title before counting fixed the test. These results apply to the sampled selection intervals.
+
+| Selection | Surveys | Observed foreground | Treatment |
+| --- | ---: | --- | --- |
+| Hub Escort | 72 | One flat picture | New wide still |
+| The Blockade | 46 | Two moving parts with 37 distinct sets of projected limits | Amber background with name strip |
+| GalSpan Escort | 46 | Two moving parts with 44 sets of limits | Blue background with name strip |
+| Hospital Emergency | 45 | One flat picture | Wide still aperture |
+| Ring Training Course | 45 | Five or six moving opaque parts plus lit components | Cyan grid behind the original object |
+
+With `f845bba`, the first seven illustrations loaded in the 33-component study. In `rv19`, scroll the GalSpan job from the bottom of the list to the top, open Hospital Emergency, hold the detail arrow and select Ring Training. Through 2,400 board presentations the lab counted 4,795 new cards, 1,122 animated background panels, no missing image requests and 1,249,245 replaced cells of text. The two new Alpha pictures at the top of the list were Hub Escort and GalSpan Escort. The course was also new at the bottom. Two offers still used their original cards. The active job remained Hub Escort.
+
+In `rv20`, change one low bit of the **local test copy** of the third packet after its checksum was written. Only `LabBrief3.pack` changed. The unmodified packet for Hub Escort displayed 479 times and the invalid GalSpan packet fell back 479 times by presentation 480. The refresh in `rv21` restored the original 33-component bundle digest. Across the first 240 presentations it showed 478 cards without fallback. The 4K screenshots taken with the pointer on The Blockade before damage and after recovery were byte-identical (SHA-256 prefix `61a50c26868c2e50cd14641d`). All three menu exits retained the same checkpoint and both local detail selections.
