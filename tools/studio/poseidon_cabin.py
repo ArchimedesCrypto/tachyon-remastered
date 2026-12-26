@@ -9,8 +9,9 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.studio.galspan_render import frame_camera, render
 from tools.studio.bulkhead import Band
-from tools.studio.cabin import area, collection, cut, facing, render, slab, studio, tube
+from tools.studio.cabin import area, collection, cut, facing, slab, studio, tube
 from tools.studio.galspan_cabin import (
     cowl,
     dress,
@@ -137,11 +138,28 @@ def head():
         slab("Face screw", "Rubbed teal", dash, cut(x - 1.3, y - 1.3, 2.6, 2.6, 0.9), 1, 0.25, 1.8)
 
 
-def assemble():
+def shoulders():
+    """Low outboard sills flank the open glass below the header."""
+    collection("03  |  Shoulder plates")
+    for side in (-1, 1):
+        rim = traced([(-155, 351, 0.61), (-56, 429, 0.77), (-5, 498, 0.86)])
+        base = traced([(-168, 451, 0.58), (-92, 521, 0.71), (-52, 580, 0.79)])
+        if side > 0:
+            rim, base = reflect(rim, MIDDLE), reflect(base, MIDDLE)
+        sill = Band(*smooth(4, rim, base))
+        sill.plate("Sill core", "Seal", 0, 1, 0, 1, 6, 0, -1.2)
+        for a, b in ((0, 0.45), (0.45, 1)):
+            panel(sill, a, b, "Teal dark")
+
+
+def assemble(aspect="4:3"):
     dress()
     hoop()
     head()
+    if aspect == "16:9":
+        shoulders()
     studio("Poseidon", (0.050, 0.058, 0.066), 1.1, -0.2)
+    frame_camera(aspect)
     area("Canopy light", (0.92, 0.97, 1), (0, 0.10, 0.12), (0, 0.22, -0.6), 4.2, 0.5, 0.2)
     for side in (-1, 1):
         tone = (1, 0.95, 0.88) if side < 0 else (0.84, 0.92, 1)
@@ -151,4 +169,4 @@ def assemble():
 
 
 if __name__ == "__main__":
-    render(*sys.argv[sys.argv.index("--") + 1 :], builder=assemble)
+    render(assemble)

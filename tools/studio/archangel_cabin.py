@@ -9,8 +9,9 @@ from random import Random
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.studio.galspan_render import frame_camera, render
 from tools.studio.bulkhead import Band
-from tools.studio.cabin import Plane, area, collection, cut, facing, finish, quad, render, slab, studio
+from tools.studio.cabin import Plane, area, collection, cut, facing, finish, quad, slab, studio
 from tools.studio.galspan_cabin import (
     beam,
     crescent,
@@ -178,7 +179,7 @@ def fitted(side, *pins):
     return add
 
 
-def consoles():
+def consoles(wide=False):
     for side in (-1, 1):
         collection("03  |  Port console" if side < 0 else "04  |  Starboard console")
         rng = Random(41 if side < 0 else 42)
@@ -198,8 +199,15 @@ def consoles():
         for x, y in ((157, 416.4), (171, 434), (160, 424), (30, 446), (40, 462), (110, 408.6), (183, 451.4)):
             near("Console screw", "Rubbed teal", cut(x - 1, y - 0.9, 2, 1.8, 0.7), 1, 0.25, 1.0)
         # The end of the console drops away beside the pilot.
-        end("End core", "Seal", [(-12, 391.5), (-100, 431), (-60, 505), (56, 505), (56, 483)], 6, 0, -1.4)
-        end("End plate", "Console face", [(-12.6, 391.6), (-100, 431), (-60, 505), (55.4, 505), (55.4, 483)], 3, 0.7)
+        # In the wide view the outer flange meets a return beyond the console fold.
+        corner = [(-123, 428), (-130, 505)] if wide else [(-60, 505)]
+        end("End core", "Seal", [(-12, 391.5), (-100, 431), *corner, (56, 505), (56, 483)], 6, 0, -1.4)
+        end("End plate", "Console face", [(-12.6, 391.6), (-100, 431), *corner, (55.4, 505), (55.4, 483)], 3, 0.7)
+        if wide:
+            # Back the joint between the full-depth hoop and the nearer deck.
+            end("Hoop gasket", "Seal", [(-122, 421), (-14, 382), (-9, 399), (-118, 448)], 4, 0, -9)
+            end("Flange foot", "Teal dark", [(-122, 430), (-101, 431), (-65, 501), (-124, 501)], 3, 0.7, 1)
+            end("Foot bead", "Rubbed teal", [(-102, 432), (-100, 432), (-66, 498), (-68, 498)], 2, 0.4, 1.6)
         end("End cover", "Console steel", [(-14, 408), (-52, 428), (-28, 480), (30, 477)], 2, 0.6, 1.4)
         for x, y in ((-10, 403), (3, 422), (16, 440), (30, 459), (41, 475)):
             end("Console screw", "Rubbed teal", cut(x - 1, y - 1, 2, 2, 0.7), 1, 0.25, 1.2)
@@ -273,15 +281,16 @@ def head():
         slab("Step stroke", "Rubbed teal", step, [path[k] for k in corners], 1.2, 0.2, 0.9)
 
 
-def assemble():
+def assemble(aspect="4:3"):
     dress()
     finish("Deck teal", (0.24, 0.30, 0.29), 0.3, 0.48, 0.85, 0.55)
     finish("Flange", (0.060, 0.060, 0.060), 0.45, 0.5, 0.8, 0.55)
     hoop()
     spar()
-    consoles()
+    consoles(aspect == "16:9")
     head()
     studio("Archangel", (0.050, 0.058, 0.066), 1.1, -0.2)
+    frame_camera(aspect)
     # Narrow beams light the hoop and leave the consoles in shade.
     beam("Canopy light", (0.92, 0.97, 1), (0, 0.10, 0.10), (0, 0.55, -0.95), 4.0, 0.5, 95)
     for side in (-1, 1):
@@ -294,4 +303,4 @@ def assemble():
 
 
 if __name__ == "__main__":
-    render(*sys.argv[sys.argv.index("--") + 1 :], builder=assemble)
+    render(assemble)

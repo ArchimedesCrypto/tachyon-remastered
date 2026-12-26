@@ -11,8 +11,9 @@ import sys
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.studio.galspan_render import frame_camera, render
 from tools.studio.bulkhead import Band
-from tools.studio.cabin import area, collection, cut, facing, render, slab, studio
+from tools.studio.cabin import area, collection, cut, facing, slab, studio
 from tools.studio.galspan_cabin import (
     beam,
     cowl,
@@ -70,7 +71,7 @@ COWL = (
 ARCH, HEAD = 0.8, 0.65
 
 
-def hoods():
+def hoods(wide=False):
     for side in (-1, 1):
         collection("01  |  Port hood" if side < 0 else "02  |  Starboard hood")
         rng = Random(61 if side < 0 else 62)
@@ -79,7 +80,12 @@ def hoods():
         trim = [*traced([(239, 54, 0.97)]), Vector((-0.13, 0.54, BEHIND))]
         if side > 0:
             brow, back, end, trim = (reflect(p, MIDDLE) for p in (brow, back, end, trim))
-        hood = Band(*smooth(3, brow, back))
+        brow, back = smooth(3, brow, back)
+        if wide:
+            # Lengthen only the terminal section so plank seams stay registered.
+            for edge in (brow, back):
+                edge[0] = edge[0].lerp(edge[1], -4)
+        hood = Band(brow, back)
         hood.plate("Hood core", "Seal", 0, 1, 0, 1, 6, 0, -1.4)
         # A dark roll meets the glass under one long rubbed bead.
         for i in range(6):
@@ -99,9 +105,9 @@ def hoods():
                     places = [(u, t) for u in (0.12, 0.88) for t in (c + 0.007, d - 0.007)]
                     studs(hood, a, b, places, 0.8, 0.2)
             if i % 3 == 1:
-                wide = b - a
+                span = b - a
                 c, d = 0.075, stops[1] - 0.014
-                hood.plate("Plank stiffener", "Rubbed teal", a + wide * 0.42, b - wide * 0.42, c, d, 1.4, 0.5, 1.4)
+                hood.plate("Plank stiffener", "Rubbed teal", a + span * 0.42, b - span * 0.42, c, d, 1.4, 0.5, 1.4)
         edge = Band(end, trim)
         edge.plate("End core", "Seal", 0, 1, 0, 1, 2, 0, -1)
         edge.plate("End trim", "Pale steel", 0, 1, 0.02, 0.6, 2.4, 0.6)
@@ -147,12 +153,13 @@ def head():
         slab("Face screw", "Rubbed teal", dash, cut(x - 0.9, y - 0.9, 1.8, 1.8, 0.6), 1, 0.2, 1.8)
 
 
-def assemble():
+def assemble(aspect="4:3"):
     dress()
-    hoods()
+    hoods(aspect == "16:9")
     arch()
     head()
     studio("Pegasus", (0.050, 0.058, 0.066), 1.1, -0.2)
+    frame_camera(aspect)
     beam("Canopy light", (0.92, 0.97, 1), (0, 0.08, 0.05), (0, 0.42, -0.8), 5, 0.4, 100)
     for side in (-1, 1):
         tone = (1, 0.95, 0.88) if side < 0 else (0.84, 0.92, 1)
@@ -163,4 +170,4 @@ def assemble():
 
 
 if __name__ == "__main__":
-    render(*sys.argv[sys.argv.index("--") + 1 :], builder=assemble)
+    render(assemble)

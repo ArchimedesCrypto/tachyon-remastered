@@ -13,6 +13,7 @@ import sys
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.studio.galspan_render import frame_camera, render
 from tools.studio.bulkhead import Band, eye, stud
 from tools.studio.cabin import (
     Plane,
@@ -27,7 +28,6 @@ from tools.studio.cabin import (
     loft,
     oval,
     palette,
-    render,
     slab,
     studio,
     tube,
@@ -271,7 +271,7 @@ def head():
     slab("Head shade", "Well", facing(1.56), shade, 2, 0)
 
 
-def assemble():
+def assemble(aspect="4:3"):
     palette()
     finish("Teal steel", (0.066, 0.094, 0.092), 0.55, 0.46, 0.85, 0.6)
     finish("Teal dark", (0.046, 0.066, 0.065), 0.5, 0.48, 0.85, 0.55)
@@ -285,6 +285,7 @@ def assemble():
     rails()
     head()
     studio("Phoenix 52", (0.050, 0.058, 0.066), 1.1, -0.2)
+    frame_camera(aspect)
     area("Canopy light", (0.92, 0.97, 1), (0, 0.30, -0.05), (0, -0.2, -0.9), 5.5, 0.5, 0.24)
     for side in (-1, 1):
         tone = (1, 0.95, 0.88) if side < 0 else (0.84, 0.92, 1)
@@ -297,4 +298,4 @@ def assemble():
 
 
 if __name__ == "__main__":
-    render(*sys.argv[sys.argv.index("--") + 1 :], builder=assemble)
+    render(assemble)
