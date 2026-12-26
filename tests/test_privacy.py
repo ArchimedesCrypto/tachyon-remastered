@@ -12,6 +12,41 @@ from tools.studio import scrub
 
 
 class Privacy(unittest.TestCase):
+    def test_png_clean_only_removes_text(self):
+        from PIL import Image, PngImagePlugin
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "indexed.png"
+            image = Image.new("P", (2, 1))
+            image.putpalette([255, 0, 0, 0, 255, 0])
+            image.putdata([0, 1])
+            image.save(path, bits=1, transparency=0)
+            expected = path.read_bytes()
+            info = PngImagePlugin.PngInfo()
+            info.add_text("Path", "/".join(("C:", "Users", "test")))
+            info.add_text("Comment", "compressed", zip=True)
+            info.add_itxt("Title", "international", zip=True)
+            image.save(path, bits=1, transparency=0, pnginfo=info)
+            for chunk in (b"tEXt", b"zTXt", b"iTXt"):
+                self.assertIn(chunk, path.read_bytes())
+            scrub.clean(path)
+            self.assertEqual(path.read_bytes(), expected)
+
+    def test_png_failed_clean_preserves_original(self):
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "plate.png"
+            Image.new("RGBA", (2, 2)).save(path)
+            original = path.read_bytes()
+            with patch.object(scrub, "png_pixels", side_effect=[b"a", b"b"]):
+                with self.assertRaisesRegex(ValueError, "pixels changed"):
+                    scrub.clean(path)
+            self.assertEqual(path.read_bytes(), original)
+            for invalid in (original[:-1], original + b"x", original[:-1] + b"x"):
+                with self.assertRaises(ValueError):
+                    scrub.strip_png_text(invalid)
+
     def test_private_and_retail_paths(self):
         for token in ("Users", "home", "App" + "Data", ".t3/" + "worktrees"):
             for separator in ("/", "\\", "\\\\"):

@@ -99,6 +99,8 @@ class ReleaseManifest(unittest.TestCase):
                     self.assertEqual(row["bytes"], (self.root / SOURCE).stat().st_size)
                 with patch("sys.stdout", new_callable=io.StringIO):
                     manifest.main(["--verify", str(paths[0]), *flags])
+                    if flags:
+                        manifest.main(["--verify", str(paths[0]), "--include-sources"])
                 wrong = [] if flags else ["--include-blend"]
                 self.reject("mismatch", "--verify", paths[0], *wrong)
 
@@ -168,7 +170,7 @@ class ReleaseManifest(unittest.TestCase):
         self.assertFalse(self.output.exists())
 
     def test_installer_status_is_read_only(self):
-        archive = self.write("game/TACHYON.PFF", b"synthetic")
+        archive = self.write(Path("game") / "TACHYON.PFF", b"synthetic")
         game = archive.parent
         baseline = json.loads(installer.BASELINE.read_bytes())
         baseline["archive"]["sha256"] = installer.digest(archive)

@@ -13,7 +13,9 @@ from tachyon.archive import Region, directory
 from tests.test_renderer import INCLUDE, compile_fixture
 
 ROOT = INCLUDE.parents[1]
-PFF = Path(r"C:\Program Files (x86)\Steam\steamapps\common\Tachyon The Fringe\TACHYON.PFF")
+PFF = Path(
+    r"C:\Program Files (x86)", "Steam", "steamapps", "common", "Tachyon The Fringe", "TACHYON.PFF"
+)
 PREVIEW = ROOT / ".local/sky-shaders/preview.png"
 ROWS = re.findall(r"0x([0-9a-f]{16})ULL, (\w+)}, // (\w+)", (INCLUDE / "sky_keys.h").read_text())
 

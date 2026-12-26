@@ -1,29 +1,26 @@
 # Release checklist
 
-Track the [E18 gates](../plan/epics.md#e18) against a specific commit. Release is blocked pending cleanup, permissions and live rollback evidence.
+Track the [E18 gates](../plan/epics.md#e18) against a specific commit. Release is blocked pending permissions and live rollback evidence.
 
 ## E18.1 — Provenance and privacy
 
 - [ ] Record the author, source, license, approval and credits for every component. Review trademarks, distribution terms and redistributable dependencies. Keep retail media, saves, profiles and captures private.
-- [ ] Run the [scanner](../tools/studio/scrub.py) from the repository root with Python 3.12, Git, the Python zstandard package and Blender 3.3.1. Set BLENDER_EXE if needed. Audit reads the working copies of all tracked files. A finding exits nonzero. A failed scan also blocks release.
+- [x] Run the [scanner](../tools/studio/scrub.py) from the repository root with Python 3.12, Git, the Python zstandard package and Blender 3.3.1. Set BLENDER_EXE if needed. Audit reads the working copies of all tracked files. A finding exits nonzero. A failed scan also blocks release.
 
 ~~~powershell
 python -m tools.studio.scrub audit
 ~~~
 
-### Audit of master at 979c52005f4b2e281a8430aa5342a8fd4d26cbc5
+### E18.1 privacy audit completed
 
-The committed snapshot had **95 user-path findings in 820 tracked files**. There were zero retail paths, tracked retail binaries, private directory entries, unpacked textures or linked libraries. The fixed pilot home in the lab container and its session definition is a runtime constant excluded from personal path checks.
+Starting from `4f5354c1`, the scan found 104 matches. We cleaned **73 Blender sources** and **28 PNGs** (11 briefings, 2 cinematic stills, 7 standard rooms and 8 wide rooms). Three tests now construct their path examples from components. The scanner rules are unchanged.
 
-| Location under assets/studies | Affected files |
-| --- | --- |
-| Editable sources | 73 of 76 Blender files. Every source.blend except the three under mace/r01/cabin, phoenix/r01/cabin and warhammer/r01/cabin |
-| briefings/r01 | 11 PNGs named blockade, combat, convoy, europa, hospital, hub, letzer, mines, rescue, security and span |
-| rooms/r01 | 7 PNGs named alpha, bora, bora_dispatch, europa, galspan, galspan_dispatch and quarantine |
-| rooms/r01/wide | 4 PNGs named alpha, bora, europa and galspan |
+- [x] Blender 3.3.1 reopened all 85 sources without linked libraries or unpacked textures. The 73 cleaned files retained their object transforms, mesh geometry, UVs, material assignments, material node inventories and all 653 packed texture hashes.
+- [x] The PNG cleaner removed only `tEXt`, `zTXt` and `iTXt` chunks. Pillow confirmed identical modes, sizes and decoded pixel bytes for every cleaned image.
+- [x] Final audit returned `1097 tracked files, 85 Blender files, 0 findings`.
+- [ ] Review earlier history separately before publication. Recheck each release after merging new art.
 
-- [ ] After the art branches merge, rerun the audit and clean only reviewed, trusted sources. Follow the [art workflow](art-workflow.md). First try a disposable copy. Each clean replaces one file after compression, a byte scan and a second Blender inspection. Check packed textures and renders before accepting changes. Review external image provenance before packing. Resolve linked libraries manually.
-- [ ] Re-export the affected PNGs without private metadata and compare decoded pixels. The Blender cleaner only handles editable sources. Repeat the audit until clean. Review earlier history separately before publication.
+Follow the [art workflow](art-workflow.md) and try a disposable copy first. Only clean trusted sources. Review external image provenance before packing and resolve linked libraries manually. PNG cleaning requires Pillow. Each file is replaced only after validation.
 
 ~~~powershell
 Copy-Item assets/studies/kite/r01/source.blend ./review-copy.blend
@@ -31,6 +28,13 @@ python -m tools.studio.scrub clean ./review-copy.blend
 ~~~
 
 ## E18.2 — Package and edition
+
+- [x] Both [manifest](../tools/release/manifest.py) commands exited 0 with zero findings. Privacy checks now allow both inventories. Totals cover working-tree bytes including this checklist.
+
+| Command | Files | Bytes |
+| --- | ---: | ---: |
+| `python -m tools.release.manifest` | 940 | 2,738,268,633 |
+| `python -m tools.release.manifest --include-sources` | 1,025 | 3,557,326,337 |
 
 - [ ] Start with an empty staging folder outside the game. Supply a trusted build of Glide2x.dll and only approved Lab packs from the [component list](../tools/lab/revisions.py). Exclude original game files, configuration, logs and build intermediates. The optional tachyon-remastered.manifest.json contains a single files object mapping each exact component filename to its lowercase SHA-256. Check the release hashes independently. A local checksum file cannot authenticate a publisher.
 - [ ] Confirm Steam build 19321 using the TACHYON.PFF hash in the [baseline](../data/baseline.json). The [installer](../tools/release/installer.py) refuses unmanaged pack collisions and unexpected package entries. The install manifest records component hashes, the original driver hash if present, and a snapshot of retail modules, banks, archives and loose resource types. Verify compares these against installation time. Save and configuration checks remain separate.

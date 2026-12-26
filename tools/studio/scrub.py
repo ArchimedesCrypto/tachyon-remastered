@@ -118,16 +118,56 @@ def audit(root=ROOT):
     return bool(issues)
 
 
+def strip_png_text(data):
+    """Copy complete non-text chunks verbatim, including their original CRCs."""
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("Invalid PNG signature")
+    offset = 8
+    result = bytearray(data[:offset])
+    while offset + 12 <= len(data):
+        size = int.from_bytes(data[offset : offset + 4], "big")
+        kind = data[offset + 4 : offset + 8]
+        end = offset + 12 + size
+        if end > len(data) or zlib.crc32(data[offset + 4 : end - 4]) != int.from_bytes(
+            data[end - 4 : end], "big"
+        ):
+            raise ValueError("Damaged PNG chunk")
+        if kind not in (b"tEXt", b"zTXt", b"iTXt"):
+            result.extend(data[offset:end])
+        offset = end
+        if kind == b"IEND":
+            if size or end != len(data):
+                raise ValueError("Invalid PNG end")
+            return bytes(result)
+    raise ValueError("Missing PNG end")
+
+
+def png_pixels(path):
+    from PIL import Image
+
+    with Image.open(path, formats=["PNG"]) as image:
+        return image.mode, image.size, image.tobytes()
+
+
 def clean(path):
-    if path.suffix.lower() != ".blend" or path.is_symlink() or not path.is_file():
-        raise ValueError("Expected a regular .blend file")
+    suffix = path.suffix.lower()
+    if suffix not in {".blend", ".png"} or path.is_symlink() or not path.is_file():
+        raise ValueError("Expected a regular .blend or .png file")
     path = path.resolve()
     with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
-        candidate = Path(tmp) / "clean.blend"
-        if (
-            blender([path], candidate)[0]
-            or list(findings(Path(path.name), contents(candidate)))
-            or blender([candidate])[0]
+        candidate = Path(tmp) / ("clean" + suffix)
+        if suffix == ".png":
+            before = png_pixels(path)
+            candidate.write_bytes(strip_png_text(path.read_bytes()))
+            if png_pixels(candidate) != before:
+                raise ValueError("PNG pixels changed, original retained")
+        elif blender([path], candidate)[0]:
+            raise ValueError("Unsafe dependencies, original retained")
+        relative = (
+            path.relative_to(ROOT) if path.is_relative_to(ROOT) else Path(path.name)
+        )
+        if list(findings(relative, contents(candidate))) or (
+            suffix == ".blend" and blender([candidate])[0]
         ):
             raise ValueError("Unsafe dependencies or paths remain, original retained")
         os.replace(candidate, path)

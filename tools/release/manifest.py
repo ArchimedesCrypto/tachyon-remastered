@@ -296,7 +296,10 @@ def main(argv=None):
         "--verify", type=Path, help="Compare with canonical JSON for this mode"
     )
     parser.add_argument(
-        "--include-blend", action="store_true", help="Include editable sources"
+        "--include-blend",
+        "--include-sources",
+        action="store_true",
+        help="Include editable sources",
     )
     parser.add_argument(
         "--game-dir", type=Path, help="Check Steam edition and install state read-only"

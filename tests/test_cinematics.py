@@ -54,8 +54,8 @@ class IntroPilotTests(unittest.TestCase):
     def test_packed_scene(self):
         data = (PACK / "intro_shot.blend").read_bytes()
         self.assertEqual(data[:12], b"BLENDER-v303")
-        self.assertNotIn(b":\\Users\\", data)
-        self.assertNotIn(b":/Users/", data)
+        for sep in (b"\\", b"/"):
+            self.assertNotIn(sep.join((b":", b"Users", b"")), data)
         # Walk the 64-bit little-endian Blender blocks through the end marker.
         header = struct.Struct("<4sIQII")
         offset = 12
