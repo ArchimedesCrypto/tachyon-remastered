@@ -151,7 +151,7 @@ Use the [Orion review sheet](orion.md) to record artist decisions and live resul
 <a id="e11"></a>
 ## E11. Space, skies, asteroids and props
 
-- [ ] E11.1 Match the 88 backdrop definitions to visible regions and variants. Establish approval views for Sol, the Hub, faction space and hazard sectors.
+- [ ] E11.1 Match the [88 backdrop definitions](../docs/skybox-inventory.md) to visible regions and variants. Establish [approval views](../docs/skybox-inventory.md#approval-views) for Sol, the Hub, faction space and hazard sectors.
 - [ ] E11.2 Redesign stars, suns, planets, atmospheres, nebulae and fog without changing gameplay visibility or sensor behavior.
 - [ ] E11.3 Review 29 scenery and debris labels and 52 props or pickups. Distinguish scenery, navigational aids, crates, mines, training objects and multiplayer pickups.
 - [ ] E11.4 Check parallax, long-distance aliasing, rapid movement, dense asteroid fields, low contrast, gravity effects and sector transitions.
