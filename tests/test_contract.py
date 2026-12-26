@@ -38,6 +38,7 @@ class StaticProfileTests(unittest.TestCase):
             ("cutlass", 11), ("mace", 10), ("battleaxe", 9), ("claymore", 10),
             ("warhammer", 10), ("bora_frigate", 9), ("bora_destroyer", 9), ("galspan_destroyer", 8),
             ("bora_cruiser", 9), ("galspan_cruiser", 8),
+            ("bora_carrier", 9), ("galspan_carrier", 8),
         ):
             spec = read_design(ROOT / f"art/{name}.json")
             folder = ROOT / "assets/studies" / name / spec["revision"]
@@ -47,7 +48,8 @@ class StaticProfileTests(unittest.TestCase):
             self.assertGreater((folder / "source.blend").stat().st_size, 0)
 
     def test_capital_armour_maps(self):
-        for name in ("bora_frigate", "bora_destroyer", "galspan_destroyer"):
+        for name in ("bora_frigate", "bora_destroyer", "galspan_destroyer",
+                     "bora_carrier", "galspan_carrier"):
             spec = read_design(ROOT / f"art/{name}.json")
             folder = ROOT / "assets/studies" / name / spec["revision"]
             for level in ("near", "far"):

@@ -52,7 +52,9 @@ def main(argv=None):
         ("render", "Render a fresh PNG of a verified exported model"),
     ]:
         sub = actions.add_parser(operation, help=help_text)
-        sub.add_argument("study", help="Name of an art specification, e.g. kite or relay")
+        sub.add_argument(
+            "study", help="Name of an art specification, e.g. kite, relay, bora_carrier or galspan_carrier"
+        )
         if operation == "coverage":
             sub.add_argument("--token", default=BUNDLED, help="A checked revision or bundled")
             sub.add_argument("--display", type=int, choices=(480, 1080, 1440, 2160), default=2160)
