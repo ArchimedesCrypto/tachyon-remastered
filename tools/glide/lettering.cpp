@@ -7,11 +7,8 @@
 #include "glyphs.h"
 #include "materials.h"
 #include "lettering.h"
-<<<<<<< HEAD
 #include "station.h"
-=======
 #include "terminal.h"
->>>>>>> 4d63a0d8b8b7e09799c020ffa34795533bf06f40
 
 namespace lettering {
 namespace {
