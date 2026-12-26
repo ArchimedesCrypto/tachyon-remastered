@@ -2,7 +2,9 @@
 
 [Station model](../tools/studio/concourse.py) · [Cycles setup](../tools/studio/stage.py) · [Plate](../assets/studies/rooms/r01/alpha.png) · [Interactive drawing](../tools/glide/rooms.cpp)
 
-The new set looks across a chart pedestal toward two pressure doors. The window looks out over the project's coastal world and Spire star field. Warm lighting marks transit to the title screen. Blue lighting marks the flight lock. The two pilots' terminals and the public information kiosk share the cladding and lighting of the flight studies. No retail textures, menus or scenes are included.
+The set follows the composition, materials and mood of the original room at a higher resolution. Olive and gunmetal plating carries modeled seams, rivets, oil and edge wear. A star-shaped pillar with two triangular windows separates the red exit alcove from the hazy hangar passage. A dark console projects the green chart. The contract and pilot terminals share a desk with bottle racks on the right, and the menu lies over an unlit part of the deck. All geometry, finishes and drawings are project artwork. No retail textures, menus or scenes are included.
+
+The model is laid out from image positions. [Sightline](../tools/studio/sightline.py) casts outlines in the original 640 × 480 frame onto planes in the room, so each part stays registered with the game's fixed controls. The visible corners of all nine monitors are listed in `concourse.SCREENS`. The driver repeats them in `rooms.cpp` to lean each drawing with its glass. `tests.test_rooms` compares the two lists.
 
 ## Rebuild
 
@@ -36,6 +38,8 @@ The driver leaves the first five background tiles in place. It covers them only 
 The game supplies the pointer location, menu text, shortcut underlines and availability. The font renderer resolves individual cells on five identified sheets. It retains unknown or mixed batches. The room never sends input or changes a pilot. To compare, leave the pointer over the chart and use **Ctrl+R** twice. Confirm that the same entry is active before and after each switch.
 
 ### Observations
+
+These runs used the earlier version of the set and its overlay. Control regions, phases and menu cells are unchanged. The current set has passed the offline checks and a scripted replay of its draw calls, but not a session in the game.
 
 - An active contract restored the Hangar row. The door opened the Mako berth in `aid1-bay`. The H shortcut also led to a launch in `key1-launch`. Between jobs the same door had no active pointer and the menu omitted Hangar. The J shortcut opened the board (`od6-j`). Selecting the Ring Training Course image and accepting opened the hangar and preserved the credit balance.
 - The between-jobs comparison (`od6-room`) used a stationary pointer over the chart. Both presentations highlighted Galactic Map. Moving to all seven locations gave six active targets plus the inactive hangar. In stationary views, the game supplied 65 menu cells between contracts and 72 after acceptance.

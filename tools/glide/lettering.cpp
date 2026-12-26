@@ -132,12 +132,14 @@ void letter(const Glyph& glyph, Style style, bool shadow, Context context) {
     const double left = box.left+(advance-inkWidth*sx)*.5+(shadow ? .31 : 0);
     const double base = box.top+box.height*(region ? .74 : style == Weapon ? .93 : .81)+(shadow ? .69 : 0);
     const double x0 = left-sx, x1 = left+sx*(inkWidth+1);
-    const double y0 = base+sy*(m[1]-48), y1 = base+sy*(m[3]-46);
+    // Room shortcuts are underscored just clear of the capitals.
+    const double drop = station && glyph.code=='_' ? 1.35 : 0;
+    const double y0 = base+drop+sy*(m[1]-48), y1 = base+drop+sy*(m[3]-46);
     const double s0 = 64*(id%16)+m[0]-1, t0 = 64*(id/16)+m[1]-1;
     const double s1 = 64*(id%16)+m[2]+1, t1 = 64*(id/16)+m[3]+1;
     const bool hot=glyph.field.signal.same(.996,.996,.996);
-    Paint p = station ? (hot ? Paint{1,.728,.233} :
-                      glyph.code=='_' ? Paint{.186,.877,1} : Paint{.808,.951,1}) :
+    Paint p = station ? (hot ? Paint{.92,1,.6} :
+                      glyph.code=='_' ? Paint{.56,1,.3} : Paint{.18,.94,.24}) :
                       light(glyph.field.signal);
     if (context==ExitPrompt) {
         switch (keychart::exitRole(box,false)) {

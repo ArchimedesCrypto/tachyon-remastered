@@ -4,6 +4,7 @@ from contextlib import redirect_stdout
 from importlib.util import find_spec
 from io import StringIO
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 from unittest import TestCase, skipUnless
 from unittest.mock import patch
@@ -12,6 +13,8 @@ from zlib import crc32
 from tools.glide import rgb, rooms
 from tools.lab import revisions
 from tools.studio import concourse, europa
+
+GLIDE = Path(rooms.__file__).parent
 
 
 class ConcourseTests(TestCase):
@@ -76,6 +79,58 @@ class ConcourseTests(TestCase):
             europa.SIGNS[:2], ((39, 156, 119, 147), (118, 121, 200, 103)), strict=True
         ):
             self.assertTrue(x <= u < x + w and y <= v < y + h)
+
+    def test_live_drawings_share_the_corners_of_the_modeled_glass(self):
+        names = {
+            "Signal": "Traffic",
+            "Scope": "Beacon",
+            "Station": "Guidance",
+            "File": "Pilot",
+            "Board": "Contracts",
+            "Options": "Settings",
+            "Chart": "Map",
+            "News": "News",
+        }
+        self.assertEqual(panes("alphaPanes"), corners(concourse.SCREENS))
+        self.assertEqual(
+            {names[name]: quad for name, quad in panes("solPanes").items()}, corners(europa.LENSES)
+        )
+
+    def test_modeled_glass_stays_in_the_native_control_regions(self):
+        # Alpha's overhead monitors continue a little beyond the edge of the frame.
+        for room, quads in (("alpha", panes("alphaPanes")), ("europa", panes("solPanes"))):
+            for name, quad in quads.items():
+                if (room, name) == ("europa", "Station"):
+                    continue  # This passive instrument was lowered to clear the menu.
+                with self.subTest(room=room, screen=name):
+                    left, top, width, height = region(room, name)
+                    for u, v in quad:
+                        self.assertTrue(left - 10 <= u <= left + width + 1)
+                        self.assertTrue(top - 4 <= v <= top + height + 1)
+                    u, v = (sum(axis) / 4 for axis in zip(*quad))
+                    self.assertLess(abs(u - left - width / 2), 13)
+                    self.assertLess(abs(v - top - height / 2), 13)
+
+
+def corners(quads):
+    return {name: tuple((float(u), float(v)) for u, v in quad) for name, quad in quads.items()}
+
+
+def panes(table):
+    source = (GLIDE / "rooms.cpp").read_text("utf8")
+    body = source.split(f"constexpr Pane {table}[]={{", 1)[1].split("\n};", 1)[0]
+    result = {}
+    for name, quad in re.findall(r"\{deck::(\w+),\{(.*)\}\},", body):
+        points = re.findall(r"\{(-?[\d.]+),(-?[\d.]+)\}", quad)
+        result[name] = tuple((float(u), float(v)) for u, v in points)
+    return result
+
+
+def region(room, name):
+    source = (GLIDE / "deck.h").read_text("utf8")
+    body = source.split(f"constexpr RegionKey {room}[]", 1)[1].split("\n};", 1)[0]
+    match = re.search(rf"// {name}\n\s*\{{\{{(\d+),(\d+),(\d+),(\d+)\}}", body)
+    return tuple(map(int, match.groups()))
 
 
 @skipUnless(find_spec("PIL"), "Install Pillow to check room renders")

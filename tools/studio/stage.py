@@ -1,6 +1,6 @@
 """Build the editable station scenes and render their independent plate art."""
 
-from math import pi
+from math import atan2, pi
 from pathlib import Path
 import sys
 
@@ -35,7 +35,247 @@ LAMPS = {
     "Azure": ((0.056, 0.4, 1.0), 3.7),
     "Amber": ((1.0, 0.278, 0.045), 5.4),
     "Frost": ((0.698, 0.842, 0.877), 1.12),
+    # Practical lights and indicator caps of the control rooms.
+    "Tube": ((0.86, 0.95, 1.0), 11.0),
+    "Frosted": ((0.75, 0.82, 0.86), 0.55),
+    "Tread": ((0.82, 0.88, 0.9), 1.5),
+    "Ember": ((1.0, 0.12, 0.02), 9.0),
+    "Sodium": ((1.0, 0.42, 0.06), 8.0),
+    "Tube dim": ((0.86, 0.95, 1.0), 1.6),
+    "Ember dim": ((1.0, 0.3, 0.14), 5.0),
+    "Relay": ((0.12, 1.0, 0.3), 5.0),
+    "Relay dim": ((0.08, 0.8, 0.2), 0.5),
+    "Pip": ((0.86, 0.9, 1.0), 0.85),
+    "Pip amber": ((1.0, 0.45, 0.08), 1.1),
+    "Pip red": ((1.0, 0.07, 0.03), 1.3),
+    "Pip green": ((0.08, 0.85, 0.2), 0.8),
+    "Star": ((0.86, 0.92, 1.0), 2.4),
+    "Star dim": ((0.8, 0.86, 1.0), 0.7),
 }
+# Linear albedo, metal, roughness, share of grime, share of worn edges
+WEATHERED = {
+    "Drab": ((0.118, 0.112, 0.082), 0.35, 0.52, 0.75, 0.5),
+    "Drab dark": ((0.05, 0.048, 0.038), 0.4, 0.5, 0.7, 0.4),
+    "Drab light": ((0.158, 0.148, 0.102), 0.3, 0.5, 0.85, 0.65),
+    "Bone": ((0.29, 0.275, 0.222), 0.3, 0.48, 0.65, 0.5),
+    "Plate": ((0.074, 0.071, 0.068), 0.5, 0.45, 0.6, 0.6),
+    "Charred": ((0.024, 0.024, 0.025), 0.45, 0.42, 0.35, 0.55),
+    "Gunmetal": ((0.15, 0.148, 0.14), 0.75, 0.36, 0.5, 0.6),
+    "Raw steel": ((0.31, 0.31, 0.295), 0.85, 0.34, 0.45, 0.4),
+    "Raw bezel": ((0.3, 0.3, 0.31), 0.6, 0.42, 0.5, 0.5),
+    "Slate": ((0.05, 0.056, 0.078), 0.4, 0.48, 0.5, 0.4),
+    "Bay floor": ((0.16, 0.17, 0.2), 0.3, 0.5, 0.6, 0.3),
+    "Oxide": ((0.15, 0.052, 0.034), 0.3, 0.5, 0.75, 0.5),
+    "Oxide dark": ((0.07, 0.032, 0.028), 0.3, 0.55, 0.6, 0.3),
+    "Blast": ((0.2, 0.215, 0.21), 0.25, 0.46, 0.6, 0.45),
+    "Floor plate": ((0.108, 0.106, 0.092), 0.45, 0.4, 0.95, 0.55),
+    "Floor plate dark": ((0.046, 0.046, 0.043), 0.45, 0.42, 0.95, 0.55),
+    "Scuff": ((0.15, 0.15, 0.155), 0.5, 0.36, 0.9, 0.0),
+    "Hose": ((0.21, 0.15, 0.09), 0.1, 0.62, 0.5, 0.2),
+    "Brass": ((0.21, 0.16, 0.105), 0.5, 0.45, 0.6, 0.5),
+    "Bottle": ((0.14, 0.17, 0.23), 0.7, 0.24, 0.35, 0.2),
+    "Console blue": ((0.03, 0.036, 0.058), 0.4, 0.42, 0.3, 0.3),
+    "Soot": ((0.007, 0.007, 0.009), 0.1, 0.6, 0.0, 0.0),
+    "Hazard yellow": ((0.36, 0.235, 0.04), 0.05, 0.55, 1.0, 0.0),
+    "Hazard black": ((0.022, 0.021, 0.02), 0.1, 0.55, 0.5, 0.0),
+    "Pale stencil": ((0.3, 0.29, 0.25), 0.0, 0.6, 1.0, 0.0),
+    "Red stencil": ((0.2, 0.045, 0.025), 0.0, 0.6, 1.0, 0.0),
+    "Enamel": ((0.37, 0.375, 0.366), 0.15, 0.5, 0.36, 0.3),
+    "Enamel dark": ((0.2, 0.205, 0.205), 0.3, 0.46, 0.35, 0.45),
+    "Enamel green": ((0.27, 0.295, 0.265), 0.2, 0.46, 0.34, 0.45),
+    "Door olive": ((0.098, 0.1, 0.082), 0.35, 0.5, 0.8, 0.3),
+    "Hazard faded": ((0.22, 0.2, 0.09), 0.1, 0.55, 0.9, 0.0),
+    "Cast grey": ((0.2, 0.198, 0.182), 0.35, 0.5, 0.65, 0.45),
+    "Brushed light": ((0.46, 0.465, 0.475), 0.62, 0.32, 0.36, 0.35),
+    "Brushed": ((0.27, 0.274, 0.284), 0.62, 0.34, 0.42, 0.5),
+    "Brushed dark": ((0.12, 0.122, 0.13), 0.45, 0.38, 0.32, 0.55),
+    "Deck slate": ((0.066, 0.084, 0.118), 0.5, 0.42, 0.7, 0.4),
+    "Deck slate dark": ((0.045, 0.057, 0.082), 0.5, 0.42, 0.7, 0.4),
+    "Pit plate": ((0.13, 0.105, 0.062), 0.3, 0.52, 0.8, 0.4),
+    "Tank steel": ((0.42, 0.42, 0.42), 0.5, 0.34, 0.95, 0.3),
+    "Cradle": ((0.1, 0.17, 0.27), 0.4, 0.42, 0.5, 0.5),
+    "Crate": ((0.16, 0.115, 0.045), 0.1, 0.6, 0.8, 0.4),
+    "Canvas": ((0.3, 0.28, 0.24), 0.1, 0.7, 0.7, 0.2),
+    "Gold line": ((0.62, 0.31, 0.045), 0.75, 0.34, 0.4, 0.2),
+    "Foil": ((0.56, 0.215, 0.018), 0.96, 0.24, 0.0, 0.0),
+    "Key bone": ((0.27, 0.27, 0.255), 0.0, 0.42, 0.35, 0.0),
+    "Key green": ((0.03, 0.16, 0.05), 0.0, 0.42, 0.3, 0.0),
+    "Void": ((0.0, 0.0, 0.0), 0.0, 1.0, 0.0, 0.0),
+    "Key white": ((0.62, 0.62, 0.6), 0.0, 0.4, 0.35, 0.0),
+    "Key red": ((0.36, 0.03, 0.02), 0.0, 0.4, 0.3, 0.0),
+    "Key amber": ((0.66, 0.3, 0.03), 0.0, 0.4, 0.3, 0.0),
+}
+
+
+def ramp(nodes, low, high, start=0.0, end=1.0):
+    node = nodes.new("ShaderNodeValToRGB")
+    node.color_ramp.elements[0].position = low
+    node.color_ramp.elements[0].color = (start,) * 3 + (1,)
+    node.color_ramp.elements[1].position = high
+    node.color_ramp.elements[1].color = (end,) * 3 + (1,)
+    return node
+
+
+def weathered(mat, albedo, metal, rough, grime, wear):
+    """Old service paint: stains, runs, soot in the corners and bare metal at edges."""
+    nodes, link = mat.node_tree.nodes, mat.node_tree.links.new
+    bs = nodes.get("Principled BSDF")
+    mat.diffuse_color = (*albedo, 1)
+    coord = nodes.new("ShaderNodeTexCoord")
+
+    def noise(scale, detail, stretch=(1, 1, 1), roughness=0.62):
+        place = nodes.new("ShaderNodeMapping")
+        place.inputs["Scale"].default_value = stretch
+        link(coord.outputs["Object"], place.inputs[0])
+        node = nodes.new("ShaderNodeTexNoise")
+        node.inputs["Scale"].default_value = scale
+        node.inputs["Detail"].default_value = detail
+        node.inputs["Roughness"].default_value = roughness
+        link(place.outputs[0], node.inputs["Vector"])
+        return node.outputs["Fac"]
+
+    def mix(kind, amount, a, b):
+        node = nodes.new("ShaderNodeMixRGB")
+        node.blend_type = kind
+        for slot, value in zip(("Fac", "Color1", "Color2"), (amount, a, b)):
+            if isinstance(value, (int, float)):
+                node.inputs[slot].default_value = value
+            elif isinstance(value, tuple):
+                node.inputs[slot].default_value = (*value, 1)
+            else:
+                link(value, node.inputs[slot])
+        return node.outputs[0]
+
+    def shaped(value, low, high, start=0.0, end=1.0):
+        node = ramp(nodes, low, high, start, end)
+        link(value, node.inputs[0])
+        return node.outputs[0]
+
+    stain = min(1, grime)
+    broad = shaped(noise(2.3, 8, roughness=0.7), 0.3, 0.72, 1 - 0.75 * stain, 1 + 0.5 * stain)
+    tone = mix("MULTIPLY", 1.0, albedo, broad)
+    tone = mix("MULTIPLY", 0.95 * stain, tone, shaped(noise(11, 6, roughness=0.72), 0.34, 0.7, 0.5, 1.25))
+    if grime:
+        rust = tuple(0.42 * c + d for c, d in zip(albedo, (0.02, 0.011, 0.0)))
+        tone = mix("MIX", shaped(noise(0.93, 9, roughness=0.7), 0.47, 0.64, 0, 0.82 * grime), tone, rust)
+        # Runs follow gravity. The mapping draws the noise out along Z.
+        runs = noise(3.7, 5, (1.9, 1.9, 0.16))
+        tone = mix("MULTIPLY", shaped(runs, 0.48, 0.66, 0, 0.9 * grime), tone, (0.3, 0.25, 0.17))
+        speck = shaped(noise(31, 4, roughness=0.75), 0.55, 0.68, 0, 0.75 * grime)
+        tone = mix("MULTIPLY", speck, tone, (0.34, 0.27, 0.2))
+        corner = nodes.new("ShaderNodeAmbientOcclusion")
+        corner.samples = 6
+        corner.inputs["Distance"].default_value = 0.34
+        tone = mix(
+            "MULTIPLY", 0.85 * min(1, grime + 0.2), tone, shaped(corner.outputs["AO"], 0.34, 0.94, 0.12, 1.0)
+        )
+    shine = shaped(noise(4.6, 7, roughness=0.74), 0.27, 0.73, rough * 0.62, min(1.0, rough * 1.5))
+    if wear:
+        # Compare a rounded normal with the true face to find exposed corners.
+        soft = nodes.new("ShaderNodeBevel")
+        soft.samples = 6
+        soft.inputs["Radius"].default_value = 0.021
+        face = nodes.new("ShaderNodeNewGeometry")
+        same = nodes.new("ShaderNodeVectorMath")
+        same.operation = "DOT_PRODUCT"
+        link(soft.outputs[0], same.inputs[0])
+        link(face.outputs["Normal"], same.inputs[1])
+        edge = shaped(same.outputs["Value"], 0.86, 0.985, 1, 0)
+        chips = shaped(noise(8.3, 8, roughness=0.78), 0.42, 0.6)
+        mask = mix("MULTIPLY", 1.0, edge, chips)
+        amount = mix("MULTIPLY", 1.0, mask, (wear,) * 3)
+        bare = tuple(0.17 + 0.5 * c for c in albedo)
+        tone = mix("MIX", amount, tone, bare)
+        shine = mix("MIX", amount, shine, (0.33,) * 3)
+        shell = mix("MIX", amount, (metal,) * 3, (0.85,) * 3)
+        link(shell, bs.inputs["Metallic"])
+    else:
+        bs.inputs["Metallic"].default_value = metal
+    link(tone, bs.inputs["Base Color"])
+    link(shine, bs.inputs["Roughness"])
+    bump = nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.2
+    bump.inputs["Distance"].default_value = 0.004
+    link(mix("MIX", 0.35, noise(17, 6), noise(120, 3)), bump.inputs["Height"])
+    link(bump.outputs[0], bs.inputs["Normal"])
+    return mat
+
+
+def crumple(mat):
+    """Thermal foil: sharp random facets with fine secondary creases."""
+    nodes, link = mat.node_tree.nodes, mat.node_tree.links.new
+    bs = nodes.get("Principled BSDF")
+    coord = nodes.new("ShaderNodeTexCoord")
+    warp = nodes.new("ShaderNodeTexNoise")
+    warp.inputs["Scale"].default_value = 6
+    warp.inputs["Detail"].default_value = 4
+    link(coord.outputs["Object"], warp.inputs["Vector"])
+    bend = nodes.new("ShaderNodeVectorMath")
+    bend.operation = "MULTIPLY_ADD"
+    link(warp.outputs["Color"], bend.inputs[0])
+    bend.inputs[1].default_value = (0.35, 0.35, 0.35)
+    link(coord.outputs["Object"], bend.inputs[2])
+    last = None
+    for scale, distance in ((13, 0.05), (34, 0.016)):
+        fold = nodes.new("ShaderNodeTexVoronoi")
+        fold.inputs["Scale"].default_value = scale
+        link(bend.outputs[0], fold.inputs["Vector"])
+        bump = nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = 1.0
+        bump.inputs["Distance"].default_value = distance
+        link(fold.outputs["Distance"], bump.inputs["Height"])
+        if last:
+            link(last.outputs[0], bump.inputs["Normal"])
+        last = bump
+    link(last.outputs[0], bs.inputs["Normal"])
+
+
+def plating(mat):
+    """Small bolted deck inserts vary in tone, set at an angle to the room."""
+    nodes, link = mat.node_tree.nodes, mat.node_tree.links.new
+    bs = nodes.get("Principled BSDF")
+    tone = bs.inputs["Base Color"].links[0].from_socket
+    coord = nodes.new("ShaderNodeTexCoord")
+    turn = nodes.new("ShaderNodeMapping")
+    turn.inputs["Rotation"].default_value = (0, 0, -0.42)
+    link(coord.outputs["Object"], turn.inputs[0])
+    for step in ((0.47, 0.235, 50), (0.235, 0.94, 50), (0.118, 0.118, 50)):
+        snap = nodes.new("ShaderNodeVectorMath")
+        snap.operation = "SNAP"
+        snap.inputs[1].default_value = step
+        link(turn.outputs[0], snap.inputs[0])
+        cell = nodes.new("ShaderNodeTexWhiteNoise")
+        link(snap.outputs[0], cell.inputs[0])
+        level = ramp(nodes, 0.0, 1.0, 0.45, 1.6)
+        link(cell.outputs["Value"], level.inputs[0])
+        blend = nodes.new("ShaderNodeMixRGB")
+        blend.blend_type = "MULTIPLY"
+        blend.inputs[0].default_value = 0.8
+        link(tone, blend.inputs[1])
+        link(level.outputs[0], blend.inputs[2])
+        tone = blend.outputs[0]
+    link(tone, bs.inputs["Base Color"])
+
+
+def brushing(mat):
+    """Long directional scratches break up reflections on bare consoles."""
+    nodes, link = mat.node_tree.nodes, mat.node_tree.links.new
+    bs = nodes.get("Principled BSDF")
+    coord = nodes.new("ShaderNodeTexCoord")
+    draw = nodes.new("ShaderNodeMapping")
+    draw.inputs["Rotation"].default_value = (0, 0.12, 0.1)
+    draw.inputs["Scale"].default_value = (2.2, 40, 70)
+    link(coord.outputs["Object"], draw.inputs[0])
+    lines = nodes.new("ShaderNodeTexNoise")
+    lines.inputs["Scale"].default_value = 2.6
+    lines.inputs["Detail"].default_value = 5
+    link(draw.outputs[0], lines.inputs["Vector"])
+    bump = nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.16
+    bump.inputs["Distance"].default_value = 0.004
+    link(lines.outputs["Fac"], bump.inputs["Height"])
+    link(bs.inputs["Normal"].links[0].from_socket, bump.inputs["Normal"])
+    link(bump.outputs[0], bs.inputs["Normal"])
 
 
 def surface(name):
@@ -50,6 +290,17 @@ def surface(name):
         bs.inputs["Emission Strength"].default_value = power
         if hasattr(mat.cycles, "use_multiple_importance_sampling"):
             mat.cycles.use_multiple_importance_sampling = False
+        return mat
+    if name in WEATHERED:
+        weathered(mat, *WEATHERED[name])
+        if name == "Foil":
+            crumple(mat)
+        elif name.startswith("Deck slate"):
+            plating(mat)
+        elif name.startswith("Brushed"):
+            brushing(mat)
+        elif name == "Void":
+            bs.inputs["Specular"].default_value = 0
         return mat
     albedo, metal, rough = SURFACES[name]
     mat.diffuse_color = (*albedo, 1)
@@ -119,290 +370,168 @@ def light(scene, name, position, focus, power, tint, size, depth=None):
         data.size_y = depth
     obj = item(name, data, scene.collection)
     obj.location = Vector(position)
-    obj.rotation_euler = (
-        (Vector(focus) - obj.location).to_track_quat("-Z", "Y").to_euler()
-    )
+    obj.rotation_euler = (Vector(focus) - obj.location).to_track_quat("-Z", "Y").to_euler()
+
+
+def ambient(scene, tint, strength):
+    """Fill the shadows without lifting the black sky seen by the camera."""
+    scene.world = bpy.data.worlds.new("Ambient")
+    scene.world.use_nodes = True
+    nodes, link = scene.world.node_tree.nodes, scene.world.node_tree.links.new
+    fill = nodes["Background"]
+    fill.inputs[0].default_value = (*tint, 1)
+    fill.inputs[1].default_value = strength
+    black = nodes.new("ShaderNodeBackground")
+    black.inputs[0].default_value = (0, 0, 0, 1)
+    ray = nodes.new("ShaderNodeLightPath")
+    choose = nodes.new("ShaderNodeMixShader")
+    link(ray.outputs["Is Camera Ray"], choose.inputs[0])
+    link(fill.outputs[0], choose.inputs[1])
+    link(black.outputs[0], choose.inputs[2])
+    link(choose.outputs[0], nodes["World Output"].inputs[0])
+
+
+def haze(scene, name, u, v, depth, width, height, tint, strength, opacity):
+    """One soft card of lit air, visible only to the camera."""
+    data = bpy.data.meshes.new(name)
+    data.from_pydata([(-1, 0, -1), (1, 0, -1), (1, 0, 1), (-1, 0, 1)], [], [(0, 1, 2, 3)])
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nodes, link = mat.node_tree.nodes, mat.node_tree.links.new
+    coord = nodes.new("ShaderNodeTexCoord")
+    fade = nodes.new("ShaderNodeTexGradient")
+    fade.gradient_type = "QUADRATIC_SPHERE"
+    link(coord.outputs["Object"], fade.inputs[0])
+    density = ramp(nodes, 0.0, 0.62, 0.0, opacity)
+    density.color_ramp.interpolation = "EASE"
+    link(fade.outputs["Fac"], density.inputs[0])
+    air = nodes.new("ShaderNodeEmission")
+    air.inputs[0].default_value = (*tint, 1)
+    air.inputs[1].default_value = strength
+    clear = nodes.new("ShaderNodeBsdfTransparent")
+    blend = nodes.new("ShaderNodeMixShader")
+    link(density.outputs[0], blend.inputs[0])
+    link(clear.outputs[0], blend.inputs[1])
+    link(air.outputs[0], blend.inputs[2])
+    link(blend.outputs[0], nodes["Material Output"].inputs[0])
+    data.materials.append(mat)
+    obj = item(name, data, scene.collection)
+    obj.location = concourse.point(u, v, depth)
+    obj.scale = (width * depth / concourse.FOCAL, 1, height * depth / concourse.FOCAL)
+    for kind in ("diffuse", "glossy", "shadow", "transmission"):
+        setattr(obj, "visible_" + kind, False)
 
 
 def studio(scene):
-    scene.world = bpy.data.worlds.new("Ambient")
-    scene.world.use_nodes = True
-    bg = scene.world.node_tree.nodes["Background"]
-    bg.inputs[0].default_value = (0.087, 0.157, 0.323, 1)
-    bg.inputs[1].default_value = 0.37
-    light(
-        scene,
-        "Skylight",
-        (0, 12.57, 4.23),
-        (-1, 3.7, 0.87),
-        1533,
-        (0.271, 0.585, 1),
-        4.91,
-        2.2,
-    )
-    light(
-        scene,
-        "Chart lamp",
-        (-0.4, 5.44, 5.49),
-        (-0.4, 5.83, 1.2),
-        463,
-        (0.949, 0.944, 1),
-        1.715,
-    )
-    light(
-        scene,
-        "Warm bounce",
-        (-4.6, 3.12, 3.14),
-        (-0.4, 5.8, 0.8),
-        476,
-        (1, 0.375, 0.138),
-        1.45,
-        3.136,
-    )
-    light(
-        scene,
-        "Pilot fill",
-        (2.93, 1.79, 3.02),
-        (1.8, 3.62, 1.15),
-        105,
-        (0.537, 0.757, 1),
-        1.78,
-        1.0,
-    )
-    light(
-        scene,
-        "Table reflection",
-        (-0.45, 5.71, 2.12),
-        (-0.45, 5.75, 1.4),
-        42,
-        (0.156, 0.869, 1),
-        0.67,
-    )
-    light(
-        scene,
-        "Ambient bounce",
-        (0, 0.3, 4.2),
-        (0, 12.97, 2.6),
-        316,
-        (0.401, 0.58, 0.799),
-        3.61,
-    )
-    for s in (-1, 1):
-        x = 5.1 * s
-        light(
-            scene,
-            "Door header",
-            (x, 12.28, 3.89),
-            (x, 13.67, 0.382),
-            387,
-            (1, 0.318, 0.09) if s < 0 else (0.215, 0.671, 1),
-            1.68,
-            0.29,
-        )
-        light(
-            scene,
-            "Aisle light",
-            (4.48 * s, 8.36, 5.35),
-            (3.93 * s, 10, 1.37),
-            410,
-            (0.789, 0.85, 1),
-            2.8,
-            0.86,
-        )
-        light(
-            scene,
-            "Reflector",
-            (x, 11.93, 0.46),
-            (x, 9.45, 0.08),
-            62,
-            (1, 0.44, 0.09) if s < 0 else (0.215, 0.63, 1),
-            2.18,
-            0.16,
-        )
+    """Alpha is lit by its own fixtures. Leave the port side of the pit in shadow."""
+    ambient(scene, (0.44, 0.5, 0.6), 0.045)
+    left, right = concourse.LEFT, concourse.RIGHT
+    white, warm, cold = (0.9, 0.97, 1), (1, 0.93, 0.8), (0.42, 0.52, 1)
+    for name, position, focus, power, tint, size, depth in (
+        ("Port worklight", left.at(94, 132, 1.0), left.at(94, 200, 0.4), 110, white, 1.4, 0.3),
+        ("Starboard worklight", right.at(517, 133, 1.0), right.at(500, 220, 0.6), 150, white, 1.4, 0.3),
+        ("Service light", right.at(518, 66, 1.4), right.at(520, 92, 0), 55, warm, 1.4, 0.3),
+        ("Pillar wash", (-0.9, 6.4, 6.6), (-0.1, 12.8, 4.2), 112, warm, 1.6, None),
+        ("Arm rake", (2.9, 6.9, 7.2), (3.1, 12.6, 4.3), 120, warm, 1.4, None),
+        ("Port rake", (-4.4, 6.6, 6.4), (-3.4, 12.4, 4.6), 105, warm, 1.4, None),
+        ("Bullseye", left.at(238, 107, 0.9), concourse.KITE.at(290, 120, 0), 70, white, 0.3, None),
+        (
+            "Lower port",
+            concourse.KITE.at(303, 150, -1.0),
+            concourse.KITE.at(303, 230, 1.5),
+            120,
+            white,
+            0.8,
+            None,
+        ),
+        ("Exit beacon", (-4.35, 12.4, 3.0), (-4.7, 14.2, 2.2), 34, (1, 0.09, 0.03), 0.35, None),
+        ("Alcove return", (-3.9, 11.6, 3.4), (-3.7, 14, 1.8), 34, (0.95, 0.9, 0.85), 0.8, None),
+        ("Exit spill", (-4.4, 11.9, 1.7), (-4.4, 13.4, 0.4), 18, (1, 0.35, 0.12), 0.6, None),
+        ("Hangar light", (7.2, 12.6, 4.1), (5.4, 15.5, 1.6), 210, cold, 1.6, 0.4),
+        ("Hangar glow", (12.0, 21, 3.4), (7.4, 15, 1.8), 900, (0.55, 0.62, 1), 4.0, None),
+        ("Lock signal", (3.95, 14.1, 2.75), (4.1, 15.2, 1.2), 26, (0.3, 1, 0.5), 0.3, None),
+        ("Lock lamps", (4.1, 13.5, 2.5), (4.2, 15.2, 1.2), 30, (0.95, 0.97, 0.9), 0.7, None),
+        ("Chart spill", (-0.7, 8.9, 2.4), (-0.6, 9.4, 1.2), 14, (0.2, 1, 0.35), 0.8, None),
+        ("Table light", (0.9, 6.2, 6.0), (0.1, 7.2, 1.2), 105, warm, 0.9, None),
+        ("Terminal light", (2.0, 1.5, 4.7), (1.75, 3.4, 1.4), 58, warm, 0.7, None),
+        ("Hood light", (2.6, 4.6, 5.0), (2.0, 3.9, 2.0), 40, warm, 0.6, None),
+        ("Pit light", (2.2, 3.4, 5.2), (1.3, 5.2, 0), 26, warm, 0.7, None),
+        ("Rack light", (1.5, 1.3, 1.9), (1.75, 2.9, 0.9), 9, white, 0.5, None),
+        ("Dock daylight", (-11, 17.5, 4.6), (-12, 20.5, 2.8), 130, (0.8, 0.86, 1), 2.0, None),
+    ):
+        light(scene, name, position, focus, power, tint, size, depth)
+    for u, power in ((410, 34), (158, 16), (42, 5)):
+        x, y, z = concourse.RISER.at(u, 306, 0.35)
+        light(scene, "Step light", (x, y, z), (x, y - 1.2, 0), power, (1, 0.46, 0.07), 0.8, 0.12)
+    blue = (0.27, 0.31, 0.62)
+    haze(scene, "Far bay", 618, 246, 30, 150, 110, (0.42, 0.46, 0.68), 0.55, 1.0)
+    haze(scene, "Bay air", 604, 232, 18.5, 118, 84, blue, 0.42, 0.7)
+    haze(scene, "Bay core", 622, 240, 21, 62, 62, (0.62, 0.66, 0.8), 0.6, 0.75)
+    haze(scene, "Doorway air", 560, 238, 14.8, 110, 76, blue, 0.2, 0.42)
+    haze(scene, "Exit glow", 160, 180, 12.6, 40, 32, (1, 0.09, 0.03), 0.4, 0.42)
+    haze(scene, "Step glow", 410, 304, 11.3, 44, 22, (1, 0.45, 0.06), 0.45, 0.5)
 
 
-def daylight(scene):
-    scene.world = bpy.data.worlds.new("Jovian reflected light")
-    scene.world.use_nodes = True
-    bg = scene.world.node_tree.nodes["Background"]
-    bg.inputs[0].default_value = (0.129, 0.189, 0.309, 1)
-    bg.inputs[1].default_value = 0.418
-    light(
-        scene,
-        "Window key",
-        (5.49, 15.66, 4.85),
-        (-1.33, 3.4, 1.14),
-        2590,
-        (1, 0.533, 0.24),
-        4.76,
-        3.73,
-    )
-    light(
-        scene,
-        "Truss lamps",
-        (-1.68, 8.92, 6.32),
-        (0, 6.51, 0.46),
-        878,
-        (0.625, 0.796, 1),
-        5.6,
-        1.92,
-    )
-    light(
-        scene,
-        "Desk canopy",
-        (-0.81, 4.53, 4.96),
-        (-0.79, 4.15, 1.2),
-        422,
-        (0.843, 0.954, 1),
-        1.841,
-        1.55,
-    )
-    light(
-        scene,
-        "Dial bounce",
-        (-0.17, 4.08, 1.799),
-        (-0.21, 4.65, 2.27),
-        19,
-        (0.11, 0.774, 1),
-        0.646,
-    )
-    light(
-        scene,
-        "Floor return",
-        (2.1, 0.36, 2.39),
-        (-0.61, 4.37, 0.91),
-        192,
-        (0.477, 0.694, 1),
-        2.284,
-    )
-    light(
-        scene,
-        "Warm return",
-        (-2.94, 2.21, 1.32),
-        (-0.68, 3.589, 1.21),
-        77,
-        (1, 0.414, 0.16),
-        1.315,
-        1.14,
-    )
-    light(
-        scene,
-        "Pressure seal",
-        (-3.3, 12.6, 5.18),
-        (-3.2, 14.759, 2.87),
-        237,
-        (0.215, 0.71, 1),
-        2.91,
-        0.387,
-    )
-    light(
-        scene,
-        "Transit header",
-        (-6.19, 10.91, 3.371),
-        (-6.31, 12.25, 0.67),
-        254,
-        (1, 0.415, 0.11),
-        1.447,
-        0.245,
-    )
-    light(
-        scene,
-        "Sign rake",
-        (-3.82, 7.278, 5.911),
-        (-6.106, 12.33, 3.696),
-        416,
-        (0.695, 0.87, 1),
-        2.611,
-        2.054,
-    )
-    light(
-        scene,
-        "Concourse fill",
-        (4.312, 6.357, 5.089),
-        (4, 10, 1.317),
-        371,
-        (0.315, 0.651, 1),
-        3.14,
-    )
-
-
-def backdrop(sol=False):
-    # Both maps belong to this project. The star field is on a distant card.
-    # The planet has its own spherical geometry, UVs and grazing glow.
-    maps = ("night", "giant") if sol else ("spire", "ocean")
-    for name in maps:
-        sky = name == maps[0]
-        if sky:
-            bpy.ops.mesh.primitive_plane_add(
-                size=2, location=(0, 181, 3), rotation=(pi / 2, 0, 0)
-            )
-            obj = bpy.context.object
-            obj.scale = (147, 147, 1)
-        else:
-            bpy.ops.mesh.primitive_uv_sphere_add(
-                segments=160,
-                ring_count=96,
-                radius=16.54 if sol else 29.2,
-                location=(16.23, 84, 6.92) if sol else (-13.5, 80, -15.6),
-            )
-            obj = bpy.context.object
-            obj.rotation_euler = (0.196, 0.29, -1.426) if sol else (0.45, -0.76, 0.28)
-            for face in obj.data.polygons:
-                face.use_smooth = True
-        obj.name = "Star field" if sky else "Horizon"
-        m = bpy.data.materials.new("Observation window | " + name)
-        m.use_nodes = True
-        n, link = m.node_tree.nodes, m.node_tree.links.new
-        image = n.new("ShaderNodeTexImage")
-        image.image = bpy.data.images.load(
-            str(ROOT / "assets/studies/orbit/r01" / (name + ".png"))
-        )
-        emit = n.new("ShaderNodeEmission")
-        if sky:
-            emit.inputs["Strength"].default_value = 8.2
-            link(image.outputs["Color"], emit.inputs[0])
-        else:
-            layer = n.new("ShaderNodeLayerWeight")
-            layer.inputs["Blend"].default_value = 0.32
-            ramp = n.new("ShaderNodeValToRGB")
-            ramp.color_ramp.elements[0].position = 0
-            ramp.color_ramp.elements[0].color = (0, 0, 0, 1)
-            ramp.color_ramp.elements[1].position = 0.88
-            ramp.color_ramp.elements[1].color = (0.145, 0.394, 0.848, 1)
-            ramp.color_ramp.elements.new(0.996).color = (0.55, 1.092, 1.683, 1)
-            if sol:
-                ramp.color_ramp.elements[1].color = (0.823, 0.388, 0.074, 1)
-                ramp.color_ramp.elements[2].color = (1.428, 0.962, 0.465, 1)
-            link(layer.outputs["Facing"], ramp.inputs[0])
-            add = n.new("ShaderNodeMixRGB")
-            add.blend_type = "ADD"
-            add.inputs[0].default_value = 0.88
-            link(image.outputs[0], add.inputs[1])
-            link(ramp.outputs[0], add.inputs[2])
-            link(add.outputs[0], emit.inputs[0])
-            emit.inputs["Strength"].default_value = 1.59 if sol else 1.88
-        link(emit.outputs[0], n.get("Material Output").inputs[0])
-        obj.data.materials.append(m)
-        obj.visible_diffuse = False
-        obj.visible_shadow = False
+def orbital(scene):
+    """Europa: hard white service lights, slate shadows and a dark cargo side."""
+    ambient(scene, (0.4, 0.48, 0.62), 0.05)
+    wall = europa.WALL
+    white, cold, warm = (0.93, 0.97, 1), (0.6, 0.74, 1), (1, 0.86, 0.68)
+    for name, position, focus, power, tint, size, depth in (
+        ("Door header", wall.at(226, 104, 1.8), wall.at(222, 150, 0), 330, white, 3.4, 0.5),
+        ("Header wash", wall.at(226, 112, 3.2), wall.at(226, 96, 0), 340, white, 3.0, 0.5),
+        ("Wall wash", wall.at(150, 10, 6.5), wall.at(110, 110, 0), 760, white, 3.0, None),
+        ("Bay wash", wall.at(400, 20, 7.0), wall.at(420, 130, 0), 560, white, 2.6, None),
+        ("Alcove light", wall.at(430, 128, -1.2), wall.at(440, 180, -1.0), 330, white, 1.6, 0.5),
+        ("Post light", wall.at(330, 60, 9.0), wall.at(340, 160, 2.0), 260, white, 1.6, None),
+        ("Hatch lamp", wall.at(86, 178, 4.2), wall.at(84, 200, 2.4), 110, (1, 0.24, 0.1), 0.5, None),
+        ("Hatch halo", wall.at(84, 174, 4.0), wall.at(84, 150, 1.8), 44, (1, 0.28, 0.14), 0.6, None),
+        ("Podium key", (-1.9, 2.0, 6.2), (0.1, 3.6, 1.9), 300, white, 0.9, None),
+        ("Console key", (0.9, 3.0, 6.6), (-0.4, 4.7, 2.4), 125, white, 0.7, None),
+        ("Podium rim", (2.6, 6.4, 4.4), (0.7, 3.6, 2.0), 75, cold, 1.0, None),
+        ("Foil glint", (0.4, 1.2, 1.1), (0.4, 3.2, 1.5), 9, warm, 0.5, None),
+        ("Canopy key", (-1.3, 3.0, 3.7), (0.1, 5.4, 4.3), 22, white, 0.6, None),
+        ("Deck pool", (-4.5, 9.0, 7.5), (-4.4, 10.0, -3), 380, cold, 1.8, None),
+        ("Cargo pool", (6.0, 9.5, 7.0), (6.2, 12.0, -1.5), 420, cold, 1.6, None),
+        ("Tank light", (4.6, 8.4, 5.2), (6.8, 11.6, 0.6), 420, white, 0.9, None),
+        ("Rail light", (3.0, 2.0, 4.0), (2.2, 3.6, 0.2), 30, warm, 0.7, None),
+    ):
+        light(scene, name, position, focus, power, tint, size, depth)
+    floor = europa.FLOOR
+    for u, v, power in (
+        (56, 270, 18),
+        (140, 258, 15),
+        (186, 250, 14),
+        (478, 211, 20),
+        (520, 205, 24),
+        (567, 201, 26),
+        (620, 208, 24),
+        (400, 228, 14),
+    ):
+        x, y, z = floor.at(u, v, 0.55)
+        light(scene, "Pit strip", (x, y, z), (x, y - 1.6, z - 1.2), power, white, 0.9, 0.12)
+    haze(scene, "Door bloom", 228, 112, 23.0, 84, 30, (0.8, 0.86, 0.92), 0.5, 0.42)
+    haze(scene, "Hatch bloom", 85, 178, 20.4, 34, 20, (1, 0.3, 0.14), 0.5, 0.42)
 
 
 def markings(scene, sol=False):
     path = ROOT / ".local/glide/sources/type/BarlowSemiCondensed-SemiBold.ttf"
     if not path.is_file():
-        raise FileNotFoundError(
-            "Prepare the Barlow face with the local renderer build first"
-        )
+        raise FileNotFoundError("Prepare the Barlow face with the local renderer build first")
     face = bpy.data.fonts.load(str(path))
-    pigment = surface("Frost")
+    pigment = surface("Pale stencil")
     signs = (
         [(msg, concourse.point(x, y, d), size) for msg, x, y, d, size in europa.SIGNS]
         if sol
         else [
-            ("TRANSIT    01", (-5.12, 12.968, 4.24), 0.427),
-            ("HANGAR    02", (5.12, 12.968, 4.24), 0.427),
+            ("A - 01", concourse.KITE.at(287, 116.5, 0.2), 0.15),
+            ("CAUTION", concourse.KITE.at(321, 116.5, 0.2), 0.12),
+            ("BAY 02", concourse.RIGHT.at(461, 129.5, 0.27), 0.17),
         ]
     )
+    # The arch steps toward the camera on its outer side. Turn its stencil with it.
+    a, b = concourse.RIGHT.at(450, 130, 0), concourse.RIGHT.at(472, 130, 0)
+    yaw = {"BAY 02": atan2(b[1] - a[1], b[0] - a[0])}
     for msg, position, size in signs:
         txt = bpy.data.curves.new(msg, "FONT")
         txt.font = face
@@ -415,7 +544,7 @@ def markings(scene, sol=False):
         txt.materials.append(pigment)
         sign = item(msg, txt, scene.collection)
         sign.location = position
-        sign.rotation_euler = (pi / 2, 0, 0)
+        sign.rotation_euler = (pi / 2, 0, yaw.get(msg, 0))
 
 
 def settings(scene, width, samples, device):
@@ -473,22 +602,18 @@ def render(destination, width, samples, device, room="alpha"):
     output = Path(destination).resolve()
     if int(width) not in (960, 1280, 1920, 2880, 3840) or not 1 <= int(samples) <= 512:
         raise ValueError("Invalid render settings")
-    if (
-        output.suffix.lower() != ".png"
-        or output.exists()
-        or output.with_suffix(".blend").exists()
-    ):
+    if output.suffix.lower() != ".png" or output.exists() or output.with_suffix(".blend").exists():
         raise ValueError("Select a new PNG and Blender output name")
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     settings(scene, width, samples, device)
     realize(scene, europa.departures() if sol else concourse.alpha())
     if sol:
-        daylight(scene)
+        orbital(scene)
     else:
         studio(scene)
     markings(scene, sol)
-    backdrop(sol)
+    scene.view_settings.exposure = -0.62
     scene.render.filepath = str(output)
     bpy.ops.wm.save_as_mainfile(
         filepath=str(output.with_suffix(".blend")), compress=True, relative_remap=True

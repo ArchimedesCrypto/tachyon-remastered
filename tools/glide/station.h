@@ -18,6 +18,10 @@ inline void color(Paint p, double a=1) { glColor4d(p.r,p.g,p.b,a); }
 using lettering::caption;
 constexpr Paint midnight{.018,.042,.074}, steel{.105,.265,.346}, sea{.075,.673,.871};
 constexpr Paint blue{.166,.532,1}, ice{.435,.971,.991}, sand{1,.673,.212}, white{.956,.994,1};
+// Station tubes: one green phosphor, slate blueprint film and the small lamps.
+constexpr Paint phosphor{.157,.91,.22}, emerald{.055,.47,.15}, limeHot{.8,1,.47}, crtDark{.008,.03,.018};
+constexpr Paint slate{.235,.24,.4}, draft{.47,.46,.71}, draftHot{.74,.76,.98}, dust{.42,.45,.5};
+constexpr Paint ember{1,.17,.05}, amberLamp{1,.6,.2}, coolLamp{.78,.93,.9}, neon{.3,.98,.58};
 inline Paint mix(Paint a, Paint b, double t) {
     return {a.r+(b.r-a.r)*t,a.g+(b.g-a.g)*t,a.b+(b.b-a.b)*t};
 }
@@ -73,22 +77,31 @@ inline void shimmer(double x, double y, double w, double h, Paint tint, double s
     glEnd();
 }
 
+// The original pointer: a hollow neon kite and the round pilot light behind it.
 inline void arrow(const instruments::Rect& b, bool hot) {
     Draw state;
     glPushMatrix();
     glTranslated(b.left,b.top,0);
-    color(midnight);
-    facet({{0,0},{18,8},{10,11},{8,18}});
-    line(9,9,16,16,4.81);
-    color(hot ? sand : white);
-    line(9,9,15.53,15.53,2.18);
-    facet({{.9,.9},{15,8.1},{9,9.6},{8.1,15}});
-    color(hot ? midnight : blue);
-    facet({{4.5,4.5},{10.45,7.69},{7.6,7.69},{7.69,10.45}});
-    color(midnight);
-    disk(16.75,16.75,3.12,3.12);
-    color(hot ? sand : ice);
-    disk(16.75,16.75,2.02,2.02);
+    constexpr Point rim[]={{.6,.6},{16.6,8.5},{16.6,13.4},{13.9,16.6},{8.5,16.6}};
+    constexpr Point hole[]={{5.3,5.3},{12.3,9.1},{12.4,11.5},{11.5,12.4},{9.1,12.3}};
+    const auto ribbon=[&](double inset) {
+        glBegin(GL_TRIANGLE_STRIP);
+        for (int i=0;i<=5;++i) {
+            const Point o=rim[i%5], h=hole[i%5];
+            glVertex2d(o.x+(o.x-9)*inset,o.y+(o.y-9)*inset);
+            glVertex2d(h.x-(h.x-10)*inset,h.y-(h.y-10)*inset);
+        }
+        glEnd();
+    };
+    color(crtDark,.86);
+    ribbon(.1);
+    disk(18.4,18.4,3.45,3.45);
+    color(hot ? sand : neon);
+    ribbon(0);
+    disk(18.4,18.4,2.75,2.75);
+    color(hot ? white : mix(neon,white,.6),.62);
+    line(1.4,1.2,15.8,8.3,.5);
+    disk(17.7,17.6,.8,.8);
     glPopMatrix();
 }
 
