@@ -7,7 +7,11 @@
 #include "glyphs.h"
 #include "materials.h"
 #include "lettering.h"
+<<<<<<< HEAD
 #include "station.h"
+=======
+#include "terminal.h"
+>>>>>>> 4d63a0d8b8b7e09799c020ffa34795533bf06f40
 
 namespace lettering {
 namespace {
@@ -102,7 +106,7 @@ Paint offerTone(const Glyph& glyph, Style style) {
     return {.8,.94,.78};
 }
 
-void letter(const Glyph& glyph, Style style, bool shadow, Context context) {
+void letter(const Glyph& glyph, Style style, bool shadow, Context context, navigation::Theme theme) {
     const bool bindings=context==Bindings, job=context==Offers;
     const auto& box = glyph.field.box;
     // The game's black text pass sits two pixels below the foreground. The
@@ -143,15 +147,26 @@ void letter(const Glyph& glyph, Style style, bool shadow, Context context) {
                       glyph.code=='_' ? Paint{.56,1,.3} : Paint{.18,.94,.24}) :
                       light(glyph.field.signal);
     if (context==SpanDeck || context==BoraDeck) {
-        const auto& tube=context==SpanDeck ? station::spanRoomPalette : station::boraRoomPalette;
-        p=hot ? tube.hot : glyph.code=='_' ? station::mix(tube.ink,tube.hot,.55) : tube.ink;
+        const auto& roomTube=context==SpanDeck ? station::spanRoomPalette : station::boraRoomPalette;
+        p=hot ? roomTube.hot : glyph.code=='_' ? station::mix(roomTube.ink,roomTube.hot,.55) : roomTube.ink;
     }
+    const auto& tube=terminal::tube(theme);
+    const bool themed=theme!=navigation::Green;
     if (context==ExitPrompt) {
         switch (keychart::exitRole(box,false)) {
         case keychart::Warning: p={.5,.369,.159}; break;
         case keychart::Decision: p={.182,.49,.489}; break;
         default: p={.444,.479,.5}; break;
         }
+    } else if (job && themed) {
+        const auto tone=glyph.field.signal;
+        if (tone.same(0,0,0)) p={0,0,0};
+        else if (tone.same(.392,.392,.392)) p=station::mix(tube.edge,station::white,.44);
+        else if (style==Heading && box.top>=393)
+            p=(tone.r>.85 && tone.g>.52 && tone.b<.17) || glyph.code=='_' ? tube.hot : station::white;
+        else if (style==Heading || style==Label || box.top==240 || tone.same(.996,.361,.016))
+            p=tube.hot;
+        else p=station::mix(station::white,tube.hot,.19);
     } else if (job) p=offerTone(glyph,style);
     else if (chart) {
         const auto tone=glyph.field.signal;
@@ -160,8 +175,10 @@ void letter(const Glyph& glyph, Style style, bool shadow, Context context) {
         else if (style==Readout && box.top<413) p={1,.82,.44};
         else if (style==Readout) {
             const int split=box.top==420 ? 128 : box.top==432 ? 143 : box.top==444 ? 136 : 127;
-            p=box.left<split ? Paint{.46,.92,.52} : Paint{.95,.995,.96};
+            p=box.left<split ? (themed ? tube.hot : Paint{.46,.92,.52}) : Paint{.95,.995,.96};
         }
+        else if (themed)
+            p=(tone.r>.85 && tone.g>.55 && tone.b<.1) || glyph.code=='_' ? tube.hot : station::white;
         else if (tone.r>.85 && tone.g>.55 && tone.b<.1) p={1,.79,.296};
         else p=glyph.code=='_' ? Paint{.22,.96,.30} : Paint{.92,.99,.94};
     }
@@ -185,7 +202,8 @@ void letter(const Glyph& glyph, Style style, bool shadow, Context context) {
 } // namespace
 
 bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
-          const TTextureStruct* uv, long count, const instruments::Offset& offset, bool courier, Context context) {
+          const TTextureStruct* uv, long count, const instruments::Offset& offset, bool courier, Context context,
+          navigation::Theme theme) {
     const bool bindings=context==Bindings;
     const bool deck=context==Deck || context==SpanDeck || context==BoraDeck;
     const Page* p = context==ExitPrompt ? exitPage(key) :
@@ -221,7 +239,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
     glBegin(GL_QUADS);
     for (int pass = 0; pass < 2; ++pass)
-        for (int i = 0; i < count/2; ++i) letter(run[i],p->style,pass == 0,context);
+        for (int i = 0; i < count/2; ++i) letter(run[i],p->style,pass == 0,context,theme);
     glEnd();
     glPopAttrib();
     drawn += unsigned(count/2);

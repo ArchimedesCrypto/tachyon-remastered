@@ -11,7 +11,9 @@ using namespace terminal;
 constexpr double full=240./255;
 struct Frame {
     navigation::TileSequence tiles;
-    bool active=false, pointer=false, screenDrawn=false;
+    const navigation::Sheet* sheet=nullptr;
+    const Tube& tube() const { return terminal::tube(sheet->theme); }
+    bool pointer=false, screenDrawn=false;
     unsigned covered=0;
     unsigned bezel=0, buttons=0, scroll=0, rows=0, focus=0, hover=0;
 } frame;
@@ -89,14 +91,17 @@ void solar() {
 // a briefing, an animation, or a still at the measured picture aperture.
 void standby(Screen face=UnknownScreen) {
     if (face==SolGovernment) return solar();
-    const Paint tint=face==Union ? amber : face==Corporation ? blue : phosphor;
-    gradient(38,15,294,176,{0,0,0},face ? plate : Paint{.003,.012,.005});
+    const Tube& tube=frame.tube();
+    const bool green=frame.sheet->theme==navigation::Green;
+    const Paint tint=face==Union ? amber : face==Corporation ? blue : tube.line;
+    gradient(38,15,294,176,{0,0,0},green ? (face ? plate : Paint{.003,.012,.005}) : tube.edge);
     if (!face) return;
     shimmer(166,92,123,77,tint,.24);
-    color(pale,.08);
+    const Paint glow=green ? pale : tube.hot;
+    color(glow,.08);
     for (int i=-7;i<=7;++i) line(166+16*i,17,166+16*i,174,.28);
     for (int i=-4;i<=4;++i) line(39,95+16*i,293,95+16*i,.28);
-    color(mix(tint,pale,.4),.34);
+    color(mix(tint,glow,.4),.34);
     for (int i=0;i<4;++i) {
         const double a=i*90;
         arc(166,91,56,56,a+3,a+87,.38);
@@ -115,7 +120,7 @@ void standby(Screen face=UnknownScreen) {
         tile(283-d,y,d,.61);
     }
     if (face==Union || face==Corporation) {
-        color(ink,.925);
+        color(green ? ink : tube.edge,.925);
         tile(72,153,188,17);
         color(tint);
         line(72,153,260,153,.54);
@@ -127,7 +132,8 @@ void standby(Screen face=UnknownScreen) {
 // Faint engineering drawings behind the glass: three coupled docking rings
 // in perspective, a range circle, conduit runs and columns of listings.
 void watermark() {
-    const Paint p=greenTube.line, sheen{.02,.6,.24};
+    const Paint p=frame.tube().line;
+    const Paint sheen=frame.sheet->theme==navigation::Green ? Paint{.02,.6,.24} : frame.tube().key;
     const struct { double x,y,w,h; } rings[]={{205,255,37,21},{366,186,40,13},{300,293,108,29},{382,290,46,24}};
     glPushMatrix();
     glTranslated(300,245,0);
@@ -169,7 +175,7 @@ void watermark() {
 
 void directory() {
     Draw state;
-    const Tube& tube=greenTube;
+    const Tube& tube=frame.tube();
     const Paint black{0,0,0};
     gradient(0,0,640,205,tube.edge,tube.field);
     gradient(0,205,640,310,tube.field,tube.field);
@@ -215,7 +221,9 @@ void directory() {
 
 void item(Border kind,const Rect& box) {
     const bool selected=kind==Choice || kind==Hover;
-    const Paint p=kind==Hover ? limeHot : selected ? phosphor : emerald;
+    const Tube& tube=frame.tube();
+    const Paint dim=frame.sheet->theme==navigation::Green ? emerald : tube.key;
+    const Paint p=kind==Hover ? tube.hot : selected ? tube.line : dim;
     const double x=box.left,y=box.top,r=box.right(),b=box.bottom();
     if (selected) {
         // Tint the reading side only. The picture keeps its own colors.
@@ -233,8 +241,9 @@ void item(Border kind,const Rect& box) {
 bool frameParts(const materials::Key& k, const TVertexStruct* v, const TColorStruct* c,
                 long count) {
     if (count>6) return false;
-    const Border edge=border(k);
-    const Arrow arrow=rockerFace(k);
+    const auto theme=frame.sheet->theme;
+    const Border edge=border(k,theme);
+    const Arrow arrow=rockerFace(k,theme);
     if (!edge && !arrow) return false;
     Rect boxes[3];
     int ids[3];
@@ -244,14 +253,14 @@ bool frameParts(const materials::Key& k, const TVertexStruct* v, const TColorStr
         instruments::Panel p;
         if (!p.read(v+2*i,c+2*i) || !p.signal.same(full,full,full)) return false;
         boxes[i]=p.box;
-        const int id=ids[i]=edge ? row(p.box) : scroll(k,p.box);
+        const int id=ids[i]=edge ? row(p.box) : scroll(k,p.box,theme);
         if (id<0 || ((mask|used)&(1u<<id))) return false;
         mask|=1u<<id;
     }
     Draw state;
     for (int i=0;i<count/2;++i) {
         if (edge) item(edge,boxes[i]);
-        else rocker(boxes[i],ids[i]%2!=0,arrow>=UpFocus,arrow>=UpHeld);
+        else rocker(boxes[i],frame.tube(),ids[i]%2!=0,arrow>=UpFocus,arrow>=UpHeld);
     }
     used|=mask;
     if (edge==Choice) frame.focus|=mask;
@@ -267,28 +276,29 @@ bool draw(const materials::Key& k, const TVertexStruct* v, const TColorStruct* c
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT || !plates::enabled()) return false;
     const bool standard=OpenGL.DstBlend==GL_ONE_MINUS_SRC_ALPHA;
     instruments::Panel p;
-    if (!frame.active) {
+    if (!frame.sheet) {
         if (!standard || count!=2 || k.format!=11 || k.height!=256) return false;
         if (!p.read(v,c) || !p.signal.same(full,full,full)) {
             frame.tiles.next=0;
             return false;
         }
-        if (!frame.tiles.accept(k,p.box,sheet)) return false;
+        frame.sheet=frame.tiles.accept(k,p.box,sheets);
+        if (!frame.sheet) return false;
         directory();
-        frame.active=true;
         return true;
     }
     if (!standard) {
         if (frame.pointer || !sprite(k,32,32) || count!=2 || !p.read(v,c) ||
             p.box.width!=22 || p.box.height!=22) return false;
-        const bool hot=k.tag==0xf745085d9fee787bULL;
-        if (!hot && k.tag!=0x89556260e1598118ULL) return false;
-        arrow(p.box,hot);
+        const auto& cursor=navigation::cursors[frame.sheet->theme];
+        const bool hot=k.tag==cursor.hot;
+        if (!hot && k.tag!=cursor.normal) return false;
+        pointer(p.box,hot,frame.sheet->theme);
         frame.pointer=true;
         return true;
     }
     if (k.format==2 && k.height==16) {
-        const bool ok=lettering::draw(k,v,c,uv,count,{},false,lettering::Offers);
+        const bool ok=lettering::draw(k,v,c,uv,count,{},false,lettering::Offers,frame.sheet->theme);
         (ok ? stats.letters : stats.retained)+=unsigned(count/2);
         return ok;
     }
@@ -298,11 +308,11 @@ bool draw(const materials::Key& k, const TVertexStruct* v, const TColorStruct* c
     if (k.height==16 || k.height==128) return frameParts(k,v,c,count);
     if (count!=2) return false;
     if (k.height==32 && p.read(v,c,150./255) && p.signal.same(full,full,full)) {
-        const auto kind=action(k,p.box);
+        const auto kind=action(k,p.box,frame.sheet->theme);
         if (!kind) return false;
         const unsigned bit=navigation::resetButton(kind) ? 1 : 2;
         if (frame.buttons&bit) return false;
-        terminal::key(p.box,kind,greenTube);
+        terminal::key(p.box,kind,frame.tube());
         frame.buttons|=bit;
         return true;
     }
@@ -316,7 +326,7 @@ bool draw(const materials::Key& k, const TVertexStruct* v, const TColorStruct* c
             ++stats.monitors;
             return true;
         }
-        const unsigned bit=bezel(k,p.box);
+        const unsigned bit=bezel(k,p.box,frame.sheet->theme);
         if (!bit || (frame.bezel&bit)) return false;
         frame.bezel|=bit;
         return true;
@@ -325,11 +335,13 @@ bool draw(const materials::Key& k, const TVertexStruct* v, const TColorStruct* c
 }
 
 bool indicator(const TVertexStruct& v, const TColorStruct& c) {
-    if (!frame.active) return false;
+    if (!frame.sheet) return false;
     const int i=railColumn(v,c);
     if (i<0) return false;
     Draw state;
-    color(i%2 ? emerald : i==4 ? limeHot : phosphor,i==4 ? .8 : i%2 ? .6 : .72);
+    const Tube& tube=frame.tube();
+    const Paint dim=frame.sheet->theme==navigation::Green ? emerald : tube.key;
+    color(i%2 ? dim : i==4 ? tube.hot : tube.line,i==4 ? .8 : i%2 ? .6 : .72);
     tile(v.ax,v.ay,1,v.by-v.ay);
     if (i>0 && i<8 && v.by-v.ay>14) {
         const double cy=.5*(v.ay+v.by);
@@ -341,7 +353,7 @@ bool indicator(const TVertexStruct& v, const TColorStruct& c) {
 }
 
 void present() {
-    if (frame.active) {
+    if (frame.sheet) {
         stats.complete+=(frame.bezel==3 && frame.buttons==3 && frame.scroll==15);
         stats.cursors+=frame.pointer;
         stats.choices+=frame.focus!=0;

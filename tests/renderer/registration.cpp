@@ -3271,6 +3271,63 @@ void headquarters(deck::Room room, const deck::RegionKey* regions, unsigned slot
     }
 }
 
+void terminalThemes() {
+    using namespace navigation;
+    const auto check=[](const auto& pages, const auto& foreign, unsigned index, Theme expected, uint64_t first) {
+        const auto& page=pages[index];
+        assert(page.tags[0]==first);
+        for (int skip=-1;skip<6;++skip) {
+            TileSequence seq;
+            for (int i=0;i<6;++i) {
+                if (i==skip) continue;
+                const unsigned w=i%3==2 ? 128 : 256;
+                const Rect box{256*(i%3),256*(i/3),int(w),i<3 ? 256 : 224};
+                const materials::Key k{page.tags[i],0,w,256,11};
+                auto invalid=seq;
+                Rect shifted=box;
+                ++shifted.left;
+                assert(!invalid.accept(k,shifted,pages) && invalid.next==0);
+                invalid=seq;
+                assert(!invalid.accept(k,box,foreign) && invalid.next==0);
+                for (auto bad:{materials::Key{0,0,w,256,11},materials::Key{k.tag,1,w,256,11},
+                               materials::Key{k.tag,0,w,256,2},materials::Key{k.tag,0,w,128,11},
+                               materials::Key{k.tag,0,w/2,256,11}}) {
+                    invalid=seq;
+                    assert(!invalid.accept(bad,box,pages) && invalid.next==0);
+                }
+                if (i>0) for (const auto& other:pages) if (&other!=&page) {
+                    invalid=seq;
+                    const materials::Key mixed{other.tags[i],0,w,256,11};
+                    assert(!invalid.accept(mixed,box,pages) && invalid.next==0);
+                }
+                const auto* match=seq.accept(k,box,pages);
+                if (i==5 && skip<0) assert(match==&page && match->theme==expected);
+                else assert(!match);
+            }
+        }
+    };
+    check(contracts::sheets,sheets,0,Green,0x4a5865b6f23f8070ULL);
+    check(contracts::sheets,sheets,1,Amber,0x78cfbd66890b3ec3ULL);
+    check(contracts::sheets,sheets,2,Violet,0x721b386554e09d49ULL);
+    check(sheets,contracts::sheets,0,Green,0xddfcb91456829879ULL);
+    check(sheets,contracts::sheets,1,Amber,0xa2f5f8d351457a64ULL);
+    check(sheets,contracts::sheets,2,Violet,0x77c169c0739029d9ULL);
+    check(sheets,contracts::sheets,3,Violet,0xd68bd219c35acb30ULL);
+    const auto* lower=lettering::chartPage({0xd51002d659e45daaULL,0,128,16,2});
+    const auto* upper=lettering::chartPage({0x5c4ecd332f2d65e4ULL,0,128,16,2});
+    assert(lower && lower->at(53)=='v' && upper && upper->at(1)=='X');
+    const materials::Key revert{0xf17f91f35fc54d65ULL,0,256,32,11};
+    const materials::Key exit{0xf041f7a6251f7a4fULL,0,256,32,11};
+    assert(button(revert,{300,423,208,29},Violet)==Reset);
+    assert(button(exit,{514,423,140,29},Violet)==BackFocus);
+    assert(button(exit,{514,423,140,29},Amber)==None);
+    assert(corner({0x05290f99aad15297ULL,0,16,16,11},{19,32,16,16},Amber)==0);
+    assert(contracts::action({0x94e604d3020c5480ULL,0,256,32,11},{66,386,208,29},Amber)==ResetDown);
+    assert(contracts::border({0x3216a61125fc1295ULL,0,128,128,11},Violet)==contracts::Hover);
+    assert(contracts::scroll({0xfaaf8b813ecede0dULL,0,16,16,11},{299,240,13,16},Amber)==0);
+    assert(contracts::bezel({0x366873b804bed45dULL,0,32,256,11},{279,0,32,204},Violet)==2);
+}
+
 void jobBoard() {
     using namespace contracts;
     for (unsigned i=0;i<sizeof(cards)/sizeof(cards[0]);++i) {
@@ -3316,18 +3373,6 @@ void jobBoard() {
     assert(railColumn(Stripe{610,70,.2,610,264,1},t)<0);
     t.bg=.8;
     assert(railColumn(Stripe{610,70,1,610,264,1},t)<0);
-    for (int skip=-1;skip<6;++skip) {
-        navigation::TileSequence seq;
-        for (int i=0;i<6;++i) {
-            if (i==skip) continue;
-            const unsigned w=i%3==2 ? 128 : 256;
-            const Rect rect{256*(i%3),256*(i/3),int(w),i<3 ? 256 : 224};
-            materials::Key k{sheet[i],0,w,256,11};
-            auto foreign=seq;
-            assert(!foreign.accept(k,rect,navigation::base));
-            assert(seq.accept(k,rect,sheet)==(i==5 && skip<0));
-        }
-    }
     assert(row({339,61,128,96})==0 && row({339,186,128,96})==1 && row({339,310,128,96})==2);
     assert(row({339,311,128,96})<0 && row({340,62,126,94})<0);
     assert(border({0x2690475fc5836325ULL,0,128,128,11})==Plain);
@@ -3374,20 +3419,6 @@ void jobBoard() {
 
 void mapGeometry() {
     using namespace navigation;
-    for (int skip=-1;skip<6;++skip) {
-        TileSequence seq;
-        for (int i=0;i<6;++i) {
-            if (i==skip) continue;
-            const unsigned w=i%3==2 ? 128 : 256;
-            const Rect rect{256*(i%3),256*(i/3),int(w),i<3 ? 256 : 224};
-            materials::Key k{base[i],0,w,256,11};
-            TileSequence invalid=seq;
-            Rect shifted=rect;
-            ++shifted.left;
-            assert(!invalid.accept(k,shifted,base) && invalid.next==0);
-            assert(seq.accept(k,rect,base)==(i==5 && skip<0));
-        }
-    }
     for (int i=0;i<7;++i) {
         const auto& n=clouds[i];
         const materials::Key k{n.key,0,256,n.height,11};
@@ -3587,6 +3618,7 @@ void stationLayout() {
 int main() {
     stationLayout();
     textureSampling();
+    terminalThemes();
     jobBoard();
     mapGeometry();
     alphaDeck();

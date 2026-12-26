@@ -5,28 +5,58 @@
 namespace navigation {
 using instruments::Rect;
 
-// Menu sheets have the same logical tile grid at both display sizes. Verify
-// identity *and* each corner before replacing an entire page on the last tile.
+enum Theme { Green, Amber, Violet };
+struct Sheet { Theme theme; uint64_t tags[6]; };
+
+// Match one sheet from the first tile through the last. Restart on a new
+// top-left tile, but never combine tiles from different sheets or themes.
 struct TileSequence {
-    unsigned next = 0;
-    bool accept(const materials::Key& k, const Rect& box, const uint64_t (&tags)[6]) {
-        if (k.tag==tags[0]) next=0;
+    unsigned next=0, candidate=0;
+    template<unsigned N>
+    const Sheet* accept(const materials::Key& k, const Rect& box, const Sheet (&pages)[N]) {
+        if (box.left==0 && box.top==0) {
+            next=0;
+            candidate=0;
+            while (candidate<N && k.tag!=pages[candidate].tags[0]) ++candidate;
+        }
         const unsigned i=next;
         const int x=int(i%3)*256, y=int(i/3)*256;
-        if (i>=6 || k.tag!=tags[i] || k.format!=11 || k.palette!=0 ||
+        if (candidate>=N || i>=6 || k.tag!=pages[candidate].tags[i] || k.format!=11 || k.palette!=0 ||
             k.width!=(x==512 ? 128u : 256u) || k.height!=256 ||
             !box.at(x,y,x==512 ? 128 : 256,y ? 224 : 256)) {
             next=0;
-            return false;
+            return nullptr;
         }
-        return ++next==6;
+        if (++next<6) return nullptr;
+        next=0;
+        return &pages[candidate];
     }
 };
 
-constexpr uint64_t base[6]={
-    0xddfcb91456829879ULL,0x9664b94340db49ecULL,0x7b0ead41f3ff639bULL,
-    0xa9e8033fefc44fc0ULL,0xb09321a780b1c715ULL,0x52f13207b71f5cf6ULL
+// FNV-1a over zero-padded little-endian ARGB1555 uploads. MAP.MNU
+// specifies GAL_MAP for Revert/EXIT. MAP_BKGD is the separate chart art.
+constexpr Sheet sheets[]={
+    {Green, { // GGAL_MAP.PCX
+        0xddfcb91456829879ULL,0x9664b94340db49ecULL,0x7b0ead41f3ff639bULL,
+        0xa9e8033fefc44fc0ULL,0xb09321a780b1c715ULL,0x52f13207b71f5cf6ULL}},
+    {Amber, { // AGAL_MAP.PCX
+        0xa2f5f8d351457a64ULL,0xac09f1f8f2924d67ULL,0xab85b79a94abc7baULL,
+        0x2d338ee5528590d0ULL,0x92cdba538b4a2ff9ULL,0xc30b92ecb5aaecfdULL}},
+    {Violet, { // GAL_MAP.PCX
+        0x77c169c0739029d9ULL,0xbc1090fbe908eba5ULL,0xe0023b64bee7f5e9ULL,
+        0x6fdf668077a4eb13ULL,0xfebe5497a211ad76ULL,0x563eb1f8a0f6a780ULL}},
+    {Violet, { // MAP_BKGD.PCX
+        0xd68bd219c35acb30ULL,0xa1d2d077d048260bULL,0x9832dc965b5a9a67ULL,
+        0xd784e86c3b0667fbULL,0xbf810a685ba6c721ULL,0xd39c47b6edc8de12ULL}},
 };
+
+struct CursorKeys { uint64_t normal, hot, zoom; };
+constexpr CursorKeys cursors[]={
+    {0x89556260e1598118ULL,0xf745085d9fee787bULL,0xaf1f71f56945b221ULL},
+    {0xb91bb157dda7bc56ULL,0xf745085d9fee787bULL,0xf9ef9e964e0eab40ULL},
+    {0x0f4144b61a4a11feULL,0x43a72e3edf807b7bULL,0x8f127ae4315cbab4ULL},
+};
+
 struct Cloud { uint64_t key; Rect box; unsigned height; };
 constexpr Cloud clouds[]={
     {0x5dcb50f7a0214a69ULL,{447,211,176,188},256},
@@ -62,12 +92,15 @@ inline Mark mark(const materials::Key& k) {
     }
 }
 
-inline int corner(const materials::Key& k, const Rect& b) {
+inline int corner(const materials::Key& k, const Rect& b, Theme theme) {
     if (k.width!=16 || k.height!=16 || k.format!=11 || k.palette) return -1;
-    constexpr uint64_t ids[]={0x5262dbe42a6520baULL,0x5072ab87a95f9aaaULL,
-                              0x159d792faeb6b37eULL,0x217b8bca6596e31eULL};
+    constexpr uint64_t ids[][4]={
+        {0x5262dbe42a6520baULL,0x5072ab87a95f9aaaULL,0x159d792faeb6b37eULL,0x217b8bca6596e31eULL},
+        {0x05290f99aad15297ULL,0xe47e6ad3a939f757ULL,0x376405cc670ee53fULL,0x0d302e14542e7e8fULL},
+        {0x8c730f3713bf8e8aULL,0x26532df735906362ULL,0xa45278adfffdc8c4ULL,0xe27420b9e2074922ULL},
+    };
     for (int i=0;i<4;++i)
-        if (k.tag==ids[i] && b.at(i%2 ? 604 : 19,i>1 ? 397 : 32,16,16)) return i;
+        if (k.tag==ids[theme][i] && b.at(i%2 ? 604 : 19,i>1 ? 397 : 32,16,16)) return i;
     return -1;
 }
 // Two adjacent triangles in a rotating 32-unit marker. Extract the common
@@ -139,22 +172,25 @@ Track track(const Vertex& v, const Color& c) {
 
 enum Button { None, Reset, ResetFocus, ResetDown, Back, BackFocus, BackDown };
 inline bool resetButton(Button k) { return k==Reset || k==ResetFocus || k==ResetDown; }
-inline Button buttonFace(const materials::Key& k, bool primary) {
+inline Button buttonFace(const materials::Key& k, bool primary, Theme theme) {
     if (k.width!=256 || k.height!=32 || k.format!=11 || k.palette) return None;
-    if (primary) {
-        if (k.tag==0x526c66219d42903dULL) return Reset;
-        if (k.tag==0xdb59945fcbffe78aULL) return ResetFocus;
-        if (k.tag==0x5fb02e5c76e6c66dULL) return ResetDown;
-    } else {
-        if (k.tag==0x8cb709b739d48411ULL) return Back;
-        if (k.tag==0xc471f5cac965e443ULL) return BackFocus;
-        if (k.tag==0x1eb4b2b2319b55f5ULL) return BackDown;
-    }
+    // NAV4 and NAV3 each have normal, focus and pressed cells.
+    constexpr uint64_t faces[][6]={
+        {0x526c66219d42903dULL,0xdb59945fcbffe78aULL,0x5fb02e5c76e6c66dULL,
+         0x8cb709b739d48411ULL,0xc471f5cac965e443ULL,0x1eb4b2b2319b55f5ULL},
+        {0x0eb68d51d6f3bf75ULL,0x3b9e4040aa2794f6ULL,0x94e604d3020c5480ULL,
+         0x594c0e9be282b75dULL,0x42236231f61f1552ULL,0x7f54f5955927d20eULL},
+        {0xf17f91f35fc54d65ULL,0xe5ffac70d7551393ULL,0x3a3a202ba0d4cb77ULL,
+         0x2058e984fa53679fULL,0xf041f7a6251f7a4fULL,0x4ad63dd213d2c27dULL},
+    };
+    const int start=primary ? Reset : Back;
+    for (int i=start;i<start+3;++i)
+        if (k.tag==faces[theme][i-1]) return Button(i);
     return None;
 }
-inline Button button(const materials::Key& k, const Rect& b) {
-    if (b.at(300,423,208,29)) return buttonFace(k,true);
-    if (b.at(514,423,140,29)) return buttonFace(k,false);
+inline Button button(const materials::Key& k, const Rect& b, Theme theme=Green) {
+    if (b.at(300,423,208,29)) return buttonFace(k,true,theme);
+    if (b.at(514,423,140,29)) return buttonFace(k,false,theme);
     return None;
 }
 } // namespace navigation

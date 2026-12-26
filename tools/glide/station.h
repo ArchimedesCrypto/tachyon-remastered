@@ -82,7 +82,7 @@ inline void shimmer(double x, double y, double w, double h, Paint tint, double s
 }
 
 // The original pointer: a hollow neon kite and the round pilot light behind it.
-inline void arrow(const instruments::Rect& b, bool hot) {
+inline void arrow(const instruments::Rect& b, bool hot, Paint normal=neon, Paint highlight=sand) {
     Draw state;
     glPushMatrix();
     glTranslated(b.left,b.top,0);
@@ -100,10 +100,10 @@ inline void arrow(const instruments::Rect& b, bool hot) {
     color(crtDark,.86);
     ribbon(.1);
     disk(18.4,18.4,3.45,3.45);
-    color(hot ? sand : neon);
+    color(hot ? highlight : normal);
     ribbon(0);
     disk(18.4,18.4,2.75,2.75);
-    color(hot ? white : mix(neon,white,.6),.62);
+    color(hot ? white : mix(normal,white,.6),.62);
     line(1.4,1.2,15.8,8.3,.5);
     disk(17.7,17.6,.8,.8);
     glPopMatrix();

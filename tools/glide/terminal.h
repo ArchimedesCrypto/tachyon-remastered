@@ -11,7 +11,18 @@ constexpr Paint pale{.72,.95,.74}, amber{1,.56,.16};
 // One monochrome tube per terminal. The dimmest tone carries the watermark.
 struct Tube { Paint line, key, hot, field, edge; };
 constexpr Tube greenTube{phosphor,{.075,.62,.17},limeHot,{.03,.215,.062},{.007,.04,.014}};
+constexpr Tube amberTube{{241./255,142./255,3./255},{.74,.39,.02},{1,.82,.32},
+                         {26./255,13./255,0},{8./255,4./255,0}};
 constexpr Tube violetTube{{.6,.09,1},{.37,.1,1},{.9,.62,1},{.15,.065,.42},{.03,.012,.085}};
+
+inline const Tube& tube(navigation::Theme theme) {
+    return theme==navigation::Amber ? amberTube : theme==navigation::Violet ? violetTube : greenTube;
+}
+
+inline void pointer(const instruments::Rect& b,bool hot,navigation::Theme theme) {
+    if (theme==navigation::Green) arrow(b,hot);
+    else arrow(b,hot,tube(theme).line,tube(theme).hot);
+}
 
 inline void gradient(double l,double t,double r,double b,Paint top,Paint low,double a=1) {
     glBegin(GL_QUADS);
@@ -150,9 +161,9 @@ inline void key(const instruments::Rect& b,navigation::Button kind,const Tube& t
     glPopMatrix();
 }
 
-inline void rocker(const instruments::Rect& b,bool down,bool hot=false,bool pressed=false) {
+inline void rocker(const instruments::Rect& b,const Tube& tube,bool down,bool hot=false,bool pressed=false) {
     const double x=b.left+.5*b.width,y=b.top+.5*b.height+(pressed ? 1. : 0.),d=down ? 1 : -1;
-    const Paint p=pressed ? white : hot ? limeHot : phosphor;
+    const Paint p=pressed ? white : hot ? tube.hot : tube.line;
     if (hot) shimmer(x,y,9,9,p,.34);
     color(p);
     facet({{x,y+d*5.4},{x-4.3,y+d*.2},{x+4.3,y+d*.2}});

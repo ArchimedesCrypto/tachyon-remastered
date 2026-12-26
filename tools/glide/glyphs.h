@@ -148,11 +148,11 @@ constexpr Page chartPages[] = {
     {0x5c25866e34863105ULL,128,Heading,"ABCDEFG",{15,28,40,51,63,73,83}},
     {0x9dff014f384d59c0ULL,128,Heading,"acef",{6,25,43,52}},
     {0xacbd1e644c6aeb19ULL,64,Heading,"ilmno",{10,28,32,46,55}},
-    {0xd51002d659e45daaULL,128,Heading,"prtu",{1,19,36,44}},
+    {0xd51002d659e45daaULL,128,Heading,"prtuv",{1,19,36,44,53}},
     {0xfe22909d8c493468ULL,128,Heading," ",{1}},
     {0x8be2874a9922109cULL,128,Heading,"HILMNO",{1,13,41,51,66,78}},
     {0x840be22d22958cf1ULL,128,Heading,"PRSTUW",{1,25,36,47,58,81}},
-    {0x5c4ecd332f2d65e4ULL,128,Heading,"_",{66}},
+    {0x5c4ecd332f2d65e4ULL,128,Heading,"X_",{1,66}},
 };
 inline const Page* chartPage(const materials::Key& key) {
     if (key.format!=2 || key.palette || key.height!=16) return nullptr;

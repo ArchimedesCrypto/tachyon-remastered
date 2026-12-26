@@ -9,9 +9,16 @@ struct TTextureStruct;
 
 namespace contracts {
 using instruments::Rect;
-constexpr uint64_t sheet[6]={
-    0x4a5865b6f23f8070ULL,0x2903a9a7cf85ffacULL,0xe84369a231374e7aULL,
-    0x6ae566152f5da50dULL,0xd0bff2f5d582971fULL,0x61e53a3d4d8ed355ULL
+constexpr navigation::Sheet sheets[]={
+    {navigation::Green, { // GJOBBKGD.PCX
+        0x4a5865b6f23f8070ULL,0x2903a9a7cf85ffacULL,0xe84369a231374e7aULL,
+        0x6ae566152f5da50dULL,0xd0bff2f5d582971fULL,0x61e53a3d4d8ed355ULL}},
+    {navigation::Amber, { // AJOBBKGD.PCX
+        0x78cfbd66890b3ec3ULL,0x679dcaacb238736cULL,0x781ef9de9ba66675ULL,
+        0x2a64c94be1b04fa7ULL,0xb1f9b60d55124266ULL,0xb59a595f382de531ULL}},
+    {navigation::Violet, { // JOB_BKGD.PCX
+        0x721b386554e09d49ULL,0x3b618df5d821150dULL,0x0b8bbb3f141577b9ULL,
+        0x2f7fd15ee5f3214fULL,0x6030f37d901715cdULL,0x4bfd6c3c26d8db63ULL}},
 };
 
 inline bool sprite(const materials::Key& k, unsigned width, unsigned height) {
@@ -19,11 +26,15 @@ inline bool sprite(const materials::Key& k, unsigned width, unsigned height) {
 }
 
 enum Border { Other, Plain, Choice, Hover };
-inline Border border(const materials::Key& k) {
+inline Border border(const materials::Key& k, navigation::Theme theme=navigation::Green) {
     if (!sprite(k,128,128)) return Other;
-    if (k.tag==0x2690475fc5836325ULL) return Plain;
-    if (k.tag==0xcbac8418ecc55c55ULL) return Choice;
-    if (k.tag==0xb29b924116be1d45ULL) return Hover;
+    constexpr uint64_t borders[][3]={
+        {0x2690475fc5836325ULL,0xcbac8418ecc55c55ULL,0xb29b924116be1d45ULL},
+        {0x2690475fc5836325ULL,0xdd0f46d8b6bebf5dULL,0xb2802a12cbb5a045ULL},
+        {0xcccfa39d10ec2325ULL,0xa4c6ae0aec8e4dadULL,0x3216a61125fc1295ULL},
+    };
+    for (int i=Plain;i<=Hover;++i)
+        if (k.tag==borders[theme][i-1]) return Border(i);
     return Other;
 }
 
@@ -74,21 +85,23 @@ inline Screen screen(const materials::Key& k, const Rect& b) {
 }
 
 enum Arrow { Unknown, Up, Down, UpFocus, DownFocus, UpHeld, DownHeld };
-inline Arrow rockerFace(const materials::Key& k) {
+inline Arrow rockerFace(const materials::Key& k, navigation::Theme theme=navigation::Green) {
     if (!sprite(k,16,16)) return Unknown;
-    switch (k.tag) {
-        case 0xaa60db7282a2ac33ULL: return Up;
-        case 0x9625c98f24211d58ULL: return Down;
-        case 0xb13bfb14982c08adULL: return UpFocus;
-        case 0xb4999f6e06841fe5ULL: return DownFocus;
-        case 0x113e1b0c952e8746ULL: return UpHeld;
-        case 0xae8e841a11b91e33ULL: return DownHeld;
-        default: return Unknown;
-    }
+    constexpr uint64_t arrows[][6]={
+        {0xaa60db7282a2ac33ULL,0x9625c98f24211d58ULL,0xb13bfb14982c08adULL,
+         0xb4999f6e06841fe5ULL,0x113e1b0c952e8746ULL,0xae8e841a11b91e33ULL},
+        {0xfaaf8b813ecede0dULL,0x7705193c5919b529ULL,0x9cd40af7b4675c9bULL,
+         0xdd70673dc35aed6fULL,0x4bad1498abb5b4d8ULL,0x53b339cede3637a8ULL},
+        {0xa6bc3523e44dbb33ULL,0x85d8df929e918ac2ULL,0xc7db805306e70789ULL,
+         0xcfcf75e4be44e959ULL,0x0866589227c8e389ULL,0x95448efd24bfd101ULL},
+    };
+    for (int i=Up;i<=DownHeld;++i)
+        if (k.tag==arrows[theme][i-1]) return Arrow(i);
+    return Unknown;
 }
 
-inline int scroll(const materials::Key& k, const Rect& b) {
-    const auto face=rockerFace(k);
+inline int scroll(const materials::Key& k, const Rect& b, navigation::Theme theme=navigation::Green) {
+    const auto face=rockerFace(k,theme);
     if (face==Up || face==UpFocus || face==UpHeld) {
         if (b.at(299,240,13,16)) return 0;
         if (b.at(604,53,13,16)) return 2;
@@ -112,16 +125,21 @@ int railColumn(const Vertices& v,const Color& c) {
     return -1;
 }
 
-inline navigation::Button action(const materials::Key& k,const Rect& b) {
+inline navigation::Button action(const materials::Key& k,const Rect& b, navigation::Theme theme=navigation::Green) {
     // The two stations and the Galactic Map use the same frames and states.
-    if (b.at(66,386,208,29)) return navigation::buttonFace(k,true);
-    if (b.at(500,441,140,29)) return navigation::buttonFace(k,false);
+    if (b.at(66,386,208,29)) return navigation::buttonFace(k,true,theme);
+    if (b.at(500,441,140,29)) return navigation::buttonFace(k,false,theme);
     return navigation::None;
 }
 
-inline unsigned bezel(const materials::Key& k, const Rect& b) {
-    if (sprite(k,256,256) && k.tag==0x8b2dfe8cc6c6b41dULL && b.at(23,0,256,204)) return 1;
-    if (sprite(k,32,256) && k.tag==0x0cbde1e551ae7378ULL && b.at(279,0,32,204)) return 2;
+inline unsigned bezel(const materials::Key& k, const Rect& b, navigation::Theme theme=navigation::Green) {
+    constexpr uint64_t monitor[][2]={
+        {0x8b2dfe8cc6c6b41dULL,0x0cbde1e551ae7378ULL},
+        {0xabace8c285ac50d0ULL,0xaaac31ff89136063ULL},
+        {0xd3db295dec60d4f6ULL,0x366873b804bed45dULL},
+    };
+    if (sprite(k,256,256) && k.tag==monitor[theme][0] && b.at(23,0,256,204)) return 1;
+    if (sprite(k,32,256) && k.tag==monitor[theme][1] && b.at(279,0,32,204)) return 2;
     return 0;
 }
 

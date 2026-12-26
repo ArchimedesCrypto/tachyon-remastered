@@ -11,15 +11,15 @@
 namespace navigation {
 namespace {
 using namespace station;
-// The station map matches the original green GGAL_MAP.PCX surround.
-constexpr terminal::Tube frameTube=terminal::greenTube;
 constexpr Paint green{.1,1,.16}, yellow{1,.93,.1}, lilac{.72,.42,1}, azure{.12,.52,.9};
 constexpr Paint clamp{.87,.6,.34}, silver{.8,.8,.86};
 constexpr double full=240./255;
 surface::Map picture{2880,2160};
 struct Frame {
     TileSequence tiles;
-    bool tiled=false, active=false, pointer=false;
+    const Sheet* sheet=nullptr;
+    const terminal::Tube& tube() const { return terminal::tube(sheet->theme); }
+    bool active=false, pointer=false;
     unsigned clouds=0, corners=0, buttons=0, markers=0, rings=0;
     unsigned links=0, highlight=0;
 } frame;
@@ -31,15 +31,15 @@ void bracket(int i) {
     const int x=i%2 ? 611 : 28, y=i>1 ? 404 : 41;
     const double a=i==0 ? 180 : i==1 ? 270 : i==2 ? 90 : 0;
     Draw state;
-    color(frameTube.line);
+    color(frame.tube().line);
     arc(x,y,8.5,8.5,a,a+90,1.5);
-    color(mix(frameTube.line,white,.55),.6);
+    color(mix(frame.tube().line,white,.55),.6);
     arc(x,y,8.5,8.5,a,a+90,.45);
 }
 
 void console() {
     using namespace terminal;
-    const Tube& tube=frameTube;
+    const Tube& tube=frame.tube();
     const Paint black{0,0,0};
     Draw state;
     // Shade only the surround. The chart is a separate, finished picture.
@@ -181,12 +181,13 @@ bool marks(Mark kind, const TVertexStruct* v, const TColorStruct* c, long n) {
 
 bool cursor(const materials::Key& k, const Rect& b) {
     if (k.width!=32 || k.height!=32 || frame.pointer || OpenGL.DstBlend!=GL_ONE) return false;
-    const bool hot=k.tag==0xf745085d9fee787bULL;
-    if ((hot || k.tag==0x89556260e1598118ULL) && b.width==22 && b.height==22)
-        arrow(b,hot);
-    else if (k.tag==0xaf1f71f56945b221ULL && b.width==32 && b.height==32) {
+    const auto& keys=cursors[frame.sheet->theme];
+    const bool hot=k.tag==keys.hot;
+    if ((hot || k.tag==keys.normal) && b.width==22 && b.height==22)
+        terminal::pointer(b,hot,frame.sheet->theme);
+    else if (k.tag==keys.zoom && b.width==32 && b.height==32) {
         // The cursor's active point is the sprite origin, also on blank space.
-        arrow(b,false);
+        terminal::pointer(b,false,frame.sheet->theme);
     } else return false;
     frame.pointer=true;
     return true;
@@ -200,19 +201,19 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT || !plates::enabled()) return false;
     const bool standard=OpenGL.DstBlend==GL_ONE_MINUS_SRC_ALPHA;
     if (frame.active && standard && write && key.format==2 && key.height==16) {
-        const bool ok=lettering::draw(key,v,c,uv,count,{},false,lettering::Chart);
+        const bool ok=lettering::draw(key,v,c,uv,count,{},false,lettering::Chart,frame.sheet->theme);
         (ok ? letters : retained)+=unsigned(count/2);
         return ok;
     }
     if (key.format!=11) return false;
     instruments::Panel p;
-    if (!frame.tiled) {
+    if (!frame.sheet) {
         if (!write || !standard || count!=2 || key.height!=256) return false;
         if (!p.read(v,c) || !p.signal.same(full,full,full)) {
             frame.tiles.next=0;
             return false;
         }
-        frame.tiled=frame.tiles.accept(key,p.box,base);
+        frame.sheet=frame.tiles.accept(key,p.box,sheets);
         return false;
     }
     // Preserve the application's transition. Cover the original sheet only
@@ -246,16 +247,16 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     if (!standard) return p.read(v,c) && cursor(key,p.box);
     if (key.width==256 && key.height==32 && p.read(v,c,150./255,654) &&
         p.signal.same(full,full,full)) {
-        const auto kind=button(key,p.box);
+        const auto kind=button(key,p.box,frame.sheet->theme);
         if (kind==None) return false;
         const unsigned bit=resetButton(kind) ? 1 : 2;
         if (frame.buttons&bit) return false;
-        terminal::key(p.box,kind,frameTube);
+        terminal::key(p.box,kind,frame.tube());
         frame.buttons|=bit;
         return true;
     }
     if (key.width==16 && p.read(v,c) && p.signal.same(full,full,full)) {
-        const int id=corner(key,p.box);
+        const int id=corner(key,p.box,frame.sheet->theme);
         if (id<0 || (frame.corners&(1u<<id))) return false;
         bracket(id);
         frame.corners|=1u<<id;

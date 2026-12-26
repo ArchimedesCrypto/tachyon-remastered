@@ -6,7 +6,7 @@ Steam build 19321 has **86 images at 640×480** among 1,595 active PCX names in 
 
 For a repeat scan, open the PFF in binary read mode, iterate the active directory, select the PCX suffix and use the inclusive header bounds in `image_size`. Two suffix matches have other headers (SKIN is BMP and SPACE begins with PACK). Decode the 86 selected images in memory. **Colors** counts distinct RGB triples actually drawn, including keys. **Palette** is the eight-digit CRC32 of the exact final 768 bytes, in stored RGB order after the 0C marker. This identifies the full 256-entry table for local comparison without distributing retail palettes. All but the three-plane debrief example are single-plane, 8-bit indexed images. Swatches show the two most frequent colors, with ties broken by descending RGB.
 
-**Hook status** describes the replacement renderer. Live means the layout has recorded runtime coverage. Study means a plate exists without a room hook. Native means no dedicated replacement was verified. Sheet means a component or example requiring separate identification. Names are visual associations with recorded layouts. The renderer checks draw keys and geometry, so a palette match alone never enables replacement.
+**Hook status** describes the replacement renderer. Live means the layout has recorded runtime coverage. Offline means the renderer has a signature and an offline preview, with live verification pending. Study means a plate exists without a room hook. Native means no dedicated replacement was verified. Sheet means a component or example requiring separate identification. Names are visual associations with recorded layouts. The renderer checks draw keys and geometry, so a palette match alone never enables replacement.
 
 ## Station control rooms
 
@@ -52,8 +52,8 @@ Green uses emerald linework, amber uses orange on umber and the base set uses vi
 
 | Screen or component | Archive entry | Pixels | Color family | Colors | Swatches | Palette | Hook |
 |---|---|---|---|---:|---|---|---|
-| Job Board | `AJOBBKGD.PCX` | 640×480 | Amber | 254 | `#000000` `#804900` | `0B6BD4E2` | Native |
-| Galactic Map | `AGAL_MAP.PCX` | 640×480 | Amber | 255 | `#000000` `#F18E03` | `9C7F51AC` | Native |
+| Job Board | `AJOBBKGD.PCX` | 640×480 | Amber | 254 | `#000000` `#804900` | `0B6BD4E2` | Offline |
+| Galactic Map | `AGAL_MAP.PCX` | 640×480 | Amber | 255 | `#000000` `#F18E03` | `9C7F51AC` | Offline |
 | Shipyard / purchase | `ASHIPBUY.PCX` | 640×480 | Amber | 254 | `#000000` `#F18E03` | `C622BDD8` | Native |
 | Inventory | `AIVNTBKG.PCX` | 640×480 | Amber | 254 | `#000000` `#F18E03` | `ECDA62BC` | Native |
 | Loadout | `ABKGLOD2.PCX` | 640×480 | Amber | 254 | `#000000` `#3F2400` | `5C7EE8CD` | Native |
@@ -69,8 +69,8 @@ Green uses emerald linework, amber uses orange on umber and the base set uses vi
 
 | Screen or component | Archive entry | Pixels | Color family | Colors | Swatches | Palette | Hook |
 |---|---|---|---|---:|---|---|---|
-| Job Board | `JOB_BKGD.PCX` | 640×480 | Violet | 252 | `#000000` `#1D1745` | `4AAE1925` | Native |
-| Galactic Map | `GAL_MAP.PCX` | 640×480 | Violet | 255 | `#000000` `#6603F1` | `79ED2A3C` | Native |
+| Job Board | `JOB_BKGD.PCX` | 640×480 | Violet | 252 | `#000000` `#1D1745` | `4AAE1925` | Offline |
+| Galactic Map | `GAL_MAP.PCX` | 640×480 | Violet | 255 | `#000000` `#6603F1` | `79ED2A3C` | Offline |
 | Shipyard / purchase | `SHIP_BUY.PCX` | 640×480 | Violet | 254 | `#000000` `#6603F1` | `E4857C33` | Native |
 | Inventory | `IVNT_BKG.PCX` | 640×480 | Violet | 251 | `#000000` `#6603F1` | `9ED3DEE6` | Native |
 | Loadout | `BKG_LOD2.PCX` | 640×480 | Violet | 254 | `#000000` `#0E0220` | `5D2EFBF5` | Native |
@@ -147,5 +147,5 @@ Green uses emerald linework, amber uses orange on umber and the base set uses vi
 ## Runtime verification boundary
 
 - [Room packets](../tools/glide/rooms.py) assign Alpha to slot 1, chart art to slot 2 and Europa to slot 3. [Room matching](../tools/glide/deck.h) checks six backdrop pieces plus separate controls and animation phases. A Blender registration alone supplies no runtime slot.
-- The [Job Board](../plan/contracts.md) and [Galactic Map](../plan/chart-tests.md) each recognize a station sheet via [six ordered tiles](../tools/glide/map_keys.h). The live map draws violet over the recognized green station layout. The violet in-flight map retains its own keys. Preserve native labels, hover states, scrolling, selection and transitions when collecting new variants.
+- The [Job Board](../plan/contracts.md) and [Galactic Map](../plan/chart-tests.md) each recognize a station sheet via [six ordered tiles](../tools/glide/map_keys.h). The surround follows the matched green, amber or violet sheet. The in-flight Revert and EXIT controls in `MAP.MNU` use `GAL_MAP.PCX`. The separate `MAP_BKGD.PCX` chart also has violet keys. All map replacements require seven matching cloud draws before activation. Preserve native labels, hover states, scrolling, selection and transitions when collecting new variants.
 - The directory contains MAP, BORA, NEUTRAL, GALSPAN, TACHYON and SPACE menu files. Archive dimensions cannot determine their state transitions. Still to trace in the running game are pilot creation, selection and deletion, pause, save/load, controls and rebinding, settings tabs, loading transitions, multiplayer join/host/error paths and the credits roll. Inspect 512×256 menu dialogs and 64×64 keyboard resources separately. This inventory covers the archive portion of E13.1.
