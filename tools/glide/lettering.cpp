@@ -7,6 +7,7 @@
 #include "glyphs.h"
 #include "materials.h"
 #include "lettering.h"
+#include "station.h"
 
 namespace lettering {
 namespace {
@@ -141,6 +142,10 @@ void letter(const Glyph& glyph, Style style, bool shadow, Context context) {
     Paint p = station ? (hot ? Paint{.92,1,.6} :
                       glyph.code=='_' ? Paint{.56,1,.3} : Paint{.18,.94,.24}) :
                       light(glyph.field.signal);
+    if (context==SpanDeck || context==BoraDeck) {
+        const auto& tube=context==SpanDeck ? station::spanRoomPalette : station::boraRoomPalette;
+        p=hot ? tube.hot : glyph.code=='_' ? station::mix(tube.ink,tube.hot,.55) : tube.ink;
+    }
     if (context==ExitPrompt) {
         switch (keychart::exitRole(box,false)) {
         case keychart::Warning: p={.5,.369,.159}; break;
@@ -182,8 +187,9 @@ void letter(const Glyph& glyph, Style style, bool shadow, Context context) {
 bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
           const TTextureStruct* uv, long count, const instruments::Offset& offset, bool courier, Context context) {
     const bool bindings=context==Bindings;
+    const bool deck=context==Deck || context==SpanDeck || context==BoraDeck;
     const Page* p = context==ExitPrompt ? exitPage(key) :
-                    bindings ? bindingPage(key) : context==Deck ? stationPage(key) :
+                    bindings ? bindingPage(key) : deck ? stationPage(key) :
                     context==Chart ? chartPage(key) : context==Offers ? offerPage(key) : page(key);
     if (!p || !v || !c || !uv || count < 2 || count > 384 || count % 2) return false;
     Glyph run[192]{};

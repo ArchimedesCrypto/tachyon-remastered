@@ -128,6 +128,20 @@ class HeadquartersTests(TestCase):
 
     ROOMS = {"galspan": galspan_room, "bora": bora_room}
 
+    def test_headquarters_panes_match_the_traced_glass_and_native_controls(self):
+        # Studio cabinet names differ from the emblems on the control strips.
+        for name, room in self.ROOMS.items():
+            labels = {"File": "Pilot", "Board": "Contracts", "Options": "News", "News": "Map"}
+            if name == "galspan":
+                labels["Chart"] = "Traffic"
+            with self.subTest(room=name):
+                glass = panes(name + "Panes")
+                self.assertEqual(set(glass), set(labels))
+                self.assertEqual({labels[k]: v for k, v in glass.items()}, corners(room.SCREENS))
+                for control, quad in glass.items():
+                    x, y, w, h = region(name, control)
+                    self.assertTrue(all(x <= u <= x + w and y <= v <= y + h for u, v in quad))
+
     def test_sets_build_with_finite_closed_geometry(self):
         for name, room in self.ROOMS.items():
             with self.subTest(room=name):
@@ -375,6 +389,18 @@ def region(room, name):
 
 @skipUnless(find_spec("PIL"), "Install Pillow to check room renders")
 class RoomPacketTests(TestCase):
+    def test_room_slots_and_independent_headquarters_staging(self):
+        names = ("alpha", "chart", "europa", "galspan", "bora")
+        self.assertEqual(rooms.ROOMS, {i: (name, 2880, 2160) for i, name in enumerate(names, 1)})
+        for missing in (4, 5):
+            def pack(slot):
+                if slot == missing:
+                    raise FileNotFoundError()
+                return bytes([slot])
+
+            with patch.object(rooms, "pack", pack), redirect_stdout(StringIO()):
+                self.assertEqual(dict(rooms.available()), {i: pack(i) for i in rooms.ROOMS if i != missing})
+
     def test_production_packets_fit_in_the_transfer(self):
         for slot, (name, w, h) in rooms.ROOMS.items():
             with self.subTest(room=name):

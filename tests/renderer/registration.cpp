@@ -1554,7 +1554,8 @@ void flightLetters() {
     Tri europa[]={{618,90,0,630,90,0,618,106,0},{630,90,0,630,106,0,618,106,0}};
     deck::Frame room;
     assert(!g.read(*hangar,europa,ink,atlas,room.directory()));
-    room.sol=true;
+    room.room=deck::Europa;
+    room.right=room.top=true;
     assert(g.read(*hangar,europa,ink,atlas,room.directory()));
     assert(g.code=='H' && g.field.box.at(618,90,12,16));
     assert(!g.read(*hangar,rect,ink,atlas,room.directory()));
@@ -3180,7 +3181,7 @@ void europaDeck() {
         const auto& r=deck::europa[i];
         assert(frame.background(key(r),r.rect)==(i==deck::Wall6));
     }
-    assert(frame.sol && !frame.complete());
+    assert(frame.room==deck::Europa && !frame.complete());
     frame.active=true;
     constexpr unsigned phases[]={8,8,8,8,8,8,8,7,7,7,3,4};
     for (unsigned i=deck::Hangar;i<frame.end();++i) {
@@ -3203,7 +3204,70 @@ void europaDeck() {
     const auto& lamp=deck::alpha[deck::Lamp];
     assert(frame.identify(key(lamp),lamp.rect,phase)==deck::Count);
     frame={};
-    assert(!frame.sol && !frame.complete());
+    assert(frame.room==deck::Alpha && !frame.complete());
+}
+
+void headquarters(deck::Room room, const deck::RegionKey* regions, unsigned slot) {
+    const auto key=[](const deck::RegionKey& r, unsigned phase=0) {
+        return materials::Key{r.tag[phase],0,r.width,r.height,11};
+    };
+    const auto* other=room==deck::GalSpan ? deck::bora : deck::galspan;
+    for (unsigned wrong=0;wrong<deck::Hangar;++wrong) {
+        deck::Frame mixed, moved;
+        for (unsigned i=0;i<deck::Hangar;++i) {
+            const auto& r=regions[i];
+            auto box=r.rect;
+            if (i==wrong) ++box.top;
+            assert(!mixed.background(key(i==wrong ? other[i] : r),r.rect));
+            assert(!moved.background(key(r),box));
+        }
+    }
+    deck::Frame frame;
+    for (unsigned i=0;i<deck::Hangar;++i)
+        assert(frame.background(key(regions[i]),regions[i].rect)==(i==deck::Wall6));
+    assert(frame.room==room && frame.layout().slot==slot && frame.end()==deck::Signal);
+    int phase=-1;
+    const auto& first=regions[deck::Hangar];
+    // A missing or invalid packet leaves the native controls and lights intact.
+    assert(!frame.active && !frame.complete());
+    assert(frame.identify(key(first),first.rect,phase)==deck::Count);
+    const auto& light=frame.layout().lights[0];
+    assert(frame.light(key(light),light.rect,phase)<0);
+    frame.active=true;
+    const materials::Key gradient{0xf186f1da3da06325ULL,0,256,256,2};
+    for (unsigned i=deck::Hangar;i<=deck::Board;++i) {
+        const auto& r=regions[i];
+        assert(!frame.panel(gradient,{0,300,256,180}));
+        assert(frame.identify(key(other[i]),other[i].rect,phase)==deck::Count);
+        auto bad=key(r);
+        bad.tag^=1;
+        assert(frame.identify(bad,r.rect,phase)==deck::Count);
+        auto moved=r.rect;
+        ++moved.left;
+        assert(frame.identify(key(r),moved,phase)==deck::Count);
+        assert(r.phases==8);
+        for (unsigned p=0;p<8;++p) {
+            auto candidate=frame;
+            assert(candidate.identify(key(r,p),r.rect,phase)==i && phase==int(p));
+            assert(candidate.identify(key(r,p),r.rect,phase)==deck::Count);
+        }
+        assert(frame.identify(key(r),r.rect,phase)==i);
+    }
+    assert(frame.complete());
+    assert(!frame.panel(gradient,{384,0,256,180}));
+    assert(!frame.panel(gradient,{0,100,256,180}));
+    assert(frame.panel(gradient,{0,0,256,180}));
+    assert(frame.directory().local({10,10,12,16}).at(10,310,12,16));
+    assert(frame.panel({0xeffbd7744341d725ULL,0,256,256,2},{384,300,256,180}));
+    assert(frame.directory().local({618,390,12,16}).at(157,390,12,16));
+    for (unsigned i=0;i<frame.layout().lightCount;++i) {
+        const auto& r=frame.layout().lights[i];
+        for (unsigned p=0;p<r.phases;++p) {
+            auto candidate=frame;
+            assert(candidate.light(key(r,p),r.rect,phase)==int(i) && phase==int(p));
+            assert(candidate.light(key(r,p),r.rect,phase)<0);
+        }
+    }
 }
 
 void jobBoard() {
@@ -3436,6 +3500,8 @@ int main() {
     mapGeometry();
     alphaDeck();
     europaDeck();
+    headquarters(deck::GalSpan,deck::galspan,4);
+    headquarters(deck::Bora,deck::bora,5);
     formationDepth();
     orbitPlume();
     singleDriveStudy();

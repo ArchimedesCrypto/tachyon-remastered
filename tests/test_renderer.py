@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -36,6 +37,24 @@ def compile_fixture(source, output):
 
 
 class RendererTests(unittest.TestCase):
+    def test_headquarters_wall_signatures(self):
+        # Independent of the synthetic fixture, which feeds the tables back
+        # into Frame. These identify the six zero-padded ARGB1555 uploads.
+        source = (INCLUDE / "deck.h").read_text("utf8")
+        for room, expected in {
+            "galspan": (
+                "501e5213876ed3b5 c896f6c69fbbda2d 8072c4d9463d53f1 "
+                "54e8d1262cf744ce 48006f4f786e9eb6 3891ac537dceeb69"
+            ),
+            "bora": (
+                "14924e5b4aa3d647 70dbbefefbb0bee8 0328cd4a469af254 "
+                "4585bac90d0df7df f969480f62cebde7 1362f0ce7440167c"
+            ),
+        }.items():
+            with self.subTest(room=room):
+                table = source.split(f"constexpr RegionKey {room}[]", 1)[1].split("// Hangar", 1)[0]
+                self.assertEqual(re.findall(r"0x([0-9a-f]+)ULL", table), expected.split())
+
     def test_registration_rejects_ambiguous_and_incomplete_groups(self):
         with tempfile.TemporaryDirectory() as work:
             exe = Path(work) / ("registration.exe" if os.name == "nt" else "registration")

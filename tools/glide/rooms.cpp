@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Alpha and Europa concourses with independently drawn, game-timed instruments.
+// Station concourses with independently drawn, game-timed instruments.
 // The application handles input, choices, navigation, audio and the pilot.
 #include <cmath>
 #include "GlOgl.h"
@@ -13,14 +13,20 @@ namespace rooms {
 namespace {
 using namespace station;
 using deck::Region;
-surface::Map alpha{2880,2160}, europa{2880,2160};
 deck::Frame frame;
 struct Totals {
     unsigned shown=0, complete=0, focused=0, animations=0;
     unsigned panels=0, typeCells=0, rejected=0, cursors=0;
 };
-Totals alphaStats, europaStats;
-Totals& stats() { return frame.sol ? europaStats : alphaStats; }
+struct RoomState {
+    surface::Map image{2880,2160};
+    Totals totals;
+};
+RoomState states[sizeof(deck::layouts)/sizeof(*deck::layouts)];
+Totals& stats() { return states[frame.room].totals; }
+const RoomPalette& theme() {
+    return frame.room==deck::GalSpan ? spanRoomPalette : frame.room==deck::Bora ? boraRoomPalette : greenRoomPalette;
+}
 bool legend=false, pointer=false;
 int focusY=0;
 double focusStrength=0;
@@ -50,10 +56,33 @@ constexpr Pane solPanes[]={
     {deck::Station,{{548,179},{562,178},{562,200},{548,201}}},
 };
 
+// The studio names describe the cabinets. Bind the icons by the original
+// control strips: e.g. GalSpan's overhead "Map" shows the news network.
+constexpr Pane galspanPanes[]={
+    {deck::News,{{411,34},{444,27},{450,72},{413,79}}},
+    {deck::File,{{61,303},{105,302},{105,346},{59,346}}},
+    {deck::Options,{{146,258},{169,258},{168,283},{145,283}}},
+    {deck::Chart,{{456,299},{506,301},{503,343},{453,341}}},
+    {deck::Board,{{446,371},{498,382},{485,418},{433,407}}},
+};
+constexpr Pane boraPanes[]={
+    {deck::Options,{{213,13},{245,6},{251,33},{221,40}}},
+    {deck::File,{{209,232},{246,233},{243,266},{208,266}}},
+    {deck::News,{{401,235},{431,235},{433,268},{404,269}}},
+    {deck::Board,{{334,284},{368,281},{386,317},{337,324}}},
+};
+
 const Pane* pane(Region id) {
-    if (frame.sol) { for (const auto& p : solPanes) if (p.id==id) return &p; }
-    else for (const auto& p : alphaPanes) if (p.id==id) return &p;
-    return nullptr;
+    const auto find=[id](const auto& panes) -> const Pane* {
+        for (const auto& p : panes) if (p.id==id) return &p;
+        return nullptr;
+    };
+    switch (frame.room) {
+    case deck::GalSpan: return find(galspanPanes);
+    case deck::Bora: return find(boraPanes);
+    case deck::Europa: return find(solPanes);
+    default: return find(alphaPanes);
+    }
 }
 
 Point lerp(Point a, Point b, double t) { return {a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t}; }
@@ -218,24 +247,25 @@ void worlds(double g, Paint ink, Paint hole) {
 void terminal(Region id, double lit) {
     const Pane* q=pane(id);
     if (!q) return;
-    const Paint ink=mix(mix(crtDark,phosphor,.72),limeHot,lit);
-    glass(*q,crtDark,emerald,.15,lit);
+    const auto& tube=theme();
+    const Paint ink=mix(mix(tube.bed,tube.ink,.72),tube.hot,lit);
+    glass(*q,tube.bed,tube.glow,.15,lit);
     {
         const Tilt view(*q);
         const double r=.445*(view.w<view.h ? view.w : view.h);
-        shimmer(0,0,.49*view.w,.49*view.h,mix(emerald,phosphor,lit),.13+.25*lit);
+        shimmer(0,0,.49*view.w,.49*view.h,mix(tube.glow,tube.ink,lit),.13+.25*lit);
         // Wide consoles stretch their emblem in the same way as the originals.
         const double wide=view.w>1.18*view.h ? 1.16 : 1;
         glPushMatrix();
         glScaled(wide*r/20,r/20,1);
         const auto emblem=[&](double g) {
-            if (id==deck::Options) return query(g,ink,crtDark);
-            if (id==deck::Chart) return worlds(g,ink,crtDark);
+            if (id==deck::Options) return query(g,ink,tube.bed);
+            if (id==deck::Chart) return worlds(g,ink,tube.bed);
             color(ink,g ? bloom : 1);
             if (id==deck::File) return person(g);
             if (id==deck::News) return network(g);
             circuit(g);
-            if (!g) { color(crtDark); dollar(2.6); color(ink); }
+            if (!g) { color(tube.bed); dollar(2.6); color(ink); }
             dollar(g);
         };
         for (int i=6;i;--i) emblem(i*(.75+.3*lit));
@@ -244,8 +274,8 @@ void terminal(Region id, double lit) {
     }
     raster(*q,1.04,.24-.08*lit);
     if (lit) {
-        outline(*q,phosphor,.16*lit,2.2);
-        outline(*q,limeHot,.5*lit,.5);
+        outline(*q,tube.ink,.16*lit,2.2);
+        outline(*q,tube.hot,.5*lit,.5);
     }
 }
 
@@ -270,19 +300,30 @@ void passage(bool hangar, double lit) {
         {{83,179},{84,198},{84,230},33,36,{{71,186},{97,186},{94,208},{74,208}}},
         {{227,113},{205,166},{205,190},72,42,{{149,134},{251,133},{258,146},{140,151}}},
     };
-    const Door& d=(frame.sol ? solDoors : alphaDoors)[hangar];
-    const Paint lamp=hangar ? (frame.sol ? coolLamp : phosphor) : ember;
-    const Paint label=hangar ? mix(coolLamp,phosphor,frame.sol ? .1 : .5) : amberLamp;
+    constexpr Door galspanDoors[]={
+        {{404,233},{403,264},{401,304},26,36,{{386,241},{421,241},{423,288},{384,288}}},
+        {{236,206},{234,264},{235,326},72,58,{{195,221},{274,222},{297,293},{167,295}}},
+    };
+    constexpr Door boraDoors[]={
+        {{21,210},{22,242},{44,280},26,30,{{4,219},{31,218},{38,261},{12,265}}},
+        {{605,199},{599,232},{592,278},57,36,{{559,208},{640,205},{640,263},{556,254}}},
+    };
+    const bool sol=frame.room==deck::Europa;
+    const Door& d=(frame.room==deck::GalSpan ? galspanDoors : frame.room==deck::Bora ? boraDoors :
+                   sol ? solDoors : alphaDoors)[hangar];
+    const Paint lamp=hangar ? (sol ? coolLamp : theme().ink) : ember;
+    const Paint label=frame.hq() ? theme().hot :
+                      hangar ? mix(coolLamp,phosphor,sol ? .1 : .5) : amberLamp;
     glPushAttrib(GL_COLOR_BUFFER_BIT);
     glBlendFunc(GL_SRC_ALPHA,GL_ONE);
     shimmer(d.leaf.x,d.leaf.y,d.w,d.h,lamp,.22*lit);
-    shimmer(d.lamp.x,d.lamp.y,hangar && frame.sol ? 46 : 21,hangar && frame.sol ? 9 : 12,lamp,.62*lit);
-    shimmer(d.lamp.x,d.lamp.y,hangar && frame.sol ? 28 : 9,4,label,.8*lit);
+    shimmer(d.lamp.x,d.lamp.y,hangar && sol ? 46 : 21,hangar && sol ? 9 : 12,lamp,.62*lit);
+    shimmer(d.lamp.x,d.lamp.y,hangar && sol ? 28 : 9,4,label,.8*lit);
     color(lamp,.17*lit);
-    for (int i=0;i<(frame.sol && hangar ? 1 : 4);++i)
+    for (int i=0;i<(sol && hangar ? 1 : 4);++i)
         line(d.edge[i].x,d.edge[i].y,d.edge[(i+1)%4].x,d.edge[(i+1)%4].y,2.8);
     color(label,.5*lit);
-    for (int i=0;i<(frame.sol && hangar ? 1 : 4);++i)
+    for (int i=0;i<(sol && hangar ? 1 : 4);++i)
         line(d.edge[i].x,d.edge[i].y,d.edge[(i+1)%4].x,d.edge[(i+1)%4].y,.55);
     glPopAttrib();
     tag(hangar ? "HANGAR" : "EXIT GAME",d.label.x,d.label.y,label,lit);
@@ -468,7 +509,7 @@ void telemetry(Region id, int phase, int steps) {
         const double w=view.w*.5-1.6, h=view.h*.5-1.6;
         const Paint trace=mix(crtDark,phosphor,.55), faint=mix(crtDark,emerald,.5);
         const double t=double(phase)/steps;
-        if (!frame.sol && id==deck::Scope) {
+        if (frame.room!=deck::Europa && id==deck::Scope) {
             color(faint,.7);
             arc(0,0,9.6,9,0,360,.36);
             arc(0,0,5,4.7,0,360,.3);
@@ -486,7 +527,7 @@ void telemetry(Region id, int phase, int steps) {
             line(0,0,9.6*std::cos(a),9*std::sin(a),.5);
             disk(5.4,-3,.8,.8); disk(-3.2,4.4,.65,.65);
             color(amberLamp,.75); disk(-6,-2.6,.8,.8);
-        } else if (!frame.sol) {
+        } else if (frame.room!=deck::Europa) {
             color(faint,.6);
             for (int i=-2;i<=2;++i) tile(-w,i*5.4-.12,2*w,.24);
             Point last{-w,0};
@@ -560,12 +601,19 @@ void overlay(Region id, int phase) {
     if (id==deck::Lamp) return;  // The header light is part of the Cycles render.
     Draw state;
     if (id==deck::Hangar || id==deck::Transit) passage(id==deck::Hangar,lit);
-    else if (id==deck::Chart && !frame.sol) hologram(lit);
+    else if (id==deck::Chart && frame.room==deck::Alpha) hologram(lit);
+    else if (id==deck::Chart && frame.room==deck::Bora) {
+        // The translucent shell, survey lines and worlds are in the plate.
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE);
+        shimmer(324,187,55,62,boraRoomPalette.ink,.17*lit);
+        shimmer(324,249,51,14,boraRoomPalette.hot,.45*lit);
+        shimmer(324,123,57,12,boraRoomPalette.ink,.31*lit);
+    }
     else if (id<=deck::Board) terminal(id,lit);
     else {
         ++stats().animations;
-        if (frame.sol && (id==deck::Fuel || id==deck::Link)) keys(id,phase);
-        else if (frame.sol) telemetry(id,phase,7);
+        if (frame.room==deck::Europa && (id==deck::Fuel || id==deck::Link)) keys(id,phase);
+        else if (frame.room==deck::Europa) telemetry(id,phase,7);
         else if (id==deck::Scope || id==deck::Signal) telemetry(id,phase,8);
         else blueprint(id,phase);
     }
@@ -576,43 +624,41 @@ void overlay(Region id, int phase) {
 // arrive afterward as individual glyphs.
 void directory() {
     Draw state;
-    if (frame.sol) {
-        glPushMatrix();
-        glTranslated(640,-300,0);
-        glScaled(-1,1,1);
-    }
+    const auto& tube=theme();
+    glPushMatrix();
+    glTranslated(frame.right ? 640 : 0,frame.top ? -300 : 0,0);
+    if (frame.right) glScaled(-1,1,1);
     constexpr double across[]={0,60,120,176,232}, shade[]={1,.96,.8,.42,0};
     constexpr double down[]={300,322,392,452,480}, fall[]={0,.86,1,1,.9};
     for (int j=0;j<4;++j) {
-        // Europa's list starts at the top edge of the screen, so its veil must too.
-        const double a=frame.sol && !j ? .9 : fall[j], b=fall[j+1]*(frame.sol && j==3 ? 0 : 1);
+        // Fade the veil toward the middle of the room.
+        const double a=frame.top && !j ? .9 : fall[j], b=fall[j+1]*(frame.top && j==3 ? 0 : 1);
         glBegin(GL_TRIANGLE_STRIP);
         for (int i=0;i<5;++i) {
-            color(crtDark,.6*shade[i]*a); glVertex2d(across[i],down[j]);
-            color(crtDark,.6*shade[i]*b); glVertex2d(across[i],down[j+1]);
+            color(tube.bed,.6*shade[i]*a); glVertex2d(across[i],down[j]);
+            color(tube.bed,.6*shade[i]*b); glVertex2d(across[i],down[j+1]);
         }
         glEnd();
     }
     if (focusY) {
         glBegin(GL_TRIANGLE_STRIP);
         for (int i=0;i<5;++i) {
-            color(emerald,.3*focusStrength*shade[i]);
+            color(tube.glow,.3*focusStrength*shade[i]);
             glVertex2d(across[i],focusY-8.5); glVertex2d(across[i],focusY+8.5);
         }
         glEnd();
-        color(limeHot,.9*focusStrength);
+        color(tube.hot,.9*focusStrength);
         tile(2.6,focusY-6,1.5,12);
     }
-    if (frame.sol) glPopMatrix();
+    glPopMatrix();
 }
 
 bool menu(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
           const TTextureStruct* uv, long count) {
     if (!frame.complete() || key.palette) return false;
-    if (key.format==2 && key.width==256 && key.height==256 && count==2 &&
-        key.tag==(frame.sol ? 0xeffbd7744341d725ULL : 0xf186f1da3da06325ULL) && !legend) {
+    if (!legend && count==2 && key.format==2) {
         instruments::Rect b;
-        if (!instruments::rectangle(v,b) || !b.at(frame.sol ? 384 : 0,frame.sol ? 0 : 300,256,180)) return false;
+        if (!instruments::rectangle(v,b) || !frame.panel(key,b)) return false;
         directory();
         legend=true;
         ++stats().panels;
@@ -620,7 +666,9 @@ bool menu(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     }
     if (!legend) return false;
     if (key.format==2 && key.width==128 && key.height==32) {
-        const bool ok=lettering::draw(key,v,c,uv,count,frame.directory(),false,lettering::Deck);
+        const auto context=frame.room==deck::GalSpan ? lettering::SpanDeck :
+                           frame.room==deck::Bora ? lettering::BoraDeck : lettering::Deck;
+        const bool ok=lettering::draw(key,v,c,uv,count,frame.directory(),false,context);
         (ok ? stats().typeCells : stats().rejected)+=unsigned(count/2);
         return ok;
     }
@@ -643,24 +691,36 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT || !plates::enabled()) return false;
     if (frame.active && (key.format==2 || (key.width==32 && key.height==32)))
         return menu(key,v,c,uv,count);
-    if (key.format!=11 || key.palette || key.width<(frame.active && frame.sol ? 32u : 64u) || count!=2 ||
+    const unsigned minWidth=!frame.active || frame.room==deck::Alpha ? 64u : frame.hq() ? 16u : 32u;
+    if (key.format!=11 || key.palette || key.width<minWidth || count!=2 ||
         OpenGL.DstBlend!=GL_ONE_MINUS_SRC_ALPHA) return false;
     instruments::Panel panel;
     // The game submits 240/255 white at rest. Fades stay entirely with the game.
     constexpr double full=240.0/255;
-    const bool lamp=frame.active && !frame.sol && key.tag==deck::alpha[deck::Lamp].tag[0];
+    const bool lamp=frame.active && frame.room==deck::Alpha && key.tag==deck::alpha[deck::Lamp].tag[0];
     if (!panel.read(v,c,lamp ? 200.0/255 : 1) || !panel.signal.same(full,full,full)) {
         frame.next=0;
         return false;
     }
     if (!frame.active) {
         if (!frame.background(key,panel.box)) return false;
-        frame.active=frame.sol ? backdrop(europa,3) : backdrop(alpha,1);
+        frame.active=backdrop(states[frame.room].image,frame.layout().slot);
         return frame.active;
     }
     int phase=-1;
     const Region id=frame.identify(key,panel.box,phase);
-    if (id==deck::Count) return false;
+    if (id==deck::Count) {
+        const int index=frame.light(key,panel.box,phase);
+        if (index<0) return false;
+        // Keep the modeled switches and reflect the game's animation timing.
+        ++stats().animations;
+        Draw state;
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE);
+        const auto& b=panel.box;
+        shimmer(b.left+.5*b.width,b.top+.5*b.height,.48*b.width,.48*b.height,
+                theme().ink,.12*phase/(frame.layout().lights[index].phases-1));
+        return true;
+    }
     overlay(id,phase);
     return true;
 }
@@ -671,7 +731,7 @@ void present() {
         if (frame.complete()) ++r.complete;
         if (++r.shown==1 || r.shown%240==0) {
             GlideMsg("Deck: %s=%u complete=%u focus=%u screens=%u mask=%08x\n",
-                     frame.sol ? "europa" : "alpha",r.shown,r.complete,r.focused,r.animations,frame.seen);
+                     frame.layout().name,r.shown,r.complete,r.focused,r.animations,frame.seen);
             GlideMsg("Concourse: panels=%u letters=%u retained=%u pointers=%u\n",
                      r.panels,r.typeCells,r.rejected,r.cursors);
         }
@@ -684,10 +744,10 @@ void present() {
 
 void release() {
     frame={};
-    surface::release(alpha);
-    surface::release(europa);
-    alphaStats={};
-    europaStats={};
+    for (auto& state : states) {
+        surface::release(state.image);
+        state.totals={};
+    }
     legend=pointer=false;
     focusY=0;
     focusStrength=0;

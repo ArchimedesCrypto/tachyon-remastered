@@ -22,6 +22,10 @@ constexpr Paint blue{.166,.532,1}, ice{.435,.971,.991}, sand{1,.673,.212}, white
 constexpr Paint phosphor{.157,.91,.22}, emerald{.055,.47,.15}, limeHot{.8,1,.47}, crtDark{.008,.03,.018};
 constexpr Paint slate{.235,.24,.4}, draft{.47,.46,.71}, draftHot{.74,.76,.98}, dust{.42,.45,.5};
 constexpr Paint ember{1,.17,.05}, amberLamp{1,.6,.2}, coolLamp{.78,.93,.9}, neon{.3,.98,.58};
+struct RoomPalette { Paint bed, glow, ink, hot; };
+constexpr RoomPalette greenRoomPalette{crtDark,emerald,phosphor,limeHot};
+constexpr RoomPalette spanRoomPalette{{.012,.025,.042},{.10,.29,.40},{.39,.72,.88},{.79,.96,1}};
+constexpr RoomPalette boraRoomPalette{{.039,.024,.009},{.46,.24,.043},{.96,.61,.17},{1,.87,.48}};
 inline Paint mix(Paint a, Paint b, double t) {
     return {a.r+(b.r-a.r)*t,a.g+(b.g-a.g)*t,a.b+(b.b-a.b)*t};
 }
