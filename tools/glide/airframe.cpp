@@ -241,17 +241,24 @@ void prepare(Study& study) {
     }
 }
 
-void map(const Asset& asset, unsigned unit, uint32_t index) {
-    api.activeTexture(GL_TEXTURE0 + unit);
-    glBindTexture(GL_TEXTURE_2D, asset.maps[index]);
-}
+// Valid only inside one submit, where no other code changes texture bindings.
+struct PartMaps {
+    uint32_t indices[3] = {UINT32_MAX, UINT32_MAX, UINT32_MAX};
 
-void render(const Asset& asset, const Part& part) {
+    void bind(const Asset& asset, unsigned unit, uint32_t index) {
+        if (indices[unit] == index) return;
+        api.activeTexture(GL_TEXTURE0 + unit);
+        glBindTexture(GL_TEXTURE_2D, asset.maps[index]);
+        indices[unit] = index;
+    }
+};
+
+void render(const Asset& asset, const Part& part, PartMaps& maps) {
     const shape::Surface& m = part.material;
     gpu.activate(part.array);
-    map(asset, 0, m.colorMap);
-    map(asset, 1, m.metalMap);
-    map(asset, 2, m.lightMap);
+    maps.bind(asset, 0, m.colorMap);
+    maps.bind(asset, 1, m.metalMap);
+    maps.bind(asset, 2, m.lightMap);
     api.setVector(asset.enabled, float(m.colorMap != 0), float(m.metalMap != 0), float(m.lightMap != 0));
     api.setColor(asset.tint, m.tint[0], m.tint[1], m.tint[2], m.tint[3]);
     api.setVector(asset.emission, m.emission[0], m.emission[1], m.emission[2]);
@@ -344,14 +351,15 @@ static bool submit(const registration::Frame& at, const registration::DepthGrid&
     api.setVector(asset.lens, float(at.view.x), float(at.view.y), float(registration::focal));
     api.setMatrix(asset.transform, 1, GL_FALSE, matrix);
     const Level& level = asset.levels[index];
+    PartMaps maps;
     for (unsigned i = 0; i < level.count; ++i)
-        if (!level.parts[i].material.blend) render(asset, level.parts[i]);
+        if (!level.parts[i].material.blend) render(asset, level.parts[i], maps);
     if (survey) return true;
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
     for (unsigned i = 0; i < level.count; ++i)
-        if (level.parts[i].material.blend) render(asset, level.parts[i]);
+        if (level.parts[i].material.blend) render(asset, level.parts[i], maps);
     return true;
 }
 

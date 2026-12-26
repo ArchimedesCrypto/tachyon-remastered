@@ -87,11 +87,7 @@ bool draw(const Frame& at, Pass pass, double power) {
         if (!bounds[i].include(n.mouth, reach*n.bore) ||
             (pass == Jet && !bounds[i].include(n.mouth + aft*length, reach*n.bore))) return false;
     }
-    GLint current = 0, framebuffer = 0, buffer = 0;
-    glGetIntegerv(GL_CURRENT_PROGRAM, &current);
-    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &framebuffer);
-    glGetIntegerv(GL_DRAW_BUFFER, &buffer);
-    if (current || framebuffer || buffer != GL_BACK || !prepare()) return false;
+    if (!scene::backBuffer() || !prepare()) return false;
 
     glPushAttrib(GL_ALL_ATTRIB_BITS);
     if ((at.support&registration::Opening) && !scene::clipOpening()) {

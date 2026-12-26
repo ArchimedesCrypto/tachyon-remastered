@@ -185,11 +185,7 @@ bool draw(const materials::Key& k, const TVertexStruct* v, const TTextureStruct*
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT ||
         (Glide.State.DepthBufferWritting!=0)==backdrop)
         return false;
-    GLint current=0, framebuffer=0, buffer=0;
-    glGetIntegerv(GL_CURRENT_PROGRAM,&current);
-    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&framebuffer);
-    glGetIntegerv(GL_DRAW_BUFFER,&buffer);
-    if (current || framebuffer || buffer!=GL_BACK) return false;
+    if (!scene::backBuffer()) return false;
     orbit::Body b;
     orbit::Samples samples;
     const bool ok = backdrop ? sky(kind,v,t,count) :

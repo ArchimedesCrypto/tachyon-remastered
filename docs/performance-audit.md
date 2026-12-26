@@ -1,0 +1,54 @@
+# E17 · Flight draw-path audit
+
+Refs #18. This is a source audit and a set of reductions in submitted work. The [original measurements](../plan/performance.md) remain the performance baseline. No new live timings or pixel comparisons are claimed.
+
+## What the measurements establish
+
+On the [Wine 11 / Mesa D3D12 RTX 3090 desktop](gpu.md), the drawable was **2880 × 2160** inside 3840 × 2160. The first study pooled two 360-interval windows per state. Hangar delivered 27.93 fps off and 24.44 on, paused F1 14.64 off and 14.32 on, paused F2 14.02 off and 13.09 on. All 2,880 flight intervals exceeded 50 ms.
+
+The separate 180-interval follow-up measured these medians in milliseconds.
+
+| View | Interval | Swap | Outside swap | Swap share of total |
+| --- | ---: | ---: | ---: | ---: |
+| Hangar on | 41.12 | 17.34 | 23.76 | 42.20% |
+| F1 on | 69.71 | 13.37 | 56.28 | 19.22% |
+| F1 off | 68.43 | 12.52 | 55.95 | 18.30% |
+
+There is no F2 swap split in that run. The remainder includes game execution, scheduling, GL submission, the pre-swap flush and any earlier waits. Independent medians need not sum. Even zero swap time would leave F1 off well above the 16.67 ms budget for 60 fps. The small on/off difference makes the common path the first place to measure. It does not identify a single cause or bound the GPU cost of a replacement.
+
+## Common work, in order
+
+The [build patch](../tools/glide/extension.py) edits the pinned [OpenGLide sources](../tools/glide/sources.py) in a temporary tree. The [build and presentation notes](glide.md) describe the original configuration.
+
+1. **Prepare and drain batches.** In upstream `GLRender.cpp`, `RenderAddTriangle` prepares screen vertices, reciprocal depth, color, fog and projective texture data on the CPU. State changes and capacity limits drain the queue. Lines and points use separate immediate paths. Front-buffer draws in `grguDraw.cpp` can also force a flush. Buffer, LFB, origin, clip and depth transitions must resolve deferred geometry in order.
+2. **Bind the stock texture first.** Every valid textured `MakeReady` in `PGTexture.cpp` computes texture metadata, processes relevant palette state and searches a linked list in `TexDB`. Hits bind names and may update a palette. Misses wipe overlapping records, allocate, convert and upload, optionally generating mipmaps. These happen before a replacement can consume the draw. [Material tracking](../tools/glide/materials.cpp) hashes the top level on upload and looks up the selected key on use when survey or art was requested. Keeping this active while art is off allows immediate reactivation on cache hits.
+3. **Select the path.** Texture and blend enables precede observation and replacement. A requested single-frame survey scans groups, measures bounds and may fit bodies or log samples. Ordinary frames return immediately from survey aggregation. [Placement](../tools/glide/placement.cpp) still observes sky, borders, panels, lights and group boundaries. A resident study switched off differs from a fresh process without packs.
+4. **Submit remaining triangles.** The pinned INI has `EnableVertexArrayEXT=0`. The ordinary immediate path submits color, secondary color, fog, projective coordinates and position per vertex, plus a second coordinate when needed. Chroma key has its own alpha and color semantics. Missing secondary-color support adds another additive geometry pass. Enabling arrays blindly risks changing current attributes, secondary/fog arrays, multitexture or chroma-key behavior. Preserve alpha handling, depth bias, order and early exits.
+5. **Finish the frame.** Upstream `grBufferSwap` drains triangles and calls `glFlush` before presentation hooks and the timed swap. The [plate switch](../tools/glide/plates.cpp), survey and timing request checks involve Windows file operations, plus occasional counters and report writes. Wine may translate these to host I/O. No clock, synchronization or request polling changes were made. The viewer was disconnected in the baseline.
+
+## Work removed
+
+| Change | Scope and safety boundary |
+| --- | --- |
+| [Sampler state](../tools/glide/sampling.h) on each upstream texture record | Creation already sets S/T wrap and min/mag filters before upload. Skip the duplicate tail on a miss. The first hit refreshes the record. Subsequent identical hits avoid four parameter calls per texture and the extra unit switch pair for two-texture sampling. Changes refresh both units. Keep binds, palette updates, mipmap setup and material selection. Eviction destroys the record, including its cache. Unknown zero values force refresh. |
+| [Triangle dispatch](../tools/glide/extension.py) | Read the selected key once by reference. Gate architecture, shadows, aperture, worlds, bolts, menus, dials and plate substitution on the frame's art state before classification. Retain surveys, canopy sequence handling, placement and effect bookkeeping, stock draws and cleanup. |
+| [Model maps](../tools/glide/airframe.cpp) | Bind all three units on the first part, including texture zero. For each unchanged map on later parts, skip one active-unit call and one bind. Only blend/depth state changes between opaque and glass passes. The cache dies before returning to OpenGLide. Each part still needs its own VAO, material uniforms and indexed draw. |
+| [Dials](../tools/glide/dials.cpp), [lettering](../tools/glide/lettering.cpp), [canopy](../tools/glide/canopy.cpp) | Save only affected attribute groups. Preserve current color/UV, enables, fog, blend and depth state, texture state for textured draws, shade model and matrix mode for instruments. Integrated tint and Sable rim markers consume their counters without entering a drawing scope. |
+| [Back-buffer guard](../tools/glide/scene.cpp) | Reject a known bound staging layer without a driver query, then short-circuit on a foreign FBO or wrong draw buffer before checking the program. Invalid contact shadows skip the checks. A successful check still reads all three values. No assumptions persist across stock calls. |
+
+The sampler cache relies on OpenGLide owning its texture objects. The LFB, plates and study maps use separate objects. If a future hook changes parameters on a stock object it must invalidate its record or restore those parameters. [Patch tests](../tests/test_glide.py) check the pinned upload and selection boundaries. The [renderer fixture](../tests/renderer/registration.cpp) exercises independent records, changes to each field, unknown state and name reuse.
+
+## GL costs that remain conditional
+
+- **Staging.** [Canopy](../tools/glide/canopy.cpp) requires an enabled study and a matched sequence. Hull selection needs an active mapped surface or enabled Sable match. There is no unconditional art-off scene pass. [Scene setup](../tools/glide/scene.cpp) allocates lazily and checks size, depth, samples and completeness. Each accepted begin checks target, buffer, depth function, write masks, depth and stencil enables, then binds the draw FBO. Only the first batch clears it. End unbinds. Intervening opaque draws require extra state checks. Failed or interrupted groups and roundtrip controls restore with a full-screen color/depth shader and discard empty depth. Successful replacements normally skip restoration. A second distant layer can double the roughly 47.46 MiB per-layer storage. There is no per-frame framebuffer blit or `glCopyTexSubImage2D` here.
+- **State reads.** [Worlds](../tools/glide/worlds.cpp), [bolts](../tools/glide/bolts.cpp), [drive](../tools/glide/drive.cpp), [architecture](../tools/glide/architecture.cpp) and [aperture](../tools/glide/aperture.cpp) check the target on recognized paths. Architecture also checks depth and stencil. Queued aperture lists snapshot viewport, scissor, masks, matrices and depth range. Placement reads polygon offset units only on selected first surfaces. Airframe saves VAO, array buffer and program once per submission. Plate matches check texture validity and previous binding. [RGB maps](../tools/glide/rgb.h) and cabin bands check cached names with `glIsTexture`. Texture level checks, shader compilation, uniform lookup and sphere list generation are chiefly first-use work. GL state queries return synchronously to the caller, but the source cannot establish a GPU stall for each. The upstream triangle error check is debug-only.
+- **Submission and shading.** Text already uses one push and one quad batch for the entire accepted run, including shadows. Captions save texture/enables per label. Gauges issue many small fans, strips, rectangles and CPU trigonometric calculations. Full attribute saves remain around model, world, effect and restore passes. Sky vertices stream through immediate mode, planets use sphere lists and atmosphere passes, and drive shaders integrate a volume. Blended overdraw, depth writes and framebuffer transitions may cost more at UHD.
+- **Actual synchronization candidates.** Upstream `grLfbLock` can read the drawable with `glReadPixels` and resample on the CPU. Writes can upload a dirty region. `grSstIdle` drains, flushes and finishes. The optional paired-hull depth trial retrieves blocking `GL_QUERY_RESULT` values only under its survey and original-front conditions. None of these call frequencies were measured in the baseline.
+
+## Verification and next measurement
+
+A temporary x86 probe based on the [hidden-window smoke test](../tools/lab_gpu_probe.cpp) exercised the new attribute masks in a native Windows NVIDIA 4.6 compatibility context on the RTX 3090 (621.24). It changed and restored enable flags including color sum, blend factors, depth writes, shade model, matrix mode, current color and UV, texture binding and environment, including a nested caption scope. Both state round trips and the triangle/background pixel checks passed. This probe tested the masks in isolation. It did not exercise Wine, the whole DLL or game frames.
+
+Repeat the [same checkpoint and on/off/off/on protocol](../plan/performance.md) before and after the patch, with the same driver stack, disconnected viewer and warmed assets. Record DLL digest, interval and swap distributions, tails and counts over budget separately for hangar, F1 and F2. Compare paused stable pixels, then test active flight, art toggles, partial cockpit restoration, formation depth, palette changes, station clicks and context recreation. Keep diagnostic captures outside timing windows.
+
+In a diagnostic build count batch sizes, immediate vertices, texture hits/misses and uploads, sampler changes, LFB locks, idle calls, staging clears/restores and effect draws. Sample CPU stacks and GPU timelines separately. Compare 640 × 480 and UHD, then native Windows and Wine/Mesa on matching hardware. This separates resolution-sensitive work from submission, translation, scheduling and presentation costs. Avoid inserting fences or synchronous timer reads into production frames.

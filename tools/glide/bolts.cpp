@@ -139,11 +139,7 @@ bool render(Effect shot,const light::Bounds& b,const TVertexStruct* v,const TTex
     const double x0=std::fmax(1.,b.x.lo-pad), x1=std::fmin(639.,b.x.hi+pad);
     const double y0=std::fmax(1.,b.y.lo-pad), y1=std::fmin(479.,b.y.hi+pad);
     if (pad>88 || !(x1>x0 && y1>y0)) return false;
-    GLint current=0, framebuffer=0, target=0;
-    glGetIntegerv(GL_CURRENT_PROGRAM,&current);
-    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&framebuffer);
-    glGetIntegerv(GL_DRAW_BUFFER,&target);
-    if (current || framebuffer || target!=GL_BACK || !prepare()) return false;
+    if (!scene::backBuffer() || !prepare()) return false;
     glPushAttrib(GL_ALL_ATTRIB_BITS);
     glDisable(GL_FOG);
     glDisable(GL_LIGHTING);

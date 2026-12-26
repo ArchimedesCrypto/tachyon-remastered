@@ -109,7 +109,8 @@ void band(bool top, double x, double y, double tilt) {
 }
 
 void display(const Bands& bands) {
-    glPushAttrib(GL_ALL_ATTRIB_BITS);
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT |
+                 GL_FOG_BIT | GL_TEXTURE_BIT);
     glDisable(GL_FOG);
     glDisable(GL_LIGHTING);
     glDisable(GL_COLOR_SUM);

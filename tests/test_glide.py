@@ -131,6 +131,25 @@ class GlideTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Unexpected OpenGLide"):
                 extension.substitute(text, "end", "new")
 
+    def test_sampler_patch_keeps_upload_and_selection_outside_cache_guard(self):
+        cache = sources.ROOT / "sources" / sources.REVISION
+        if not (cache / sources.ARCHIVE.name).is_file():
+            self.skipTest("OpenGLide cache not populated")
+        stage = self.root / "source"
+        sources.unpack(sources.ARCHIVE.read(cache, False), stage)
+        extension.integrate(stage)
+        source = (stage / "PGTexture.cpp").read_text("latin1")
+        body = source.split("bool PGTexture::MakeReady( void )", 1)[1]
+        upload, updates = body.split("if (record &&", 1)
+        guarded, after = updates.split("    }\n    materials::select(texNum);", 1)
+        self.assertIn("if (record)", upload)
+        self.assertIn("materials::upload(", upload)
+        self.assertIn("record->sampling.update(", guarded)
+        for name in ("WRAP_S", "WRAP_T", "MIN_FILTER", "MAG_FILTER"):
+            self.assertEqual(upload.count("GL_TEXTURE_" + name), 2)
+            self.assertEqual(guarded.count("GL_TEXTURE_" + name), 2)
+        self.assertTrue(after.lstrip().startswith("return use_two_textures;"))
+
     def test_staging_and_failure_preserve_selected_build(self):
         def prepare(path, fetch):
             path.mkdir()

@@ -3,9 +3,11 @@
 from hashlib import sha256
 from pathlib import Path
 import shutil
+from textwrap import indent
 
 HERE = Path(__file__).resolve().parent
 SOURCES = (
+    "sampling.h",
     "materials.h",
     "materials.cpp",
     "cadence.h",
@@ -110,6 +112,44 @@ def verify_triangle_order(source):
             raise ValueError("Unexpected OpenGLide blend order before " + stage)
 
 
+def cache_sampling(directory):
+    """Keep sampler state with the texture pair. Find has one caller in this revision."""
+    path = directory / "TexDB.h"
+    source = '#include "sampling.h"\n' + path.read_text("latin1")
+    source = substitute(source, "Record *next;", "Record *next;\n        TextureSampling sampling;")
+    source = substitute(source, "GrTexInfo * Find(", "Record * Find(")
+    path.write_text(source, encoding="latin1", newline="\n")
+
+    path = directory / "TexDB.cpp"
+    source = substitute(path.read_text("latin1"), "GrTexInfo * TexDB::Find(", "TexDB::Record * TexDB::Find(")
+    source = substitute(source, "return &r->info;", "return r;")
+    path.write_text(source, encoding="latin1", newline="\n")
+
+
+def sampler_updates(body):
+    # Misses already set both samplers before uploading. On a hit retain
+    # binding and palette work even when no texture parameters changed.
+    body = substitute(body, "if ( m_db->Find(", "TexDB::Record* record = m_db->Find(")
+    body = substitute(body, "pal_change_ptr ) )", "pal_change_ptr );\n    if (record)")
+    start = "\n    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode );"
+    end = "    return use_two_textures;"
+    if body.count(start) != 1 or body.count(end) != 1:
+        raise ValueError("Unexpected OpenGLide sampler updates")
+    first = body.index(start) + 1
+    last = body.index(end)
+    return (
+        body[:first]
+        + """    if (record && (!texNum || (use_two_textures && !tex2Num) ||
+        record->sampling.update(OpenGL.SClampMode, OpenGL.TClampMode,
+                                OpenGL.MinFilterMode, OpenGL.MagFilterMode)))
+    {
+"""
+        + indent(body[first:last], "    ")
+        + "    }\n"
+        + body[last:]
+    )
+
+
 def integrate(directory):
     shutil.copyfile(HERE / "presentation.h", directory / "platform/windows/presentation.h")
     path = directory / "platform/windows/window.cpp"
@@ -134,6 +174,7 @@ def integrate(directory):
 
     for name in SOURCES:
         shutil.copyfile(HERE / name, directory / name)
+    cache_sampling(directory)
     for name in (
         "PGTexture.cpp",
         "GLRender.cpp",
@@ -154,7 +195,7 @@ def integrate(directory):
                 head
                 + sep
                 + substitute(
-                    body,
+                    sampler_updates(body),
                     anchor,
                     """if (m_startAddress < m_tex_memory_size)
             materials::upload(texNum, texVals.width, texVals.height, m_info.format,
@@ -188,7 +229,9 @@ def integrate(directory):
                     anchor,
                     """materials::batch(OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture, OGLRender.NumberOfTriangles,
         OpenGL.Texture, Glide.State.DepthBufferMode, Glide.State.DepthBufferWritting, OpenGL.Blend);
-    const canopy::Result cabin = canopy::submit(materials::selected(), OGLRender.TVertex,
+    const auto& material = materials::selected();
+    const bool art = plates::enabled();
+    const canopy::Result cabin = canopy::submit(material, OGLRender.TVertex,
         OGLRender.NumberOfTriangles, OpenGL.Texture && !use_two_tex);
     if (cabin == canopy::Displayed)
     {
@@ -197,71 +240,72 @@ def integrate(directory):
     }
     if (cabin == canopy::Original && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
-        placement::collectLight(materials::selected(), OGLRender.TVertex, OGLRender.TColor,
+        placement::collectLight(material, OGLRender.TVertex, OGLRender.TColor,
                        OGLRender.TTexture, OGLRender.NumberOfTriangles))
     {
         OGLRender.NumberOfTriangles = 0;
         return;
     }
     if (cabin == canopy::Original)
-        placement::batch(materials::selected(), OGLRender.TVertex, OGLRender.NumberOfTriangles,
+        placement::batch(material, OGLRender.TVertex, OGLRender.NumberOfTriangles,
             OpenGL.Texture && !use_two_tex && Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
             Glide.State.DepthBufferWritting && !OpenGL.Blend);
-    if (cabin == canopy::Original && OpenGL.Texture && !use_two_tex && !OpenGL.Blend &&
+    // Preserve placement observations and survey diagnostics while art is off.
+    if (art && cabin == canopy::Original && OpenGL.Texture && !use_two_tex && !OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && Glide.State.DepthBufferWritting &&
-        architecture::draw(materials::selected(), OGLRender.TVertex, OGLRender.TColor,
+        architecture::draw(material, OGLRender.TVertex, OGLRender.TColor,
                            OGLRender.TTexture, OGLRender.NumberOfTriangles))
     {
         OGLRender.NumberOfTriangles = 0;
         return;
     }
-    if (cabin == canopy::Original && OpenGL.Texture && !use_two_tex &&
+    if (art && cabin == canopy::Original && OpenGL.Texture && !use_two_tex &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
         ((!Glide.State.DepthBufferWritting && OpenGL.Blend &&
-          architecture::shadow(materials::selected(), OGLRender.TVertex,
+          architecture::shadow(material, OGLRender.TVertex,
                       OGLRender.TColor, OGLRender.TTexture, OGLRender.NumberOfTriangles)) ||
-         aperture::draw(materials::selected(), OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture,
+         aperture::draw(material, OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture,
                         OGLRender.NumberOfTriangles)))
     {
         OGLRender.NumberOfTriangles = 0;
         return;
     }
-    if (cabin == canopy::Original && OpenGL.Texture && !use_two_tex && !OpenGL.Blend &&
+    if (art && cabin == canopy::Original && OpenGL.Texture && !use_two_tex && !OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
-        worlds::draw(materials::selected(), OGLRender.TVertex, OGLRender.TTexture,
+        worlds::draw(material, OGLRender.TVertex, OGLRender.TTexture,
             OGLRender.NumberOfTriangles))
     {
         OGLRender.NumberOfTriangles = 0;
         return;
     }
-    if (cabin == canopy::Original && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
+    if (art && cabin == canopy::Original && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && !Glide.State.DepthBufferWritting &&
-        bolts::draw(materials::selected(), OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture,
+        bolts::draw(material, OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture,
                     OGLRender.NumberOfTriangles))
     {
         OGLRender.NumberOfTriangles = 0;
         return;
     }
-    if (OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
+    if (art && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && OpenGL.SrcBlend == GL_SRC_ALPHA &&
         (OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA || OpenGL.DstBlend == GL_ONE) &&
-        (navigation::draw(materials::selected(), OGLRender.TVertex, OGLRender.TColor,
+        (navigation::draw(material, OGLRender.TVertex, OGLRender.TColor,
                           OGLRender.TTexture, OGLRender.NumberOfTriangles, Glide.State.DepthBufferWritting) ||
          (Glide.State.DepthBufferWritting &&
-          contracts::draw(materials::selected(), OGLRender.TVertex, OGLRender.TColor,
+          contracts::draw(material, OGLRender.TVertex, OGLRender.TColor,
                           OGLRender.TTexture, OGLRender.NumberOfTriangles))))
     {
         OGLRender.NumberOfTriangles = 0;
         return;
     }
-    if (OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
+    if (art && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && Glide.State.DepthBufferWritting &&
         OpenGL.SrcBlend == GL_SRC_ALPHA &&
         ((OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA &&
-          dials::draw(materials::selected(), OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture,
+          dials::draw(material, OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture,
                       OGLRender.NumberOfTriangles)) ||
          ((OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA || OpenGL.DstBlend == GL_ONE) &&
-          rooms::draw(materials::selected(), OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture,
+          rooms::draw(material, OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture,
                       OGLRender.NumberOfTriangles))))
     {
         OGLRender.NumberOfTriangles = 0;
@@ -269,7 +313,7 @@ def integrate(directory):
     }
     if (OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && !Glide.State.DepthBufferWritting &&
-        placement::effect(materials::selected(), OGLRender.TVertex,
+        placement::effect(material, OGLRender.TVertex,
             OGLRender.TColor, OGLRender.NumberOfTriangles))
     {
         OGLRender.NumberOfTriangles = 0;
@@ -282,8 +326,8 @@ def integrate(directory):
         OGLRender.NumberOfTriangles = 0;
         return;
     }
-    if (OpenGL.Texture && !use_two_tex && (placement::paint() || OpenGL.Blend))
-        plates::begin(materials::selected(), OGLRender.TVertex, OGLRender.TTexture,
+    if (art && OpenGL.Texture && !use_two_tex && (placement::paint() || OpenGL.Blend))
+        plates::begin(material, OGLRender.TVertex, OGLRender.TTexture,
             OGLRender.NumberOfTriangles, Glide.State.DepthBufferMode,
             Glide.State.DepthBufferWritting, OpenGL.Blend);
 

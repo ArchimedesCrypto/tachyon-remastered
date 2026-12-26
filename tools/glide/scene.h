@@ -61,6 +61,8 @@ extern Api api;
 bool begin(bool first, bool distant=false);
 // Exchange targets only when a wholly distant group arrived first.
 bool moveDistant();
+// Replacement shaders require the fixed-function default back buffer.
+bool backBuffer();
 bool opaqueDepth();
 // Caller restores all scissor state after the current draw.
 bool clipOpening();

@@ -4,6 +4,7 @@
 #include <initializer_list>
 #include <limits>
 #include "registration.h"
+#include "sampling.h"
 #include "chaseview.h"
 #include "launchmask.h"
 #include "tunnelview.h"
@@ -3413,7 +3414,24 @@ void mapGeometry() {
     }
 }
 
+void textureSampling() {
+    TextureSampling a, b;
+    assert(a.update(1,2,3,4));
+    assert(!a.update(1,2,3,4));
+    assert(b.update(1,2,3,4));
+    assert(a.update(5,2,3,4));
+    assert(a.update(5,6,3,4));
+    assert(a.update(5,6,7,4));
+    assert(a.update(5,6,7,8));
+    assert(!b.update(1,2,3,4));
+    a = {}; // New record, even if OpenGL reuses both texture names.
+    assert(a.update(5,6,7,8));
+    assert(a.update(0,6,7,8));
+    assert(a.update(0,6,7,8));
+}
+
 int main() {
+    textureSampling();
     jobBoard();
     mapGeometry();
     alphaDeck();

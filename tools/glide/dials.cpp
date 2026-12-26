@@ -43,7 +43,9 @@ unsigned confirmations=0, exitCells=0, exitRetained=0;
 struct Drawing {
     bool moved;
     explicit Drawing(bool fixed=false):moved(!fixed && offset.moved()) {
-        glPushAttrib(GL_ALL_ATTRIB_BITS);
+        // Captions save their own texture bindings and environment.
+        glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT |
+                     GL_FOG_BIT | GL_LIGHTING_BIT | GL_TRANSFORM_BIT);
         if (moved) {
             glMatrixMode(GL_MODELVIEW);
             glPushMatrix();
@@ -609,6 +611,12 @@ bool courierDraw(const materials::Key& key,const TVertexStruct* v,const TColorSt
     }
     const Gauge g=courier::identify(key,p,n,offset,seen);
     if (!g || (seen&(1u<<g))) return false;
+    // Integral trim has no primitives, but still consumes this gauge.
+    if (g==Rims) {
+        seen|=1u<<g;
+        ++calls[g];
+        return true;
+    }
     Drawing state;
     switch (g) {
     case Backing: radar(phosphor,.66,214.5,404.5,63,41.5); break;
@@ -618,7 +626,6 @@ bool courierDraw(const materials::Key& key,const TVertexStruct* v,const TColorSt
         for (long i=1;i<n;++i) sablePower(p[i]);
         break;
     case Fields: sableInserts(p); break;
-    case Rims: break; // The new scope has integral trim.
     case Shields: sableHealth(p); break;
     case Meters: sableCharge(p,n==3); break;
     case Starboard: sableLights(p); break;
@@ -667,6 +674,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     seen |= 1u << g;
     ++calls[g];
     if (g==Backing && offset.moved()) ++shifted;
+    if (g==Tint) return true; // Glass is integrated with the two housings.
     Drawing state;
     switch (g) {
     case Backing: radar(violet,.93,321.5,422.5,64,43); break;
@@ -677,7 +685,6 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     case Rims: fittings(); break;
     case Fields: labels(p); break;
     case Bay: targetPane(); break;
-    case Tint: break; // Glass is integrated with the two new housings.
     case Meters:
         for (long i = 0; i < count/2; ++i) reading(p[i]);
         break;

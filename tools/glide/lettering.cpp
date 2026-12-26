@@ -199,7 +199,8 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
         }
     }
     if (!available()) return false;
-    glPushAttrib(GL_ALL_ATTRIB_BITS);
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT |
+                 GL_FOG_BIT | GL_TEXTURE_BIT);
     glDisable(GL_CULL_FACE);
     glDisable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);

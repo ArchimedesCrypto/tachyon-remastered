@@ -210,6 +210,17 @@ void end() {
     bound = false;
 }
 
+bool backBuffer() {
+    if (bound) return false;
+    GLint target = 0, buffer = 0, program = 0;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &target);
+    if (target) return false;
+    glGetIntegerv(GL_DRAW_BUFFER, &buffer);
+    if (buffer != GL_BACK) return false;
+    glGetIntegerv(GL_CURRENT_PROGRAM, &program);
+    return !program;
+}
+
 // Ordinary opaque triangles already participate in the same hardware depth
 // test as the selected hull. Do not use this path for alpha, stencil, masks,
 // multisampling, a different target, or a changed depth convention.

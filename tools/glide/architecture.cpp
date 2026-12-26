@@ -39,14 +39,12 @@ bool prepare(Pipeline& shader,const char* fragment,const char* setting="role") {
 }
 
 bool ready() {
-    GLint current=0,target=0,framebuffer=0,func=0;
+    if (!scene::backBuffer()) return false;
+    GLint func=0;
     GLboolean depth=0;
-    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&framebuffer);
-    glGetIntegerv(GL_DRAW_BUFFER,&target);
-    glGetIntegerv(GL_CURRENT_PROGRAM,&current);
     glGetIntegerv(GL_DEPTH_FUNC,&func);
     glGetBooleanv(GL_DEPTH_WRITEMASK,&depth);
-    return !current && !framebuffer && target==GL_BACK && depth && glIsEnabled(GL_DEPTH_TEST) &&
+    return depth && glIsEnabled(GL_DEPTH_TEST) &&
            (func==GL_LESS || func==GL_LEQUAL) && !glIsEnabled(GL_STENCIL_TEST);
 }
 
@@ -126,11 +124,7 @@ bool shadow(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c
         b.collect(v,c,uv,count,true) && b.y.lo>=120 && b.y.hi>=245 &&
         b.x.width()>60 && b.y.width()>12 && b.u.width()>.12 && b.v.width()>.12 &&
         b.u.lo>=-.005 && b.v.lo>=-.005 && b.u.hi<=1.005 && b.v.hi<=1.005;
-    GLint current=0,target=0,buffer=0;
-    glGetIntegerv(GL_CURRENT_PROGRAM,&current);
-    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&target);
-    glGetIntegerv(GL_DRAW_BUFFER,&buffer);
-    bool ok=valid && !target && buffer==GL_BACK && !current && !glIsEnabled(GL_STENCIL_TEST) &&
+    bool ok=valid && scene::backBuffer() && !glIsEnabled(GL_STENCIL_TEST) &&
         prepare(penumbra,yard::shadowFragment,"penumbra");
     if (ok) {
         paint(penumbra,0,v,c,uv,count,footprint);
