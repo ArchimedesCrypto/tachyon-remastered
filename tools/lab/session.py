@@ -349,6 +349,13 @@ class Desktop:
                     if courier:
                         self.run("sh", "-ec", "set -C; cat > LabSableCabin.pack", input_data=courier)
                     if mesh:
+                        for name, path in cabin.FULL_PACKS.items():
+                            try:
+                                full = cabin.pack_full(path)
+                            except (OSError, ValueError) as exc:
+                                print(f"Keeping the game's cockpit for {name} ({exc})")
+                                continue
+                            self.run("sh", "-ec", f"set -C; cat > {name}", input_data=full)
                         for index, material in briefings.available():
                             self.run(
                                 "sh", "-ec", f"set -C; cat > LabBrief{index}.pack", input_data=material

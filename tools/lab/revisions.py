@@ -15,6 +15,8 @@ def artwork(viewer, *, kite_revision=None, sable_revision=None):
     yield "LabSable.pack", model.pack("sable", sable_revision)[1]
     yield "LabCabin.pack", cabin.pack()
     yield "LabSableCabin.pack", cabin.pack(cabin.SABLE)
+    for name, path in cabin.FULL_PACKS.items():
+        yield name, cabin.pack_full(path)
     for index in briefings.PICTURES:
         yield f"LabBrief{index}.pack", briefings.pack(index)
     for index in rooms.ROOMS:
@@ -30,6 +32,7 @@ FILES = (
     "LabSable.pack",
     "LabCabin.pack",
     "LabSableCabin.pack",
+    *cabin.FULL_PACKS,
     *(f"LabRoom{i}.pack" for i in rooms.ROOMS),
     *(f"LabBrief{i}.pack" for i in briefings.PICTURES),
     *(f"LabWorld{i}.pack" for i in worlds.MAPS),
@@ -38,7 +41,8 @@ FILES = (
 # room, world and illustration has a known uncompressed RGB size. A fixed 160 MiB transfer limit
 # stopped a clean refresh once the Earth, Moon and cobalt sky were added.
 MAX_COMPONENT = 32 * 1024 * 1024
-MAX_ARCHIVE = 4 * MAX_COMPONENT + sum(
+FULL_CABINS = len(cabin.FULL_PACKS) * (cabin.HEADER.size + 4 * cabin.WIDTH * cabin.HEIGHT)
+MAX_ARCHIVE = 4 * MAX_COMPONENT + FULL_CABINS + sum(
     worlds.HEADER.size + 3 * w * h
     for _, w, h in (*worlds.MAPS.values(), *rooms.ROOMS.values(), *briefings.PICTURES.values())
 )

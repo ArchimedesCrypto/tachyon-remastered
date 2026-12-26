@@ -1,4 +1,4 @@
-"""Prepare just the two occupied bands of the original forward cabin render."""
+"""Prepare two-band and full-frame forward cabin renders."""
 
 from pathlib import Path
 from struct import Struct
@@ -12,6 +12,11 @@ WARHAMMER = SOURCE.parents[2] / "warhammer" / "r01" / "cabin" / "forward.png"
 CUTLASS = SOURCE.parents[2] / "cutlass" / "r01" / "cabin" / "forward.png"
 BATTLEAXE = SOURCE.parents[2] / "battleaxe" / "r01" / "cabin" / "forward.png"
 CLAYMORE = SOURCE.parents[2] / "claymore" / "r01" / "cabin" / "forward.png"
+FULL_PACKS = {
+    "LabPhoenixCabin.pack": PHOENIX,
+    "LabMaceCabin.pack": MACE,
+    "LabWarhammerCabin.pack": WARHAMMER,
+}
 HEADER = Struct("<4s5I")
 WIDTH, HEIGHT, ABOVE, BELOW = 2880, 2160, 216, 1404
 
@@ -116,3 +121,9 @@ def pack(path=SOURCE):
                 raise ValueError("The cabin band needs opaque and transparent areas")
         pixels = roof.tobytes() + deck.tobytes()
     return HEADER.pack(b"CAB1", WIDTH, HEIGHT, ABOVE, BELOW, crc32(pixels)) + pixels
+
+
+def pack_full(path, layout=None):
+    """CAB2 stores a single top-down RGBA image, with no omitted rows."""
+    pixels = inspect(Path(path), layout).tobytes()
+    return HEADER.pack(b"CAB2", WIDTH, HEIGHT, 0, HEIGHT, crc32(pixels)) + pixels

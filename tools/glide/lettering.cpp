@@ -143,6 +143,8 @@ void letter(const Glyph& glyph, Style style, bool shadow, Context context, navig
     Paint p = station ? (hot ? Paint{.92,1,.6} :
                       glyph.code=='_' ? Paint{.56,1,.3} : Paint{.18,.94,.24}) :
                       light(glyph.field.signal);
+    if (context==BoraFlight && (p.same(.441,.246,0) || p.same(.498,.316,0)))
+        p={.5,.332,.064};
     if (context==SpanDeck || context==BoraDeck) {
         const auto& roomTube=context==SpanDeck ? station::spanRoomPalette : station::boraRoomPalette;
         p=hot ? roomTube.hot : glyph.code=='_' ? station::mix(roomTube.ink,roomTube.hot,.55) : roomTube.ink;
@@ -210,7 +212,8 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     Glyph run[192]{};
     uses += unsigned(count/2);
     for (int i = 0; i < count/2; ++i) {
-        if (!run[i].read(*p,v+2*i,c+2*i,uv+2*i,offset,courier,context==Offers,context==Flight) ||
+        if (!run[i].read(*p,v+2*i,c+2*i,uv+2*i,offset,courier,context==Offers,context==Flight || context==BoraFlight,
+                         context==BoraFlight) ||
             (bindings && keychart::role(run[i].field.box,run[i].field.signal.same(0,0,0))==keychart::Other) ||
             (context==ExitPrompt &&
              keychart::exitRole(run[i].field.box,run[i].field.signal.same(0,0,0))==keychart::Unused)) {

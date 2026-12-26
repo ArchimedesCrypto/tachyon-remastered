@@ -42,7 +42,7 @@ struct Page {
         for (unsigned i = 0; i < 8 && chars[i]; ++i) if (columns[i] == column) return chars[i];
         return 0;
     }
-    bool validBox(const instruments::Rect& box, bool courier=false) const {
+    bool validBox(const instruments::Rect& box, bool courier=false, bool bora=false) const {
         if (box.width<1) return false;
         if (style==ExitCell)
             return keychart::exitRole(box,false)!=keychart::Unused ||
@@ -64,6 +64,13 @@ struct Page {
         if (style == Concourse) return box.width>=3 && box.left>=10 && box.right()<=169 &&
             box.height==16 && box.top>=310 && box.top<=450 &&
             (box.top-310)%20==0 && box.top!=410;
+        if (bora && style==Weapon)
+            return box.height==7 && box.left>=121 && box.right()<=238 && (box.top==387 || box.top==428);
+        if (bora && style==Speed)
+            return box.width==6 && box.height==14 &&
+                   ((box.top==458 && box.left>=412 && box.right()<=495) ||
+                    ((box.top==377 || box.top==437) && box.left>=130 && box.right()<=162) ||
+                    (box.top==443 && box.left>=551 && box.right()<=588));
         if (style == Weapon) return courier && box.height==7 && box.left>=392 &&
             box.right()<=513 && (box.top==366 || box.top==426);
         if (style == Speed && courier) return box.width==6 && box.height==14 &&
@@ -250,7 +257,7 @@ struct Glyph {
     unsigned copies=1;
     template<class Triangle, class Color, class Tex>
     bool read(const Page& p, const Triangle* tri, const Color* color, const Tex* uv,
-              instruments::Offset offset={}, bool courier=false, bool job=false, bool flight=false) {
+              instruments::Offset offset={}, bool courier=false, bool job=false, bool flight=false, bool bora=false) {
         // Text is already emitted in the observed screen position. Only
         // the bounds check for the two number displays needs normalization.
         if (!uv || !color) return false;
@@ -261,7 +268,7 @@ struct Glyph {
         // Never relax the bounds of counters, controls or menu captions.
         const int margin=flight && !job && p.style==Small ? 96 : 0;
         if (!(opacity>=0 && opacity<=1) || !field.read(tri,color,opacity,640,margin)) return false;
-        if (job ? !contractBox(p.style,field.box) : !p.validBox(offset.local(field.box),courier)) return false;
+        if (job ? !contractBox(p.style,field.box) : !p.validBox(offset.local(field.box),courier,bora)) return false;
         const auto& b = field.box;
         const bool station=p.style==Concourse;
         // The region name grows in place. It then holds its size as the

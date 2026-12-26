@@ -6,6 +6,7 @@
 #include <vector>
 #include "canopy.h"
 #include "courier.h"
+#include "pillars.h"
 #include "scene.h"
 #include "GLRender.h"
 #include "placement.h"
@@ -24,6 +25,11 @@ struct Bands {
     bool tried=false;
 };
 Bands front{"LabCabin.pack"}, cabin{"LabSableCabin.pack"};
+Bands full[pillarCount]{};
+const Pillar* staging=nullptr;
+const Pillar* displayed=nullptr;
+unsigned lighting=0, layers=0, extra=0;
+Drift frame, glass;
 Courier courier;
 bool showingCourier=false, showingKite=false;
 unsigned postGlass=0;
@@ -34,18 +40,21 @@ unsigned moving = 0;
 unsigned interruptions = 0;
 unsigned reported = 0;
 
-bool load(FILE* file,GLuint& image) {
+bool load(FILE* file,GLuint& image,bool whole=false) {
+    const unsigned imageRows=whole ? height : rows;
+    const unsigned size=width*imageRows*4;
     struct Header {
         char magic[4];
         uint32_t x,y,upper,lower,crc;
     } header;
     static_assert(sizeof(Header)==24, "CAB1 header size");
-    if (std::fread(&header,sizeof(header),1,file)!=1 || std::memcmp(header.magic,"CAB1",4) ||
-        header.x != width || header.y != height || header.upper != above || header.lower != below)
+    if (std::fread(&header,sizeof(header),1,file)!=1 || std::memcmp(header.magic,whole ? "CAB2" : "CAB1",4) ||
+        header.x != width || header.y != height || header.upper != (whole ? 0 : above) ||
+        header.lower != (whole ? height : below))
         return false;
-    std::vector<uint8_t> rgba(bytes);
-    if (std::fread(rgba.data(),1,bytes,file)!=bytes || std::fgetc(file) != EOF ||
-        std::ferror(file) || transport::checksum(rgba.data(),bytes) != header.crc) return false;
+    std::vector<uint8_t> rgba(size);
+    if (std::fread(rgba.data(),1,size,file)!=size || std::fgetc(file) != EOF ||
+        std::ferror(file) || transport::checksum(rgba.data(),size) != header.crc) return false;
     glGenTextures(1,&image);
     if (!image) return false;
     glPushAttrib(GL_TEXTURE_BIT);
@@ -60,7 +69,7 @@ bool load(FILE* file,GLuint& image) {
     glPixelStorei(GL_UNPACK_ROW_LENGTH,0);
     glPixelStorei(GL_UNPACK_SKIP_ROWS,0);
     glPixelStorei(GL_UNPACK_SKIP_PIXELS,0);
-    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,width,rows,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba.data());
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,width,imageRows,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba.data());
     GLint x=0, y=0, mip=0;
     glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&x);
     glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_HEIGHT,&y);
@@ -68,24 +77,24 @@ bool load(FILE* file,GLuint& image) {
     if (mip == width/2) glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
     glPopClientAttrib();
     glPopAttrib();
-    return x == width && y == rows;
+    return x == width && y == imageRows;
 }
 
-bool available(Bands& bands) {
+bool available(Bands& bands,bool whole=false) {
     auto& image=bands.texture;
     if (bands.tried) return image != 0 && glIsTexture(image);
     bands.tried = true;
     bool ok = false;
     FILE* file = std::fopen(bands.path,"rb");
     if (file) {
-        try { ok = load(file,image); } catch (...) { ok = false; }
+        try { ok = load(file,image,whole); } catch (...) { ok = false; }
         std::fclose(file);
     }
     if (!ok && image) {
         glDeleteTextures(1,&image);
         image = 0;
     }
-    GlideMsg("Cabin: %s (%s)\n",ok ? "forward bands ready" : "original, no valid CAB1 image",bands.path);
+    GlideMsg("Cabin: %s (%s)\n",ok ? "forward image ready" : "original, no valid cabin image",bands.path);
     return ok;
 }
 
@@ -105,6 +114,22 @@ void band(bool top, double x, double y, double tilt) {
         glTexCoord2d(u+1,seam); glVertex2d(640,312+right);
         glTexCoord2d(u+1,1-row*right); glVertex2d(640,480);
         glTexCoord2d(u,1-row*left); glVertex2d(0,480);
+    }
+}
+
+// Interpolate between the upper and lower motion across the opening.
+// Extend the outer texels with CLAMP_TO_EDGE so a bank cannot uncover a gap.
+void composite(Drift upper,Drift lower) {
+    for (int i=0;i<16;++i) {
+        for (int j : {0,1,2,3}) {
+            const double t=(i+(j>=2))/16.;
+            const double x=(j==1 || j==2) ? 640 : 0, y=480*t;
+            const double bank=(1-t)*upper.roll+t*lower.roll;
+            const double u=x-(1-t)*upper.x-t*lower.x+bank*(y-240);
+            const double v=y-(1-t)*upper.y-t*lower.y-bank*(x-320);
+            glTexCoord2d(u/640,v/480);
+            glVertex2d(x,y);
+        }
     }
 }
 
@@ -129,6 +154,9 @@ void display(const Bands& bands) {
         // The upper lip moves further under pitch than the lower tray.
         band(true,1.37*courier.x,1.44*courier.y,.085*courier.x);
         band(false,.93*courier.x,.97*courier.y,.034*courier.x);
+    } else if (&bands!=&front) {
+        if (staging->frame.top<240) composite(frame,glass);
+        else composite(glass,frame);
     } else {
         const Motion shift=motion.moving() ? motion : Motion{};
         band(true,shift.x,shift.y,.2*shift.roll);
@@ -143,6 +171,53 @@ bool courierView() { return showingCourier; }
 bool kiteView() { return showingKite; }
 
 Result submit(const materials::Key& key, const TVertexStruct* v, long count, bool textured) {
+    if (!pending && !courier.phase && (staging || displayed || (textured && key.format==5))) {
+        const bool mesh=textured && key.format==5 && plates::enabled() &&
+            Glide.WindowWidth==640 && Glide.WindowHeight==480 &&
+            Glide.State.DepthBufferMode==GR_DEPTHBUFFER_WBUFFER &&
+            Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT &&
+            cockpitMesh(v,count);
+        const bool opaque=mesh && !OpenGL.Blend && Glide.State.DepthBufferWritting;
+        const bool pane=mesh && OpenGL.Blend && !Glide.State.DepthBufferWritting &&
+                        lighting==key.palette;
+        if (displayed) {
+            if (pane && extra<2 && displayed->extra[extra][0]==key.width &&
+                displayed->extra[extra][1]==key.height) {
+                ++extra;
+                return Displayed;
+            }
+            displayed=nullptr;
+        }
+        if (staging) {
+            if (pane && key.width==staging->gw && key.height==staging->gh &&
+                glass.fit(staging->glass,v,count) && std::fabs(frame.x-glass.x)<14 &&
+                std::fabs(frame.y-glass.y)<9 && available(full[staging-pillars],true)) {
+                display(full[staging-pillars]);
+                displayed=staging;
+                extra=0;
+                staging=nullptr;
+                ++completed;
+                return Displayed;
+            }
+            if (opaque && lighting==key.palette && ++layers<=16 && scene::begin(false))
+                return Staging;
+            flush();
+            return Original;
+        }
+        if (opaque) for (unsigned i=0;i<pillarCount;++i) {
+            const auto& p=pillars[i];
+            if (key.width!=p.w || key.height!=p.h || !frame.fit(p.frame,v,count)) continue;
+            full[i].path=p.path;
+            if (!available(full[i],true)) continue;
+            placement::flush();
+            if (!scene::begin(true)) return Original;
+            staging=&p;
+            layers=1;
+            lighting=key.palette;
+            ++matched;
+            return Staging;
+        }
+    }
     const bool secondary=courier.phase || (textured && !pending && key.tag==Courier::first);
     if (!secondary && !pending && (!textured || key.tag!=parts[0].tag)) return Original;
     const bool state = textured && plates::enabled() && (secondary || airframe::available()) &&
@@ -244,13 +319,15 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
 }
 
 void end() {
-    if (pending || (courier.phase && courier.phase<Courier::Glass)) scene::end();
+    if (staging || pending || (courier.phase && courier.phase<Courier::Glass)) scene::end();
 }
 
 void flush() {
     const bool partial=courier.phase && courier.phase<Courier::Glass;
     courier={};
-    if (!pending && !partial) return;
+    displayed=nullptr;
+    if (!staging && !pending && !partial) return;
+    staging=nullptr;
     scene::restore();
     pending = NoLayer;
     motion={};
@@ -258,6 +335,8 @@ void flush() {
 }
 
 void present() {
+    displayed=nullptr;
+    if (staging) flush();
     showingCourier=showingKite=false;
     courier={};
     if (matched != reported && (matched == 1 || matched % 240 == 0)) {
@@ -269,6 +348,12 @@ void present() {
 }
 
 void release() {
+    staging=nullptr;
+    displayed=nullptr;
+    for (auto& image : full) {
+        if (image.texture) glDeleteTextures(1,&image.texture);
+        image={};
+    }
     for (auto* band : {&front,&cabin}) {
         if (band->texture) glDeleteTextures(1,&band->texture);
         band->texture=0;

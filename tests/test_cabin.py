@@ -58,6 +58,18 @@ class CabinTests(TestCase):
                 for x, y in points:
                     self.assertEqual(image.getpixel((round(x * 4.5), round(y * 4.5)))[3], 0)
 
+    def test_full_frame_packets_preserve_pillars_and_fit_revision_limit(self):
+        from tools.lab.revisions import MAX_COMPONENT
+
+        for path in cabin.WINDOWS:
+            with self.subTest(path=path):
+                packet = cabin.pack_full(path)
+                self.assertLess(len(packet), MAX_COMPONENT)
+                pixels = memoryview(packet)[cabin.HEADER.size:]
+                self.assertEqual(cabin.HEADER.unpack_from(packet),
+                                 (b"CAB2", 2880, 2160, 0, 2160, crc32(pixels)))
+                self.assertEqual(pixels, cabin.inspect(path).tobytes())
+
     def test_two_band_packet_refuses_pillared_cockpits(self):
         for path in cabin.WINDOWS:
             with self.subTest(path.parts[-4]), self.assertRaisesRegex(ValueError, "window"):
@@ -70,7 +82,7 @@ class CabinTests(TestCase):
             path = Path(directory) / "study.png"
             Image.new("RGBA", (640, 480)).save(path)
             with self.assertRaisesRegex(ValueError, "RGBA"):
-                cabin.inspect(path, cabin.MACE)
+                cabin.pack_full(path, cabin.MACE)
             for point, color, error in (
                 ((1440, 1080), (255, 0, 0, 1), "open window"),
                 ((1440, 1980), (90, 80, 70, 254), "gap"),
@@ -79,7 +91,7 @@ class CabinTests(TestCase):
                 plate.putpixel(point, color)
                 plate.save(path, compress_level=1)
                 with self.assertRaisesRegex(ValueError, error):
-                    cabin.inspect(path, cabin.MACE)
+                    cabin.pack_full(path, cabin.MACE)
 
     def test_invalid_study_never_occupies_the_flight_window(self):
         from PIL import Image

@@ -9,6 +9,7 @@
 #include "display.h"
 #include "keychart.h"
 #include "courier_dials.h"
+#include "bora_dials.h"
 #include "canopy.h"
 #include "airframe.h"
 #include "dials.h"
@@ -206,53 +207,89 @@ Paint signal(Paint source) {
     return {.98*r+.05*g+.01*b, .02*r+.96*g+.08*b, .02*r+.09*g+.98*b};
 }
 
-void shields(const Panel* p) {
-    const double x = 463.5, y = 430;
-    const Paint body = signal(p[0].signal);
-    for (int i : {1,2}) {
-        const Paint ring = signal(p[i].signal);
-        const double offset = i == 1 ? 180 : 0;
-        color(violet.smoke,.88);
-        arc(x,y,38.5,22.5,offset+3,offset+177,5);
-        color(ring,.28);
-        arc(x,y,38.5,22.5,offset+4,offset+176,4.1);
-        for (int j = 0; j < 5; ++j) {
-            color(ring);
-            arc(x,y,38.5,22.5,offset+5+j*34,offset+37+j*34,1.6);
+// Mirrored, convex sections in a 60 x 40 design box. Leave open space
+// between the booms, engines and wings even at the smallest HUD scale.
+void planform(HullIcon icon,Rect b,Paint body,Paint shadow) {
+    for (int side : {-1,1}) {
+        auto pt=[&](double u,double v) {
+            return Point{b.left+b.width*(.5+side*u/60),b.top+b.height*v/40};
+        };
+        auto panel=[&](std::initializer_list<Point> points) {
+            glBegin(GL_TRIANGLE_FAN);
+            for (auto p:points) {
+                auto a=pt(p.x,p.y);
+                glVertex2d(a.x,a.y);
+            }
+            glEnd();
+        };
+        color(body);
+        switch (icon) {
+        case Poseidon:
+            panel({{0,0},{7,10},{14,13},{14,26},{7,32},{0,36}});
+            panel({{6,12},{29,18},{29,25},{9,28}});
+            panel({{26,20},{28,4},{30,22},{28,33},{26,29}});
+            panel({{0,30},{3,32},{0,40}});
+            break;
+        case Pegasus:
+            panel({{0,12},{7,18},{4,30},{0,39}});
+            panel({{0,21},{20,17},{23,26},{0,31}});
+            panel({{16,15},{20,1},{24,4},{30,18},{26,27},{17,27}});
+            panel({{19,24},{23,25},{20,36}});
+            break;
+        case Phoenix:
+            panel({{0,0},{8,5},{10,17},{4,24},{0,33}});
+            panel({{5,8},{16,11},{28,18},{30,26},{19,20},{5,20}});
+            panel({{13,8},{16,5},{17,19},{15,40}});
+            panel({{5,7},{10,2},{12,4},{10,13}});
+            break;
+        case Archangel:
+            panel({{0,4},{7,11},{7,27},{0,38}});
+            panel({{4,20},{25,18},{26,28},{5,27}});
+            panel({{21,21},{25,0},{28,18},{30,23},{24,34},{17,39}});
+            break;
+        case Cutlass:
+            panel({{0,0},{10,10},{10,23},{0,26}});
+            panel({{5,7},{30,12},{29,16},{6,16}});
+            panel({{25,13},{30,13},{28,21}});
+            panel({{2,19},{10,19},{6,40},{3,40}});
+            break;
+        case Battleaxe:
+            panel({{0,0},{10,4},{16,13},{6,16},{0,40}});
+            panel({{0,12},{6,14},{0,40}});
+            panel({{6,5},{27,9},{26,16},{4,15}});
+            panel({{24,9},{27,3},{29,11},{26,30}});
+            break;
+        case Mace:
+            panel({{0,0},{6,0},{19,6},{19,20},{9,24},{0,24}});
+            panel({{13,5},{24,7},{30,12},{12,13}});
+            panel({{16,9},{21,11},{19,23},{17,17}});
+            panel({{0,20},{8,22},{10,28},{0,32}});
+            panel({{0,28},{3,30},{1,40},{0,40}});
+            panel({{4,26},{9,27},{6,36}});
+            break;
+        case Claymore:
+            panel({{0,1},{12,0},{18,29},{0,29}});
+            panel({{7,9},{23,6},{30,9},{30,15},{7,16}});
+            panel({{8,24},{18,25},{15,40},{9,38}});
+            panel({{0,27},{5,28},{0,40}});
+            break;
+        case Warhammer:
+            panel({{0,1},{9,3},{13,10},{10,21},{0,25}});
+            panel({{6,11},{18,8},{30,11},{29,13},{8,14}});
+            panel({{16,10},{20,0},{23,3},{26,11}});
+            panel({{5,17},{26,16},{19,21},{4,22}});
+            panel({{1,21},{7,21},{3,40}});
+            break;
+        default: return;
         }
-        color(ring,.7);
-        arc(x,y,34.6,19.5,offset+45,offset+135,.48);
+        color(shadow,.92);
+        const double nose=icon==Pegasus ? 17 : icon==Archangel ? 10 : 6;
+        panel({{0,nose-2},{2.6,nose+3},{2,nose+6},{0,nose+7}});
+        panel({{0,nose+9},{.55,nose+9},{0,nose+14}});
+        const double wing=icon==Archangel || icon==Pegasus ? 23 :
+                          icon==Poseidon ? 19 : icon==Phoenix ? 14 : 10;
+        panel({{9,wing},{17,wing+1},{10,wing+2}});
     }
-    // Asymmetric Orion planform: port forward-curving scythe wing, starboard delta & tip boom.
-    color(body,.92);
-    // Starboard delta wing + shoulder nacelle + pointed wingtip boom (screen right).
-    facet({{x+3.5,y-3},{x+17.5,y-3},{x+17.5,y+2.5},{x+4.5,y+7.5}});
-    color(violet.smoke);
-    facet({{x+6.5,y-1.2},{x+15.0,y-1.2},{x+7.5,y+4.2}});
-    color(body);
-    facet({{x+17.2,y-9.5},{x+19.2,y-4.5},{x+19.4,y+4.5},{x+17.8,y+10.5},{x+16.5,y+4.5},{x+16.7,y-4.5}});
-    // Port broad wing curving forward into the iconic crescent scythe blade (screen left).
-    facet({{x-3.5,y-3},{x-13.5,y-3},{x-17.5,y+1},{x-16.5,y+7.5},{x-4.5,y+8.5}});
-    facet({{x-13.5,y-3},{x-17.5,y+1},{x-17.0,y-6.5},{x-13.2,y-11.5},{x-9.8,y-10.2},{x-13.0,y-6.0}});
-    facet({{x-13.2,y-11.5},{x-9.8,y-10.2},{x-4.2,y-13.8},{x-5.8,y-15.4}});
-    facet({{x-5.8,y-15.4},{x-4.2,y-13.8},{x-3.2,y-18.8},{x-5.2,y-17.8}});
-    color(violet.smoke);
-    facet({{x-6.2,y-1.0},{x-14.2,y+0.5},{x-13.5,y+5.2},{x-6.0,y+5.2}});
-    // Central tapered fuselage, recessed dark canopy and stern exhausts.
-    color(body);
-    facet({{x-1.0,y-12.5},{x+1.0,y-12.5},{x+4.0,y-2},{x+4.2,y+9.5},
-           {x+2.6,y+12.8},{x-2.6,y+12.8},{x-4.2,y+9.5},{x-4.0,y-2}});
-    color(violet.smoke);
-    facet({{x,y-8.5},{x+1.9,y-2.5},{x+1.5,y+1.0},{x-1.5,y+1.0},{x-1.9,y-2.5}});
-    line(x,y+2.5,x,y+9.5,.9);
-    color(body);
-    line(x-2.4,y+14.0,x-0.4,y+14.0,1.2);
-    line(x+0.4,y+14.0,x+2.4,y+14.0,1.2);
-}
-
-void cut(double x, double y, double w, double h, double trim) {
-    facet({{x+trim,y},{x+w-trim,y},{x+w,y+trim},{x+w,y+h-trim},{x+w-trim,y+h},
-           {x+trim,y+h},{x,y+h-trim},{x,y+trim}});
 }
 
 void radar(const Theme& hue,double opacity,double x,double y,double rx,double ry) {
@@ -283,6 +320,163 @@ void radar(const Theme& hue,double opacity,double x,double y,double rx,double ry
         line(x+2.2*s,y-2.1,x+2.2*s,y+2.1,.55);
         for (int k : {-1,1}) line(x+2.2*s,y+2.1*k,x+1.1*s,y+2.1*k,.55);
     }
+}
+
+constexpr Theme orangeGlass{{.023,.011,.004},{.145,.059,.009},
+                            {170./255,95./255,0},{1,.635,.09},{1,.52,.04}};
+bool boraActive=false;
+
+void boraPanel(double x,double y,double w,double h,double r) {
+    rounded(x,y,w,h,r,orangeGlass.smoke,.58);
+    rim(x,y,w,h,r,orangeGlass.line,.96,.85);
+    color(orangeGlass.glow);
+    line(x+r,y,x+r+w*.18,y,1.05);
+}
+
+void boraShield(const Panel* p,HullIcon icon) {
+    for (int i : {1,2}) {
+        const double a=i==1 ? 180 : 0;
+        const auto tone=signal(p[i].signal);
+        color(orangeGlass.smoke,.85);
+        arc(576,403,46,31,a+3,a+177,5);
+        color(tone,.28);
+        arc(576,403,46,31,a+3,a+177,4);
+        color(tone);
+        for (int j=0;j<6;++j) arc(576,403,46,31,a+4+j*29,a+30+j*29,1.8);
+    }
+    planform(icon,p->box,signal(p->signal),orangeGlass.smoke);
+}
+
+void boraGauge(Gauge g,const Panel* p,long n,const Profile* ship) {
+    const auto& hue=orangeGlass;
+    switch (g) {
+    case Backing: radar(hue,.86,319,418,59.5,40.5); break;
+    case Port:
+        boraPanel(4,338,102,135,9);
+        boraPanel(111,370,121,86,11);
+        color(hue.line);
+        line(116,414,227,414,.65);
+        line(10,446,100,446,.65);
+        color(hue.glow);
+        lettering::caption("TARGET",55,354,5.5,48);
+        break;
+    case Starboard:
+        boraPanel(405,367,111,72,9);
+        color(hue.glow);
+        lettering::caption("POWER",460,361,5.5,46);
+        for (int i=0;i<4;++i) {
+            color(hue.line);
+            tile(410,378+16*i,6,.7);
+        }
+        break;
+    case Rims: boraPanel(405,455,215,18,6); break;
+    case Fields:
+        for (long i=0;i<n;++i) {
+            const auto& b=p[i].box;
+            const double r=b.height>10 ? 4 : 1;
+            rounded(b.left,b.top,b.width,b.height,r,hue.smoke,i==13 ? .42 : .68);
+            rim(b.left,b.top,b.width,b.height,r,hue.line,.67,.53);
+        }
+        break;
+    case Shields: boraShield(p,ship->icon); break;
+    case Sight:
+        for (int pass=0;pass<2;++pass) {
+            color(pass ? hue.sight : hue.smoke);
+            double w=pass ? .85 : 2;
+            for (int j=0;j<4;++j) arc(319.5,240,15,15,12+j*90,78+j*90,w);
+            for (int s : {-1,1}) {
+                line(319.5+8*s,240,319.5+22*s,240,w);
+                line(319.5,240+9*s,319.5,240+18*s,w);
+            }
+        }
+        break;
+    case Meters:
+        for (long i=0;i<n;++i) {
+            const auto& b=p[i].box;
+            const auto tone=signal(p[i].signal);
+            if (b.width==19 && (b.left==239 || b.left==381)) {
+                color(tone,.22);
+                tile(b.left+3,b.top,13,b.height);
+                color(tone);
+                for (int y=b.top;y<b.bottom();y+=4)
+                    tile(b.left+4,y,11,std::fmin(2.8,b.bottom()-y));
+                continue;
+            }
+            color(tone);
+            tile(b.left,b.top,b.width,b.height);
+            color(hue.smoke,.68);
+            if (b.height==7 || b.height==9)
+                for (int x=b.left+5;x<b.right();x+=5) tile(x,b.top,.55,b.height);
+        }
+        break;
+    default: break;
+    }
+}
+
+bool boraDraw(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c,long count) {
+    if (count>28 || !bora::supported(key)) return false;
+    Panel p[14];
+    const long n=count/2;
+    for (long i=0;i<n;++i) if (!p[i].read(v+2*i,c+2*i)) return false;
+    const Gauge g=bora::identify(key,p,n,offset,boraActive);
+    if (!g || (g!=Meters && (seen&(1u<<g)))) return false;
+    Drawing state;
+    boraGauge(g,p,n,profile(key));
+    boraActive=true;
+    if (g==Backing && offset.moved()) ++shifted;
+    seen|=1u<<g;
+    ++calls[g];
+    return true;
+}
+
+void shields(const Panel* p,HullIcon icon) {
+    const double x = 463.5, y = 430;
+    const Paint body = signal(p[0].signal);
+    for (int i : {1,2}) {
+        const Paint ring = signal(p[i].signal);
+        const double offset = i == 1 ? 180 : 0;
+        color(violet.smoke,.88);
+        arc(x,y,38.5,22.5,offset+3,offset+177,5);
+        color(ring,.28);
+        arc(x,y,38.5,22.5,offset+4,offset+176,4.1);
+        for (int j = 0; j < 5; ++j) {
+            color(ring);
+            arc(x,y,38.5,22.5,offset+5+j*34,offset+37+j*34,1.6);
+        }
+        color(ring,.7);
+        arc(x,y,34.6,19.5,offset+45,offset+135,.48);
+    }
+    if (icon!=Orion) return planform(icon,p->box,body,violet.smoke);
+    // Asymmetric Orion planform: port forward-curving scythe wing, starboard delta & tip boom.
+    color(body,.92);
+    // Starboard delta wing + shoulder nacelle + pointed wingtip boom (screen right).
+    facet({{x+3.5,y-3},{x+17.5,y-3},{x+17.5,y+2.5},{x+4.5,y+7.5}});
+    color(violet.smoke);
+    facet({{x+6.5,y-1.2},{x+15.0,y-1.2},{x+7.5,y+4.2}});
+    color(body);
+    facet({{x+17.2,y-9.5},{x+19.2,y-4.5},{x+19.4,y+4.5},{x+17.8,y+10.5},{x+16.5,y+4.5},{x+16.7,y-4.5}});
+    // Port broad wing curving forward into the iconic crescent scythe blade (screen left).
+    facet({{x-3.5,y-3},{x-13.5,y-3},{x-17.5,y+1},{x-16.5,y+7.5},{x-4.5,y+8.5}});
+    facet({{x-13.5,y-3},{x-17.5,y+1},{x-17.0,y-6.5},{x-13.2,y-11.5},{x-9.8,y-10.2},{x-13.0,y-6.0}});
+    facet({{x-13.2,y-11.5},{x-9.8,y-10.2},{x-4.2,y-13.8},{x-5.8,y-15.4}});
+    facet({{x-5.8,y-15.4},{x-4.2,y-13.8},{x-3.2,y-18.8},{x-5.2,y-17.8}});
+    color(violet.smoke);
+    facet({{x-6.2,y-1.0},{x-14.2,y+0.5},{x-13.5,y+5.2},{x-6.0,y+5.2}});
+    // Central tapered fuselage, recessed dark canopy and stern exhausts.
+    color(body);
+    facet({{x-1.0,y-12.5},{x+1.0,y-12.5},{x+4.0,y-2},{x+4.2,y+9.5},
+           {x+2.6,y+12.8},{x-2.6,y+12.8},{x-4.2,y+9.5},{x-4.0,y-2}});
+    color(violet.smoke);
+    facet({{x,y-8.5},{x+1.9,y-2.5},{x+1.5,y+1.0},{x-1.5,y+1.0},{x-1.9,y-2.5}});
+    line(x,y+2.5,x,y+9.5,.9);
+    color(body);
+    line(x-2.4,y+14.0,x-0.4,y+14.0,1.2);
+    line(x+0.4,y+14.0,x+2.4,y+14.0,1.2);
+}
+
+void cut(double x, double y, double w, double h, double trim) {
+    facet({{x+trim,y},{x+w-trim,y},{x+w,y+trim},{x+w,y+h-trim},{x+w-trim,y+h},
+           {x+trim,y+h},{x,y+h-trim},{x,y+trim}});
 }
 
 void housing(bool left) {
@@ -641,11 +835,11 @@ bool courierDraw(const materials::Key& key,const TVertexStruct* v,const TColorSt
 bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
           const TTextureStruct* uv, long count) {
     using namespace instruments;
-    if (!plates::enabled() || !airframe::available() || !v || !c ||
+    if (!plates::enabled() || !v || !c ||
         Glide.WindowWidth != 640 || Glide.WindowHeight != 480 ||
         Glide.State.OriginInformation != GR_ORIGIN_UPPER_LEFT ||
         count < 2 || count % 2) return false;
-    if (key.height==64 && keychart::sheet(key)) return commands(key,v,c,count);
+    if (key.height==64 && keychart::sheet(key) && airframe::available()) return commands(key,v,c,count);
     if (help.stage!=keychart::Unknown && key.height==16 && key.format==2) {
         if (help.confirmation()) {
             const bool ok=lettering::draw(key,v,c,uv,count,{},false,lettering::ExitPrompt);
@@ -657,10 +851,13 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
         return ok;
     }
     if (key.height == 16 && (seen & (1u << Backing)))
-        return lettering::draw(key,v,c,uv,count,offset,canopy::courierView());
+        return lettering::draw(key,v,c,uv,count,offset,canopy::courierView(),
+                               boraActive ? lettering::BoraFlight : lettering::Flight);
     if (canopy::courierView()) return courierDraw(key,v,c,count);
+    if (boraActive || (!seen && key.tag==bora::wipe)) return boraDraw(key,v,c,count);
     if (count > 20) return false;
-    const Sheet id = sheet(key);
+    const auto* ship=profile(key);
+    const Sheet id = ship && ship->icon<Cutlass ? Ship : sheet(key);
     if (id == None) return false;
     Panel p[10];
     for (long i = 0; i < count/2; ++i)
@@ -679,7 +876,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     switch (g) {
     case Backing: radar(violet,.93,321.5,422.5,64,43); break;
     case Sight: sight(p->box); break;
-    case Shields: shields(p); break;
+    case Shields: shields(p,ship->icon); break;
     case Port: housing(true); break;
     case Starboard: housing(false); break;
     case Rims: fittings(); break;
@@ -706,6 +903,7 @@ void present() {
                  frames, calls[Sight],calls[Shields],calls[Port],calls[Starboard],calls[Rims],
                  calls[Fields],calls[Bay],calls[Tint],calls[Meters],shifted);
     seen = 0;
+    boraActive=false;
     offset={};
 }
 
@@ -715,6 +913,7 @@ void release() {
     confirmations=exitCells=exitRetained=0;
     lettering::release();
     frames = seen = shifted = 0;
+    boraActive=false;
     offset={};
     for (auto& n : calls) n = 0;
 }

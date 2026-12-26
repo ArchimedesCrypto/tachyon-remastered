@@ -120,7 +120,9 @@ $blender = (python -c "from tools.probe import blender_path; print(blender_path(
 
 As in the original game, these pillars and hoops cross the middle of the view. The clear band used for Kite 07 and Sable 18 does not apply. `inspect` in the [cabin tool](../tools/glide/cabin.py) instead checks each render against the traced original openings, within 4 original pixels. Glass must be fully clear and the frame fully solid.
 
-**These three are not in the game yet.** The driver accepts only an upper and a lower band, and `pack` refuses anything between them. It needs a full-frame overlay, and a way to recognize each cockpit, before they can be flown. The original glass reflections are not modeled.
+The lab sends these three renders as full-frame CAB2 packs during Kite study setup and visual refresh. `pack_full` writes a 24-byte little-endian header (magic, width, height, 0, height, pixel CRC-32) followed by top-down 2880 by 2160 RGBA8 pixels. Kite and Sable retain their CAB1 bands.
+
+The driver checks the projected frame and glass vertices in [pillars.h](../tools/glide/pillars.h) before replacing a forward view. Missing or invalid packs leave the original geometry in place. The registration points come from the cockpit models. Verify the live submission order, motion, and F1 transitions in flight before promoting a build. The original glass reflections are not modeled.
 
 ## Projected texture detail
 

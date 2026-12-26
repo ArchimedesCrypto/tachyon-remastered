@@ -16,6 +16,8 @@ SOURCES = (
     "instruments.h",
     "keychart.h",
     "courier_dials.h",
+    "bora_dials.h",
+    "pillars.h",
     "dials.h",
     "dials.cpp",
     "glyphs.h",

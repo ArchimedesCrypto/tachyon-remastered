@@ -37,6 +37,12 @@ def compile_fixture(source, output):
 
 
 class RendererTests(unittest.TestCase):
+    def test_full_cabin_motion_and_flight_instruments(self):
+        with tempfile.TemporaryDirectory() as work:
+            exe = Path(work) / ("flight.exe" if os.name == "nt" else "flight")
+            compile_fixture(HERE / "renderer" / "flight.cpp", exe)
+            subprocess.run([str(exe)], check=True, timeout=10, cwd=work)
+
     def test_headquarters_wall_signatures(self):
         # Independent of the synthetic fixture, which feeds the tables back
         # into Frame. These identify the six zero-padded ARGB1555 uploads.
