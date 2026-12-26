@@ -18,8 +18,20 @@ namespace dials {
 namespace {
 using namespace instruments;
 using namespace display;
-constexpr Paint ink{.012,.036,.061}, pearl{.93,1,.97}, ice{.32,.97,.94}, amber{1,.65,.18};
-constexpr Paint deep{.018,.06,.093}, edge{.18,.51,.60}, cold{.5,.78,.85};
+constexpr Paint ink{.012,.036,.061}, ice{.32,.97,.94}, amber{1,.65,.18};
+constexpr Paint edge{.18,.51,.60}, cold{.5,.78,.85};
+
+// Each cockpit keeps the instrument color of its maker: violet tubes in the
+// Orion and green phosphor in the Mako. Readings bring their own live color.
+struct Theme {
+    Paint smoke;  // unlit glass, always translucent over the modeled console
+    Paint haze;   // center of a scope
+    Paint line;   // frames and scales
+    Paint glow;   // brighter ends of a scale
+    Paint sight;
+};
+constexpr Theme violet{{.010,.003,.022},{.075,.012,.135},{.33,.085,.66},{.58,.24,.98},{.80,.07,.82}};
+constexpr Theme phosphor{{.002,.012,.004},{.008,.075,.020},{.045,.41,.105},{.10,.74,.18},{.09,1,.17}};
 unsigned calls[GaugeCount] = {};
 unsigned seen = 0, frames = 0;
 Offset offset;
@@ -143,24 +155,43 @@ bool commands(const materials::Key& k,const TVertexStruct* v,const TColorStruct*
     return true;
 }
 
+// Rounded frames and pills. The fill and rim share one path.
+void rounded(double x,double y,double w,double h,double r,Paint fill,double opacity) {
+    color(fill,opacity);
+    glBegin(GL_TRIANGLE_FAN);
+    glVertex2d(x+.5*w,y+.5*h);
+    for (int i=0;i<=32;++i) {
+        const int corner=(i%32)/8;
+        const double a=(180+90*corner+(i%8)*90./7)*degree;
+        glVertex2d((corner==1 || corner==2 ? x+w-r : x+r)+r*std::cos(a),
+                   (corner>1 ? y+h-r : y+r)+r*std::sin(a));
+    }
+    glEnd();
+}
+
+void rim(double x,double y,double w,double h,double r,Paint p,double opacity=1,double size=.7) {
+    color(p,opacity);
+    arc(x+r,y+r,r,r,180,270,size);
+    arc(x+w-r,y+r,r,r,270,360,size);
+    arc(x+w-r,y+h-r,r,r,0,90,size);
+    arc(x+r,y+h-r,r,r,90,180,size);
+    line(x+r,y,x+w-r,y,size);
+    line(x+r,y+h,x+w-r,y+h,size);
+    line(x,y+r,x,y+h-r,size);
+    line(x+w,y+r,x+w,y+h-r,size);
+}
+
 void sight(const Rect& b) {
     const double x = b.left + .5*b.width, y = b.top + .5*b.height;
     for (int pass = 0; pass < 2; ++pass) {
         const double halo = pass ? 0 : 1.1;
-        color(pass ? ice : ink, pass ? 1 : .9);
-        for (int a : {0,90,180,270}) arc(x,y,13.8,13.8,a+13,a+56,.82+halo);
-        color(pass ? pearl : ink);
+        color(pass ? violet.sight : violet.smoke, pass ? 1 : .8);
+        arc(x,y,15,15,0,360,.78+halo);
         for (int s : {-1,1}) {
-            line(x+8*s,y,x+18*s,y,1.08+halo);
-            line(x,y+10*s,x,y+16*s,.95+halo);
+            line(x+9*s,y,x+18.4*s,y,.95+halo);
+            line(x,y+9*s,x,y+18.4*s,.95+halo);
+            line(x+5.6*s,y+11.2,x+10*s,y+15,.85+halo);
         }
-        line(x-1,y,x+1,y,1.25+halo);
-    }
-    color(amber);
-    facet({{x-2.5,y-18},{x+2.5,y-18},{x,y-15}});
-    for (int s : {-1,1}) {
-        color(ice);
-        line(x+4.0*s,y+13,x+1.1*s,y+10,.85);
     }
 }
 
@@ -170,7 +201,7 @@ double linear(double channel) { return channel > .5 ? 1 : 2*channel; }
 // last update or substitute a default value when the game changes an indicator.
 Paint signal(Paint source) {
     const double r = linear(source.r), g = linear(source.g), b = linear(source.b);
-    return {.96*r+.09*g+.01*b, .055*r+.9*g+.08*b, .025*r+.54*g+.98*b};
+    return {.98*r+.05*g+.01*b, .02*r+.96*g+.08*b, .02*r+.09*g+.98*b};
 }
 
 void shields(const Panel* p) {
@@ -179,7 +210,7 @@ void shields(const Panel* p) {
     for (int i : {1,2}) {
         const Paint ring = signal(p[i].signal);
         const double offset = i == 1 ? 180 : 0;
-        color(ink,.88);
+        color(violet.smoke,.88);
         arc(x,y,38.5,22.5,offset+3,offset+177,5);
         color(ring,.28);
         arc(x,y,38.5,22.5,offset+4,offset+176,4.1);
@@ -195,11 +226,11 @@ void shields(const Panel* p) {
         auto point = [&](double u,double v) { return Point{x+s*u,y+v}; };
         color(body,.92);
         facet({point(3,-6), point(8,-3), point(23,7), point(20,8), point(3,5)});
-        color(ink);
+        color(violet.smoke);
         facet({point(7,-1),point(17,5.9),point(7,3.0)});
         color(body);
         facet({point(8.5,-6),point(10,-3.4),point(11.7,10.5),point(6.8,10.5),point(7,-1)});
-        color(ink,.85);
+        color(violet.smoke,.85);
         facet({point(8.3,-1),point(9,0),point(10,9),point(8,9)});
         color(body);
         line(x+s*7,y+12,x+s*11.5,y+12,1.15);
@@ -210,7 +241,7 @@ void shields(const Panel* p) {
     color(body);
     facet({{x-1.2,y-15},{x+1.2,y-15},{x+4.4,y-3},{x+3.5,y+8.5},
            {x,y+11},{x-3.5,y+8.5},{x-4.4,y-3}});
-    color(ink);
+    color(violet.smoke);
     facet({{x,y-11},{x+2.15,y-3},{x+1.7,y-.5},{x-1.7,y-.5},{x-2.15,y-3}});
     line(x,y+1,x,y+8,.9);
 }
@@ -220,89 +251,63 @@ void cut(double x, double y, double w, double h, double trim) {
            {x+trim,y+h},{x,y+h-trim},{x,y+trim}});
 }
 
-void glass(double x, double y, double w, double h, double trim) {
-    color(ink,.94);
-    cut(x,y,w,h,trim);
-    color(edge,.78);
-    glBegin(GL_LINE_LOOP);
-    glVertex2d(x+trim,y); glVertex2d(x+w-trim,y); glVertex2d(x+w,y+trim);
-    glVertex2d(x+w,y+h-trim); glVertex2d(x+w-trim,y+h); glVertex2d(x+trim,y+h);
-    glVertex2d(x,y+h-trim); glVertex2d(x,y+trim);
-    glEnd();
-    color(edge,.67);
-    tile(x+trim,y,w-2*trim,.68);
-    color(ice);
-    tile(x+trim,y,12,.93);
-    color(edge,.4);
-    tile(x+trim,y+h-.7,w-2*trim,.7);
-}
-
-void radar(double x=321.5, double y=422.5, double rx=64, double ry=43) {
+void radar(const Theme& hue,double opacity,double x,double y,double rx,double ry) {
     // The radar contacts still come from the game. Only paint beneath them.
     glBegin(GL_TRIANGLE_FAN);
-    color({.038,.134,.17});
+    color(hue.haze,opacity);
     glVertex2d(x,y);
-    color(ink);
+    color(hue.smoke,opacity);
     for (int i = 0; i <= 120; ++i) {
         const double a = i*3*degree;
         glVertex2d(x+rx*std::cos(a),y+ry*std::sin(a));
     }
     glEnd();
-    for (int i = 0; i < 48; ++i) {
-        const double a = 7.5*i*degree, u = std::cos(a), v = std::sin(a);
-        const double f = i%6 == 0 ? .91 : .964;
-        color(i%6 ? edge : cold, .82);
-        line(x+rx*u*f,y+ry*v*f,x+rx*u*.99,y+ry*v*.99, i%6 ? .44 : .8);
-        if (i%6) continue;
-        color(edge,.46);
-        line(x+rx*u*.1,y+ry*v*.1,x+rx*u*.91,y+ry*v*.91,.4);
+    for (int i = 0; i < 8; ++i) {
+        // Bearings run between the two range rings and leave the center clear.
+        const double a = 45*i*degree, u = std::cos(a), v = std::sin(a);
+        color(hue.line,i%2 ? .95 : .55);
+        line(x+rx*u*.5,y+ry*v*.5,x+rx*u,y+ry*v,i%2 ? .7 : .5);
     }
-    for (int i = 0; i < 4; ++i) {
-        color(edge,.76);
-        arc(x,y,rx,ry,i*90+2,i*90+88,.83);
-        color(edge,.61);
-        arc(x,y,rx*.5,ry*.5,i*90+3,i*90+87,.42);
-        color(ice,.72);
-        arc(x,y,rx,ry,i*90+3,i*90+15,1.05);
+    color(hue.line,.3);
+    arc(x,y,rx,ry,0,360,2.1);
+    color(hue.line);
+    arc(x,y,rx,ry,0,360,.85);
+    color(hue.line,.85);
+    arc(x,y,rx*.5,ry*.5,0,360,.6);
+    color(hue.glow);
+    for (int s : {-1,1}) {
+        line(x+2.2*s,y-2.1,x+2.2*s,y+2.1,.55);
+        for (int k : {-1,1}) line(x+2.2*s,y+2.1*k,x+1.1*s,y+2.1*k,.55);
     }
-    color(amber);
-    facet({{x-2.3,y-ry+.1},{x+2.3,y-ry+.1},{x,y-ry+3.45}});
-    color(pearl,.94);
-    for (int s : {-1,1}) line(x,y-2,x+s*2.3,y+1.7,.77);
 }
 
 void housing(bool left) {
+    const Theme& hue=violet;
     if (left) {
-        glass(3.6,348.5,91,117,7);
-        glass(97,382,123.5,84,5);
-        glass(104.5,361,120,15,3);
-        for (double y : {384.,425.}) {
-            color(deep,.94);
-            cut(101,y+1,116,13,2);
-            color(edge,.8);
-            tile(101,y+14,116,.48);
-            for (int k = 0; k < 3; ++k) {
-                color(k ? edge : amber);
-                line(106+k*3,y+5,104+k*3,y+9,.9);
-            }
-        }
-        color(cold,.5);
+        rounded(3.6,348.5,91,117,8,hue.smoke,.42);
+        rim(3.6,348.5,91,117,8,hue.line,.9);
+        rounded(97,382,123.5,84,5,hue.smoke,.42);
+        rim(97,382,123.5,84,5,hue.line,.9);
+        rounded(104.5,361,120,15,4,hue.smoke,.62);
+        rim(104.5,361,120,15,4,hue.line,.9);
+        color(hue.line,.5);
         tile(10,448,78,.47);
-        glass(240.8,340,161.7,37,5);
+        tile(103,424.6,111,.4);
+        // The warnings sit in an arch between the two charge ladders.
+        rounded(225.4,338.4,191.6,39,11,hue.smoke,.46);
+        color(hue.line,.9);
+        arc(236.4,349.4,11,11,180,270,.8);
+        arc(406,349.4,11,11,270,360,.8);
+        line(236.4,338.4,406,338.4,.8);
+        line(225.4,349.4,225.4,362,.8);
+        line(417,349.4,417,363,.8);
     } else {
-        glass(419,361,120,15,3);
-        glass(420,382,215.6,84,6);
-        color(deep,.88);
-        cut(423,385,82,16,2);
-        cut(509.5,385,122,26,2);
-        color(edge,.75);
-        tile(507.7,389,.56,69);
-        tile(424,401,80,.48);
-        tile(510,411,121,.48);
-        for (int i = 0; i < 4; ++i) {
-            color(i == 3 ? amber : cold,.8);
-            tile(622+i*2.3,393,1,4);
-        }
+        rounded(419,361,120,15,4,hue.smoke,.62);
+        rim(419,361,120,15,4,hue.line,.9);
+        rounded(420,382,215.6,84,8,hue.smoke,.42);
+        rim(420,382,215.6,84,8,hue.line,.9);
+        color(hue.line,.42);
+        tile(507.7,389,.5,69);
     }
 }
 
@@ -313,13 +318,13 @@ double spine(bool left, double y) {
     return left ? 230.5 + 14*f*f : 413.5 - 14*f*f;
 }
 
-void ribbon(bool left, double start, double end, double width) {
+void ribbon(bool left, double start, double end, double width, double aside=0) {
     const int steps = int(std::ceil((end-start)/2));
     if (steps < 1) return;
     glBegin(GL_TRIANGLE_STRIP);
     for (int i = 0; i <= steps; ++i) {
         const double y = start+(end-start)*i/steps;
-        const double x = spine(left,y);
+        const double x = spine(left,y)+aside;
         glVertex2d(x-width*.5,y);
         glVertex2d(x+width*.5,y);
     }
@@ -327,65 +332,58 @@ void ribbon(bool left, double start, double end, double width) {
 }
 
 void fittings() {
-    color(edge,.85);
-    tile(3.7,313,.68,41);
-    for (int i = 0; i < 5; ++i) tile(4.4,313+i*8,i ? 1.8 : 4,.55);
+    const Theme& hue=violet;
+    color(hue.line,.8);
+    tile(3.3,313,.68,35);
+    for (int i = 0; i < 5; ++i) tile(4,313+i*7,i ? 1.8 : 4,.55);
     for (bool left : {true,false}) {
         const int x = left ? 183 : 419, y = left ? 363 : 364;
-        color(deep);
-        cut(x,362,41,13,2);
-        color(edge,.75);
-        tile(left ? x : x+40,364,.66,9);
-        color(ink,.97);
-        ribbon(left,y-1,y+61,8.3);
-        color(edge,.45);
-        ribbon(left,y,y+60,5.8);
+        rounded(x,362,41,13,3,hue.haze,.55);
+        color(hue.line,.8);
+        tile(left ? x : x+40.4,364,.6,9);
+        color(hue.smoke,.8);
+        ribbon(left,y-1,y+61,9.2);
+        color(hue.line,.9);
+        for (int s : {-1,1}) ribbon(left,y-1,y+61,.7,4.6*s);
         for (int i = 0; i < 5; ++i) {
-            double h = y+i*15;
-            color(cold,.8);
-            tile(spine(left,h)+(left ? -5.8 : 3.4),h,2.4,.68);
+            const double h = y+i*15;
+            color(hue.glow,.75);
+            tile(spine(left,h)+(left ? -6.6 : 4.8),h,1.8,.6);
         }
     }
 }
 
 void labels(const Panel* panels) {
+    const Theme& hue=violet;
     for (int i = 0; i < 10; ++i) {
         const Rect& b = panels[i].box;
         if (i < 4) {
-            color({.061,.17,.21});
-            cut(b.left,b.top,b.width,b.height,1.2);
-            color(ink,.83);
-            tile(b.left+1,b.top+1,b.width-2,b.height-2);
-            for (int j = -2; j <= 2; ++j) {
-                color(edge,.67);
-                tile(577+j*24.5,b.top+.8,.47,b.height-1.6);
-            }
+            color(hue.smoke,.8);
+            tile(b.left,b.top,b.width,b.height);
+            rim(b.left,b.top,b.width,b.height,1,hue.line,.75,.5);
         } else if (i < 6) {
-            color(ink,.9);
-            cut(b.left,b.top,b.width,b.height,1);
-            color(deep);
-            tile(b.left+1,b.top+15,b.width-2,8);
-        } else {
-            color({.064,.063,.087},.96);
-            cut(b.left+.8,b.top,b.width-1.6,b.height,2);
-            color({.36,.26,.18},.64);
-            tile(b.left+2,b.bottom()-.45,b.width-4,.45);
+            rounded(b.left,b.top,b.width,14.4,2,hue.smoke,.55);
+            rim(b.left,b.top,b.width,14.4,2,hue.line,.55,.5);
+            color(hue.smoke,.8);
+            tile(b.left+1,b.top+16,b.width-2,8);
+            rim(b.left,b.top+15.6,b.width,9,1,hue.line,.6,.5);
+        } else if (i < 8) {
+            // One pill holds the pair of warnings on each row.
+            const double wide=panels[i+2].box.right()-b.left;
+            rounded(b.left,b.top,wide,b.height,6,hue.smoke,.62);
+            rim(b.left,b.top,wide,b.height,6,hue.line,.85,.6);
+            color(hue.line,.7);
+            tile(b.right()+.3,b.top,.5,b.height);
         }
     }
 }
 
 void targetPane() {
-    color(ink,.96);
-    cut(5,355,89,91,3);
-    color(edge,.28);
-    for (int i = 1; i < 6; ++i) {
-        tile(7+14*i,369,.28,75);
-        tile(7,369+12.5*i,85,.28);
-    }
+    rounded(5,355,89,91,4,violet.smoke,.86);
     for (double x : {7.,92.}) for (double y : {369.,444.}) {
-        color(cold,.86);
-        tile(x < 50 ? x : x-5,y,5,.75);
-        tile(x,y < 400 ? y : y-5,.75,5);
+        color(violet.line,.95);
+        tile(x < 50 ? x : x-5,y,5,.7);
+        tile(x,y < 400 ? y : y-5,.7,5);
     }
 }
 
@@ -411,87 +409,80 @@ void reading(const Panel& p) {
         for (int k = -8; k <= 8; ++k) {
             const double x = 577+6.125*k;
             if (x <= b.left || x >= b.right()) continue;
-            color(ink,.84);
+            color(violet.smoke,.84);
             tile(x-.31,b.top,.62,b.height);
         }
     }
 }
 
 // Sable uses a taller, right-hand tracking screen and a single-drive silhouette.
-// The grid sits beneath the live target, weapon names and warning text.
+// Its glass sits beneath the live target, weapon names and warning text.
 void sableInserts(const Panel* panels) {
-    glass(537,346,96,120,6);
-    color(ink);
-    cut(539,348,92,116,5);
-    for (int i=1;i<6;++i) {
-        color(edge,.28);
-        tile(540+15*i,364,.33,83);
-        tile(540,363+14*i,90,.33);
-    }
+    const Theme& hue=phosphor;
+    rounded(537,346,96,120,8,hue.smoke,.9);
+    rim(537,346,96,120,8,hue.line,.35,2.4);
+    rim(537,346,96,120,8,hue.line,1,1.1);
     for (double x : {541.,629.}) for (double y : {364.,447.}) {
-        color(cold,.9);
-        tile(x<585 ? x : x-6,y,6,.72);
-        tile(x,y<400 ? y : y-6,.72,6);
+        color(hue.line,.8);
+        tile(x<585 ? x : x-6,y,6,.6);
+        tile(x,y<400 ? y : y-6,.6,6);
     }
     for (int i=1;i<=12;++i) {
         const Rect& b=panels[i].box;
-        color(ink);
-        cut(b.left,b.top,b.width,b.height,2.);
         if (i<3) {
-            color(edge,.73);
-            tile(b.left+1,b.bottom()-.5,b.width-2,.5);
-            color(amber);
-            tile(b.left+1,b.top+2,.86,b.height-4);
+            rounded(b.left,b.top,b.width,b.height,2.5,hue.smoke,.74);
+            rim(b.left,b.top,b.width,b.height,2.5,hue.line,.85,.6);
         } else if (i<7) {
-            color(edge,.58);
-            tile(b.left,b.bottom()-.57,b.width,.57);
+            color(hue.smoke,.7);
+            tile(b.left,b.top,b.width,b.height);
+            color(hue.line,.85);
+            tile(b.left,b.top,b.width,.5);
             for (int j=0;j<=10;++j)
-                tile(b.left+j*10.25,b.top,.5,j%5 ? 1.4 : 2.9);
+                tile(b.left+j*10.25,b.top,.5,j%5 ? 1.9 : 3.6);
         } else if (i<9) {
-            color(deep);
-            cut(b.left+1,b.top+14,b.width-2,8,1.);
-            color(edge,.87);
-            tile(b.left,b.top+1,.8,20);
-            tile(b.left,b.bottom()-3,b.width,3);
+            rounded(b.left,b.top,b.width,13,2,hue.smoke,.66);
+            rim(b.left,b.top,b.width,13,2,hue.line,.8,.55);
+            color(hue.smoke,.74);
+            tile(b.left,b.top+15,b.width,b.height-15);
+            rim(b.left,b.top+15,b.width,b.height-15,1.2,hue.line,.7,.5);
+            color(hue.line,.7);
+            for (int j=1;j<6;++j) tile(b.left+j*20,b.top+15,.45,3);
         } else {
-            color({.082,.063,.070});
-            cut(b.left+.55,b.top+.5,b.width-1.1,b.height-1,2);
-            color({.59,.33,.16},.78);
-            tile(b.left+2,b.bottom()-.55,b.width-4,.55);
-            for (int s : {1,-1}) {
-                double x=s<0 ? b.right()-4 : b.left+4;
-                line(x+s,b.top+4,x,b.top+8,.64);
-            }
+            rounded(b.left,b.top,b.width,b.height,3.5,hue.smoke,.68);
+            rim(b.left,b.top,b.width,b.height,3.5,hue.line,.85,.6);
         }
     }
 }
 
 void sableLegend() {
-    // Leave a clear strip beside the scope for each live charge arc.
-    for (int i=0;i<2;++i) {
-        double y=348+60*i;
-        color(deep);
-        cut(392,y,122,13,3);
-        color(edge);
-        tile(396,y+12.4,114,.46);
-        for (int j=0;j<3;++j) {
-            color(j ? edge : amber);
-            line(397+j*3,y+9,399+j*3,y+4,.93);
+    const Theme& hue=phosphor;
+    // Smoked glass keeps the captions clear of the plated coaming.
+    rounded(18,350,116,95,6,hue.smoke,.46);
+    for (int i=0;i<2;++i) rounded(388,(i ? 405.5 : 340),130,i ? 45 : 52,5,hue.smoke,.42);
+    // Empty housings of the two curved gauges around the scope.
+    color(hue.line,.9);
+    for (int k=0;k<2;++k) {
+        const double shift=9.4*k;
+        for (int i=0;i<12;++i) {
+            const double a=i*7.5*degree, b=(i+1)*7.5*degree;
+            line(197.8-50.4*std::cos(a),366.8+shift-25.5*std::sin(a),
+                 197.8-50.4*std::cos(b),366.8+shift-25.5*std::sin(b),.6);
+        }
+        line(197.8,341.3+shift,234.5,341.3+shift,.6);
+        for (int i=0;i<16;++i) {
+            auto y=[](double x) { const double t=x>212 ? (x-212)/64 : 0; return 462-22.5*t*t; };
+            const double x=188+5.5*i, edge=k ? 1.1 : -8.1;
+            line(x,y(x)+edge,x+5.5,y(x+5.5)+edge,.6);
         }
     }
-    color(cold,.66);
-    tile(24,380.5,103,.47);
-    tile(24,438,103,.47);
-    for (int i=0;i<9;++i) {
-        color(i==0 || i==8 ? amber : edge,.9);
-        tile(24+i*12.85,438,.71,i%4 ? 1.7 : 3.1);
-    }
-    color(edge,.53);
-    tile(392,395,122,.44);
-    for (int i=0;i<4;++i) {
-        color(i==3 ? amber : cold,.76);
-        tile(502+i*2.5,341,1.12,4.6);
-    }
+    line(147.4,366.8,147.4,376.2,.6);
+    line(234.5,341.3,234.5,350.7,.6);
+    line(188,453.9,188,463.1,.6);
+    line(276,431.4,276,440.6,.6);
+    // Reserve scale at the foot of the power rows.
+    color(hue.line,.7);
+    tile(24,466,104,.45);
+    for (int i=0;i<=20;++i) tile(47+4.05*i,465.8-1.6-.36*i,.55,1.6+.36*i);
 }
 
 void sableHealth(const Panel* p) {
@@ -499,7 +490,7 @@ void sableHealth(const Panel* p) {
     for (int i : {1,2}) {
         double start=i==1 ? 180 : 0;
         Paint tone=signal(p[i].signal);
-        color(ink,.95);
+        color(phosphor.smoke,.95);
         arc(x,y,46,25,start+3,start+177,5.5);
         color(tone,.23);
         arc(x,y,46,25,start+3,start+177,4.8);
@@ -515,11 +506,11 @@ void sableHealth(const Panel* p) {
         auto pt=[&](double u,double v) { return Point{x+s*u,y+v}; };
         color(body,.92);
         facet({pt(3,-7),pt(9,-4),pt(25,2),pt(22,8),pt(5,8)});
-        color(ink);
+        color(phosphor.smoke);
         facet({pt(7,-2),pt(22,4),pt(8,5)});
         color(body);
         facet({pt(12,-9),pt(16,-6),pt(18,6),pt(15,10),pt(11,8),pt(10,-4)});
-        color(ink,.8);
+        color(phosphor.smoke,.8);
         facet({pt(12,-5),pt(14,-3),pt(15,6),pt(12,5)});
         color(body);
         line(x+s*22,y-4,x+s*23,y+5,1.36);
@@ -528,7 +519,7 @@ void sableHealth(const Panel* p) {
     color(body);
     facet({{x-2,y-16},{x+2,y-16},{x+7,y-4},{x+6,y+8},
            {x+4,y+12},{x-4,y+12},{x-6,y+8},{x-7,y-4}});
-    color(ink);
+    color(phosphor.smoke);
     facet({{x,y-13},{x+3.8,y-4.5},{x+2.6,y-1},{x-2.6,y-1},{x-3.8,y-4.5}});
     tile(x-3,y+2,6,7);
     color(body);
@@ -540,20 +531,16 @@ void sableSight(const Rect& b) {
     // of its clip. Keep the inner area clear for the game's lead cue.
     const double x=b.left+b.width*.5, y=b.top+b.height*.5-1.5;
     for (int pass=0;pass<2;++pass) {
-        color(pass ? ice : ink,pass ? 1. : .94);
-        double width=pass ? .92 : 2.07;
+        color(pass ? phosphor.sight : phosphor.smoke,pass ? 1. : .8);
+        const double width=pass ? .85 : 1.95;
+        arc(x,y,15,15,0,180,width);
         for (int s : {-1,1}) {
-            line(x+13*s,y,x+22*s,y,width);
-            line(x+16*s,y-3.7,x+16*s,y+3.7,width);
-            line(x+6*s,y-13,x+10*s,y-9,width);
-            line(x+s*3,y+12.4,x+s*10,y+7.5,width);
+            line(x+15*s,y,x+25*s,y,width);
+            line(x+10*s,y-13.6,x+11.6*s,y-15.2,width);
         }
-        line(x,y+13.5,x,y+18.5,width);
-        color(pass ? pearl : ink);
-        line(x-1.15,y,x+1.15,y,width+.28);
+        line(x,y+15,x,y+25,width);
+        line(x,y-23,x,y-19.6,width);
     }
-    color(amber);
-    facet({{x-2.3,y-17},{x+2.3,y-17},{x,y-13.9}});
 }
 
 void sablePower(const Panel& p) {
@@ -575,7 +562,7 @@ void sablePower(const Panel& p) {
     }
     color(tone,.94);
     tile(b.left,b.top,b.width,b.height);
-    color(ink,.71);
+    color(phosphor.smoke,.71);
     for (double x=b.left+5.;x+.52<=b.right();x+=5.15) tile(x,b.top,.52,b.height);
 }
 
@@ -584,7 +571,7 @@ void sableCharge(const Panel* p, bool connector) {
         const auto& b=p[i].box;
         color(signal(p[i].signal),.99);
         tile(b.left,b.top,b.width,b.height);
-        color(ink,.82);
+        color(phosphor.smoke,.82);
         for (double x=b.left+6.;x+.65<=b.right();x+=6.) tile(x,b.top,.65,b.height);
     }
     if (!connector) return;
@@ -621,7 +608,7 @@ bool courierDraw(const materials::Key& key,const TVertexStruct* v,const TColorSt
     if (!g || (seen&(1u<<g))) return false;
     Drawing state;
     switch (g) {
-    case Backing: radar(214.5,404.5,63,41.5); break;
+    case Backing: radar(phosphor,.66,214.5,404.5,63,41.5); break;
     case Port: sableLegend(); break;
     case Sight:
         sableSight(p->box);
@@ -679,7 +666,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     if (g==Backing && offset.moved()) ++shifted;
     Drawing state;
     switch (g) {
-    case Backing: radar(); break;
+    case Backing: radar(violet,.93,321.5,422.5,64,43); break;
     case Sight: sight(p->box); break;
     case Shields: shields(p); break;
     case Port: housing(true); break;

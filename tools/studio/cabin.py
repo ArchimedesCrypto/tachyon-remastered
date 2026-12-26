@@ -1,13 +1,20 @@
-"""Author the original Kite 07 forward cabin. Run only in a clean background Blender."""
+"""Author the original Kite 07 forward cabin. Run only in a clean background Blender.
+
+Shapes are traced in the 640 by 480 flight view and cast onto sloping planes in
+metres. Each part keeps its place in the frame and still has real depth.
+"""
 
 from math import cos, pi, sin
 from pathlib import Path
+from random import Random
 import sys
 
 import bpy
 from mathutils import Vector
 
 FOCAL = 686.21
+# One layout pixel at a metre. Thickness, bevels and lifts use this unit.
+PIXEL = 1 / FOCAL
 COLORS = {}
 GROUPS = {}
 PARENT = None
@@ -28,57 +35,124 @@ def collection(name):
     PARENT = GROUPS[name]
 
 
-def finish(name, color, metal, rough, grain=0, emission=0):
+def lamp(name, color, power):
+    """An indicator cap. Its glow stays on the cap and its immediate socket."""
     mat = bpy.data.materials.new(name)
     COLORS[name] = mat
     mat.diffuse_color = (*color, 1)
     mat.use_nodes = True
-    nodes = mat.node_tree.nodes
-    connect = mat.node_tree.links.new
+    shader = mat.node_tree.nodes.get("Principled BSDF")
+    shader.inputs["Base Color"].default_value = (*(c * 0.025 for c in color), 1)
+    shader.inputs["Roughness"].default_value = 0.45
+    shader.inputs["Specular"].default_value = 0.12
+    shader.inputs["Emission"].default_value = (*color, 1)
+    shader.inputs["Emission Strength"].default_value = power
+
+
+def finish(name, color, metal, rough, grime=0.5, wear=0.5):
+    """Old service metal with stains, soot in the corners and bare, rubbed edges."""
+    mat = bpy.data.materials.new(name)
+    COLORS[name] = mat
+    mat.diffuse_color = (*color, 1)
+    mat.use_nodes = True
+    nodes, connect = mat.node_tree.nodes, mat.node_tree.links.new
     shader = nodes.get("Principled BSDF")
-    shader.inputs["Metallic"].default_value = metal
-    shader.inputs["Roughness"].default_value = rough
-    shader.inputs["Base Color"].default_value = (*color, 1)
-    if emission:
-        shader.inputs["Emission"].default_value = (*color, 1)
-        shader.inputs["Emission Strength"].default_value = emission
-    if grain:
-        coords = nodes.new("ShaderNodeTexCoord")
-        texture = nodes.new("ShaderNodeTexNoise")
-        texture.inputs["Scale"].default_value = grain
-        texture.inputs["Detail"].default_value = 3.4
-        texture.inputs["Roughness"].default_value = 0.68
-        coords.location, texture.location = (-830, 260), (-605, 260)
-        connect(coords.outputs["Object"], texture.inputs["Vector"])
-        ramp = nodes.new("ShaderNodeValToRGB")
-        ramp.location = (-315, 430)
-        ramp.color_ramp.elements[0].color = tuple(c * 0.78 for c in color) + (1,)
-        ramp.color_ramp.elements[1].color = tuple(c * 1.22 for c in color) + (1,)
-        connect(texture.outputs["Fac"], ramp.inputs[0])
-        connect(ramp.outputs[0], shader.inputs["Base Color"])
-        bump = nodes.new("ShaderNodeBump")
-        bump.inputs["Strength"].default_value = 0.24 if metal < 0.6 else 0.115
-        bump.inputs["Distance"].default_value = 0.00025
-        bump.location = (-300, 20)
-        connect(texture.outputs["Fac"], bump.inputs["Height"])
-        connect(bump.outputs["Normal"], shader.inputs["Normal"])
+    shader.inputs["Specular"].default_value = 0.5 if wear else 0.16
+    coords = nodes.new("ShaderNodeTexCoord")
+
+    def noise(scale, detail, stretch=(1, 1, 1), rough=0.66):
+        mapping = nodes.new("ShaderNodeMapping")
+        mapping.inputs["Scale"].default_value = stretch
+        connect(coords.outputs["Object"], mapping.inputs[0])
+        node = nodes.new("ShaderNodeTexNoise")
+        node.inputs["Scale"].default_value = scale
+        node.inputs["Detail"].default_value = detail
+        node.inputs["Roughness"].default_value = rough
+        connect(mapping.outputs[0], node.inputs["Vector"])
+        return node.outputs["Fac"]
+
+    def shaped(value, low, high, start=0.0, end=1.0):
+        node = nodes.new("ShaderNodeValToRGB")
+        for item, at, level in zip(node.color_ramp.elements, (low, high), (start, end)):
+            item.position = at
+            item.color = (level, level, level, 1)
+        connect(value, node.inputs[0])
+        return node.outputs[0]
+
+    def mix(kind, amount, a, b):
+        node = nodes.new("ShaderNodeMixRGB")
+        node.blend_type = kind
+        for slot, value in zip(("Fac", "Color1", "Color2"), (amount, a, b)):
+            if isinstance(value, (int, float)):
+                node.inputs[slot].default_value = value
+            elif isinstance(value, tuple):
+                node.inputs[slot].default_value = (*value, 1)
+            else:
+                connect(value, node.inputs[slot])
+        return node.outputs[0]
+
+    # Neighboring plates came from different batches.
+    batch = nodes.new("ShaderNodeObjectInfo")
+    tone = mix("MULTIPLY", 1.0, color, shaped(batch.outputs["Random"], 0, 1, 0.84, 1.0))
+    broad = shaped(noise(17, 8, rough=0.7), 0.3, 0.72, 1 - 0.6 * grime, 1.0)
+    tone = mix("MULTIPLY", 1.0, tone, broad)
+    tone = mix("MULTIPLY", grime, tone, shaped(noise(150, 9, rough=0.8), 0.36, 0.66, 0.4, 1.0))
+    streak = shaped(noise(70, 7, (2.4, 0.16, 2.4), 0.72), 0.5, 0.68, 0, 0.75 * grime)
+    tone = mix("MULTIPLY", streak, tone, (0.36, 0.31, 0.27))
+    corner = nodes.new("ShaderNodeAmbientOcclusion")
+    corner.samples = 6
+    corner.inputs["Distance"].default_value = 0.014
+    tone = mix("MULTIPLY", min(1.0, grime + 0.3), tone, shaped(corner.outputs["AO"], 0.3, 0.95, 0.16, 1.0))
+    shine = shaped(noise(39, 7, rough=0.74), 0.27, 0.73, rough * 0.72, min(1.0, rough * 1.42))
+    shell = (metal,) * 3
+    if wear:
+        # A rounded normal differs from the true face only beside an edge.
+        soft = nodes.new("ShaderNodeBevel")
+        soft.samples = 6
+        soft.inputs["Radius"].default_value = 0.0013
+        face = nodes.new("ShaderNodeNewGeometry")
+        same = nodes.new("ShaderNodeVectorMath")
+        same.operation = "DOT_PRODUCT"
+        connect(soft.outputs[0], same.inputs[0])
+        connect(face.outputs["Normal"], same.inputs[1])
+        rubbed = mix(
+            "MULTIPLY",
+            1.0,
+            shaped(same.outputs["Value"], 0.86, 0.985, 1, 0),
+            shaped(noise(112, 8, rough=0.78), 0.4, 0.6),
+        )
+        # Fine scores across the faces, always sparse.
+        score = shaped(noise(31, 9, (0.7, 6.5, 6.5), 0.82), 0.63, 0.67, 0, 0.5)
+        bare = mix("MULTIPLY", 1.0, mix("LIGHTEN", 1.0, rubbed, score), (wear,) * 3)
+        tone = mix("MIX", bare, tone, tuple(0.12 + 0.72 * c for c in color))
+        shine = mix("MIX", bare, shine, (0.32,) * 3)
+        shell = mix("MIX", bare, shell, (0.86,) * 3)
+    for slot, value in (("Metallic", shell), ("Roughness", shine), ("Base Color", tone)):
+        if isinstance(value, tuple):
+            shader.inputs[slot].default_value = value[0]
+        else:
+            connect(value, shader.inputs[slot])
+    bump = nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.17
+    bump.inputs["Distance"].default_value = 0.0005
+    connect(mix("MIX", 0.45, noise(140, 6), noise(870, 3)), bump.inputs["Height"])
+    connect(bump.outputs[0], shader.inputs["Normal"])
 
 
 def palette():
-    finish("Pressure shell", (0.50, 0.52, 0.48), 0.32, 0.30, 372)
-    finish("Edge", (0.23, 0.27, 0.315), 0.88, 0.26, 560)
-    finish("Blue steel", (0.046, 0.076, 0.107), 0.67, 0.28, 480)
-    finish("Ink", (0.017, 0.026, 0.04), 0.49, 0.40, 620)
-    finish("Seal", (0.006, 0.009, 0.014), 0.02, 0.58, 830)
-    finish("Well", (0.002, 0.004, 0.006), 0.15, 0.68)
-    finish("Copper", (0.43, 0.13, 0.033), 0.86, 0.25, 440)
-    finish("Gold", (0.71, 0.36, 0.073), 0.76, 0.24, 490)
-    finish("Rescue", (0.72, 0.105, 0.018), 0.28, 0.32, 340)
-    finish("Pearl", (0.80, 0.86, 0.83), 0.10, 0.29, 0, 0.5)
-    finish("Cold", (0.043, 0.66, 0.84), 0.17, 0.21, 0, 3.2)
-    finish("Warm", (1, 0.35, 0.025), 0.05, 0.23, 0, 3.6)
-    finish("Cerulean", (0.024, 0.17, 0.24), 0.38, 0.4, 0, 0.67)
-    finish("Lens", (0.008, 0.048, 0.072), 0.32, 0.13)
+    """Dark, neutral metals shared by both cabins."""
+    finish("Slate", (0.066, 0.066, 0.073), 0.55, 0.42, 0.6, 0.55)
+    finish("Gunmetal", (0.105, 0.104, 0.108), 0.68, 0.40, 0.65, 0.65)
+    finish("Charcoal", (0.027, 0.027, 0.031), 0.35, 0.48, 0.5, 0.4)
+    finish("Raw steel", (0.29, 0.285, 0.275), 0.82, 0.34, 0.6, 0.5)
+    finish("Seal", (0.008, 0.008, 0.010), 0.02, 0.62, 0.2, 0)
+    finish("Well", (0.0035, 0.0035, 0.0045), 0.05, 0.55, 0, 0)
+    lamp("Red low", (0.36, 0.008, 0.004), 0.05)
+    lamp("Red", (0.66, 0.012, 0.006), 0.09)
+    lamp("Red high", (0.92, 0.035, 0.012), 0.16)
+    lamp("Amber", (0.92, 0.36, 0.045), 0.55)
+    lamp("Amber low", (0.62, 0.17, 0.015), 0.16)
+    lamp("Blue low", (0.06, 0.12, 0.30), 0.22)
 
 
 def point(x, y, d):
@@ -86,43 +160,133 @@ def point(x, y, d):
     return ((x - 320) * d / FOCAL, (240 - y) * d / FOCAL, -d)
 
 
-def mesh(name, material, points, faces, width=0):
-    data = bpy.data.meshes.new(name)
-    data.from_pydata(points, [], faces)
-    data.materials.append(COLORS[material])
-    if data.validate(verbose=True):
-        raise ValueError("Invalid cockpit component " + name)
-    data.update()
-    obj = place(name, data)
+class Plane:
+    """A flat surface seen by the pilot. Lift moves a trace off it toward the eye."""
+
+    def __init__(self, a, b, c):
+        a, b, c = (Vector(point(*p)) for p in (a, b, c))
+        self.origin = a
+        self.normal = (b - a).cross(c - a).normalized()
+        if self.normal.dot(a) > 0:
+            self.normal.negate()
+
+    def at(self, x, y, lift=0.0):
+        ray = Vector(point(x, y, 1))
+        base = self.origin + self.normal * lift * PIXEL
+        scale = self.normal.dot(base) / self.normal.dot(ray)
+        if not 0 < scale < 20:
+            raise ValueError(f"({x}, {y}) looks past the surface")
+        return ray * scale
+
+
+def facing(d):
+    return Plane((320, 240, d), (420, 240, d), (320, 340, d))
+
+
+def bevel(obj, width, segments=3):
     if width:
-        bevel = obj.modifiers.new("Rolled edges", "BEVEL")
-        bevel.width = width
-        bevel.segments = 3
-        bevel.limit_method = "ANGLE"
-        bevel.angle_limit = 0.45
-        bevel.harden_normals = True
-        data.use_auto_smooth = True
+        edge = obj.modifiers.new("Rolled edges", "BEVEL")
+        edge.width = width * PIXEL
+        edge.segments = segments
+        edge.limit_method = "ANGLE"
+        edge.angle_limit = 0.45
+        edge.harden_normals = True
+        obj.data.use_auto_smooth = True
         obj.modifiers.new("Surface normals", "WEIGHTED_NORMAL").keep_sharp = True
     return obj
 
 
-def block(name, material, profile, d, thickness=3, fillet=0.6):
-    """Extrude a closed front profile, leaving the side faces in perspective."""
-    rim = [point(x, y, d) for x, y in profile]
-    n = len(rim)
-    area = sum(rim[i][0] * rim[(i + 1) % n][1] - rim[i][1] * rim[(i + 1) % n][0] for i in range(n))
-    if area < 0:
-        rim.reverse()
-    depth = thickness * d / FOCAL
-    points = rim + [(x, y, z - depth) for x, y, z in rim]
-    faces = [list(range(n)), list(reversed(range(n, 2 * n)))]
-    for i in range(n):
-        j = (i + 1) % n
-        faces.append([i, i + n, j + n, j])
-    return mesh(name, material, points, faces, fillet * d / FOCAL)
+def mesh(name, material, points, faces, width=0):
+    data = bpy.data.meshes.new(name)
+    data.from_pydata([tuple(p) for p in points], [], faces)
+    data.materials.append(COLORS[material])
+    if data.validate(verbose=True):
+        raise ValueError("Invalid cockpit component " + name)
+    data.update()
+    return bevel(place(name, data), width)
+
+
+def loft(name, material, rings, width=0, closed=False):
+    """Skin a run of equal, ordered rings and cap its two ends."""
+    n = len(rings[0])
+    points = [p for ring in rings for p in ring]
+    faces = []
+    for i in range(len(rings) if closed else len(rings) - 1):
+        a, b = i * n, (i + 1) % len(rings) * n
+        faces += [[a + j, a + (j + 1) % n, b + (j + 1) % n, b + j] for j in range(n)]
+    if not closed:
+        faces += [list(reversed(range(n))), list(range(len(points) - n, len(points)))]
+    # Face the skin outward for the bevel and the edge wear.
+    middle = sum((Vector(p) for p in points), Vector()) / len(points)
+    volume = 0.0
+    for face in faces:
+        a = Vector(points[face[0]]) - middle
+        for i in range(1, len(face) - 1):
+            b, c = (Vector(points[k]) - middle for k in face[i : i + 2])
+            volume += a.dot(b.cross(c))
+    if volume < 0:
+        faces = [list(reversed(face)) for face in faces]
+    return mesh(name, material, points, faces, width)
+
+
+def slab(name, material, plane, outline, thick=2.0, width=0.4, lift=0.0):
+    """Extrude a traced outline away from the pilot."""
+    front = [plane.at(x, y, lift) for x, y in outline]
+    back = [p - plane.normal * thick * PIXEL for p in front]
+    return loft(name, material, [front, back], width)
+
+
+def frame(name, material, plane, outer, inner, thick=2.0, width=0.4, lift=0.0):
+    """A plate with one opening. Both outlines need the same number of corners."""
+    drop = plane.normal * thick * PIXEL
+    rings = []
+    for a, b in zip(outer, inner):
+        a, b = plane.at(*a, lift), plane.at(*b, lift)
+        rings.append([a, b, b - drop, a - drop])
+    return loft(name, material, rings, width, True)
+
+
+def tube(name, material, path, radius):
+    """A rail or cable through positions in metres. The radius is in layout pixels."""
+    data = bpy.data.curves.new(name, "CURVE")
+    data.dimensions = "3D"
+    data.bevel_depth = radius * PIXEL
+    data.bevel_resolution = 4
+    data.fill_mode = "FULL"
+    data.use_fill_caps = True
+    section = data.splines.new("POLY")
+    section.points.add(len(path) - 1)
+    for item, p in zip(section.points, path):
+        item.co = (*p, 1)
+    data.materials.append(COLORS[material])
+    return place(name, data)
+
+
+def curve(points, steps=8):
+    """Pass a Catmull-Rom spline through every control point."""
+    ends = [points[0], *points, points[-1]]
+    result = []
+    for i in range(len(points) - 1):
+        a, b, c, d = ends[i : i + 4]
+        for j in range(steps):
+            t = j / steps
+            result.append(
+                tuple(
+                    0.5
+                    * (
+                        2 * q
+                        + (r - p) * t
+                        + (2 * p - 5 * q + 4 * r - s) * t * t
+                        + (3 * q - p - 3 * r + s) * t**3
+                    )
+                    for p, q, r, s in zip(a, b, c, d)
+                )
+            )
+    return [*result, tuple(points[-1])]
 
 
 def cut(x, y, w, h, c):
+    c = min(c, w * 0.38, h * 0.38)
     return [
         (x + c, y),
         (x + w - c, y),
@@ -135,554 +299,340 @@ def cut(x, y, w, h, c):
     ]
 
 
-def plate(name, material, x, y, w, h, d, c=0.65, f=0.25, t=2):
-    return block(name, material, cut(x, y, w, h, min(c, w * 0.38, h * 0.38)), d, t, f)
+def oval(x, y, rx, ry, n=72):
+    return [(x + rx * cos(2 * pi * i / n), y + ry * sin(2 * pi * i / n)) for i in range(n)]
 
 
-def disk(name, material, x, y, r, d, n=24, t=1, bevel=0.13):
-    return block(
-        name,
-        material,
-        [(x + r * cos(2 * pi * i / n), y + r * sin(2 * pi * i / n)) for i in range(n)],
-        d,
-        t,
-        bevel,
-    )
+def quad(corners, s0, t0, s1, t1):
+    """Part of a four-sided trace, given clockwise from its top left corner."""
+
+    def inside(s, t):
+        a, b, c, d = corners
+        return tuple((a[k] * (1 - s) + b[k] * s) * (1 - t) + (d[k] * (1 - s) + c[k] * s) * t for k in (0, 1))
+
+    return [inside(s0, t0), inside(s1, t0), inside(s1, t1), inside(s0, t1)]
 
 
-def tube(name, material, guide, radius, d):
-    data = bpy.data.curves.new(name, "CURVE")
-    data.dimensions = "3D"
-    data.bevel_depth = radius * d / FOCAL
-    data.bevel_resolution = 4
-    data.fill_mode = "FULL"
-    data.use_fill_caps = True
-    section = data.splines.new("POLY")
-    section.points.add(len(guide) - 1)
-    for obj, (x, y) in zip(section.points, guide):
-        obj.co = (*point(x, y, d), 1)
-    data.materials.append(COLORS[material])
-    return place(name, data)
+def bolt(plane, x, y, r=1.0, lift=0.0):
+    slab("Bolt recess", "Seal", plane, oval(x, y, r * 1.3, r * 1.3, 20), 0.6, 0, lift + 0.12)
+    slab("Bolt head", "Gunmetal", plane, oval(x, y, r, r, 16), 1.0, 0.16, lift + 0.42)
+    slab("Hex socket", "Well", plane, oval(x, y, r * 0.45, r * 0.45, 6), 0.3, 0, lift + 0.45)
 
 
-def fastener(x, y, d, r=1.25):
-    disk("Retaining ring", "Seal", x, y, 1.15 * r, d, 20, 0.68)
-    disk("Anodized bolt", "Edge", x, y, 0.81 * r, d - 0.001, 16, 0.55)
-    disk("Allen socket", "Well", x, y, 0.39 * r, d - 0.00135, 6, 0.2, 0.035)
+def mirror(outline, side):
+    """Trace the port side. Starboard reuses it across the center line."""
+    return [(x if side < 0 else 640 - x, y) for x, y in outline]
 
 
-def text(body, x, y, d, size, mat="Pearl"):
-    data = bpy.data.curves.new("Stencil " + body, "FONT")
-    data.body, data.size = body, size * d / FOCAL
-    data.space_character = 1.15
-    data.align_x = "CENTER"
-    data.align_y = "CENTER"
-    data.extrude = 0.000025
-    data.materials.append(COLORS[mat])
-    obj = place("Stencil " + body, data)
-    obj.location = point(x, y, d)
-
-
-def mirror(guide, s):
-    return [(x if s == -1 else 640 - x, y) for x, y in guide]
-
-
-def overhead():
-    collection("01  |  Canopy latch")
-    block(
-        "Roof spar",
-        "Seal",
-        [(102, -21), (538, -21), (457, 14), (388, 23), (359, 34), (281, 34), (252, 23), (183, 14)],
-        1.03,
-        32,
-        2,
-    )
-    block(
-        "Recessed liner",
-        "Blue steel",
-        [(106, -19), (534, -19), (465, 11), (389, 20), (355, 30), (285, 30), (251, 20), (175, 11)],
-        1.023,
-        9,
-        1.8,
-    )
-    for s in (-1, 1):
-
-        def flip(x):
-            return x if s == -1 else 640 - x
-
-        block(
-            "Ivory sun visor",
-            "Pressure shell",
-            mirror([(134, -18), (284, -18), (274, 12), (250, 17), (178, 8)], s),
-            0.997,
-            17,
-            1.75,
-        )
-        block("Hood inset", "Ink", mirror([(168, -4), (260, -4), (253, 11), (195, 5)], s), 0.991, 6, 1.1)
-        tube("Visor reveal", "Edge", mirror([(145, -6), (181, 8), (247, 16), (276, 11)], s), 0.66, 0.987)
-        tube(
-            "Heater conductor",
-            "Copper",
-            mirror([(144, -6), (179, 10.8), (246, 20), (281, 27)], s),
-            0.65,
-            0.982,
-        )
-        for i in range(9):
-            x = 195 + 5.7 * i
-            y = 0.6 + (x - 195) * 0.113
-            block(
-                "Visor louver",
-                "Blue steel",
-                mirror([(x, -5), (x + 3.3, -5), (x + 1.2, y + 2.2), (x - 2, y + 1.9)], s),
-                0.986,
-                3.8,
-                0.37,
-            )
-        for x, y in [(186, 2.3), (261, 7.4), (283, 18)]:
-            fastener(flip(x), y, 0.978, 1.56)
-        block(
-            "Latch linkage",
-            "Edge",
-            mirror([(267, -10), (311, -10), (297, 26), (282, 26), (271, 16)], s),
-            0.974,
-            18,
-            1.5,
-        )
-        block(
-            "Floating tongue",
-            "Ink",
-            mirror([(271, -7), (291, -7), (285, 19), (277, 16)], s),
-            0.968,
-            7,
+def visor():
+    collection("01  |  Canopy lip")
+    plane = Plane((320, 32, 1.02), (420, 32, 1.02), (320, -10, 0.90))
+    slab("Visor core", "Seal", plane, [(160, -12), (480, -12), (407, 32), (233, 32)], 16, 0.8, -1.6)
+    slab("Visor lip", "Charcoal", plane, [(166, -12), (474, -12), (405.5, 31), (234.5, 31)], 5, 1.4, -0.4)
+    slab("Center panel", "Slate", plane, [(248, -10), (392, -10), (392, 25.4), (248, 25.4)], 3, 0.7, 1.0)
+    for side in (-1, 1):
+        slab(
+            "Folded cheek",
+            "Slate",
+            plane,
+            mirror([(178, -10), (244, -10), (244, 25.4), (235.5, 25.4)], side),
+            3,
+            0.7,
             0.8,
         )
-        block(
-            "Pull tab", "Rescue", mirror([(275, -3), (282, -3), (280, 11), (276, 10)], s), 0.962, 5, 0.5
-        )
-        for j in range(3):
-            tube("Latch knurl", "Ink", mirror([(276, 1 + 2.8 * j), (280, 1.6 + 2.8 * j)], s), 0.31, 0.96)
-        tube("Edge guide", "Cold", mirror([(189, 11.5), (218, 15.2)], s), 0.33, 0.978)
-    block(
-        "Central bracket",
-        "Blue steel",
-        [(286, -8), (354, -8), (350, 14), (338, 29), (302, 29), (290, 14)],
-        0.958,
-        12,
-        1.5,
-    )
-    plate("Overhead hatch", "Seal", 294, -8, 52, 25, 0.951, 3, 1, 9)
-    plate("Flight number", "Ink", 296, -8, 48, 23, 0.947, 2, 0.7, 5)
-    text("K I T E   0 7", 320, 6, 0.946, 5)
-    plate("Latch indicator well", "Well", 307, 19, 26, 6, 0.953, 1.3, 0.65, 6)
-    for i in range(5):
-        plate("Latch lamp", "Cold" if i != 2 else "Warm", 309 + i * 4.6, 21, 3.4, 1.6, 0.952, 0.27, 0.07)
-    for x in (296.5, 343.5):
-        fastener(x, 18, 0.941, 1.43)
-    for j in range(13):
-        u = 296 + 3.8 * j
-        block(
-            "Under-lip grille",
-            "Ink",
-            [(u, 31.1), (u + 2.1, 31.1), (u + 1.8, 33.3), (u - 0.3, 33.3)],
-            1.023,
-            2,
-            0.2,
-        )
-    for x in (289, 351):
-        fastener(x, 30.3, 0.971, 1.22)
+        for x, foot in ((262, 21), (276, 21), (206, 5), (222, 14)):
+            slab(
+                "Stiffening rib",
+                "Charcoal",
+                plane,
+                mirror(cut(x, -10, 2.6, foot + 10, 0.8), side),
+                3,
+                0.5,
+                2.3,
+            )
+        slab("Hinge pad", "Charcoal", plane, mirror(cut(286, 14.5, 18, 7.4, 1.6), side), 2, 0.5, 1.9)
+        for x, y in ((253, 21.6), (239.6, 21.6), (290, 18.2), (300, 18.2)):
+            bolt(plane, *mirror([(x, y)], side)[0], 0.82, 1.0 if x < 285 else 1.9)
+    slab("Latch slot", "Well", plane, cut(307, 15.6, 26, 5, 1.2), 2, 0.2, 1.15)
+    slab("Latch bar", "Gunmetal", plane, cut(309.5, 16.9, 21, 2.3, 0.7), 1.4, 0.35, 1.9)
+
+
+def bay(plane, corners, columns, rows, rng):
+    """Backlit toggle caps of uneven width behind a black grid."""
+    slab("Toggle bay floor", "Well", plane, corners, 2, 0, 0.35)
+    center = [sum(p[k] for p in corners) / 4 for k in (0, 1)]
+    rim = [tuple(c + (p - c) * (1 + 3.2 / abs(q - c)) for p, c, q in zip(a, center, a)) for a in corners]
+    frame("Toggle bay frame", "Gunmetal", plane, rim, corners, 3.4, 0.45, 2.0)
+    for row in range(rows):
+        edge, t0, t1 = 0.0, row / rows, (row + 1) / rows
+        spans = []
+        while edge < columns:
+            step = min(columns - edge, rng.choice((1, 1, 1, 1.5, 2)))
+            spans.append((edge / columns, (edge + step) / columns))
+            edge += step
+        for s0, s1 in spans:
+            tone = rng.choice(("Red low",) * 4 + ("Red",) * 4 + ("Red high",) + ("Charcoal",) * 5)
+            if rng.random() < 0.05:
+                tone = "Amber low"
+            pad = 0.022
+            slab(
+                "Toggle cap",
+                tone,
+                plane,
+                quad(corners, s0 + pad, t0 + pad * 0.8, s1 - pad, t1 - pad * 0.8),
+                1.8,
+                0.22,
+                1.3 + 0.5 * rng.random(),
+            )
+
+
+def knob(plane, x, y, r):
+    slab("Knob collar", "Seal", plane, oval(x, y, r * 1.24, r * 1.14, 32), 1.2, 0, 0.35)
+    slab("Knob skirt", "Slate", plane, oval(x, y, r, r * 0.92, 32), 2.8, 0.35, 2.4)
+    teeth = [
+        (x + r * k * cos(pi * i / 14), y - 0.7 + 0.92 * r * k * sin(pi * i / 14))
+        for i in range(28)
+        for k in (0.80 if i % 2 else 0.71,)
+    ]
+    slab("Knurled grip", "Charcoal", plane, teeth, 4.4, 0.2, 6.4)
+    slab("Knob pointer", "Raw steel", plane, cut(x - 0.35, y - r * 0.66, 0.7, r * 0.42, 0.1), 0.5, 0, 6.7)
 
 
 def console():
-    collection("02  |  Structural console")
-    block(
-        "Undertray",
-        "Seal",
-        [
-            (-44, 399),
-            (126, 350),
-            (200, 350),
-            (231, 329),
-            (409, 329),
-            (440, 350),
-            (514, 350),
-            (684, 399),
-            (684, 510),
-            (-44, 510),
-        ],
-        1.17,
-        34,
-        3,
-    )
-    block(
-        "Radar bridge",
-        "Blue steel",
-        [(151, 375), (234, 330), (406, 330), (489, 375), (449, 501), (191, 501)],
-        1.134,
-        46,
-        3,
-    )
-    block(
-        "Defrost seal",
-        "Seal",
-        [(180, 359), (232, 326), (408, 326), (460, 359), (436, 380), (204, 380)],
-        1.112,
-        25,
-        2,
-    )
-    block(
-        "Sight fairing",
-        "Pressure shell",
-        [(184, 360), (236, 328), (404, 328), (456, 360), (402, 412), (238, 412)],
-        1.099,
-        23,
-        2.7,
-    )
-    block(
-        "Central avionics",
-        "Ink",
-        [
-            (199, 357),
-            (238, 333),
-            (402, 333),
-            (441, 357),
-            (431, 398),
-            (408, 437),
-            (385, 483),
-            (255, 483),
-            (232, 437),
-            (209, 398),
-        ],
-        1.082,
-        28,
-        3,
-    )
-    tube("Glare shield", "Ink", [(181, 359), (233, 327), (407, 327), (459, 359)], 1.75, 1.067)
-    tube("Upper fillet", "Edge", [(195, 352), (235, 328), (405, 328), (445, 352)], 0.51, 1.059)
-    for x in (244, 390):
-        plate("Tracking strip", "Seal", x, 329.3, 6.5, 4.3, 1.052, 1, 0.43, 4)
-        plate("Strip lamp", "Cold", x + 0.75, 330.3, 5, 1.7, 1.05, 0.4, 0.16)
-    plate("Emitter housing", "Ink", 258, 326.8, 124, 12, 1.054, 3.2, 1.1, 9)
-    plate("Emitter lip", "Edge", 271, 327.3, 98, 8, 1.05, 2, 0.71, 7)
-    plate("Emitter slot", "Well", 273, 328.7, 94, 5, 1.047, 1.6, 0.47, 6)
+    rng = Random(7)
+    collection("02  |  Center console")
+    # The dash leans back under a short arched hood.
+    dash = Plane((320, 366, 1.12), (420, 366, 1.12), (320, 480, 0.93))
+    outline = [(183, 418), (243, 385), (268, 369), (372, 369), (397, 385), (457, 418), (437, 500), (203, 500)]
+    slab("Console tub", "Charcoal", dash, outline, 34, 2.2, -2)
+    face = [(189, 420), (246, 389), (270, 373), (370, 373), (394, 389), (451, 420), (432, 498), (208, 498)]
+    slab("Dash face", "Slate", dash, face, 5, 1.1, 0)
+    rim = [(183, 418), (243, 385), (268, 369), (372, 369), (397, 385), (457, 418), (437, 499), (203, 499)]
+    frame("Dash rim", "Gunmetal", dash, rim, face, 6, 0.8, 1.3)
+
+    # Arched glare shield over the narrow annunciator slot.
+    spine = [(257, 387), (263, 375), (275, 364.5), (296, 356.6), (320, 354)]
+    outer = curve([*spine, *[(640 - x, y) for x, y in reversed(spine[:-1])]], 7)
+    spine = [(263, 389), (268.5, 378.5), (279, 369.6), (298, 362.6), (320, 360.4)]
+    inner = curve([*spine, *[(640 - x, y) for x, y in reversed(spine[:-1])]], 7)
+    brow = facing(1.03)
+    rear = facing(1.24)
+    rings = []
+    for a, b in zip(outer, inner):
+        rings.append([brow.at(*a), brow.at(*b), rear.at(b[0], b[1] + 1), rear.at(a[0], a[1] + 1)])
+    loft("Glare shield", "Charcoal", rings, 0.9)
+    tube("Rubbed brow", "Gunmetal", [facing(1.028).at(x, y + 0.7) for x, y in outer], 0.62)
+    slab("Hood throat", "Well", facing(1.09), [*inner, (377, 392), (263, 392)], 2, 0)
+    slot = facing(1.065)
+    slab("Annunciator", "Charcoal", slot, cut(282, 366.5, 76, 8.6, 2), 3, 0.5)
+    for i in range(14):
+        tone = ("Amber low", "Blue low", "Blue low", "Red low", "Seal")[rng.randrange(5)]
+        slab("Annunciator cell", tone, slot, cut(285 + i * 5.05, 368.6, 3.9, 3.1, 0.4), 1, 0.1, 0.35)
+
+    collection("03  |  Radar cradle")
+    x, y = 321.5, 422.5
+    for rx, ry, inside, material, lift, thick in (
+        (71.5, 49.5, 67.2, "Gunmetal", 3.4, 6),
+        (67.4, 46.2, 64.6, "Seal", 2.4, 5),
+    ):
+        ring = oval(x, y, rx, ry)
+        hole = oval(x, y, inside, inside * (43.6 / 64.6))
+        frame("Radar bezel", material, dash, ring, hole, thick, 0.7, lift)
+    slab("Radar glass", "Well", dash, oval(x, y, 65, 44), 1, 0, 0.7)
+    for angle in (28, 62, 118, 152, 208, 242, 298, 332):
+        a = angle * pi / 180
+        bolt(dash, x + 69.4 * cos(a), y + 47.8 * sin(a), 0.72, 3.4)
+
+    collection("04  |  Toggle bays")
+    for side in (-1, 1):
+        # The game draws its two status emblems over these seats.
+        cx = 247.3 if side < 0 else 394.4
+        slab("Emblem seat", "Charcoal", dash, oval(cx, 386, 8.4, 7.4, 40), 3, 0.5, 2.2)
+        slab("Emblem glass", "Well", dash, oval(cx, 386, 6.7, 5.9, 40), 1, 0, 2.5)
+        bay(dash, mirror([(224, 404.5), (249, 404.5), (250.4, 451), (221, 451)], side), 4, 8, rng)
+        bay(dash, mirror([(217, 459.5), (247.5, 459.5), (248.5, 478), (214.5, 478)], side), 5, 3, rng)
+        shoulder = mirror([(194, 421), (217, 408), (215.4, 432), (198, 440)], side)
+        slab("Shoulder cover", "Gunmetal", dash, shoulder, 2.4, 0.6, 1.5)
+        for i in range(5):
+            y0 = 444 + 5.1 * i
+            x0 = 199.4 + (y0 - 444) * 0.12
+            slab(
+                "Side louver",
+                "Seal" if i % 2 else "Charcoal",
+                dash,
+                mirror([(x0, y0), (214.8, y0 - 3), (214.6, y0 + 0.6), (x0 + 0.4, y0 + 3.4)], side),
+                1.6,
+                0.3,
+                0.9,
+            )
+        for u, v in ((198.4, 424), (213.6, 414.4), (212.8, 429.4), (200.6, 435.4)):
+            bolt(dash, *mirror([(u, v)], side)[0], 0.78, 1.5)
+        for u, v in ((228, 400.4), (258, 398)):
+            bolt(dash, *mirror([(u, v)], side)[0], 0.72, 0)
+    collection("05  |  Rotary controls")
+    for u, v in ((262, 466.4), (276.6, 472.4), (293, 477)):
+        knob(dash, u, v, 5.6)
+    # A dull red ring marks the reserve selector.
+    u, v = 370, 468
+    slab("Selector collar", "Charcoal", dash, oval(u, v, 11.4, 9.8, 48), 2, 0.5, 1.2)
     for i in range(16):
-        plate("Projector element", "Lens", 276 + i * 5.6, 329.4, 4.2, 2.8, 1.045, 0.32, 0.2, 3)
-        plate("Projector slit", "Cerulean", 276.45 + i * 5.6, 330.1, 3.2, 0.64, 1.044, 0.17, 0.08)
-    for x in (264, 376):
-        fastener(x, 331.8, 1.04, 1.45)
+        a0, a1 = (2 * pi * (i + k) / 16 for k in (0.1, 0.9))
+        wedge = [
+            (u + r * cos(a), v + 0.86 * r * sin(a)) for r, a in ((10, a0), (10, a1), (6.8, a1), (6.8, a0))
+        ]
+        slab("Selector segment", "Red" if i % 5 else "Red low", dash, wedge, 1.4, 0.2, 2.2)
+    knob(dash, u, v, 5)
+    for u in (309, 322, 335, 348):
+        slab("Rocker well", "Well", dash, cut(u, 473, 8.4, 12, 1), 1, 0, 0.4)
+        slab("Rocker", "Charcoal", dash, cut(u + 1, 474.2, 6.4, 10, 0.8), 3, 0.5, 2.4)
 
-    collection("03  |  Twin equipment bays")
+
+def wings():
     for side in (-1, 1):
+        collection("06  |  Port wing" if side < 0 else "07  |  Starboard wing")
+        rng = Random(21 if side < 0 else 34)
 
-        def panel(name, material, points, d, thickness=6, fillet=1):
-            return block(name, material, mirror(points, side), d, thickness, fillet)
+        def trace(x, y, d):
+            return (x if side < 0 else 640 - x, y, d)
 
-        def hose(name, material, points, r, d):
-            return tube(name, material, mirror(points, side), r, d)
+        # A flat ledge runs outside the rail. The working deck falls toward the pilot.
+        ledge = Plane(trace(186, 412, 1.19), trace(0, 457, 0.90), trace(166, 426, 1.10))
+        deck = Plane(trace(166, 428, 1.115), trace(0, 477, 0.885), trace(204, 480, 0.93))
 
-        def x(u):
-            return u if side == -1 else 640 - u
+        def panel(name, material, plane, outline, thick=2, width=0.4, lift=0.0):
+            return slab(name, material, plane, mirror(outline, side), thick, width, lift)
+
+        def rail(x, offset=0.0):
+            return 474 - 0.2952 * x + offset
 
         panel(
-            "Console shoulder",
-            "Seal",
+            "Wing tub",
+            "Charcoal",
+            ledge,
             [
-                (-34, 376),
-                (18, 333),
-                (93, 333),
-                (144, 344),
-                (196, 346),
-                (215, 365),
-                (215, 485),
-                (-34, 485),
+                (-60, 471.5),
+                (0, 457),
+                (92, 434),
+                (184, 411.4),
+                (214, 412),
+                (214, 416),
+                (178, 421),
+                (-60, 491.5),
             ],
-            1.102,
-            27,
-            2.5,
-        )
-        panel(
-            "Padded leather ridge",
-            "Ink",
-            [
-                (-28, 378),
-                (23, 336),
-                (91, 336),
-                (147, 346),
-                (191, 348),
-                (200, 366),
-                (195, 389),
-                (-28, 445),
-            ],
-            1.091,
-            10,
-            2,
-        )
-        panel(
-            "Brushed crown",
-            "Blue steel",
-            [(0, 369), (30, 340), (84, 340), (132, 349), (178, 350), (193, 368), (175, 387), (12, 396)],
-            1.077,
-            13,
-            1.5,
-        )
-        panel(
-            "Upper bridge rail",
-            "Pressure shell",
-            [(57, 338), (91, 338), (144, 348), (184, 349), (188, 355), (130, 355), (96, 348), (59, 347)],
-            1.064,
-            9,
-            0.92,
-        )
-        hose("Ridge seam", "Edge", [(8, 344), (22, 333), (92, 333), (143, 343), (186, 345)], 0.78, 1.066)
-        hose("Expansion seal", "Seal", [(23, 337), (87, 337), (140, 346), (177, 347)], 1.19, 1.053)
-        hose(
-            "Copper lumen",
-            "Copper",
-            [(6, 355), (24, 340.5), (84, 340.5), (138, 350), (182, 352)],
-            1.03,
-            1.045,
-        )
-        for j in range(3):
-            a = 26 + 10 * j
-            panel(
-                "Cooling slot",
-                "Seal",
-                [(a, 339), (a + 7, 339), (a + 3, 345), (a - 4, 345)],
-                1.035,
-                4,
-                0.52,
-            )
-            hose("Cooling vane", "Edge", [(a - 1.8, 343.7), (a + 2, 343.7)], 0.41, 1.03)
-        panel(
-            "Side screen board",
-            "Blue steel",
-            [(-8, 366), (16, 346), (91, 346), (110, 358), (222, 358), (239, 419), (224, 487), (-8, 487)],
-            1.025,
-            25,
-            2,
-        )
-        panel(
-            "Main recess",
-            "Seal",
-            [(-8, 377), (15, 349), (90, 349), (103, 360), (220, 360), (222, 446), (210, 471), (-8, 471)],
-            1.014,
-            12,
-            2.1,
-        )
-        panel(
-            "Riser",
-            "Ink",
-            [(181, 352), (208, 344), (231, 336), (237, 349), (220, 384), (174, 370)],
-            1.006,
-            14,
-            1,
-        )
-        panel(
-            "Yoke cap",
-            "Blue steel",
-            [(178, 352), (216, 340), (226, 341), (218, 357), (183, 357)],
-            0.998,
-            7,
-            1.1,
-        )
-        panel(
-            "Coolant well",
-            "Seal",
-            [(180, 353), (216, 342), (220, 342), (213, 354), (183, 355)],
-            0.993,
-            6,
-            0.47,
-        )
-        for i in range(6):
-            u = 189 + i * 4.15
-            h = (u - 187) * 0.27
-            panel(
-                "Air return fin",
-                "Edge",
-                [(u, 353 - h), (u + 1.6, 352.6 - h), (u - 0.7, 355), (u - 2.4, 355)],
-                0.987,
-                6,
-                0.22,
-            )
-        hose("Stepped edge", "Copper", [(168, 358), (181, 358), (215, 357), (227, 342)], 0.73, 0.985)
-        panel(
-            "Radar wing",
-            "Ink",
-            [
-                (217, 364),
-                (233, 340),
-                (247, 334),
-                (253, 351),
-                (246, 367),
-                (277, 450),
-                (238, 480),
-                (216, 468),
-            ],
-            0.978,
             22,
-            2,
+            1.6,
+            -1.4,
+        )
+        cells = [(-58, 14), (18, 66), (70, 118), (122, 176)]
+        for a, b in cells:
+            # Match the ledge plates to the outside edge and the parallel rail.
+            top = [471.5 - 0.2427 * (x + 60) + 1.5 for x in (a, b)]
+            panel(
+                "Ledge plate",
+                "Slate",
+                ledge,
+                [(a, top[0]), (b, top[1]), (b, rail(b, -2.6)), (a, rail(a, -2.6))],
+                2,
+                0.55,
+                0,
+            )
+        for x in (12, 68, 120, 172):
+            u, v = mirror([(x - 5, 471.5 - 0.2427 * (x + 55) + 3.9)], side)[0]
+            bolt(ledge, u, v, 0.72)
+        path = [ledge.at(*mirror([(x, rail(x))], side)[0], 1.7) for x in (-60, 60, 178)]
+        tube("Grab rail", "Raw steel", path, 1.5)
+        path = [ledge.at(*mirror([(x, rail(x, 1.9))], side)[0], -0.6) for x in (-60, 60, 182)]
+        tube("Rail gasket", "Seal", path, 1.5)
+        panel("Side deck", "Charcoal", deck, [(-60, 494), (206, 414), (212, 530), (-60, 530)], 10, 0, -1.2)
+        # Lamp channel parallel to the rail.
+        a, b = 6, 176
+        panel(
+            "Lamp channel",
+            "Slate",
+            deck,
+            [(a, rail(a, 4)), (b, rail(b, 4)), (b + 1, rail(b, 15.5)), (a + 2, rail(a, 17))],
+            2.4,
+            0.5,
+            0.3,
         )
         panel(
-            "Radial support",
-            "Blue steel",
-            [(222, 370), (237, 344), (247, 341), (247, 371), (261, 395), (252, 454), (230, 449)],
-            0.968,
-            15,
-            1.7,
+            "Lamp trough",
+            "Well",
+            deck,
+            [
+                (a + 4, rail(a + 4, 7.3)),
+                (b - 5, rail(b - 5, 7)),
+                (b - 5, rail(b - 5, 12.4)),
+                (a + 5, rail(a + 5, 13.4)),
+            ],
+            1,
+            0,
+            0.55,
         )
-        hose(
-            "Radius gasket",
-            "Seal",
-            [(231, 364), (231, 381), (235, 401), (247, 425), (255, 459)],
-            4.7,
-            0.96,
-        )
-        hose(
-            "Protective lip",
-            "Edge",
-            [(225, 362), (225, 387), (229, 408), (243, 436), (250, 467)],
-            1.2,
-            0.949,
-        )
-        hose("Panel lighting", "Cerulean", [(224, 387), (227.5, 407), (241.4, 436)], 0.53, 0.947)
-        for i in range(4):
-            y = 433 + i * 6.1
+        for i in range(12):
+            x = 20 + i * 12.4
+            if x > 160:
+                break
+            lit = i not in (2, 7)
             panel(
-                "Lower chevron",
-                "Seal",
+                "Deck lamp",
+                "Amber" if lit and i % 3 else "Amber low" if lit else "Charcoal",
+                deck,
                 [
-                    (222 + i * 1.1, y),
-                    (235 + i * 1.6, y + 1),
-                    (237 + i * 1.6, y + 4),
-                    (223 + i * 1.1, y + 3),
+                    (x, rail(x, 8.7)),
+                    (x + 7, rail(x + 7, 8.6)),
+                    (x + 6.4, rail(x + 6.4, 11.2)),
+                    (x - 0.6, rail(x - 0.6, 11.4)),
                 ],
-                0.943,
-                6,
-                0.41,
+                1.2,
+                0.3,
+                1.3,
             )
-            hose(
-                "Chevron vane",
-                "Blue steel",
-                [(224 + i * 1.1, y + 0.74), (234 + i * 1.6, y + 1.52)],
-                0.54,
-                0.939,
+        # Service plates continue below the lamps to the foot of the console.
+        for j, (a, b) in enumerate(((44, 84), (87, 121), (124, 150), (153, 186))):
+            top = [(a, rail(a, 19)), (b, rail(b, 18.6))]
+            skew = 0.26
+            panel(
+                "Service plate",
+                "Gunmetal" if j % 2 else "Slate",
+                deck,
+                [*top, (b + 16 * skew, rail(b, 18.6) + 40), (a + 16 * skew, rail(a, 19) + 40)],
+                2,
+                0.6,
+                0.4,
             )
-        for u, v in [(86, 345), (114, 349), (162, 353), (180, 354), (231, 351), (240, 417), (227, 459)]:
-            fastener(x(u), v, 0.931, 1.38)
-    collection("04  |  Scope cradle")
-    for rx, ry, r, m, d in [
-        (71.5, 50, 4.4, "Seal", 0.97),
-        (70.8, 49, 2.1, "Edge", 0.96),
-        (68, 47.3, 2.25, "Ink", 0.953),
-        (65, 44, 1.12, "Copper", 0.941),
-    ]:
-        tube(
-            "Scope hoop",
-            m,
-            [(321 + rx * cos(i * pi / 80), 422 + ry * sin(i * pi / 80)) for i in range(161)],
-            r,
-            d,
+            for k in range(3 if j % 2 else 2):
+                x = a + 6 + k * 9.6
+                v = rail(x, 24.6)
+                if x + 7.5 > b:
+                    break
+                panel(
+                    "Breaker well",
+                    "Well",
+                    deck,
+                    [(x, v), (x + 7, v - 2), (x + 8.4, v + 6), (x + 1.4, v + 8)],
+                    1,
+                    0,
+                    0.6,
+                )
+                panel(
+                    "Breaker",
+                    rng.choice(("Charcoal", "Charcoal", "Red low")),
+                    deck,
+                    [(x + 1.4, v + 1), (x + 6.2, v - 0.4), (x + 7, v + 4.4), (x + 2.2, v + 5.8)],
+                    2.4,
+                    0.4,
+                    2.6,
+                )
+            u, v = mirror([(b - 3, rail(b - 3, 22))], side)[0]
+            bolt(deck, u, v, 0.8, 0.4)
+        # A dark gusset closes the gap beside the console.
+        panel(
+            "Wing gusset", "Charcoal", facing(1.05), [(191, 424), (199, 424), (210, 500), (196, 500)], 20, 1
         )
-    disk("Scope bowl", "Ink", 321, 424, 45, 0.945, 72, 9, 1)
-    for side in (-1, 1):
-        for radius, material, depth in [
-            (10, "Seal", 0.928),
-            (8.8, "Edge", 0.916),
-            (7.6, "Ink", 0.911),
-            (6.5, "Blue steel", 0.909),
-        ]:
-            disk("Captive encoder", material, 321 + side * 73, 385.4, radius, depth, 24, 3, 0.57)
-        for j in range(18):
-            a = 2 * pi * j / 18
-            tube(
-                "Encoder detent",
-                "Edge",
-                [(321 + side * 73 + cos(a) * r, 385.4 + sin(a) * r) for r in (6.65, 7.42)],
-                0.21,
-                0.902,
-            )
-        mark = 321 + side * 73
-        tube("Witness line", "Pearl", [(mark, 384), (mark - 1.8 * side, 380.2)], 0.52, 0.901)
-    for u, v in [(277, 385), (365, 385), (267, 455), (375, 455)]:
-        fastener(u, v, 0.904, 1.32)
-    collection("05  |  Sill and service access")
-    block(
-        "Deck sill",
-        "Blue steel",
-        [(-24, 462), (209, 462), (265, 471), (375, 471), (431, 462), (664, 462), (664, 510), (-24, 510)],
-        0.911,
-        26,
-        2.1,
-    )
-    for side in (-1, 1):
-        block(
-            "Lower cushion",
-            "Seal",
-            mirror([(-22, 461), (210, 461), (222, 473), (222, 501), (-22, 501)], side),
-            0.898,
-            12,
-            2,
-        )
-        block(
-            "Shoulder inlay",
-            "Pressure shell",
-            mirror(
-                [
-                    (-21, 467),
-                    (22, 467),
-                    (42, 477),
-                    (126, 477),
-                    (139, 467),
-                    (188, 467),
-                    (208, 486),
-                    (-21, 493),
-                ],
-                side,
-            ),
-            0.89,
-            12,
-            1.2,
-        )
-        tube(
-            "Service split",
-            "Edge",
-            mirror([(-8, 470), (19, 470), (40, 480), (130, 480), (141, 470), (187, 470)], side),
-            0.68,
-            0.882,
-        )
-        for j in range(6):
-            x = 42 + 13.7 * j
-            block(
-                "Switch boot", "Blue steel", mirror(cut(x, 466.5, 11.8, 10, 1.1), side), 0.883, 7, 0.85
-            )
-            block("Switch", "Ink", mirror(cut(x + 0.9, 467.5, 10, 7, 1.3), side), 0.877, 5, 0.75)
-            block(
-                "Switch backlight",
-                "Cerulean" if j != 4 else "Warm",
-                mirror(cut(x + 2.5, 469, 5.8, 0.94, 0.28), side),
-                0.875,
-                1.5,
-                0.16,
-            )
-        for j in range(4):
-            x = 151 + j * 7.5
-            block(
-                "Knockout",
-                "Ink",
-                mirror([(x, 471), (x + 4, 471), (x + 9, 480), (x + 5, 480)], side),
-                0.868,
-                4,
-                0.55,
-            )
-        for u, v in [(12, 474), (193, 476), (227, 472), (254, 476)]:
-            fastener(u if side == -1 else 640 - u, v, 0.861, 1.8)
-    plate("Release bar", "Seal", 262, 465, 116, 25, 0.893, 7, 1.75, 12)
-    plate("Release shroud", "Edge", 268, 468, 104, 22, 0.887, 4, 1.1, 7)
-    plate("Release bezel", "Ink", 270, 470, 100, 19, 0.882, 4, 1.35, 7)
-    plate("Emergency release", "Rescue", 285, 473, 70, 17, 0.878, 3, 0.7, 4)
-    text("P U L L    T O    R E L E A S E", 320, 476, 0.8765, 2.88)
 
 
-def area(name, color, pos, point, power, size, size_y=None):
+def area(name, color, pos, target, power, size, size_y=None):
     data = bpy.data.lights.new(name, "AREA")
     data.energy = power
     data.color = color
@@ -692,18 +642,19 @@ def area(name, color, pos, point, power, size, size_y=None):
         data.size_y = size_y
     obj = place(name, data)
     obj.location = Vector(pos)
-    obj.rotation_euler = (Vector(point) - obj.location).to_track_quat("-Z", "Y").to_euler()
+    obj.visible_camera = False
+    obj.rotation_euler = (Vector(target) - obj.location).to_track_quat("-Z", "Y").to_euler()
 
 
-def studio(label="Kite 07"):
-    collection("06  |  Cabin illumination and camera")
+def studio(label="Kite 07", ambient=(0.05, 0.05, 0.066), level=0.5, exposure=-0.2):
+    collection("08  |  Cabin illumination and camera")
     scene = bpy.context.scene
     world = bpy.data.worlds.new("Night flight")
     scene.world = world
     world.use_nodes = True
     bg = world.node_tree.nodes.get("Background")
-    bg.inputs["Color"].default_value = (0.088, 0.165, 0.236, 1)
-    bg.inputs["Strength"].default_value = 0.45
+    bg.inputs["Color"].default_value = (*ambient, 1)
+    bg.inputs["Strength"].default_value = level
     data = bpy.data.cameras.new("Pilot eye")
     view = place(label + "  |  Forward", data)
     scene.camera = view
@@ -713,23 +664,15 @@ def studio(label="Kite 07"):
     data.sensor_width = 36
     data.clip_start = 0.04
     data.clip_end = 20
-    area("Left window", (1, 0.85, 0.68), (-0.72, 0.47, -0.71), (0, -0.04, -1.09), 8.6, 0.54, 0.11)
-    area("Right window", (0.43, 0.77, 1), (0.71, 0.36, -0.64), (0, 0, -1), 7.8, 0.32, 0.44)
-    area(
-        "Instrument spill", (0.18, 0.69, 1), (-0.04, -0.173, -0.77), (0, -0.3, -1.07), 0.46, 0.55, 0.056
-    )
-    area("Visor spill", (0.38, 0.72, 1), (0, 0.13, -0.74), (0, 0.32, -1), 0.57, 0.44, 0.04)
-    area("Shoulder rim", (1, 0.37, 0.11), (-0.25, 0.14, -1.3), (0, -0.09, -0.97), 4.4, 0.26)
-    area("Upper softbox", (0.84, 0.92, 1), (0.078, 0.7, -0.87), (0, -0.08, -1), 3.9, 0.55, 0.33)
     scene.render.film_transparent = True
     scene.render.image_settings.color_mode = "RGBA"
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_depth = "8"
     scene.view_settings.view_transform = "Filmic"
     scene.view_settings.look = "Medium High Contrast"
-    scene.view_settings.exposure = -0.58
+    scene.view_settings.exposure = exposure
     scene.render.engine = "CYCLES"
-    scene.cycles.samples = 64
+    scene.cycles.samples = 96
     scene.cycles.max_bounces = 5
     scene.cycles.use_denoising = True
     scene.cycles.seed = 27
@@ -738,7 +681,21 @@ def studio(label="Kite 07"):
     scene.render.resolution_y = 2160
 
 
-def render(folder, width=1280, samples=12, device="CPU", source="", *, builder=None):
+def assemble():
+    palette()
+    visor()
+    console()
+    wings()
+    studio()
+    # Starlight through the canopy, with a faint violet return from the instruments.
+    area("Canopy light", (1, 0.97, 0.95), (-0.2, 0.62, -0.16), (0, -0.28, -1.03), 23, 0.9, 0.3)
+    area("Far rim", (0.86, 0.86, 1), (0.1, 0.24, -1.9), (0, -0.2, -1.0), 4.5, 0.7, 0.12)
+    area("Warm return", (1, 0.72, 0.5), (0.62, 0.26, -0.5), (0.2, -0.3, -0.98), 1.6, 0.3)
+    area("Instrument spill", (0.55, 0.28, 1), (0, -0.16, -0.70), (0, -0.28, -1.02), 0.10, 0.4, 0.1)
+    area("Visor return", (0.7, 0.72, 1), (0, 0.02, -0.55), (0, 0.33, -0.97), 0.55, 0.5, 0.06)
+
+
+def render(folder, width=1280, samples=12, device="CPU", source="", *, builder=assemble):
     if not bpy.app.background or "--factory-startup" not in sys.argv:
         raise RuntimeError("Use background factory-startup Blender")
     width, samples = int(width), int(samples)
@@ -750,16 +707,12 @@ def render(folder, width=1280, samples=12, device="CPU", source="", *, builder=N
         bpy.ops.wm.open_mainfile(filepath=str(Path(source).resolve()), load_ui=False, use_scripts=False)
     else:
         bpy.ops.wm.read_factory_settings(use_empty=True)
-        palette()
-        if builder:
-            builder()
-        else:
-            overhead()
-            console()
-            studio()
+        builder()
     scene = bpy.context.scene
     scene.render.filepath = "//forward.png"
     bpy.context.preferences.filepaths.save_version = 0
+    # The finishes are procedural. Pack anything an edited scene has added.
+    bpy.ops.file.pack_all()
     bpy.ops.wm.save_as_mainfile(filepath=str(folder / "source.blend"), compress=True)
     scene.render.resolution_x = width
     scene.render.resolution_y = width * 3 // 4
@@ -775,6 +728,8 @@ def render(folder, width=1280, samples=12, device="CPU", source="", *, builder=N
             card.use = card.type == device
         scene.cycles.device = "GPU"
     scene.render.filepath = str(folder / "forward.png")
+    # Keep the local path out of the PNG text.
+    scene.render.use_stamp_filename = False
     print("Cabin parts", len(scene.objects))
     bpy.ops.render.render(write_still=True)
 

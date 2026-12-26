@@ -71,13 +71,13 @@ The [C++ reader](../tools/glide/shape.h) checks dimensions, counts, byte ranges,
 
 ## Kite 07 forward cabin
 
-The [editable scene](../assets/studies/cabin/r01/source.blend) and [transparent render](../assets/studies/cabin/r01/forward.png) are independent Blender work. All geometry is authored in [the cabin recipe](../tools/studio/cabin.py). The projection uses a horizontal 36 mm sensor and a 686.21-unit focal distance on a 640-unit view. Open the six collections for the canopy, bridge, equipment housings, scope cradle, sill and lighting. Adjust the modeled hardware with the camera locked. The radar, power levels and warnings arrive separately during play.
+The [editable scene](../assets/studies/cabin/r01/source.blend) and [transparent render](../assets/studies/cabin/r01/forward.png) are independent Blender work. All geometry is authored in [the cabin recipe](../tools/studio/cabin.py). The projection uses a horizontal 36 mm sensor and a 686.21-unit focal distance on a 640-unit view. Open the eight collections for the canopy lip, center console, radar cradle, toggle bays, rotary controls, two wings and lighting. The recipe traces each part in the 640 × 480 flight view and casts it onto a sloping plane, so an outline keeps its place in the frame. The console, wings and lip follow the proportions of the original Orion cockpit in dark gunmetal with dim red toggles. The finishes are procedural and the scene has no external images. Adjust the modeled hardware with the camera locked. The radar, power levels and warnings arrive separately during play.
 
 Run this from the project root with an unused output folder. For a CPU render replace `OPTIX` with `CPU`. To re-render an edited scene, append the path to the working copy of the Blender file. Use 1280 and 12 samples for a quick preview.
 
 ```powershell
 $blender = (python -c "from tools.probe import blender_path; print(blender_path())").Trim()
-& $blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/studio/cabin.py -- .local/cockpit/review 2880 72 OPTIX
+& $blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/studio/cabin.py -- .local/cockpit/review 2880 96 OPTIX
 ```
 
 The review uses Cycles at 2880 × 2160. The center from row 216 through 1403 inclusive must stay fully transparent. The [packer](../tools/glide/cabin.py) checks this before sending only the upper and lower bands to the offline desktop. The static treatment is specific to this camera. A new field of view or a moving pilot eye needs separate art and camera validation.
@@ -86,7 +86,7 @@ The [Sable 18 plate](../assets/studies/sable/r01/loadout.png) uses its own 610 �
 
 ### Sable 18 cabin
 
-The [Sable control deck](../assets/studies/sable/r01/cabin/forward.png) has its own [editable source](../assets/studies/sable/r01/cabin/source.blend) and [builder](../tools/studio/sable_cabin.py). It uses the same camera and protected flight aperture. The five recesses leave space for live distribution bars, radar, vehicle health, emitter readings and the selected target. Fixed type identifies hardware. The art carries no pilot readings.
+The [Sable control deck](../assets/studies/sable/r01/cabin/forward.png) has its own [editable source](../assets/studies/sable/r01/cabin/source.blend) and [builder](../tools/studio/sable_cabin.py). It uses the same camera and protected flight aperture. Two hoops swept around the pilot form the riveted bronze coaming and the matching canopy arch of the original Mako. A dark instrument column stands between the radar and the weapon displays, with a dim plotter behind the live shield readout. The art has no lettering and carries no pilot readings.
 
 ```powershell
 $blender = (python -c "from tools.probe import blender_path; print(blender_path())").Trim()

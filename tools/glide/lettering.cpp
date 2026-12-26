@@ -67,11 +67,11 @@ bool available() {
 }
 
 Paint light(Paint p) {
-    // Cool captions replace the purple neutral label. Retain the hue and the
+    // Lift the violet Orion captions clear of the console. Retain the hue and the
     // intensity differences of alerts, team colors, inactive items and timers.
-    if (p.same(.235,0,.314)) return {.31,.435,.455};
-    if (p.r < .04 && p.g > .06 && p.b < .01) return {.39*p.g,1.24*p.g,.83*p.g};
-    if (p.r > .20 && p.g < .01 && p.b < .01) return {p.r,.21*p.r,.13*p.r};
+    if (p.same(.235,0,.314)) return {.305,.080,.470};
+    if (p.r < .04 && p.g > .06 && p.b < .01) return {.10*p.g,1.2*p.g,.19*p.g};
+    if (p.r > .20 && p.g < .01 && p.b < .01) return {p.r,.075*p.r,.06*p.r};
     if (p.same(.384,.384,.498)) return {.439,.47,.495};
     return p;
 }

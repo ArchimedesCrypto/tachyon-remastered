@@ -25,6 +25,10 @@ Local build `0a69e1ee46f0` adds the radar underlay, target pane, warning and wea
 
 A paused `hud-c` comparison changed 1,250,909 pixels at 3840 × 2160. The changed pixels were all within the sight or lower instrument envelope. Full hull green reached (22,228,138) after gain compensation. Comparing study frames before and after a toggle showed a two-pixel fluctuation between RGB 0 and 2 at (1910–1911,1441) above the center display. It also occurred comparing the two original captures. Consecutive stable study frames matched. Do not require a static world from an arbitrary pause.
 
+### Violet and phosphor palettes
+
+The Orion now draws its frames, radar and captions in violet with a magenta sight, and the Mako draws them in phosphor green. Both follow the rounded frames, open radar rings and sight outlines of the original displays. The panes are translucent smoke over the modeled console. The live indicator colors pass through with a smaller hue correction, so a full green reading now stays green where earlier revisions shifted it toward teal. The measurements above predate this palette. It was checked by compositing the drawing code over both cabin renders with sample readings. It still needs a paired flight capture in each ship.
+
 ## Flight lettering
 
 Build `bad27d2613ef` renders the covered characters from Barlow Semi Condensed SemiBold. The [font builder](../tools/glide/typeface.py) rasterizes 94 printable ASCII characters with padding. The [cell table](../tools/glide/glyphs.h) identifies supported labels, small copy and speed digits by visible graphics page and cell. Each character keeps the position the client chose. Unrecognized cells, invalid quads, nonuniform colors and unavailable masks preserve their original batches. The game continues to select and time all messages.

@@ -1,290 +1,374 @@
-"""Sable 18 courier cabin. Render with Blender in factory-startup background mode."""
+"""Sable 18 courier cabin. Render with Blender in factory-startup background mode.
+
+The pilot sits inside two hoops: a riveted bronze coaming around the feet and a
+matching ribbed arch overhead. One instrument column stands in front of them.
+"""
 
 from math import cos, pi, sin
 from pathlib import Path
+from random import Random
 import sys
+
+from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.studio.cabin import (
+    PIXEL,
+    Plane,
     area,
-    block,
+    bolt,
     collection,
-    disk,
-    fastener,
+    cut,
     finish,
-    mirror,
-    plate,
+    frame,
+    lamp,
+    loft,
+    palette,
     render,
+    slab,
     studio,
-    text,
     tube,
 )
 
 
-def lamps(x, y, d, count, spacing, colour="Warm"):
-    plate("Diode socket", "Seal", x - 1, y - 0.91, (count - 1) * spacing + 3.5, 3.15, d, 0.7, 0.23)
-    for i in range(count):
-        plate("Inspection LED", colour, x + i * spacing, y, 1.5, 1.36, d - 0.0016, 0.42, 0.17, 0.66)
+class Hoop:
+    """A band swept around a vertical axis ahead of the pilot.
 
+    The angle is zero dead ahead and grows to starboard. Across runs from the
+    first point of the (radius, height) profile to its last.
+    """
 
-def latch(x, y, d):
-    plate("Service latch", "Ink", x, y, 13, 6.2, d, 1.63, 0.41)
-    plate("Latch bar", "Edge", x + 1, y + 1, 11, 4.1, d - 0.002, 0.72, 0.3)
-    plate("Inset catch", "Seal", x + 3, y + 1.2, 6.8, 1.7, d - 0.0035)
-    plate("Catch paint", "Gold", x + 3.4, y + 3.84, 6.2, 0.87, d - 0.0038, 0.26, 0.1)
+    def __init__(self, center, profile):
+        self.center = center
+        self.profile = profile
+        spans = [((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 for a, b in zip(profile, profile[1:])]
+        self.stops = [sum(spans[:i]) / sum(spans) for i in range(len(profile))]
 
+    def at(self, angle, across, lift=0.0):
+        i = 0
+        while i < len(self.stops) - 2 and across > self.stops[i + 1]:
+            i += 1
+        t = (across - self.stops[i]) / (self.stops[i + 1] - self.stops[i])
+        a, b = self.profile[i : i + 2]
+        r, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+        size = ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5
+        nr, ny = (b[1] - a[1]) / size, (a[0] - b[0]) / size
+        # The working face of each hoop looks in toward the pilot.
+        if nr > 0:
+            nr, ny = -nr, -ny
+        r, y = r + nr * lift * PIXEL, y + ny * lift * PIXEL
+        a = angle * pi / 180
+        return Vector((r * sin(a), y, -self.center - r * cos(a)))
 
-def roof():
-    collection("01  |  Canopy pressure seal")
-    for s in (-1, 1):
-        outline = [(-31, -44), (329, -42), (329, 36), (268, 34), (226, 24), (108, 17), (61, 10), (-31, 8)]
-        block("Canopy hood", "Seal", mirror(outline, s), 1.56, 14, 2.5)
-        outline = [(-21, -24), (326, -24), (326, 31), (262, 30), (216, 19), (118, 15), (75, 8), (-21, 6)]
-        block("Upper extrusion", "Edge", mirror(outline, s), 1.501, 10, 1.48)
-        outline = [(38, -10), (225, -10), (225, 17), (120, 12), (68, 6), (39, 5)]
-        block("Sun strip", "Oxide", mirror(outline, s), 1.452, 8, 0.92)
-        tube(
-            "Seal lip",
-            "Rubber",
-            mirror([(-16, 3), (81, 8), (116, 14), (214, 18), (259, 28), (281, 31)], s),
-            1.12,
-            1.406,
-        )
-        tube(
-            "Lock bar",
-            "Edge",
-            mirror([(124, -8), (163, 9), (221, 13), (235, 18), (255, 18)], s),
-            1.67,
-            1.376,
-        )
-        tube("Marker", "Warm", mirror([(176, 8.9), (213, 11.04)], s), 0.45, 1.37)
-        for x, y in [(114, 5), (165, 6), (221, 8)]:
-            fastener(x if s < 0 else 640 - x, y, 1.363, 1.26)
-    collection("02  |  Visor latches")
-    block(
-        "Central sun visor",
-        "Ink",
-        [
-            (212, -24),
-            (428, -24),
-            (425, 12),
-            (410, 22),
-            (366, 28),
-            (355, 37),
-            (285, 37),
-            (274, 28),
-            (230, 22),
-            (215, 12),
-        ],
-        1.322,
-        14,
-        1.46,
-    )
-    block(
-        "Cast overhead rib",
-        "Ochre",
-        [
-            (219, -16),
-            (421, -16),
-            (418, 10),
-            (405, 19),
-            (363, 24),
-            (353, 32),
-            (287, 32),
-            (277, 24),
-            (235, 19),
-            (222, 10),
-        ],
-        1.289,
-        9,
-        1.25,
-    )
-    plate("Release housing", "Rubber", 277, -18, 86, 46, 1.268, 8, 1.4, 8)
-    plate("Release casting", "Edge", 280, -16, 80, 41.6, 1.261, 6, 1.15, 6)
-    plate("Lock and serial", "Ink", 283, -14, 74, 36.4, 1.249, 4, 0.82, 5)
-    plate("Release channel", "Seal", 290, 3.1, 60, 7.97, 1.239, 2, 0.62)
-    plate("Catch", "Brass", 293, 4.9, 54, 4.3, 1.234, 1.27, 0.45)
-    for x in [296, 344]:
-        fastener(x, 7.13, 1.224, 1.23)
-    text("SABLE   /   18", 320, 16.39, 1.226, 5.35)
-    for s in (-1, 1):
-        x = 233 if s < 0 else 365
-        plate("Ventilator", "Seal", x, -10, 42, 22.1, 1.257, 3, 0.9, 4)
-        for j in range(8):
-            plate("Air guide", "Edge", x + 2.45 + j * 4.83, -8, 1.78, 18.6, 1.253, 0.59, 0.29)
-        for j in range(3):
-            x1 = 242 + j * 8.79
-            tube("Keep clear", "Ink", mirror([(x1, 14.3), (x1 + 5.1, 19.55)], s), 0.9, 1.231)
-        x2 = 290 if s < 0 else 350
-        fastener(x2, 16.6, 1.219, 1.19)
-
-
-def shell():
-    collection("03  |  Lower dash and vibration mounts")
-    rail = [
-        (-25, 347),
-        (27, 328),
-        (151, 328),
-        (185, 324),
-        (285, 324),
-        (299, 319),
-        (341, 319),
-        (355, 324),
-        (455, 324),
-        (489, 328),
-        (613, 328),
-        (665, 347),
-    ]
-    block("Instrument hood", "Rubber", rail + [(678, 541), (-44, 541)], 1.369, 23, 2.2)
-    tube("Heel seal", "Seal", rail, 1.31, 1.338)
-    plate("Forward dash rail", "Ink", -15, 336, 670, 165, 1.326, 15, 3.17, 16)
-    plate("Instrument bed", "Blue steel", -23, 347, 686, 159, 1.307, 17, 1.8, 14)
-    for side in (-1, 1):
-        profile = [
-            (-23, 345),
-            (28, 331),
-            (147, 331),
-            (168, 328),
-            (279, 328),
-            (286, 337),
-            (268, 344),
-            (125, 345),
-            (31, 346),
-            (-22, 361),
+    def plate(self, name, material, corners, thick=2.0, width=0.5, lift=0.0):
+        """A curved plate from (angle, across) corners, clockwise from the outer left."""
+        p, q, r, s = corners
+        # Follow each fold of the profile between the two edges.
+        folds = [
+            0.0,
+            *((k - p[1]) / (s[1] - p[1]) for k in self.stops[1:-1] if p[1] + 0.02 < k < s[1] - 0.02),
+            1.0,
         ]
-        block("Suspension shelf", "Edge", mirror(profile, side), 1.288, 11, 1.17)
-        tube(
-            "Cable raceway",
-            "Ink",
-            mirror([(-12, 347), (30, 333.5), (134, 333.5), (163, 330.1), (268, 330.1)], side),
-            1.12,
-            1.261,
-        )
-        tube("Top light strip", "Warm", mirror([(34, 333.5), (106, 333.5)], side), 0.39, 1.246)
-        x = 22.3 if side < 0 else 554
-        plate("Corner trim", "Ochre", x, 335.29, 64.4, 7.1, 1.241, 1.56, 0.6, 4)
-        for j in range(2):
-            fastener(x + 3.99 + j * 56.24, 338.83, 1.227, 1.205)
-        for j in range(5):
-            xx = x + 10.22 + j * 9.81
-            plate("Slotted rail", "Seal", xx, 337.79, 7.45, 1.92, 1.224, 0.54, 0.165)
-        tube(
-            "Woven cable", "Brass", mirror([(-9, 480), (24, 472), (96, 472), (123, 481)], side), 1.79, 1.056
-        )
-        tube(
-            "Cable return",
-            "Ink",
-            mirror([(-9, 485), (24, 476.35), (96, 476.35), (123, 485)], side),
-            1.83,
-            1.053,
-        )
-        tube("Instrument light", "Cold", mirror([(150, 332), (196, 332)], side), 0.41, 1.228)
-        x1 = 221 if side < 0 else 368
-        lamps(x1, 331.69, 1.223, 6, 2.85, "Warm" if side < 0 else "Cold")
-        latch(198 if side < 0 else 429, 329.05, 1.207)
-        x2 = 241 if side < 0 else 390
-        for i in range(4):
-            plate("Link", "Edge", x2 + i * 2.7, 329.72, 1.44, 5.26, 1.217, 0.53, 0.26)
-    plate("Scope top", "Oxide", 284, 321.76, 72, 21, 1.187, 7.7, 0.82, 5)
-    plate("Reflex hood", "Ink", 288, 322.38, 64, 18, 1.178, 4, 0.83, 5)
-    plate("Reflex bed", "Seal", 293, 325.36, 54, 6.55, 1.173, 2.3, 0.52, 3)
-    for i in range(17):
-        plate("Anti-glare fins", "Blue steel", 295.83 + i * 2.91, 325.81, 1.87, 5.48, 1.167, 0.56, 0.21, 2)
-    for x in (290, 350):
-        fastener(x, 330.5, 1.157, 1.28)
-
-
-def pod(label, x, y, w, h, d, alloy="Ochre", radius=7):
-    collection("04  |  Detachable instruments")
-    plate(label + " damper", "Seal", x - 5, y - 6, w + 10, h + 12, d + 0.041, radius + 3, 1.43, 11)
-    plate(label + " case", alloy, x - 3.83, y - 4.7, w + 7.66, h + 9.4, d + 0.032, radius + 1, 1.26, 9)
-    plate(
-        label + " front ring",
-        "Edge",
-        x - 2.98,
-        y - 3.26,
-        w + 5.96,
-        h + 6.52,
-        d + 0.024,
-        radius + 0.6,
-        0.93,
-        7,
-    )
-    plate(label + " rubber", "Rubber", x - 2.18, y - 2.55, w + 4.36, h + 5.1, d + 0.016, radius, 0.77, 6)
-    plate(label + " bevel", "Ink", x - 1.39, y - 1.59, w + 2.78, h + 3.18, d + 0.009, radius, 0.54, 5)
-    plate(label + " screen", "Smoke", x, y, w, h, d, radius, 0.62, 3)
-    for i in (-1, 1):
-        for j in (-1, 1):
-            fastener(
-                x + w / 2 + i * (w / 2 - radius * 0.2),
-                y + h / 2 + j * (h / 2 - radius * 0.21),
-                d - 0.006,
-                1.11,
+        count = max(2, int(max(abs(q[0] - p[0]), abs(r[0] - s[0])) / 3) + 1)
+        rings = []
+        for i in range(count + 1):
+            t = i / count
+            a, b = (tuple(m + (n - m) * t for m, n in zip(*pair)) for pair in ((p, q), (s, r)))
+            line = [tuple(m + (n - m) * k for m, n in zip(a, b)) for k in folds]
+            rings.append(
+                [self.at(*v, lift) for v in line] + [self.at(*v, lift - thick) for v in reversed(line)]
             )
-    for i in range(2):
-        plate("Corner tab", "Brass", x + (w - 16) * (i + 0.02), y - 3.64, 14, 1.83, d - 0.008, 0.79, 0.24)
-    plate("Corner mark", "Cold", x + 17.61, y - 2.95, 5.1, 0.83, d - 0.009, 0.28, 0.135)
+        return loft(name, material, rings, width)
+
+    def rivet(self, angle, across, r=0.55, lift=0.0):
+        center = self.at(angle, across, lift)
+        a = (self.at(angle + 0.4, across, lift) - center).normalized()
+        b = (self.at(angle, across + 0.01, lift) - center).normalized()
+        n = self.at(angle, across, lift + 1) - center
+        rings = []
+        for size, rise in ((1, -0.4), (1, 0.12), (0.8, 0.36), (0.36, 0.5)):
+            rings.append(
+                [
+                    center
+                    + (a * cos(k * pi / 5) + b * sin(k * pi / 5)) * r * size * PIXEL
+                    + n * rise * r * 1.3
+                    for k in range(10)
+                ]
+            )
+        return loft("Rivet", "Raw steel", rings)
 
 
-def consoles():
-    # All instrument readings, warning lamps and target names are drawn by the live pilot display.
-    pod("Distribution", 7, 348.1, 129.3, 118, 1.166, "Brass")
-    pod("Reactor", 142.25, 338.6, 135.1, 127.7, 1.119, "Ink", 9.6)
-    pod("Integrity", 283, 338, 104, 128.1, 1.073, "Ochre")
-    pod("Emitters", 393, 338.6, 129.73, 127.6, 1.108, "Ink", 8)
-    pod("Target", 529.2, 345, 109, 121, 1.158, "Brass", 8)
-    collection("05  |  Scopes and service switches")
-    for i in range(2):
-        # Flush bezels behind the two dynamic scopes.
-        x, y, w, h = (211.6, 408.9, 65.55, 45.8) if i == 0 else (335.1, 402.3, 50.5, 30)
-        d = 1.113 if i == 0 else 1.063
-        guide = [(x + w * cos(pi * j / 48), y + h * sin(pi * j / 48)) for j in range(96)]
-        block("Scope well", "Well", guide, d, 2, 0.8)
-        tube("Scope lip", "Blue steel", [*guide, guide[0]], 0.676, d - 0.003)
-        for j in range(8):
-            a = pi * (j + 0.5) / 4
-            x1, y1 = x + w * cos(a), y + h * sin(a)
-            x2, y2 = x + (w - 3.13) * cos(a), y + (h - 2.87) * sin(a)
-            tube("Sector marker", "Cerulean", [(x1, y1), (x2, y2)], 0.27, d - 0.005)
-    for x in [139.4, 279.94, 390.29, 525.86]:
-        plate("Lozenge", "Blue steel", x - 1.27, 355.27, 2.56, 92.1, 1.023, 1.1, 0.44, 4)
-        for j in range(2):
-            plate("Friction block", "Rubber", x - 1.22, 362.8 + j * 67.8, 2.39, 10.04, 1.018, 0.95, 0.2)
-            plate("Friction stripe", "Warm", x - 0.48, 365.4 + j * 67.8, 0.96, 3.26, 1.011, 0.29, 0.1)
-    plate("Lower bar", "Ink", 105, 470, 430, 28, 1.016, 7, 1.5, 8)
-    for s in (-1, 1):
-        x = 130 if s < 0 else 418
-        plate("Service label", "Seal", x, 471.51, 92, 12.4, 1.007, 3.37, 0.64, 5)
-        plate("Service label inner", "Blue steel", x + 1.7, 472.96, 88.6, 9.3, 1.003, 2.35, 0.52, 3)
-        text("DISTRIBUTION" if s < 0 else "PAYLOAD", x + 46, 476.7, 0.998, 3.83)
-        for i in [0.088, 0.912]:
-            fastener(x + 92 * i, 476.7, 0.992, 1.17)
-        x = 227.89 if s < 0 else 371
-        latch(x, 473.56, 0.999)
-        lamps(x + 18, 476, 0.998, 6, 3.12, "Warm" if s < 0 else "Cold")
-    plate("Emergency bus", "Rubber", 274.5, 470.2, 91, 21, 1.001, 5, 1.03, 10)
-    plate("Isolator", "Rescue", 280, 473.5, 80, 14, 0.989, 4, 0.69, 8)
-    plate("Isolator face", "Ink", 287, 475, 66, 9, 0.985, 2, 0.58, 4)
-    text("PUSH  /  PULL", 320, 478, 0.972, 3.12)
-    for x in [283.77, 356.11]:
-        disk("Retaining pin", "Brass", x, 478, 1.69, 0.971)
-    for x in [112, 527]:
-        fastener(x, 475, 1.002, 2.15)
+# Bottom hoop: rolled edge, plated band, then the foot well behind the column.
+COAMING = Hoop(0.895, [(0.405, -0.2505), (0.322, -0.303)])
+EDGE = Hoop(0.895, [(0.417, -0.262), (0.4165, -0.2495), (0.409, -0.2435), (0.3875, -0.2565)])
+WELL = Hoop(0.895, [(0.334, -0.306), (0.326, -0.47), (0.300, -0.66)])
+ARCH = Hoop(0.723, [(0.462, 0.351), (0.362, 0.452)])
+LIP = Hoop(0.723, [(0.482, 0.355), (0.4795, 0.3455), (0.471, 0.3430), (0.4555, 0.3545)])
+
+
+def hoop(band, edge, reach, teeth, rng, outward):
+    """Lay tan armor and interlocking grey teeth on one band."""
+    band.plate(
+        "Hoop core", "Seal", [(-reach, -0.02), (reach, -0.02), (reach, 1.02), (-reach, 1.02)], 9, 0, -2.2
+    )
+    count = 9
+    for i in range(count):
+        a, b = (-reach + 2 * reach * (i + k) / count for k in (0.004, 0.996))
+        edge.plate("Rolled edge", "Violet steel", [(a, 0), (b, 0), (b, 1), (a, 1)], 4, 0.6)
+    step = 2 * reach / teeth
+    narrow, wide = (0.235, 0.43) if outward else (0.245, 0.42)
+    for i in range(teeth):
+        middle = -reach + step * (i + 0.5)
+        shift = rng.uniform(-0.03, 0.03) * step
+        # The teeth narrow toward the rolled edge. Bronze fills the gaps between them.
+        n, w = narrow * step, wide * step
+        top, foot = (0.39 if outward else 0.17) + rng.uniform(-0.03, 0.03), 0.97
+        left, right = middle - step / 2, middle + step / 2
+        band.plate(
+            "Bronze plate",
+            rng.choice(("Bronze", "Bronze", "Bronze worn")),
+            [(left + 0.12, 0.0), (right - 0.12, 0.0), (right - 0.12, 1.0), (left + 0.12, 1.0)],
+            2.4,
+            0.45,
+            -0.4,
+        )
+        x = middle + shift
+        band.plate(
+            "Chipped surround",
+            "Chips",
+            [
+                (x - n - 0.5, top - 0.04),
+                (x + n + 0.5, top - 0.04),
+                (x + w + 0.5, foot + 0.02),
+                (x - w - 0.5, foot + 0.02),
+            ],
+            2.2,
+            0.35,
+            0.6,
+        )
+        band.plate(
+            "Grey tooth",
+            rng.choice(("Weathered", "Weathered", "Weathered dark")),
+            [(x - n, top), (x + n, top), (x + w, foot), (x - w, foot)],
+            2.6,
+            0.5,
+            1.25,
+        )
+        kind = i % 3
+        band.plate(
+            "Pressed stiffener",
+            "Weathered dark",
+            [(x + n * 0.62, top + 0.09), (x + n * 0.86, top + 0.09), (x + n * 1.2, 0.9), (x + n * 0.92, 0.9)],
+            1.2,
+            0.45,
+            1.9,
+        )
+        if kind == 1:
+            for k in range(4):
+                t = 0.52 + 0.085 * k
+                band.plate(
+                    "Vent slot",
+                    "Well",
+                    [
+                        (x - n * 0.7, t),
+                        (x + n * 0.3, t),
+                        (x + n * 0.32, t + 0.045),
+                        (x - n * 0.72, t + 0.045),
+                    ],
+                    0.6,
+                    0.1,
+                    1.4,
+                )
+        elif kind == 2:
+            band.plate(
+                "Access cover",
+                "Weathered dark",
+                [(x - n * 0.7, 0.55), (x + n * 0.3, 0.55), (x + n * 0.36, 0.78), (x - n * 0.76, 0.78)],
+                1.2,
+                0.35,
+                1.75,
+            )
+        for s in (-1, 1):
+            for t in (0.08, 0.29, 0.5, 0.71, 0.92):
+                across = top + (foot - top) * t
+                band.rivet(x + s * (n + (w - n) * t - 0.034 * step), across, 0.5, 1.25)
+        for k in (-1, 1):
+            for across in (0.42, 0.56, 0.7):
+                band.rivet(right + k * 0.075 * step * (1.5 - across), across, 0.4, -0.4)
+        for k in (-0.4, -0.24, -0.08, 0.08, 0.24, 0.4):
+            edge.rivet(middle + k * step, 0.9, 0.42)
+
+
+def foot_well():
+    collection("03  |  Foot well")
+    WELL.plate("Well core", "Seal", [(-112, 0), (112, 0), (112, 1), (-112, 1)], 5, 0, -3)
+    seams = [-112, -84, -58, -34, -13, 13, 34, 58, 84, 112]
+    for i, (a, b) in enumerate(zip(seams, seams[1:])):
+        if a == -13:
+            continue
+        WELL.plate(
+            "Kick plate",
+            "Well steel",
+            [(a + 0.7, 0.03), (b - 0.7, 0.03), (b - 0.7, 1), (a + 0.7, 1)],
+            2.5,
+            0.8,
+        )
+        middle = (a + b) / 2
+        WELL.plate(
+            "Pressed panel",
+            "Well steel",
+            [(middle - 6.5, 0.12), (middle + 6.5, 0.12), (middle + 6.5, 0.9), (middle - 6.5, 0.9)],
+            1.5,
+            0.7,
+            0.9 if i % 2 else 0.6,
+        )
+        for angle in (a + 2.1, b - 2.1):
+            for across in (0.08, 0.27, 0.46):
+                WELL.rivet(angle, across, 0.5)
+    for angle in (-34, 34, -58, 58):
+        # Dark trunking stands proud of the seams.
+        WELL.plate(
+            "Seam trunking",
+            "Charcoal",
+            [(angle - 1.1, 0.01), (angle + 1.1, 0.01), (angle + 1.1, 1), (angle - 1.1, 1)],
+            4,
+            0.6,
+            2.2,
+        )
+
+
+def column():
+    collection("04  |  Instrument column")
+    rng = Random(18)
+    face = Plane((320, 371, 1.10), (420, 371, 1.10), (320, 480, 0.985))
+    outline = [(261, 371), (376, 371), (380, 376), (383, 500), (254, 500), (257, 376)]
+    slab("Column core", "Column steel", face, outline, 46, 1.7)
+    slab("Head cover", "Weathered dark", face, cut(266, 373.4, 105, 4.6, 1.2), 2, 0.5, 1.0)
+    for x in (260.6, 379):
+        slab(
+            "Corner post",
+            "Column steel",
+            face,
+            [(x - 3, 380), (x + 3, 380), (x + 3.4, 500), (x - 3.4, 500)],
+            3,
+            0.8,
+            1.8,
+        )
+    for x in (261.2, 378.4):
+        for y in (386, 408, 430, 452, 473):
+            bolt(face, x, y, 0.72, 1.8)
+    opening = cut(269, 381.5, 100, 95, 2.2)
+    frame("Column bezel", "Charcoal", face, cut(265.5, 379, 107, 100, 3), opening, 4, 0.7, 2.6)
+    slab("Column recess", "Well", face, opening, 2, 0, 0.3)
+
+    # A dim phosphor plotter sits behind the live hull and shield readout.
+    glass = cut(278, 388, 62, 82, 3)
+    frame("Plotter bezel", "Weathered dark", face, cut(273.5, 384, 71, 90, 4), glass, 3, 0.7, 2.8)
+    slab("Plotter glass", "Phosphor", face, glass, 1, 0, 0.7)
+    for i in range(1, 6):
+        y = 388 + 82 * i / 6
+        slab(
+            "Plotter line",
+            "Trace low",
+            face,
+            [(279, y), (339, y), (339, y + 0.32), (279, y + 0.32)],
+            0.2,
+            0,
+            0.85,
+        )
+    for i in range(1, 5):
+        x = 278 + 62 * i / 5
+        slab(
+            "Plotter line",
+            "Trace low",
+            face,
+            [(x, 389), (x + 0.32, 389), (x + 0.32, 469), (x, 469)],
+            0.2,
+            0,
+            0.85,
+        )
+    for path in (
+        [(280, 396), (296, 412), (309, 430), (323, 438), (338, 452)],
+        [(280, 450), (293, 444), (307, 431), (321, 415), (338, 402)],
+        [(279, 460), (339, 458.6)],
+    ):
+        tube("Plotter trace", "Trace", [face.at(*p, 1.0) for p in path], 0.32)
+
+    # Dense electronics fill the slot on its starboard side.
+    slab("Module rack", "Charcoal", face, cut(347.4, 384, 19, 90, 1), 2, 0.3, 1.2)
+    y = 386.0
+    while y < 470:
+        h = rng.choice((3.2, 4.4, 6.0))
+        kind = rng.randrange(4)
+        slab(
+            "Circuit module",
+            "Column steel" if kind % 2 else "Charcoal",
+            face,
+            cut(348.6, y, 16.6, h, 0.5),
+            2,
+            0.25,
+            2.6,
+        )
+        for i in range(5):
+            x = 349.8 + i * 2.95
+            tone = rng.choice(
+                (
+                    "Pip violet",
+                    "Pip green",
+                    "Pip amber",
+                    "Well",
+                    "Well",
+                    "Weathered dark",
+                    "Well",
+                    "Weathered",
+                    "Well",
+                )
+            )
+            slab(
+                "Circuit cell",
+                tone,
+                face,
+                cut(x, y + h * 0.26, rng.choice((1.4, 2.1)), h * 0.42, 0.2),
+                0.7,
+                0,
+                3.0,
+            )
+        y += h + 0.9
 
 
 def assemble():
-    finish("Ochre", (0.61, 0.246, 0.03), 0.47, 0.39, 514)
-    finish("Oxide", (0.233, 0.075, 0.019), 0.73, 0.37, 410)
-    finish("Brass", (0.378, 0.216, 0.075), 0.842, 0.327, 495)
-    finish("Rubber", (0.009, 0.011, 0.016), 0.07, 0.585, 728)
-    finish("Smoke", (0.003, 0.011, 0.017), 0.29, 0.46, 0, 0.069)
-    roof()
-    shell()
-    consoles()
-    studio("Sable 18")
-    area(
-        "Warm deck light", (1, 0.454, 0.138), (0.09, 0.06, -0.734), (-0.09, -0.2, -1.13), 0.87, 0.397, 0.065
-    )
+    palette()
+    finish("Bronze", (0.200, 0.146, 0.098), 0.5, 0.46, 0.75, 0.75)
+    finish("Bronze worn", (0.25, 0.188, 0.132), 0.5, 0.45, 0.8, 0.8)
+    finish("Chips", (0.36, 0.305, 0.255), 0.45, 0.45, 0.8, 0.8)
+    finish("Weathered", (0.105, 0.093, 0.082), 0.48, 0.46, 0.85, 0.75)
+    finish("Weathered dark", (0.058, 0.052, 0.049), 0.48, 0.46, 0.8, 0.7)
+    finish("Violet steel", (0.110, 0.098, 0.108), 0.55, 0.42, 0.7, 0.55)
+    finish("Column steel", (0.036, 0.032, 0.030), 0.55, 0.42, 0.75, 0.6)
+    finish("Well steel", (0.19, 0.165, 0.152), 0.6, 0.42, 0.7, 0.4)
+    lamp("Phosphor", (0.21, 0.32, 0.012), 0.005)
+    lamp("Trace", (0.46, 0.60, 0.04), 0.036)
+    lamp("Trace low", (0.30, 0.44, 0.03), 0.012)
+    lamp("Pip violet", (0.55, 0.10, 0.50), 0.05)
+    lamp("Pip green", (0.08, 0.55, 0.12), 0.05)
+    lamp("Pip amber", (0.75, 0.30, 0.04), 0.06)
+    rng = Random(5)
+    collection("01  |  Canopy arch")
+    hoop(ARCH, LIP, 90, 9, rng, False)
+    collection("02  |  Coaming")
+    hoop(COAMING, EDGE, 126, 9, rng, True)
+    foot_well()
+    column()
+    studio("Sable 18", (0.058, 0.044, 0.062), 0.45, -0.68)
+    # Warm sun from port. The starboard side falls away into violet shade.
+    area("Port sun", (1, 0.80, 0.62), (0.52, 0.52, -0.62), (-0.34, -0.26, -0.95), 38, 0.22, 0.16)
+    area("Column key", (1, 0.86, 0.74), (-0.34, 0.36, -0.3), (0.0, -0.3, -1.1), 1.1, 0.3)
+    for side in (-1, 1):
+        tone = (1, 0.80, 0.66) if side < 0 else (0.86, 0.76, 0.95)
+        area("Well light", tone, (0.2 * side, -0.1, -1.09), (0.3 * side, -0.46, -1.13), 0.7, 0.14)
+    area("Violet shade", (0.62, 0.52, 1), (-0.5, 0.46, -0.6), (0.36, -0.26, -0.95), 5, 0.4)
+    area("Arch return", (1, 0.78, 0.62), (-0.12, -0.02, -0.55), (-0.24, 0.40, -0.98), 2.4, 0.4, 0.1)
+    area("Arch shade", (0.6, 0.5, 1), (0.2, 0.0, -0.55), (0.2, 0.40, -1.0), 1.2, 0.4, 0.1)
 
 
 if __name__ == "__main__":
