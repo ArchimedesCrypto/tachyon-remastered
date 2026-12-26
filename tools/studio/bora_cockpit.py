@@ -1,5 +1,12 @@
 """Bora windshield sections, coaming hardware and practical lighting."""
 
+import argparse
+from pathlib import Path
+import sys
+
+import bpy
+
+from tools.studio import cabin, framing
 from tools.studio.bulkhead import (
     Band,
     Deck,
@@ -142,3 +149,63 @@ def switchbank(a, b, c, *, lamps=False):
     selector(deck, 103, 25, 7)
     hazard(deck, 95, 9, 16, 6, 6, 4, 1)
     seam(deck, (1, 46), (180, 46))
+
+
+def render(*args, builder):
+    """Blender arguments after --: CABIN_DIR --wide [--samples 96] [--device OPTIX].
+
+    Keep the original positional 4:3 renderer. Wide plates rebuild the extended
+    geometry from the script and write only CABIN_DIR/wide/forward.png.
+    """
+    if "--wide" not in args:
+        return cabin.render(*args, builder=builder)
+    if not bpy.app.background or "--factory-startup" not in sys.argv:
+        raise RuntimeError("Use background factory-startup Blender")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--wide", action="store_true")
+    parser.add_argument("--samples", type=int, default=96)
+    parser.add_argument("--device", default="OPTIX")
+    parser.add_argument("--width", type=int, choices=(960, 1920, 3840), default=3840)
+    options = parser.parse_args(args)
+    if not 1 <= options.samples <= 512:
+        parser.error("Choose 1 to 512 samples")
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    builder(wide=True)
+    scene = bpy.context.scene
+    # Horizontal fit, unchanged eye and principal point. Pixel focal length
+    # stays fixed as the sensor covers another 480 UHD pixels on each side.
+    scene.camera.data.lens = 36 * cabin.FOCAL / framing.SPANS["16:9"]
+    scene.render.resolution_x, scene.render.resolution_y = framing.dimensions(
+        options.width, "16:9"
+    )
+    scene.cycles.samples = options.samples
+    if options.device != "CPU":
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        prefs.compute_device_type = options.device
+        prefs.get_devices()
+        if not any(card.type == options.device for card in prefs.devices):
+            raise RuntimeError("Missing selected render device")
+        for card in prefs.devices:
+            card.use = card.type == options.device
+        scene.cycles.device = "GPU"
+    folder = options.folder.resolve() / "wide"
+    folder.mkdir(parents=True, exist_ok=False)
+    scene.render.filepath = str(folder / "forward.png")
+    scene.render.use_stamp_filename = False
+    bpy.ops.render.render(write_still=True)
+    strip_render_text(folder / "forward.png")
+
+
+def strip_render_text(path):
+    """Discard Blender stamps without re-encoding the RGBA or color profile."""
+    png = path.read_bytes()
+    offset = 8  # PNG signature
+    chunks = [png[:offset]]
+    while offset < len(png):
+        size = int.from_bytes(png[offset : offset + 4], "big")
+        end = offset + 12 + size  # length, type, data, CRC
+        if png[offset + 4 : offset + 8] not in (b"tEXt", b"iTXt", b"zTXt"):
+            chunks.append(png[offset:end])
+        offset = end
+    path.write_bytes(b"".join(chunks))

@@ -4,9 +4,9 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tools.studio.bora_cockpit import header, light, plotter, shell, spar, start
+from tools.studio.bora_cockpit import header, light, plotter, render, shell, spar, start
 from tools.studio.bulkhead import keys, monitor, recess, selector, tabs
-from tools.studio.cabin import collection, cut, facing, render, slab
+from tools.studio.cabin import collection, cut, facing, slab
 
 
 def crown():
@@ -48,7 +48,7 @@ def crown():
             tabs(face, x + 4, y, 45, 6, 3)
 
 
-def arches():
+def arches(wide):
     collection("02  |  Roof returns and windshield uprights")
     for outer, inner, shoulder, heel, head, foot in (
         ((39, 46), (79, 82), (64, 125), (128, 347), (123, 85), (169, 304)),
@@ -58,6 +58,11 @@ def arches():
         end = -80 if left else 720
         drop = 245 if left else 231
         lower = 428 if left else 420
+        if wide:
+            # Continue the two slopes beyond the wide crop.
+            end += -48 if left else 48
+            drop += 80 if left else 79
+            lower += 101 if left else 105
         shell(
             "Outer bow",
             [outer, (end, drop), (end, lower), shoulder, inner],
@@ -72,7 +77,7 @@ def arches():
         spar((*shoulder, 1), (*heel, 1.17), (*head, 1.04), (*foot, 1.21), dark=True)
 
 
-def bridge():
+def bridge(wide):
     collection("03  |  Lower arch and kick panels")
     shell(
         "Crossbar",
@@ -100,6 +105,9 @@ def bridge():
         ((128, 347), (95, 422), (159, 376), (126, 474), (148, 510), -80, 127),
         ((517, 347), (548, 422), (484, 377), (516, 474), (492, 510), 720, 134),
     ):
+        if wide:
+            edge += -48 if edge < 0 else 48
+            top -= 81 if edge < 0 else 80
         shell(
             "Footwell",
             [knee, turn, (edge, top), (edge, 540), (base[0], 540), base, toe, corner],
@@ -131,6 +139,15 @@ def bridge():
             seams=(0.35, 0.75),
         )
 
+        if wide:
+            # The diagonal kick rail terminates against a padded service panel.
+            x = -74 if left else 714
+            face = facing(0.75)
+            slab("Service panel", "Hide dark", face, cut(x - 42, 352, 84, 155, 8), 5, 1)
+            recess(face, cut(x - 32, 366, 64, 84, 4))
+            for y in range(375, 443, 11):
+                tabs(face, x - 26, y, 52, 6, 2)
+
 
 def binnacle():
     collection("04  |  Isolated instrument hood")
@@ -148,11 +165,11 @@ def binnacle():
     keys(face, 392, 473, 39, 16, 6, 2)
 
 
-def assemble():
+def assemble(*, wide=False):
     start()
     crown()
-    arches()
-    bridge()
+    arches(wide)
+    bridge(wide)
     binnacle()
     light("Battleaxe")
 

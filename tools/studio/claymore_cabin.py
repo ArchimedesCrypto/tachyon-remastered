@@ -4,7 +4,15 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tools.studio.bora_cockpit import light, plotter, shell, spar, start, switchbank
+from tools.studio.bora_cockpit import (
+    light,
+    plotter,
+    render,
+    shell,
+    spar,
+    start,
+    switchbank,
+)
 from tools.studio.bulkhead import (
     button,
     keys,
@@ -15,7 +23,7 @@ from tools.studio.bulkhead import (
     strip,
     tabs,
 )
-from tools.studio.cabin import collection, cut, facing, render, slab
+from tools.studio.cabin import collection, cut, facing, slab
 
 
 def canopy():
@@ -105,6 +113,40 @@ def canopy():
         spar((edge, 440, 0.85), (inner, 364, 1.05), (edge, 487, 0.84), (end, 387, 1.02))
 
 
+def quarter_windows():
+    collection("06  |  Quarter window uprights and sill returns")
+    for x, sign, y in ((-108, 1, 55), (748, -1, 94)):
+        shell(
+            "Quarter casting",
+            [
+                (x - 20 * sign, -10),
+                (x + 38 * sign, -10),
+                (x + 14 * sign, 425),
+                (x - 20 * sign, 425),
+            ],
+            1.2,
+        )
+        spar(
+            (x, -18, 0.73),
+            (x - 26 * sign, 443, 0.76),
+            (x + 49 * sign, y, 0.78),
+            (x + 15 * sign, 425, 0.83),
+        )
+        spar(
+            (x, 408, 0.84),
+            (x + 104 * sign, 383, 0.93),
+            (x, 436, 0.83),
+            (x + 104 * sign, 404, 0.91),
+            seams=(0.48,),
+            dark=True,
+        )
+        u = x if sign > 0 else x - 84
+        face = facing(0.76)
+        slab("Sill end cap", "Hide dark", face, cut(u, 455, 84, 50, 5), 5, 1)
+        recess(face, cut(u + 7, 462, 70, 32, 3))
+        strip(face, u + 12, 468, 60, 9)
+
+
 def console():
     collection("03  |  Raised switch housing")
     shell("Upper cowl", [(219, 390), (277, 336), (365, 336), (421, 390)], 1.03, "Hide")
@@ -165,10 +207,12 @@ def console():
         slab("Wear pad", "Panel", facing(0.8), cut(x, 465, 59, 34, 3), 5, 1)
 
 
-def assemble():
+def assemble(*, wide=False):
     start()
     canopy()
     console()
+    if wide:
+        quarter_windows()
     light("Claymore")
 
 

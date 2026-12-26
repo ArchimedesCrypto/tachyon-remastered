@@ -10,6 +10,7 @@ from random import Random
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.studio.bora_cockpit import render
 from tools.studio.bulkhead import (
     Band,
     Deck,
@@ -30,7 +31,7 @@ from tools.studio.bulkhead import (
     stud,
     tabs,
 )
-from tools.studio.cabin import area, collection, cut, facing, finish, palette, render, slab, studio, tube
+from tools.studio.cabin import area, collection, cut, facing, finish, palette, slab, studio, tube
 
 # The cabin is symmetric about a line just to starboard of the sight.
 AXIS = 321.5
@@ -50,7 +51,7 @@ def band(side, first, second):
     return Band(sided(side, *first), sided(side, *second))
 
 
-def pillars(side):
+def pillars(side, wide):
     collection("02  |  Port frame" if side < 0 else "03  |  Starboard frame")
     rng = Random(44 + side)
     # A dark backing behind the ridge seals the joint between the two faces.
@@ -89,6 +90,14 @@ def pillars(side):
     sill = band(side, (foot, (-139, 454, 0.98)), ((246, 405, 2.15), (-76, 415, 1.04)))
     rail(sill, (0.17, 0.36, 0.56, 0.78))
     shell = band(side, (head, (-139, 454, 0.98)), ((-12, 12, 0.94), (-185, 420, 0.88)))
+    if wide:
+        # Back the expansion joints and close the hull outside the quarter plates.
+        shell.plate("Quarter liner", "Seal", 0, 1, -0.25, 1, 2, 0, -3)
+        wall = band(side, ((28, -15, 1.02), (-158, 430, 0.95)),
+                    ((-150, -15, 0.91), (-250, 430, 0.81)))
+        wall.plate("Outboard casing", "Hide dark", 0, 1, 0, 1, 4)
+        rail(band(side, ((-3, -15, 0.93), (-182, 420, 0.87)),
+                  ((-36, -15, 0.89), (-215, 420, 0.83))), (0.21, 0.47, 0.74))
     for i in range(4):
         shell.plate("Quarter plate", "Hide" if i % 2 else "Hide dark", i / 4 + 0.002, (i + 1) / 4 - 0.002, 0, 1, 3, 0.6)
         stud(shell, i / 4 + 0.03, 0.5, 0.7, material="Trim")
@@ -246,14 +255,14 @@ def shoulders(side):
     cap.plate("Shoulder lip", "Ochre", 0, 1, 0, 1, 3, 0.5)
 
 
-def assemble():
+def assemble(*, wide=False):
     palette()
     plating()
     finish("Smoked skin", (0.075, 0.070, 0.066), 0.6, 0.48, 0.95, 0.6)
     overhead()
     for side in (-1, 1):
         shoulders(side)
-        pillars(side)
+        pillars(side, wide)
         bench(side)
     console()
     studio("Mace 44", (0.060, 0.056, 0.052), 0.75, -0.2)

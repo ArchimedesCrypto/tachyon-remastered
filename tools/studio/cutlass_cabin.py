@@ -4,9 +4,20 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tools.studio.bora_cockpit import header, light, plotter, shell, spar, start, switchbank
+from tools.studio.bora_cockpit import (
+    header,
+    light,
+    plotter,
+    render,
+    shell,
+    spar,
+    start,
+    switchbank,
+)
 from tools.studio.bulkhead import (
+    Deck,
     button,
+    eye,
     keys,
     monitor,
     recess,
@@ -15,7 +26,7 @@ from tools.studio.bulkhead import (
     strip,
     tabs,
 )
-from tools.studio.cabin import collection, cut, facing, render, slab
+from tools.studio.cabin import collection, cut, facing, slab
 
 
 def canopy():
@@ -63,6 +74,46 @@ def canopy():
     ]:
         shell("Post casting", [(a[0], 76), a, b, d, c, (c[0], 76)], 1.24)
         spar((*a, 0.97), (*b, 1.18), (*c, 1.02), (*d, 1.2), dark=True)
+
+
+def returns():
+    collection("05  |  Outer posts and side vents")
+    for right in (False, True):
+        x = (lambda u: 644 - u) if right else (lambda u: u)
+        shell(
+            "Side casting",
+            [
+                (x(-130), -10),
+                (x(-55), -10),
+                (x(-55), 235),
+                (x(-89), 337),
+                (x(-130), 350),
+            ],
+            0.86,
+            "Hide dark",
+        )
+        spar(
+            (x(-115), 139, 0.73),
+            (x(-124), 363, 0.68),
+            (x(-50), 216, 0.77),
+            (x(-92), 367, 0.71),
+        )
+        spar(
+            (x(-127), 46, 0.81),
+            (x(-24), 46, 0.85),
+            (x(-127), 85, 0.84),
+            (x(-24), 75, 0.88),
+            seams=(0.48,),
+        )
+        deck = Deck(
+            ((0, 0), eye(x(-19), 359, 0.88)),
+            ((100, 0), eye(x(-119), 335, 0.79)),
+            ((0, 60), eye(x(-19), 418, 0.87)),
+        )
+        slab("Vent housing", "Hide", deck, cut(0, 0, 105, 62, 4), 5, 1)
+        recess(deck, cut(8, 8, 80, 43, 3))
+        for y in range(14, 47, 8):
+            strip(deck, 15, y, 65, 5)
 
 
 def console():
@@ -135,10 +186,12 @@ def console():
         slab("Bolster", "Hide dark", facing(0.82), cut(x, y, 43.5, 21, 2), 5, 1.4)
 
 
-def assemble():
+def assemble(*, wide=False):
     start()
     canopy()
     console()
+    if wide:
+        returns()
     light("Cutlass 26")
 
 

@@ -11,6 +11,7 @@ import sys
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.studio.bora_cockpit import render
 from tools.studio.bulkhead import (
     Band,
     Deck,
@@ -30,7 +31,7 @@ from tools.studio.bulkhead import (
     stud,
     tabs,
 )
-from tools.studio.cabin import area, collection, cut, facing, finish, mesh, palette, render, slab, studio
+from tools.studio.cabin import area, collection, cut, facing, finish, mesh, palette, slab, studio
 
 # The cabin is symmetric about a line just to starboard of the sight.
 AXIS = 323.5
@@ -126,6 +127,25 @@ def pillars(side):
     quarter.plate("Quarter plate", "Hide", 0, 1, 0, 1, 4, 0.6)
     rim = sided(side, (-37, 22, 0.89), behind(-0.73, 0.33, 0.31))
     rail(Band([roof[0], roof[3]], rim), (), studs=False)
+
+
+def quarter_frame(side):
+    """Raked aft jamb returning from the roof into the existing deep sill."""
+    jamb = band(side, ((-88, -16, 0.79), (-136, 461, 0.68)),
+                ((-52, -16, 0.82), (-97, 450, 0.71)))
+    rail(jamb, (0.19, 0.45, 0.71, 0.91), second="Hide dark")
+    wall = band(side, ((-145, -16, 0.85), (-180, 480, 0.73)),
+                ((-65, -16, 0.86), (-112, 480, 0.75)))
+    wall.plate("Quarter bulkhead", "Hide dark", 0, 1, 0, 1, 4)
+    for t in (0.54, 0.65):
+        wall.bead("Hydraulic return", "Trim", t, 1.5)
+    # Close the triangular joint between the angled brace and the sill.
+    gusset = band(side, ((-125, 414, 1.55), (-49, 441, 1.55)),
+                  ((-125, 463, 1.55), (-49, 455, 1.55)))
+    gusset.plate("Sill gusset", "Seal", 0, 1, 0, 1, 3)
+    # Tie the post into the coaming, with a flared lower corner.
+    rail(band(side, ((-116, 396, 0.72), (-38, 433, 0.84)),
+              ((-116, 428, 0.73), (-40, 452, 0.82))), (0.5,))
 
 
 def overhead():
@@ -253,7 +273,7 @@ def bench(side):
         guard(face, lay(102), 8, 11.6, 17.6, True)
 
 
-def assemble():
+def assemble(*, wide=False):
     palette()
     plating()
     finish("Hood", (0.044, 0.021, 0.013), 0.2, 0.55, 0.8, 0.4)
@@ -261,6 +281,8 @@ def assemble():
     for side in (-1, 1):
         pillars(side)
         bench(side)
+        if wide:
+            quarter_frame(side)
     console()
     studio("Warhammer 71", (0.060, 0.056, 0.052), 0.85, -0.1)
     area("Canopy light", (1, 0.92, 0.82), (0.1, 0.5, -0.10), (0, -0.10, -1.0), 9, 0.5, 0.24)
