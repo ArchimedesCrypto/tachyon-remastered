@@ -16,6 +16,7 @@
 #include "map_ui.h"
 #include "job_board.h"
 #include "terminal_screens.h"
+#include "driver_effects.h"
 #include "orbit.h"
 #include "light.h"
 
@@ -233,6 +234,8 @@ bool surveyFrame() { return collecting; }
 void release() {
     cadence::cancel();
     terminal_screens::reset();
+    frontend_screens::release();
+    driver_effects::release();
     contracts::release();
     navigation::release();
     rooms::release();
@@ -246,6 +249,7 @@ void release() {
 void present() {
     if (enabled()) cadence::present(plates::enabled());
     terminal_screens::reset();
+    frontend_screens::present();
     contracts::present();
     navigation::present();
     rooms::present();

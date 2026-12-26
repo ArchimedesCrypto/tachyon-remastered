@@ -1,0 +1,155 @@
+"""Exercise the pinned driver patch and its dispatch without a retail installation."""
+
+from hashlib import sha256
+from itertools import combinations
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+from tests.test_renderer import compile_fixture
+from tools.glide import extension, sources
+
+
+class DriverIntegrationTests(unittest.TestCase):
+    def test_pinned_sources(self):
+        revision = extension.revision()
+        for name in (
+            "frontend_keys.h", "frontend_screens.h", "frontend_screens.cpp",
+            "sky_keys.h", "sky_shader.h", "gate_effects.h", "driver_effects.h", "driver_effects.cpp",
+        ):
+            self.assertEqual(extension.SOURCES.count(name), 1)
+            self.assertEqual(revision[name], sha256((extension.HERE / name).read_bytes()).hexdigest())
+
+    def test_disjoint_material_tables(self):
+        tables = {}
+        for name in ("deck", "map_keys", "terminal_keys", "frontend_keys", "sky_keys", "icon_keys"):
+            source = (extension.HERE / (name + ".h")).read_text("utf8")
+            # Repeated tiles within a single family are intentional.
+            tags = {int(tag, 16) for tag in re.findall(r"0x([\da-f]+)ULL\b", source, re.I)}
+            self.assertTrue(tags, name)
+            tables[name] = tags
+        for a, b in combinations(tables, 2):
+            self.assertFalse(tables[a] & tables[b], (a, b, tables[a] & tables[b]))
+
+    def test_stock_draw_precedes_overlay_and_context_outlives_release(self):
+        cache = sources.ROOT / "sources" / sources.REVISION
+        if not (cache / sources.ARCHIVE.name).is_file():
+            self.skipTest("OpenGLide cache not populated")
+        with tempfile.TemporaryDirectory() as work:
+            stage = Path(work) / "driver"
+            sources.unpack(sources.ARCHIVE.read(cache, False), stage)
+            extension.integrate(stage)
+            source = (stage / "GLRender.cpp").read_text("latin1").split("void RenderAddTriangle(")[0]
+            for call in ("frontend_screens::submit(", "terminal_screens::draw(", "driver_effects::begin(",
+                         "glDrawArrays(", "if (shaded) driver_effects::end()", "plates::end()",
+                         "if (overlay != frontend::Screen::Count) frontend::render(overlay)"):
+                _, found, source = source.partition(call)
+                self.assertTrue(found, call)
+            close = (stage / "grguSstGlide.cpp").read_text("latin1")
+            self.assertLess(close.index("materials::release();"), close.index("FinaliseOpenGLWindow( );"))
+            materials = (stage / "materials.cpp").read_text("utf8")
+            release, present = materials.split("void present()")
+            self.assertIn("frontend_screens::release();", release)
+            self.assertIn("driver_effects::release();", release)
+            self.assertIn("frontend_screens::present();", present)
+
+    def test_driver_dispatch(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            # Compile the actual bridge against a recording context.
+            shutil.copyfile(extension.HERE / "driver_effects.cpp", root / "driver_effects.cpp")
+            (root / "scene.h").write_text(STUB, encoding="ascii")
+            (root / "GLRender.h").touch()
+            fixture = root / "main.cpp"
+            fixture.write_text(FIXTURE, encoding="ascii")
+            exe = root / ("driver.exe" if os.name == "nt" else "driver")
+            compile_fixture(fixture, exe)
+            subprocess.run([str(exe)], check=True, cwd=root, timeout=10)
+
+
+STUB = r"""
+#include <cassert>
+#include <cstring>
+using GLuint=unsigned;
+using DWORD=unsigned;
+constexpr int GL_FOG=1, GR_ORIGIN_UPPER_LEFT=0;
+bool glIsEnabled(int) { return false; }
+struct { int WindowWidth=640, WindowHeight=480; struct { int OriginInformation=0; } State; } Glide;
+struct TVertexStruct { float ax,ay,az,bx,by,bz,cx,cy,cz; };
+struct TTextureStruct { float as,at,aoow,bs,bt,boow,cs,ct,coow; };
+struct TColorStruct { float ar,ag,ab,aa,br,bg,bb,ba,cr,cg,cb,ca; };
+bool enabled=false, fail=false;
+unsigned bound=0, deleted=0, compiled=0;
+DWORD GetEnvironmentVariableA(const char* key,char* value,DWORD size) {
+    if (!enabled) return 0;
+    const char* text=std::strcmp(key,"TACHYON_SKY")==0 ? "1" : "abcd,64,64,3,0.5,0.25";
+    assert(std::strlen(text)<size);
+    std::strcpy(value,text);
+    return std::strlen(text);
+}
+namespace scene {
+bool backBuffer() { return !bound; }
+struct Api {
+    bool load() { return true; }
+    unsigned program(const char*,const char*) { ++compiled; return fail ? 0 : compiled; }
+    int uniform(unsigned,const char*) { return 1; }
+    void use(unsigned id) { bound=id; }
+    void setInt(int,int) { assert(bound); }
+    void setFloat(int,float) { assert(bound); }
+    void setVector(int,float,float,float) { assert(bound); }
+    void deleteProgram(unsigned id) { assert(id && !bound); ++deleted; }
+};
+}
+"""
+
+FIXTURE = r"""
+#include "driver_effects.cpp"
+int main() {
+    constexpr float f=240.f/255;
+    TColorStruct tone{f,f,f,1,f,f,f,1,f,f,f,1}, colors[]={tone,tone};
+    TVertexStruct v[2];
+    auto quad=[&](float x,float y,float r,float b,float z) {
+        v[0]={x,y,z,r,y,z,x,b,z};
+        v[1]={x,b,z,r,y,z,r,b,z};
+    };
+    for (unsigned p=0;p<frontend::count;++p) {
+        auto submit=[&](unsigned i,bool eligible=true) {
+            unsigned w=i%3==2 ? 128 : 256;
+            float x=(i%3)*256,y=(i/3)*256;
+            quad(x,y,x+w,i<3 ? 256 : 480,0);
+            return frontend_screens::submit({frontend::sheets[p].tags[i],0,w,256,11},v,colors,2,eligible);
+        };
+        for (unsigned i=0;i<6;++i) assert(submit(i,i!=3)==frontend::Screen::Count);
+        for (unsigned i=0;i<5;++i) assert(submit(i)==frontend::Screen::Count);
+        frontend_screens::release();
+        assert(submit(5)==frontend::Screen::Count);
+        for (unsigned i=0;i<5;++i) assert(submit(i)==frontend::Screen::Count);
+        assert(submit(5)==static_cast<frontend::Screen>(p));
+        frontend_screens::present();
+    }
+    using namespace driver_effects;
+    TTextureStruct uv[]={{0,0,1,1,0,1,0,1,1},{0,1,1,1,0,1,1,1,1}};
+    materials::Key skyKey{sky::entries[0].tag,0,256,256,11}, gate{0xabcd,0,64,64,11};
+    quad(10,10,310,310,0);
+    assert(!begin(skyKey,v,colors,uv,2) && !compiled);
+    release();
+    enabled=fail=true;
+    assert(!begin(skyKey,v,colors,uv,2) && !bound && compiled==2);
+    release();
+    fail=false;
+    assert(!begin({123,0,64,64,11},v,colors,uv,2) && !bound);
+    assert(begin(skyKey,v,colors,uv,2) && bound==3);
+    end();
+    assert(!begin(gate,v,colors,uv,2) && !bound);
+    quad(10,10,110,110,.25f);
+    assert(begin(gate,v,colors,uv,2) && bound==4);
+    end();
+    release();
+    release();
+    assert(!bound && deleted==2);
+}
+"""

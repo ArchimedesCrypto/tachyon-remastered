@@ -43,6 +43,14 @@ SOURCES = (
     "terminal_keys.h",
     "terminal_screens.h",
     "terminal_screens.cpp",
+    "frontend_keys.h",
+    "frontend_screens.h",
+    "frontend_screens.cpp",
+    "sky_keys.h",
+    "sky_shader.h",
+    "gate_effects.h",
+    "driver_effects.h",
+    "driver_effects.cpp",
     "job_board.h",
     "job_board.cpp",
     "rooms.cpp",
@@ -228,7 +236,7 @@ def integrate(directory):
         elif name == "GLRender.cpp":
             source = (
                 '#include "rooms.h"\n#include "map_ui.h"\n#include "job_board.h"\n'
-                '#include "terminal_screens.h"\n'
+                '#include "terminal_screens.h"\n#include "driver_effects.h"\n'
                 '#include "plates.h"\n#include "dials.h"\n#include "canopy.h"\n#include "worlds.h"\n'
                 '#include "bolts.h"\n#include "aperture.h"\n#include "architecture.h"\n' + source
             )
@@ -249,6 +257,10 @@ def integrate(directory):
     const auto& material = materials::selected();
     const bool art = plates::enabled();
     const bool roomArt = art || (presentation::active.wide && !plates::requested());
+    const auto overlay = frontend_screens::submit(material, OGLRender.TVertex, OGLRender.TColor,
+        OGLRender.NumberOfTriangles, art && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
+        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && Glide.State.DepthBufferWritting &&
+        OpenGL.SrcBlend == GL_SRC_ALPHA && OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA);
     const canopy::Result cabin = canopy::submit(material, OGLRender.TVertex,
         OGLRender.NumberOfTriangles, OpenGL.Texture && !use_two_tex);
     if (cabin == canopy::Displayed)
@@ -351,6 +363,12 @@ def integrate(directory):
             OGLRender.NumberOfTriangles, Glide.State.DepthBufferMode,
             Glide.State.DepthBufferWritting, OpenGL.Blend);
 
+    const bool shaded = art && cabin == canopy::Original && OpenGL.Texture && !use_two_tex &&
+        OpenGL.Blend && OpenGL.SrcBlend == GL_SRC_ALPHA && OpenGL.DstBlend == GL_ONE &&
+        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && !Glide.State.DepthBufferWritting &&
+        driver_effects::begin(material, OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture,
+                              OGLRender.NumberOfTriangles);
+
     """
                     + anchor,
                 )
@@ -358,11 +376,14 @@ def integrate(directory):
                 + tail
             )
             verify_triangle_order(source.partition(sep)[0])
+            anchor = "    if ( ! InternalConfig.EXT_secondary_color )"
+            source = substitute(source, anchor, "    if (shaded) driver_effects::end();\n" + anchor)
             anchor = "    OGLRender.NumberOfTriangles = 0;\n}"
             source = substitute(
                 source,
                 anchor,
-                "    plates::end();\n    placement::end();\n    canopy::end();\n" + anchor,
+                "    plates::end();\n    placement::end();\n    canopy::end();\n"
+                "    if (overlay != frontend::Screen::Count) frontend::render(overlay);\n" + anchor,
             )
             for primitive in ("GL_LINES", "GL_POINTS"):
                 anchor = f"    glBegin( {primitive} );"

@@ -35,6 +35,7 @@ def build(work):
     # Supply just the OpenGL declarations normally provided by the wrapper SDK.
     (work / "GlOgl.h").write_text(
         "#pragma once\n#define NOMINMAX\n#include <windows.h>\n#include <GL/gl.h>\n"
+        "static const struct { double ZNear, ZFar; } OpenGL = {-1, 1};\n"
         "void GlideMsg(const char*,...);\n",
         encoding="ascii",
     )
