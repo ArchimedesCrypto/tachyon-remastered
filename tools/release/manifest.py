@@ -137,6 +137,13 @@ def study_files():
         shoal slate spire veil violet
     """,
     )
+    pictures(
+        "portraits/r01",
+        "stills",
+        """
+        agtspk1 agtspk2 agtspk3 agtspk4 cathspk1 galgen1 jakeface piraspk1 solcom1
+    """,
+    )
     rooms = "alpha bora bora_dispatch chart europa galspan galspan_dispatch quarantine vegas"
     pictures("rooms/r01", "rooms", rooms)
     pictures("rooms/r01/wide", "rooms", rooms)
