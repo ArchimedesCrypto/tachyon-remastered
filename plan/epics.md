@@ -181,7 +181,7 @@ Use the [Orion review sheet](orion.md) to record artist decisions and live resul
 <a id="e14"></a>
 ## E14. Portraits, briefings, news and stills
 
-- [ ] E14.1 Classify portraits, bulletin illustrations, interface icons, loading art, sprite strips and animation sheets. Record variant and palette relationships.
+- [x] E14.1 Classify portraits, bulletin illustrations, interface icons, loading art, sprite strips and animation sheets. Record variant and palette relationships. [Build 19321 inventory](../docs/portraits-news-inventory.md)
 - [ ] E14.2 Approve a consistent illustration direction and character treatment. Confirm rights and provenance for source references and any likenesses.
 - [ ] E14.3 Produce new images and loops, check expressions and dialogue cues, reuse approved ship renders and match the source framing and timing.
 - [ ] E14.4 Reconcile the standalone image list with E05, E11, E12 and E13. Assign one owner per item and document intentional shared uses.
@@ -191,7 +191,7 @@ Use the [Orion review sheet](orion.md) to record artist decisions and live resul
 <a id="e15"></a>
 ## E15. Cinematics, video and original audio timing
 
-- [ ] E15.1 Classify the 112 scene records, loose movie and separate media containers by runtime role. Time each observed sequence. Count unique shots only after observation.
+- [ ] E15.1 Classify the 112 scene records, loose movie and separate media containers by runtime role. Time each observed sequence. Count unique shots only after observation. [Offline inventory and pending live checks](../docs/cinematics-inventory.md)
 - [ ] E15.2 Keep original dialogue, effects and music on their original clock. Check embedded audio, transitions, pause, skip, return to control and mission triggers.
 - [ ] E15.3 Test one in-engine shot with replacement ships and one offline-rendered picture sequence synchronized to local audio. Resolve framing and aspect ratio before batch production.
 - [ ] E15.4 Review arrivals, departures, exile, gate sequences, special encounters, both endings and credits. Maintain a shot list with branching context and timing differences.
