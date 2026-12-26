@@ -103,11 +103,14 @@ $blender = (python -c "from tools.probe import blender_path; print(blender_path(
 
 ### Pillared cockpits
 
-The [reuse inventory](hud-inventory.md) shows that every flyable ship has its own cockpit. Three of the nine ships after the Orion and Mako have one so far.
+The [reuse inventory](hud-inventory.md) shows that every flyable ship has its own cockpit. The table lists those built so far.
 
 | Cockpit | Original | Render | Source | Builder |
 | --- | --- | --- | --- | --- |
 | Phoenix 52 | Phoenix | [Render](../assets/studies/phoenix/r01/cabin/forward.png) | [Scene](../assets/studies/phoenix/r01/cabin/source.blend) | [Recipe](../tools/studio/phoenix_cabin.py) |
+| Poseidon | Poseidon | [Render](../assets/studies/poseidon/r01/cabin/forward.png) | [Scene](../assets/studies/poseidon/r01/cabin/source.blend) | [Recipe](../tools/studio/poseidon_cabin.py) |
+| Pegasus | Pegasus | [Render](../assets/studies/pegasus/r01/cabin/forward.png) | [Scene](../assets/studies/pegasus/r01/cabin/source.blend) | [Recipe](../tools/studio/pegasus_cabin.py) |
+| Archangel | Archangel | [Render](../assets/studies/archangel/r01/cabin/forward.png) | [Scene](../assets/studies/archangel/r01/cabin/source.blend) | [Recipe](../tools/studio/archangel_cabin.py) |
 | Mace 44 | Mace | [Render](../assets/studies/mace/r01/cabin/forward.png) | [Scene](../assets/studies/mace/r01/cabin/source.blend) | [Recipe](../tools/studio/mace_cabin.py) |
 | Warhammer 71 | Warhammer | [Render](../assets/studies/warhammer/r01/cabin/forward.png) | [Scene](../assets/studies/warhammer/r01/cabin/source.blend) | [Recipe](../tools/studio/warhammer_cabin.py) |
 
@@ -120,7 +123,9 @@ $blender = (python -c "from tools.probe import blender_path; print(blender_path(
 
 As in the original game, these pillars and hoops cross the middle of the view. The clear band used for Kite 07 and Sable 18 does not apply. `inspect` in the [cabin tool](../tools/glide/cabin.py) instead checks each render against the traced original openings, within 4 original pixels. Glass must be fully clear and the frame fully solid.
 
-The lab sends these three renders as full-frame CAB2 packs during Kite study setup and visual refresh. `pack_full` writes a 24-byte little-endian header (magic, width, height, 0, height, pixel CRC-32) followed by top-down 2880 by 2160 RGBA8 pixels. Kite and Sable retain their CAB1 bands.
+The Poseidon, Pegasus and Archangel share [scopes, lamp wells and keystone plating](../tools/studio/galspan_cabin.py).
+
+The lab sends Phoenix, Mace and Warhammer renders as full-frame CAB2 packs during Kite study setup and visual refresh. `pack_full` writes a 24-byte little-endian header (magic, width, height, 0, height, pixel CRC-32) followed by top-down 2880 by 2160 RGBA8 pixels. Kite, Sable and Poseidon fit the two-band CAB1 format.
 
 The driver checks the projected frame and glass vertices in [pillars.h](../tools/glide/pillars.h) before replacing a forward view. Missing or invalid packs leave the original geometry in place. The registration points come from the cockpit models. Verify the live submission order, motion, and F1 transitions in flight before promoting a build. The original glass reflections are not modeled.
 

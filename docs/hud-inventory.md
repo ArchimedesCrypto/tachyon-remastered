@@ -11,10 +11,10 @@ Each ship definition names its cockpit model, its glass and its HUD. Several fil
 | Ship | Definition | Cockpit model | Glass model | HUD | Shield silhouette | HUD family | Remastered cockpit |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Orion | `ORION.DES`, `ORIONAGT.DES` | `ORN_VC.PAK` | `ORIONGLS` | `ORION.HUD` | `ORIOSHLD` | Violet | [Kite 07](../assets/studies/cabin/r01/forward.png) |
-| Poseidon | `CLAWF.DES` | `CLAW_VC.PAK` | `CLAWGLAS` | `CLAW.HUD` | `PSDNSHLD` | Violet | Not built |
-| Pegasus | `BLADE.DES` | `BL_CPIT.PAK` | `BLADEGLS` | `BLADE.HUD` | `PEGSHLD` | Violet | Not built |
+| Poseidon | `CLAWF.DES` | `CLAW_VC.PAK` | `CLAWGLAS` | `CLAW.HUD` | `PSDNSHLD` | Violet | [Poseidon](../assets/studies/poseidon/r01/cabin/forward.png) |
+| Pegasus | `BLADE.DES` | `BL_CPIT.PAK` | `BLADEGLS` | `BLADE.HUD` | `PEGSHLD` | Violet | [Pegasus](../assets/studies/pegasus/r01/cabin/forward.png) |
 | Phoenix | `PHOENIX.DES` | `PHOXCPIT.PAK` | `PHOXGLAS` | `PHOENIX.HUD` | `PHNXSHLD` | Violet | [Phoenix 52](../assets/studies/phoenix/r01/cabin/forward.png) |
-| Archangel | `PEGASUS.DES` | `PEGAS_VC.PAK` | `PEGASGLS` | `ARCHANGL.HUD` | `ARCHSHLD` | Violet | Not built |
+| Archangel | `PEGASUS.DES` | `PEGAS_VC.PAK` | `PEGASGLS` | `ARCHANGL.HUD` | `ARCHSHLD` | Violet | [Archangel](../assets/studies/archangel/r01/cabin/forward.png) |
 | Mako | `MAKOAGT.DES`, `WASPF.DES` | `WASPCPIT.PAK` | None | `MAKO.HUD` | `MAKOSHLD` | Green | [Sable 18](../assets/studies/sable/r01/cabin/forward.png) |
 | Cutlass | `CUTLASS.DES` | `CUT_CAN.PAK` | `CUTLSGLS` | `CUTLASS.HUD` | `CUT_SHLD` | Orange | [Cutlass](../assets/studies/cutlass/r01/cabin/forward.png) |
 | Battleaxe | `MOHAWK.DES` | `MHCPIT.PAK` | `MOHWKGLS` | `BATTLAXE.HUD` | `BTL_SHLD` | Orange | [Battleaxe](../assets/studies/battleaxe/r01/cabin/forward.png) |

@@ -28,7 +28,11 @@ class CabinTests(TestCase):
 
     def test_pillared_cockpits_match_the_original_openings(self):
         images = {path: cabin.inspect(path) for path in cabin.WINDOWS}
-        expected = {cabin.PHOENIX, cabin.MACE, cabin.WARHAMMER, cabin.CUTLASS, cabin.BATTLEAXE, cabin.CLAYMORE}
+        expected = {
+            cabin.PHOENIX, cabin.MACE, cabin.WARHAMMER,
+            cabin.CUTLASS, cabin.BATTLEAXE, cabin.CLAYMORE,
+            cabin.POSEIDON, cabin.PEGASUS, cabin.ARCHANGEL,
+        }
         self.assertEqual(set(images), expected)
         self.assertEqual(len({image.tobytes() for image in images.values()}), len(expected))
         for path in images:
@@ -41,6 +45,9 @@ class CabinTests(TestCase):
             cabin.PHOENIX: ((316, 365), (222, 412), (410, 412)),
             cabin.MACE: ((168, 200), (475, 200), (320, 440)),
             cabin.WARHAMMER: ((70, 200), (580, 200), (320, 420)),
+            cabin.POSEIDON: ((233, 35), (329, 38), (424, 35), (324, 365), (225, 470), (425, 470)),
+            cabin.PEGASUS: ((20, 100), (225, 40), (430, 40), (625, 100), (324, 344), (145, 455), (505, 455), (324, 440)),
+            cabin.ARCHANGEL: ((314, 35), (15, 130), (620, 130), (75, 410), (560, 410), (318, 350), (318, 470)),
         }.items():
             for x, y in points:
                 self.assertEqual(images[path].getpixel((round(x * 4.5), round(y * 4.5)))[3], 255, (path, x, y))
@@ -58,6 +65,20 @@ class CabinTests(TestCase):
                 for x, y in points:
                     self.assertEqual(image.getpixel((round(x * 4.5), round(y * 4.5)))[3], 0)
 
+    def test_galspan_cockpits_overlap_the_original_frames(self):
+        from PIL import Image, ImageChops, ImageDraw
+
+        for path in (cabin.POSEIDON, cabin.PEGASUS, cabin.ARCHANGEL):
+            with self.subTest(path.parts[-4]):
+                frame = Image.new("L", (cabin.WIDTH, cabin.HEIGHT), 255)
+                for opening in cabin.WINDOWS[path]:
+                    ImageDraw.Draw(frame).polygon([(x * 4.5, y * 4.5) for x, y in opening], fill=0)
+                alpha = cabin.inspect(path).getchannel("A").point(lambda value: 255 * (value > 127))
+                shared, joined = (
+                    mix(alpha, frame).histogram()[255] for mix in (ImageChops.multiply, ImageChops.lighter)
+                )
+                self.assertGreater(shared / joined, 0.96)
+
     def test_full_frame_packets_preserve_pillars_and_fit_revision_limit(self):
         from tools.lab.revisions import MAX_COMPONENT
 
@@ -71,7 +92,9 @@ class CabinTests(TestCase):
                 self.assertEqual(pixels, cabin.inspect(path).tobytes())
 
     def test_two_band_packet_refuses_pillared_cockpits(self):
-        for path in cabin.WINDOWS:
+        # Nothing crosses the middle of the Poseidon, so its art fits the packet.
+        self.assertEqual(len(cabin.pack(cabin.POSEIDON)), 24 + 4 * 2880 * 972)
+        for path in set(cabin.WINDOWS) - {cabin.POSEIDON}:
             with self.subTest(path.parts[-4]), self.assertRaisesRegex(ValueError, "window"):
                 cabin.pack(path)
 
