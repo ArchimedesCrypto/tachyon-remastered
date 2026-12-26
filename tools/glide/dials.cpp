@@ -221,29 +221,31 @@ void shields(const Panel* p) {
         color(ring,.7);
         arc(x,y,34.6,19.5,offset+45,offset+135,.48);
     }
-    // Planform of Kite 07 with a long central canopy and two recessed engines.
-    for (int s : {-1,1}) {
-        auto point = [&](double u,double v) { return Point{x+s*u,y+v}; };
-        color(body,.92);
-        facet({point(3,-6), point(8,-3), point(23,7), point(20,8), point(3,5)});
-        color(violet.smoke);
-        facet({point(7,-1),point(17,5.9),point(7,3.0)});
-        color(body);
-        facet({point(8.5,-6),point(10,-3.4),point(11.7,10.5),point(6.8,10.5),point(7,-1)});
-        color(violet.smoke,.85);
-        facet({point(8.3,-1),point(9,0),point(10,9),point(8,9)});
-        color(body);
-        line(x+s*7,y+12,x+s*11.5,y+12,1.15);
-        line(x+s*18.5,y+3,x+s*19,y-1,.8);
-        color(body,.58);
-        line(x+s*14,y-2,x+s*23,y+3.9,.6);
-    }
-    color(body);
-    facet({{x-1.2,y-15},{x+1.2,y-15},{x+4.4,y-3},{x+3.5,y+8.5},
-           {x,y+11},{x-3.5,y+8.5},{x-4.4,y-3}});
+    // Asymmetric Orion planform: port forward-curving scythe wing, starboard delta & tip boom.
+    color(body,.92);
+    // Starboard delta wing + shoulder nacelle + pointed wingtip boom (screen right).
+    facet({{x+3.5,y-3},{x+17.5,y-3},{x+17.5,y+2.5},{x+4.5,y+7.5}});
     color(violet.smoke);
-    facet({{x,y-11},{x+2.15,y-3},{x+1.7,y-.5},{x-1.7,y-.5},{x-2.15,y-3}});
-    line(x,y+1,x,y+8,.9);
+    facet({{x+6.5,y-1.2},{x+15.0,y-1.2},{x+7.5,y+4.2}});
+    color(body);
+    facet({{x+17.2,y-9.5},{x+19.2,y-4.5},{x+19.4,y+4.5},{x+17.8,y+10.5},{x+16.5,y+4.5},{x+16.7,y-4.5}});
+    // Port broad wing curving forward into the iconic crescent scythe blade (screen left).
+    facet({{x-3.5,y-3},{x-13.5,y-3},{x-17.5,y+1},{x-16.5,y+7.5},{x-4.5,y+8.5}});
+    facet({{x-13.5,y-3},{x-17.5,y+1},{x-17.0,y-6.5},{x-13.2,y-11.5},{x-9.8,y-10.2},{x-13.0,y-6.0}});
+    facet({{x-13.2,y-11.5},{x-9.8,y-10.2},{x-4.2,y-13.8},{x-5.8,y-15.4}});
+    facet({{x-5.8,y-15.4},{x-4.2,y-13.8},{x-3.2,y-18.8},{x-5.2,y-17.8}});
+    color(violet.smoke);
+    facet({{x-6.2,y-1.0},{x-14.2,y+0.5},{x-13.5,y+5.2},{x-6.0,y+5.2}});
+    // Central tapered fuselage, recessed dark canopy and stern exhausts.
+    color(body);
+    facet({{x-1.0,y-12.5},{x+1.0,y-12.5},{x+4.0,y-2},{x+4.2,y+9.5},
+           {x+2.6,y+12.8},{x-2.6,y+12.8},{x-4.2,y+9.5},{x-4.0,y-2}});
+    color(violet.smoke);
+    facet({{x,y-8.5},{x+1.9,y-2.5},{x+1.5,y+1.0},{x-1.5,y+1.0},{x-1.9,y-2.5}});
+    line(x,y+2.5,x,y+9.5,.9);
+    color(body);
+    line(x-2.4,y+14.0,x-0.4,y+14.0,1.2);
+    line(x+0.4,y+14.0,x+2.4,y+14.0,1.2);
 }
 
 void cut(double x, double y, double w, double h, double trim) {
@@ -501,29 +503,30 @@ void sableHealth(const Panel* p) {
         color(tone,.72);
         arc(x,y,41,21.6,start+42,start+138,.5);
     }
+    // Faithful Mako planform: narrow nose + chin gun, swept box-wing pods, tapered beaver tail.
     Paint body=signal(p->signal);
     for (int s : {-1,1}) {
         auto pt=[&](double u,double v) { return Point{x+s*u,y+v}; };
         color(body,.92);
-        facet({pt(3,-7),pt(9,-4),pt(25,2),pt(22,8),pt(5,8)});
+        // Swept anhedral wing-pod silhouette + shoulder cowling.
+        facet({pt(5.5,-3),pt(17.5,-3),pt(17.0,4),pt(12.0,11.5),pt(9.5,11.5),pt(5.5,4)});
         color(phosphor.smoke);
-        facet({pt(7,-2),pt(22,4),pt(8,5)});
+        facet({pt(8.5,-1.2),pt(15.0,-1.2),pt(14.0,3.5),pt(10.8,9.0),pt(8.5,4.0)});
         color(body);
-        facet({pt(12,-9),pt(16,-6),pt(18,6),pt(15,10),pt(11,8),pt(10,-4)});
-        color(phosphor.smoke,.8);
-        facet({pt(12,-5),pt(14,-3),pt(15,6),pt(12,5)});
-        color(body);
-        line(x+s*22,y-4,x+s*23,y+5,1.36);
-        line(x+s*20,y+9,x+s*24,y+8,.76);
+        facet({pt(3.5,-9.5),pt(7.2,-6.5),pt(8.8,3.5),pt(5.5,7.5),pt(3.5,5.0)});
     }
     color(body);
-    facet({{x-2,y-16},{x+2,y-16},{x+7,y-4},{x+6,y+8},
-           {x+4,y+12},{x-4,y+12},{x-6,y+8},{x-7,y-4}});
+    // Central shark hull + tapered beaver-tail shroud + forward chin cannon.
+    facet({{x-2.8,y-14.5},{x+2.8,y-14.5},{x+5.2,y-4},{x+4.8,y+8.5},
+           {x+6.4,y+11.5},{x+2.8,y+17.0},{x-2.8,y+17.0},{x-6.4,y+11.5},
+           {x-4.8,y+8.5},{x-5.2,y-4}});
+    line(x,y-18.8,x,y-14.5,1.25);
     color(phosphor.smoke);
-    facet({{x,y-13},{x+3.8,y-4.5},{x+2.6,y-1},{x-2.6,y-1},{x-3.8,y-4.5}});
-    tile(x-3,y+2,6,7);
-    color(body);
-    tile(x-4,y+13.5,8,1.48);
+    facet({{x-1.8,y-12.8},{x+1.8,y-12.8},{x+2.4,y-7.8},{x-2.4,y-7.8}});
+    tile(x-2.4,y-4.5,4.8,6.0);
+    // Subtle dark bands across the beaver tail.
+    tile(x-5.0,y+12.0,10.0,1.2);
+    tile(x-3.8,y+14.5,7.6,1.2);
 }
 
 void sableSight(const Rect& b) {

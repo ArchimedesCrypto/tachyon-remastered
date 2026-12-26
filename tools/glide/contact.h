@@ -54,7 +54,7 @@ inline bool stamp(const shape::Level& mesh,shape::Map& map) {
                 uint32_t index=part.indices[i+j];
                 if (index>=part.vertices.size()) return false;
                 p[j]=floorPoint(part.vertices[index]);
-                if (!(p[j].x>=26 && p[j].y>=26 && p[j].x<side-26 && p[j].y<side-26)) return false;
+                if (!(p[j].x>=12 && p[j].y>=12 && p[j].x<side-12 && p[j].y<side-12)) return false;
             }
             Point a=p[0],b=p[1],c=p[2];
             double area=line(c,a,b);
