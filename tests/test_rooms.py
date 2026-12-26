@@ -13,7 +13,17 @@ from zlib import crc32
 
 from tools.glide import rgb, rooms
 from tools.lab import revisions
-from tools.studio import bora_room, concourse, europa, galspan_room, sightline, vegas_room
+from tools.studio import (
+    bora_dispatch,
+    bora_room,
+    concourse,
+    europa,
+    galspan_dispatch,
+    galspan_room,
+    quarantine,
+    sightline,
+    vegas_room,
+)
 
 GLIDE = Path(rooms.__file__).parent
 
@@ -241,6 +251,100 @@ class VegasTests(TestCase):
                 self.assertTrue(points)
                 u, v = (sum(axis) / len(points) for axis in zip(*points))
                 self.assertLess(hypot(u - x, v - y), 6)
+
+
+class DispatchTests(TestCase):
+    """Both dispatch halls and the quarantine dock keep the traced layout."""
+
+    BUILDERS = {
+        "bora_dispatch": (bora_dispatch, bora_dispatch.dispatch),
+        "galspan_dispatch": (galspan_dispatch, galspan_dispatch.dispatch),
+        "quarantine": (quarantine, quarantine.dock),
+    }
+    DISPLAYS = {
+        "bora_dispatch": {"Map", "Network", "News", "Pilot", "Contracts"},
+        "galspan_dispatch": {"Contracts", "Pilot", "Network", "News"},
+        "quarantine": {"News", "Contracts", "Pilot", "Map", "Network"},
+    }
+    # Middle of each display in the original 640 by 480 rooms
+    CENTERS = {
+        "bora_dispatch": {
+            "Map": (327, 279),
+            "Network": (401, 261),
+            "News": (315, 189),
+            "Pilot": (31, 176),
+            "Contracts": (603, 202),
+        },
+        "galspan_dispatch": {
+            "Contracts": (171, 307),
+            "Pilot": (261, 335),
+            "Network": (292, 75),
+            "News": (570, 321),
+        },
+        "quarantine": {
+            "News": (424, 102),
+            "Contracts": (433, 223),
+            "Pilot": (302, 226),
+            "Map": (180, 306),
+            "Network": (39, 383),
+        },
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        cls.kits = {name: build() for name, (_, build) in cls.BUILDERS.items()}
+
+    def test_sets_build_with_finite_closed_geometry(self):
+        for name, kit in self.kits.items():
+            with self.subTest(room=name):
+                self.assertGreater(len({section for section, _, _ in kit.bodies}), 12)
+                for key, body in kit.bodies.items():
+                    self.assertTrue(body.points and body.faces, key)
+                    self.assertTrue(all(isfinite(axis) for point in body.points for axis in point), key)
+                    self.assertTrue(all(0 <= i < len(body.points) for face in body.faces for i in face), key)
+
+    def test_sets_build_the_same_way_every_time(self):
+        for name, (_, build) in self.BUILDERS.items():
+            with self.subTest(room=name):
+                first, second = self.kits[name].bodies, build().bodies
+                self.assertEqual(first.keys(), second.keys())
+                self.assertTrue(all(first[key].points == second[key].points for key in first))
+
+    def test_dark_glass_lands_on_the_traced_displays(self):
+        for name, (room, _) in self.BUILDERS.items():
+            self.assertEqual(set(room.SCREENS), self.DISPLAYS[name])
+            glass = [
+                project(point)
+                for (_, finish, _), body in self.kits[name].bodies.items()
+                if finish == "Screen"
+                for point in body.points
+            ]
+            self.assertEqual(len(glass), 8 * len(room.SCREENS))
+            for screen, quad in room.SCREENS.items():
+                with self.subTest(room=name, screen=screen):
+                    for u, v in quad:
+                        self.assertTrue(0 <= u <= 640 and 0 <= v <= 480)
+                        self.assertLess(min(hypot(u - a, v - b) for a, b in glass), 3)
+                    u, v = (sum(axis) / 4 for axis in zip(*quad))
+                    a, b = self.CENTERS[name][screen]
+                    self.assertLess(hypot(u - a, v - b), 6)
+
+    def test_sets_reach_past_a_widescreen_frame(self):
+        half = 240 * 16 / 9
+        for name, kit in self.kits.items():
+            with self.subTest(room=name):
+                frame = [project(p) for body in kit.bodies.values() for p in body.points if p[1] > 0.5]
+                self.assertLess(min(u for u, _ in frame), 320 - half)
+                self.assertGreater(max(u for u, _ in frame), 320 + half)
+
+    def test_rooms_are_registered_with_the_stage_and_the_command(self):
+        studio = Path(sightline.__file__).parent
+        stage = (studio / "stage.py").read_text("utf8")
+        command = (studio / "__main__.py").read_text("utf8")
+        for name, (_, build) in self.BUILDERS.items():
+            with self.subTest(room=name):
+                self.assertIn(f'"{name}": ({name}.{build.__name__}, ', stage)
+                self.assertIn(f'"{name}"', command)
 
 
 def project(point):

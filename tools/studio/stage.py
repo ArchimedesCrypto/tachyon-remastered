@@ -9,7 +9,16 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from tools.studio import bora_room, concourse, europa, galspan_room, vegas_room
+from tools.studio import (
+    bora_dispatch,
+    bora_room,
+    concourse,
+    europa,
+    galspan_dispatch,
+    galspan_room,
+    quarantine,
+    vegas_room,
+)
 from tools.studio.author import item, normals, part_mesh
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -80,6 +89,29 @@ LAMPS = {
     "Beacon amber": ((1.0, 0.5, 0.06), 5.0),
     "Beacon rose": ((1.0, 0.36, 0.3), 3.2),
     "Ember deep": ((1.0, 0.09, 0.02), 1.6),
+    # The outpost runs on yellowed light pipes and furnace light from below.
+    "Gate lamp": ((0.85, 1.0, 0.55), 3.2),
+    "Exit sign": ((1.0, 0.42, 0.04), 1.5),
+    "Bay lamp": ((0.95, 0.95, 1.0), 2.6),
+    "Badge cross": ((1.0, 0.07, 0.015), 0.5),
+    "Pip red dim": ((1.0, 0.05, 0.03), 0.28),
+    # GalSpan dispatch: cold slots, amber shafts and a cyan chart.
+    "Cove lamp": ((0.86, 0.92, 1.0), 1.1),
+    "Slot lamp": ((0.9, 0.96, 1.0), 1.0),
+    "Exit beacon": ((1.0, 0.035, 0.012), 0.95),
+    "Shaft lamp": ((1.0, 0.55, 0.28), 1.7),
+    "Cyan rim": ((0.16, 0.55, 0.72), 0.15),
+    "Cyan line": ((0.2, 0.66, 0.84), 0.27),
+    "Cyan thread": ((0.12, 0.46, 0.6), 0.085),
+    # The quarantine dock: live boards, one arc lamp and two tired strips.
+    "Circuit": ((0.05, 1.0, 0.09), 0.055),
+    "Circuit dim": ((0.03, 0.7, 0.05), 0.022),
+    "Teal trace": ((0.12, 0.5, 0.36), 0.1),
+    "Teal trace dim": ((0.1, 0.4, 0.3), 0.045),
+    "Arc lamp": ((0.88, 0.93, 1.0), 9.0),
+    "Gate strip": ((0.9, 1.0, 0.84), 1.5),
+    "Gate strip dim": ((0.62, 0.9, 0.5), 0.45),
+    "Exit strip": ((1.0, 0.36, 0.07), 1.5),
 }
 # Linear albedo, metal, roughness, share of grime, share of worn edges
 WEATHERED = {
@@ -194,6 +226,191 @@ WEATHERED = {
     "Dish gold": ((0.6, 0.43, 0.11), 0.75, 0.3, 0.3, 0.0),
     "Cable": ((0.004, 0.004, 0.004), 0.0, 1.0, 0.0, 0.0),
     "Cable tan": ((0.07, 0.054, 0.034), 0.0, 0.65, 0.5, 0.0),
+    # The dispatch outpost wears mottled camouflage over rust.
+    "Camo": ((0.235, 0.17, 0.092), 0.2, 0.5, 0.5, 0.45),
+    "Camo grey": ((0.2, 0.17, 0.13), 0.3, 0.46, 0.5, 0.5),
+    "Camo dark": ((0.05, 0.045, 0.028), 0.3, 0.5, 0.6, 0.45),
+    "Slate paint": ((0.075, 0.08, 0.092), 0.3, 0.46, 0.7, 0.5),
+    "Trim bone": ((0.34, 0.27, 0.17), 0.35, 0.42, 0.5, 0.3),
+    "Bezel iron": ((0.055, 0.047, 0.036), 0.45, 0.42, 0.6, 0.55),
+    "Outpost wall": ((0.036, 0.032, 0.02), 0.35, 0.5, 0.8, 0.45),
+    "Outpost trim": ((0.105, 0.09, 0.06), 0.3, 0.5, 0.8, 0.45),
+    "Outpost panel": ((0.12, 0.1, 0.062), 0.25, 0.5, 0.75, 0.4),
+    "Shelf tan": ((0.25, 0.21, 0.135), 0.2, 0.48, 0.5, 0.45),
+    "Shelf dark": ((0.105, 0.082, 0.05), 0.3, 0.5, 0.75, 0.45),
+    "Gate steel": ((0.17, 0.17, 0.155), 0.35, 0.46, 0.7, 0.35),
+    "Gate ochre": ((0.23, 0.2, 0.08), 0.1, 0.55, 0.95, 0.0),
+    "Hatch steel": ((0.2, 0.185, 0.18), 0.3, 0.46, 0.65, 0.3),
+    "Rust steel": ((0.155, 0.12, 0.105), 0.5, 0.42, 0.75, 0.5),
+    "Roof rust": ((0.3, 0.1, 0.03), 0.25, 0.55, 0.75, 0.3),
+    "Roof orange": ((0.42, 0.14, 0.025), 0.2, 0.55, 0.7, 0.3),
+    "Roof brown": ((0.2, 0.085, 0.04), 0.25, 0.55, 0.8, 0.3),
+    "Roof edge": ((0.24, 0.08, 0.02), 0.2, 0.55, 0.5, 0.0),
+    "Roof slate": ((0.026, 0.027, 0.032), 0.35, 0.5, 0.5, 0.3),
+    "Beam brown": ((0.042, 0.032, 0.021), 0.3, 0.5, 0.7, 0.35),
+    "Duct dark": ((0.05, 0.049, 0.052), 0.45, 0.4, 0.5, 0.2),
+    "Hose slate": ((0.04, 0.042, 0.052), 0.2, 0.45, 0.4, 0.0),
+    "Dispatch deck": ((0.115, 0.068, 0.042), 0.25, 0.4, 0.85, 0.25),
+    "Deck umber": ((0.135, 0.083, 0.054), 0.25, 0.42, 0.85, 0.25),
+    "Deck soot": ((0.042, 0.032, 0.024), 0.25, 0.42, 0.8, 0.2),
+    "Deck slab": ((0.075, 0.062, 0.056), 0.3, 0.46, 0.85, 0.35),
+    "Deck edge": ((0.26, 0.21, 0.16), 0.4, 0.42, 0.6, 0.0),
+    "Mesh dark": ((0.02, 0.016, 0.013), 0.4, 0.46, 0.5, 0.0),
+    "Mesh steel": ((0.075, 0.066, 0.058), 0.6, 0.36, 0.5, 0.0),
+    "Pit wall": ((0.17, 0.08, 0.025), 0.2, 0.55, 0.7, 0.0),
+    "Rail tan": ((0.29, 0.21, 0.115), 0.45, 0.4, 0.55, 0.0),
+    "Seat grey": ((0.03, 0.035, 0.034), 0.05, 0.5, 0.25, 0.0),
+    "Seat pad": ((0.12, 0.125, 0.115), 0.05, 0.5, 0.25, 0.0),
+    "Seat dark": ((0.018, 0.014, 0.012), 0.1, 0.5, 0.3, 0.0),
+    "Seat spring": ((0.24, 0.23, 0.21), 0.75, 0.34, 0.3, 0.0),
+    "Key slate": ((0.052, 0.056, 0.064), 0.0, 0.42, 0.3, 0.0),
+    "Key grey": ((0.095, 0.098, 0.1), 0.0, 0.42, 0.3, 0.0),
+    "Badge rim": ((0.42, 0.1, 0.03), 0.1, 0.46, 0.4, 0.0),
+    "Badge plate": ((0.012, 0.03, 0.016), 0.1, 0.5, 0.2, 0.0),
+    "Case white": ((0.38, 0.39, 0.4), 0.1, 0.46, 0.6, 0.3),
+    "Case gold": ((0.42, 0.3, 0.075), 0.05, 0.5, 0.65, 0.0),
+    "Case print": ((0.2, 0.06, 0.02), 0.0, 0.6, 0.6, 0.0),
+    "Strip olive": ((0.34, 0.32, 0.012), 0.0, 0.5, 0.5, 0.0),
+    "Strip lit": ((0.42, 0.44, 0.16), 0.0, 0.5, 0.45, 0.0),
+    "Bay violet": ((0.12, 0.13, 0.34), 0.1, 0.55, 0.6, 0.0),
+    "Bay ember": ((0.9, 0.2, 0.015), 0.1, 0.55, 0.7, 0.0),
+    "Tube green": ((0.04, 0.22, 0.015), 0.0, 0.4, 0.8, 0.0),
+    # GalSpan dispatch is brushed steel over a charcoal frame.
+    "Drum wall": ((0.085, 0.085, 0.09), 0.4, 0.42, 0.5, 0.35),
+    "Drum panel": ((0.24, 0.242, 0.256), 0.4, 0.4, 0.42, 0.3),
+    "Drum trim": ((0.3, 0.295, 0.295), 0.5, 0.36, 0.5, 0.3),
+    "Drum bright": ((0.44, 0.44, 0.445), 0.3, 0.42, 0.5, 0.2),
+    "Drum pale": ((0.36, 0.35, 0.35), 0.3, 0.42, 0.5, 0.0),
+    "Drum shade": ((0.085, 0.086, 0.094), 0.4, 0.42, 0.4, 0.2),
+    "Drum charcoal": ((0.024, 0.024, 0.026), 0.4, 0.42, 0.4, 0.3),
+    "Drum hazard": ((0.15, 0.135, 0.045), 0.05, 0.55, 0.75, 0.0),
+    "Drum hazard black": ((0.028, 0.028, 0.032), 0.1, 0.55, 0.4, 0.0),
+    "Red ghost": ((0.15, 0.042, 0.038), 0.05, 0.6, 1.0, 0.0),
+    "Blade": ((0.05, 0.047, 0.045), 0.55, 0.38, 0.4, 0.0),
+    "Blade edge": ((0.17, 0.155, 0.147), 0.6, 0.34, 0.5, 0.0),
+    "Hatch grey": ((0.11, 0.11, 0.114), 0.4, 0.42, 0.5, 0.3),
+    "Hatch rib": ((0.17, 0.17, 0.178), 0.45, 0.4, 0.45, 0.3),
+    "Hangar steel": ((0.105, 0.108, 0.118), 0.55, 0.36, 0.6, 0.2),
+    "Badge blue": ((0.055, 0.075, 0.15), 0.3, 0.42, 0.3, 0.0),
+    "Hose steel": ((0.07, 0.071, 0.076), 0.6, 0.32, 0.3, 0.0),
+    "Shaft amber": ((0.07, 0.05, 0.022), 0.3, 0.5, 0.7, 0.3),
+    "Canister": ((0.36, 0.38, 0.34), 0.15, 0.42, 0.9, 0.3),
+    "Mast": ((0.09, 0.085, 0.082), 0.45, 0.4, 0.4, 0.4),
+    "Mast light": ((0.15, 0.138, 0.132), 0.45, 0.4, 0.4, 0.4),
+    "Pod white": ((0.4, 0.4, 0.405), 0.3, 0.4, 0.4, 0.3),
+    "Pod light": ((0.19, 0.196, 0.2), 0.45, 0.38, 0.4, 0.4),
+    "Pod steel": ((0.1, 0.114, 0.117), 0.45, 0.4, 0.5, 0.45),
+    "Pod shade": ((0.055, 0.057, 0.06), 0.45, 0.4, 0.4, 0.3),
+    "Pod glint": ((0.3, 0.33, 0.34), 0.5, 0.36, 0.3, 0.0),
+    "Terminal": ((0.42, 0.41, 0.41), 0.35, 0.38, 0.38, 0.3),
+    "Terminal cap": ((0.6, 0.605, 0.62), 0.25, 0.36, 0.2, 0.0),
+    "Terminal shade": ((0.15, 0.148, 0.15), 0.35, 0.4, 0.4, 0.35),
+    "Skirt": ((0.21, 0.207, 0.208), 0.4, 0.4, 0.5, 0.35),
+    "Bay grey": ((0.07, 0.07, 0.072), 0.35, 0.44, 0.4, 0.0),
+    "Name plate": ((0.3, 0.265, 0.21), 0.5, 0.34, 0.5, 0.4),
+    "Side glass": ((0.06, 0.24, 0.29), 0.2, 0.3, 0.3, 0.0),
+    "Coolant": ((0.13, 0.5, 0.62), 0.1, 0.36, 0.7, 0.0),
+    "Teal steel": ((0.03, 0.13, 0.16), 0.3, 0.4, 0.4, 0.0),
+    "Teal dark": ((0.02, 0.1, 0.125), 0.2, 0.45, 0.5, 0.0),
+    "Dispatch plate": ((0.1, 0.1, 0.103), 0.45, 0.3, 0.3, 0.0),
+    "Dispatch plate dark": ((0.06, 0.06, 0.063), 0.45, 0.32, 0.3, 0.0),
+    "Deck lip": ((0.17, 0.16, 0.15), 0.6, 0.34, 0.3, 0.0),
+    "Trench tan": ((0.19, 0.135, 0.07), 0.3, 0.48, 0.7, 0.3),
+    "Trench floor": ((0.12, 0.09, 0.05), 0.3, 0.5, 0.8, 0.0),
+    "Trench steel": ((0.27, 0.24, 0.19), 0.6, 0.36, 0.5, 0.3),
+    "Trench box": ((0.16, 0.12, 0.065), 0.4, 0.44, 0.6, 0.4),
+    "Trench teal": ((0.03, 0.12, 0.15), 0.3, 0.4, 0.3, 0.0),
+    "Crate gold": ((0.33, 0.24, 0.04), 0.1, 0.55, 0.85, 0.3),
+    # The quarantine dock is raw plate: rust runs, soot and rubbed edges.
+    "Mono steel": ((0.19, 0.174, 0.17), 0.45, 0.42, 0.8, 0.5),
+    "Mono light": ((0.27, 0.253, 0.248), 0.45, 0.4, 0.75, 0.45),
+    "Mono dark": ((0.05, 0.044, 0.041), 0.4, 0.46, 0.7, 0.4),
+    "Mono rust": ((0.19, 0.125, 0.1), 0.4, 0.46, 0.85, 0.45),
+    "Mono under": ((0.1, 0.088, 0.08), 0.4, 0.46, 0.7, 0.4),
+    "Ledge": ((0.8, 0.75, 0.71), 0.25, 0.4, 0.55, 0.0),
+    "Ledge dull": ((0.33, 0.29, 0.26), 0.35, 0.42, 0.55, 0.0),
+    "Ledge salmon": ((0.55, 0.36, 0.28), 0.25, 0.44, 0.6, 0.0),
+    "Bolt": ((0.6, 0.57, 0.54), 0.6, 0.3, 0.2, 0.0),
+    "Plinth iron": ((0.13, 0.1, 0.098), 0.35, 0.44, 0.75, 0.35),
+    "Plinth ochre": ((0.29, 0.16, 0.065), 0.2, 0.5, 1.0, 0.0),
+    "Board black": ((0.002, 0.004, 0.006), 0.0, 0.6, 0.0, 0.0),
+    "Board green": ((0.05, 0.2, 0.07), 0.0, 0.5, 0.6, 0.0),
+    "Board teal": ((0.075, 0.13, 0.12), 0.1, 0.45, 0.6, 0.0),
+    "Dock soot": ((0.032, 0.028, 0.027), 0.25, 0.55, 0.8, 0.3),
+    "Dock dark": ((0.036, 0.03, 0.029), 0.3, 0.5, 0.8, 0.35),
+    "Dock wall": ((0.12, 0.092, 0.086), 0.25, 0.5, 0.85, 0.35),
+    "Dock bone": ((0.36, 0.32, 0.235), 0.2, 0.46, 0.85, 0.3),
+    "Dock ochre": ((0.12, 0.09, 0.025), 0.2, 0.55, 0.8, 0.0),
+    "Exit rust": ((0.13, 0.04, 0.035), 0.25, 0.5, 0.7, 0.3),
+    "Exit door": ((0.4, 0.2, 0.19), 0.25, 0.46, 0.7, 0.3),
+    "Gate slate": ((0.13, 0.13, 0.145), 0.4, 0.44, 0.7, 0.35),
+    "Gate brown": ((0.17, 0.13, 0.12), 0.35, 0.46, 0.75, 0.35),
+    "Gate green": ((0.27, 0.33, 0.2), 0.2, 0.46, 0.7, 0.25),
+    "Gate sand": ((0.34, 0.34, 0.2), 0.15, 0.48, 0.7, 0.2),
+    "Gate olive": ((0.17, 0.16, 0.085), 0.25, 0.5, 0.8, 0.35),
+    "Hazard rust": ((0.48, 0.29, 0.13), 0.1, 0.5, 0.7, 0.0),
+    "Hoist olive": ((0.26, 0.24, 0.185), 0.25, 0.46, 0.85, 0.35),
+    "Hoist dark": ((0.14, 0.13, 0.095), 0.25, 0.48, 0.8, 0.35),
+    "Lantern gold": ((0.7, 0.55, 0.15), 0.4, 0.35, 0.3, 0.0),
+    "Pedestal rim": ((0.36, 0.35, 0.32), 0.3, 0.42, 0.65, 0.3),
+    "Pedestal shade": ((0.2, 0.19, 0.17), 0.3, 0.44, 0.65, 0.35),
+    "Pedestal olive": ((0.115, 0.105, 0.08), 0.3, 0.46, 0.75, 0.4),
+    "Pedestal dark": ((0.05, 0.046, 0.036), 0.3, 0.48, 0.7, 0.4),
+    "Rack tan": ((0.25, 0.2, 0.14), 0.25, 0.48, 0.75, 0.3),
+    "Rail steel": ((0.36, 0.33, 0.31), 0.6, 0.34, 0.5, 0.0),
+    "Rail dark": ((0.05, 0.046, 0.044), 0.5, 0.4, 0.4, 0.0),
+    "Roof umber": ((0.1, 0.066, 0.054), 0.25, 0.55, 0.85, 0.3),
+    "Roof ash": ((0.07, 0.064, 0.064), 0.3, 0.52, 0.8, 0.3),
+    "Roof coal": ((0.024, 0.022, 0.024), 0.3, 0.52, 0.6, 0.3),
+    "Truss brown": ((0.12, 0.076, 0.058), 0.3, 0.5, 0.8, 0.35),
+    "Truss ash": ((0.085, 0.074, 0.07), 0.35, 0.48, 0.75, 0.35),
+    "Sky pale": ((0.42, 0.4, 0.4), 0.0, 0.6, 0.7, 0.0),
+    "Sky dull": ((0.24, 0.23, 0.225), 0.0, 0.6, 0.8, 0.0),
+    "Unit pale": ((0.2, 0.19, 0.175), 0.3, 0.44, 0.7, 0.3),
+    "Unit olive": ((0.12, 0.112, 0.08), 0.3, 0.48, 0.75, 0.4),
+    "Unit dark": ((0.022, 0.02, 0.018), 0.3, 0.5, 0.6, 0.35),
+    "Wet deck": ((0.09, 0.092, 0.074), 0.25, 0.5, 0.85, 0.2),
+    "Wet deck dark": ((0.07, 0.072, 0.064), 0.25, 0.48, 0.85, 0.25),
+    "Puddle": ((0.085, 0.078, 0.036), 0.0, 0.14, 0.6, 0.0),
+    "Deck cleat": ((0.18, 0.18, 0.165), 0.45, 0.42, 0.6, 0.0),
+    "Wire light": ((0.6, 0.56, 0.52), 0.35, 0.32, 0.2, 0.0),
+    "Wire steel": ((0.27, 0.245, 0.225), 0.35, 0.36, 0.4, 0.0),
+    "Violet dull": ((0.04, 0.036, 0.1), 0.0, 0.6, 0.3, 0.0),
+    "Wire dark": ((0.055, 0.05, 0.047), 0.3, 0.42, 0.4, 0.0),
+}
+# Lit panels glow through their own dirt: emission as a share of the painted tone
+BACKLIT = {
+    "Strip olive": 0.1,
+    "Strip lit": 0.28,
+    "Bay violet": 0.35,
+    "Bay ember": 0.75,
+    "Tube green": 0.22,
+    "Coolant": 0.55,
+    "Teal dark": 0.35,
+    "Side glass": 0.3,
+    "Board green": 0.35,
+    "Board teal": 0.12,
+    "Sky pale": 0.16,
+    "Sky dull": 0.12,
+}
+# Decks under standing water
+SOAKED = {"Wet deck", "Wet deck dark"}
+# Second coat, as a share of the first, with the scale and spread of its patches
+MOTTLED = {
+    "Camo": ((0.42, 0.52, 0.78), 6.5, 0.57, 0.6),
+    "Camo grey": ((1.0, 0.86, 0.6), 2.6, 0.5, 0.56),
+    "Camo dark": ((0.42, 0.42, 0.6), 1.7, 0.5, 0.52),
+    "Slate paint": ((2.1, 1.75, 0.55), 6.0, 0.62, 0.64),
+    "Dispatch deck": ((0.42, 0.38, 0.38), 0.55, 0.42, 0.7),
+    "Deck umber": ((0.5, 0.45, 0.42), 0.8, 0.42, 0.7),
+    "Deck slab": ((2.0, 1.75, 0.7), 1.6, 0.6, 0.62),
+    "Roof rust": ((0.4, 0.42, 0.5), 0.7, 0.45, 0.62),
+    "Mono rust": ((0.62, 0.72, 0.8), 1.9, 0.44, 0.64),
+    "Mono steel": ((1.05, 0.72, 0.58), 1.6, 0.54, 0.7),
+    "Plinth iron": ((0.4, 0.36, 0.38), 3.2, 0.42, 0.62),
+    "Plinth ochre": ((0.42, 0.45, 0.6), 2.6, 0.46, 0.62),
+    "Dock bone": ((0.7, 0.8, 0.85), 1.1, 0.42, 0.62),
+    "Hoist olive": ((1.3, 0.85, 0.42), 2.2, 0.56, 0.68),
 }
 
 
@@ -291,6 +508,68 @@ def weathered(mat, albedo, metal, rough, grime, wear):
     return mat
 
 
+def mottled(mat, ratio, scale, low, high):
+    """Brush a second coat over the first in soft-edged patches."""
+    nodes, link = mat.node_tree.nodes, mat.node_tree.links.new
+    bs = nodes.get("Principled BSDF")
+    tone = bs.inputs["Base Color"].links[0].from_socket
+    coord = nodes.new("ShaderNodeTexCoord")
+    shape = nodes.new("ShaderNodeTexNoise")
+    shape.inputs["Scale"].default_value = scale
+    shape.inputs["Detail"].default_value = 3
+    shape.inputs["Roughness"].default_value = 0.5
+    link(coord.outputs["Object"], shape.inputs["Vector"])
+    level = ramp(nodes, low, high)
+    link(shape.outputs["Fac"], level.inputs[0])
+    coat = nodes.new("ShaderNodeVectorMath")
+    coat.operation = "MULTIPLY"
+    coat.inputs[1].default_value = ratio
+    link(tone, coat.inputs[0])
+    blend = nodes.new("ShaderNodeMixRGB")
+    link(level.outputs[0], blend.inputs[0])
+    link(tone, blend.inputs[1])
+    link(coat.outputs[0], blend.inputs[2])
+    link(blend.outputs[0], bs.inputs["Base Color"])
+
+
+def soaked(mat):
+    """Lay a thin film of water over parts of a deck."""
+    nodes, link = mat.node_tree.nodes, mat.node_tree.links.new
+    bs = nodes.get("Principled BSDF")
+    coord, place = nodes.new("ShaderNodeTexCoord"), nodes.new("ShaderNodeMapping")
+    place.inputs["Scale"].default_value = (0.42, 1.0, 1.0)
+    link(coord.outputs["Object"], place.inputs[0])
+    film = nodes.new("ShaderNodeTexNoise")
+    film.inputs["Scale"].default_value = 1.1
+    film.inputs["Detail"].default_value = 5
+    link(place.outputs[0], film.inputs["Vector"])
+    level = ramp(nodes, 0.46, 0.58, 0.0, 0.85)
+    link(film.outputs["Fac"], level.inputs[0])
+    link(level.outputs[0], bs.inputs["Clearcoat"])
+    bs.inputs["Clearcoat Roughness"].default_value = 0.12
+
+
+def furnace(mat):
+    """Uneven firelight on a service floor under the gratings."""
+    nodes, link = mat.node_tree.nodes, mat.node_tree.links.new
+    nodes.remove(nodes.get("Principled BSDF"))
+    coord, heat = nodes.new("ShaderNodeTexCoord"), nodes.new("ShaderNodeTexNoise")
+    heat.inputs["Scale"].default_value = 0.9
+    heat.inputs["Detail"].default_value = 4
+    link(coord.outputs["Object"], heat.inputs["Vector"])
+    tone = nodes.new("ShaderNodeValToRGB")
+    for at, color, stop in zip(
+        (0.34, 0.68), ((0.05, 0.008, 0.001, 1), (0.95, 0.24, 0.018, 1)), tone.color_ramp.elements
+    ):
+        stop.position, stop.color = at, color
+    link(heat.outputs["Fac"], tone.inputs[0])
+    glow = nodes.new("ShaderNodeEmission")
+    glow.inputs[1].default_value = 1.7
+    link(tone.outputs[0], glow.inputs[0])
+    link(glow.outputs[0], nodes["Material Output"].inputs[0])
+    return mat
+
+
 def crumple(mat):
     """Thermal foil: sharp random facets with fine secondary creases."""
     nodes, link = mat.node_tree.nodes, mat.node_tree.links.new
@@ -380,6 +659,9 @@ PROJECTED = {
     "Dish glow",
     "Dish ember",
     "Glow bottle",
+    "Cyan rim",
+    "Cyan line",
+    "Cyan thread",
 }
 
 
@@ -413,6 +695,10 @@ def surface(name):
         return veil(mat, (0.03, 0.47, 0.1), 0.18, 0.12)
     if name == "Holo veil":
         return veil(mat, (1.0, 0.58, 0.03), 0.075, 0.2)
+    if name == "Cyan veil":
+        return veil(mat, (0.14, 0.62, 0.78), 0.04, 0.13)
+    if name == "Pit fire":
+        return furnace(mat)
     nodes, link = mat.node_tree.nodes, mat.node_tree.links.new
     bs = nodes.get("Principled BSDF")
     if name in LAMPS:
@@ -428,6 +714,15 @@ def surface(name):
         return mat
     if name in WEATHERED:
         weathered(mat, *WEATHERED[name])
+        if name in BACKLIT:
+            link(bs.inputs["Base Color"].links[0].from_socket, bs.inputs["Emission"])
+            bs.inputs["Emission Strength"].default_value = BACKLIT[name]
+        if name in MOTTLED:
+            mottled(mat, *MOTTLED[name])
+        if name in SOAKED:
+            soaked(mat)
+        if name == "Puddle":
+            bs.inputs["Alpha"].default_value = 0.6
         if name == "Foil":
             crumple(mat)
         elif name.startswith("Deck slate"):
@@ -782,6 +1077,7 @@ def frontier(scene):
         haze(scene, name, u, v, d, w, h, tint, strength, 0.7)
 
 
+<<<<<<< HEAD
 def casino(scene):
     ambient(scene, (0.73, 0.74, 0.85), 0.105)
     white, warm = (0.89, 0.93, 1), (1, 0.86, 0.73)
@@ -849,6 +1145,141 @@ def casino_signs(scene, face):
         mesh.materials.append(surface(finish))
         item(message, mesh, scene.collection)
         bpy.data.objects.remove(sign, do_unlink=True)
+=======
+def outpost(scene):
+    """Bora dispatch: hard roof lamps, a green gate, a red exit and fire below deck."""
+    ambient(scene, (0.6, 0.52, 0.42), 0.02)
+    white, tan, green, red = (1, 0.93, 0.82), (1, 0.8, 0.56), (0.45, 1, 0.3), (1, 0.3, 0.13)
+    point, gate, hatch = bora_dispatch.point, bora_dispatch.GATE, bora_dispatch.EXIT
+    for i, (u, v, d, r) in enumerate(bora_dispatch.LAMPS):
+        x, y, z = point(u, v, d)
+        power = 62 if r > 0.15 else 12
+        light(scene, "Roof lamp", (x, y, z - 0.04), (x, y - 0.2, 0), power, white, r * 2)
+        light(scene, "Lamp spill", (x, y - 0.6, z - 0.4), (x, y + 0.5, z + 0.4), power * 0.035, white, 0.3)
+        haze(scene, "Lamp bloom", u, v, d - 0.5 - 0.03 * i, 150 * r, 110 * r, (1, 0.97, 0.9), 0.42, 0.6)
+        if r > 0.15:
+            haze(scene, "Lamp cone", u, v + 34, d - 0.8 - 0.03 * i, 190 * r, 300 * r, white, 0.05, 0.5)
+    for name, position, focus, power, tint, size, depth in (
+        ("Table key", (-0.7, 2.6, 5.6), (0.1, 5.0, 0.8), 95, tan, 0.8, None),
+        ("Table fill", (1.8, 1.0, 3.6), (0.6, 4.6, 0.6), 22, tan, 0.9, None),
+        ("Housing key", (-1.2, 3.2, 4.4), (0.3, 6.0, 1.8), 22, tan, 0.7, None),
+        ("Port face", (-2.4, 1.4, 2.4), (-1.2, 4.6, 0.5), 24, tan, 0.6, None),
+        ("Roof glow", (-1.0, 8.6, 5.4), (-0.6, 10.6, 8.1), 150, (1, 0.6, 0.34), 1.6, None),
+        ("Roof glow", (5.0, 8.4, 5.4), (5.4, 10.6, 8.1), 150, (1, 0.6, 0.34), 1.6, None),
+        ("Roof glow", (-5.6, 8.0, 5.2), (-6.0, 9.6, 8.0), 34, tan, 1.4, None),
+        ("Gate wash", gate.at(205, 137, 0.75), gate.at(203, 180, 0), 26, green, 0.5, None),
+        ("Gate fill", (-3.6, 12.4, 3.4), (-4.4, 16.2, 2.4), 20, white, 1.0, None),
+        ("Bay wash", (1.2, 13.4, 5.4), (1.6, 16.8, 4.6), 26, (0.95, 1, 0.75), 0.8, None),
+        ("Exit wash", hatch.at(507, 146, 0.8), hatch.at(506, 180, 0), 75, (1, 0.17, 0.07), 0.4, None),
+        ("Trade lamp", (5.7, 9.4, 3.5), (6.2, 10.6, 2.0), 22, tan, 0.6, None),
+        ("Trade shelf", (6.0, 8.8, 3.0), (6.2, 10.2, 1.4), 10, tan, 0.5, None),
+        ("Seat key", (3.6, 8.0, 3.6), (4.5, 9.5, 1.4), 12, white, 0.6, None),
+        ("Pilot lamp", (-7.2, 11.4, 4.3), (-7.4, 12.6, 2.2), 17, tan, 0.6, None),
+        ("Ramp key", (-2.0, 3.0, 4.8), (-3.0, 5.4, 0.4), 26, tan, 0.6, None),
+        ("Freight key", (-4.6, 6.0, 4.0), (-5.0, 8.2, 1.4), 24, tan, 0.6, None),
+        ("Deck pool", (2.0, 4.8, 5.0), (2.2, 5.6, 0), 52, (1, 0.8, 0.62), 0.8, None),
+        ("Deck pool", (-1.9, 6.4, 5.0), (-2.4, 7.4, 0), 22, (1, 0.8, 0.62), 0.8, None),
+        ("Case key", (1.4, 1.6, 3.6), (1.6, 2.6, 1.1), 13, white, 0.4, None),
+    ):
+        light(scene, name, position, focus, power, tint, size, depth)
+    for u, v, d, power in (
+        (150, 285, 13.6, 60),
+        (230, 280, 13.8, 60),
+        (490, 282, 13.6, 60),
+        (640, 400, 5.8, 40),
+    ):
+        x, y, z = point(u, v, d)
+        light(scene, "Pit light", (x, y, z - 0.3), (x, y + 0.1, z + 3), power, (1, 0.5, 0.12), 1.2)
+    haze(scene, "Gate bloom", 205, 134, 14.4, 46, 26, (0.55, 1, 0.4), 0.22, 0.6)
+    haze(scene, "Exit bloom", 506, 152, 15.0, 40, 28, red, 0.42, 0.6)
+    for u, v, d in (
+        (99, 190, 15.4),
+        (457, 185.5, 16.4),
+        (95, 106, 15.0),
+        (292, 110, 15.6),
+        (463, 113, 16.2),
+        (547, 111, 16.2),
+    ):
+        haze(scene, "Pipe bloom", u, v, d, 15, 14, white, 0.4, 0.6)
+
+
+def drum(scene):
+    """GalSpan dispatch: cold downlight on pale steel and amber light below deck."""
+    ambient(scene, (0.5, 0.52, 0.6), 0.025)
+    white, warm, amber, cyan = (0.94, 0.97, 1), (1, 0.93, 0.86), (1, 0.62, 0.24), (0.25, 0.8, 1)
+    point, port, star = galspan_dispatch.point, galspan_dispatch.PORT, galspan_dispatch.STAR
+    for name, position, focus, power, tint, size, depth in (
+        ("Ring key", (0.3, 0.6, 3.9), (-1.0, 4.6, 1.0), 190, warm, 0.6, None),
+        ("Ring fill", (-1.0, 1.0, 3.4), (-1.0, 4.6, 0.8), 14, white, 0.8, None),
+        ("Ring rim", (-1.2, 7.0, 4.8), (-1.2, 5.0, 1.8), 14, white, 0.8, None),
+        ("Port wall wash", port.at(110, 150, 2.4), port.at(90, 300, 0), 44, white, 1.4, None),
+        ("Port gallery", port.at(90, 60, 2.2), port.at(90, 170, 0), 9, white, 1.6, None),
+        ("Starboard wall wash", star.at(480, 150, 2.6), star.at(480, 290, 0), 42, white, 1.4, None),
+        ("Starboard gallery", star.at(440, 50, 2.2), star.at(440, 170, 0), 9, white, 1.6, None),
+        ("Cabinet wash", star.at(640, 160, 2.0), star.at(640, 300, 0), 15, white, 1.0, None),
+        ("Port cove", port.at(200, 50, 1.4), port.at(160, 10, 0), 13, white, 0.8, None),
+        ("Starboard cove", star.at(400, 60, 1.6), star.at(410, 14, 0), 13, white, 0.8, None),
+        ("Pod key", (-1.6, 3.0, 4.9), (-0.4, 5.0, 4.0), 17, white, 0.5, None),
+        ("Pod rake", (1.5, 4.0, 5.6), (0.0, 5.0, 4.4), 8, warm, 0.5, None),
+        ("Hangar light", star.at(470, 292, 1.0), star.at(470, 360, 0), 7, white, 0.8, 0.2),
+        ("Exit glow", port.at(38, 300, 0.5), port.at(38, 306, 0), 3.5, (1, 0.2, 0.08), 0.3, None),
+        ("Deck pool", (1.4, 3.6, 5.4), (1.2, 5.0, 0), 24, white, 0.9, None),
+        ("Coolant glow", (-1.75, 4.3, 0.75), (-1.75, 4.9, 0.7), 1.2, cyan, 0.3, None),
+        ("Chart glow", (-1.1, 5.4, 2.6), (-1.1, 5.4, 1.4), 4, cyan, 0.8, None),
+    ):
+        light(scene, name, position, focus, power, tint, size, depth)
+    for x, y, power in ((-5.4, 5.9, 4), (-3.4, 6.1, 2), (2.6, 5.9, 4), (4.4, 5.8, 4.5), (6.6, 5.8, 4)):
+        light(scene, "Trench lamp", (x, y, -0.55), (x, y + 0.6, -0.4), power, amber, 0.5)
+    for x in (2.6, 3.8, 5.6):
+        light(scene, "Near trench lamp", (x, 4.3, -0.5), (x + 0.1, 5.0, -0.5), 3, amber, 0.4)
+    for u, v, d, w, _ in galspan_dispatch.LAMPS:
+        x, y, z = point(u, v, d)
+        light(scene, "Shaft light", (x, y - 0.25, z), (x, y, z - 0.6), 1.6, amber, 0.2)
+        haze(scene, "Shaft bloom", u, v, d - 0.3, w * 2.1, w * 1.5, (1, 0.45, 0.2), 0.3, 0.6)
+    haze(scene, "Exit bloom", 38.6, 299, 6.3, 34, 20, (1, 0.16, 0.05), 0.4, 0.6)
+
+
+def berth(scene):
+    """Quarantine: one hard overhead lamp, a green gate and an orange exit in the dark."""
+    ambient(scene, (0.5, 0.52, 0.6), 0.014)
+    white, tan, green, orange = (1, 0.97, 0.98), (1, 0.92, 0.86), (0.8, 1, 0.64), (1, 0.34, 0.27)
+    point, wall, hatch = quarantine.point, quarantine.GATE, quarantine.EXIT
+    for name, position, focus, power, tint, size in (
+        ("Monolith key", (0.1, 2.4, 6.4), (1.5, 5.9, 1.6), 165, white, 0.5),
+        ("Monolith crown", (2.4, 5.0, 7.4), (2.0, 6.0, 2.0), 45, white, 0.4),
+        ("Monolith fill", (1.6, 1.2, 1.4), (1.8, 5.8, 1.9), 17, tan, 0.9),
+        ("Flank fill", (4.6, 3.6, 3.4), (2.5, 6.1, 1.8), 15, tan, 0.7),
+        ("Bay rake", (1.2, 4.6, 2.4), (1.5, 6.0, 0.4), 5, white, 0.3),
+        ("Far key", (-0.4, 5.2, 6.2), (0.1, 8.5, 1.6), 62, white, 0.5),
+        ("Far fill", (-0.3, 5.0, 1.8), (0.0, 8.4, 2.0), 5, tan, 0.6),
+        ("Chart key", (-1.5, 4.8, 4.4), (-2.0, 6.9, 1.0), 9, white, 0.5),
+        ("Relay key", (-1.6, 2.6, 3.4), (-2.0, 3.6, 1.2), 2.6, white, 0.4),
+        ("Freight key", (-2.4, 3.4, 1.7), (-2.9, 4.8, 3.4), 1.8, tan, 0.5),
+        ("Freight key", (-2.2, 5.4, 1.9), (-2.1, 7.1, 3.5), 4.5, tan, 0.5),
+        ("Roof wash", (0.4, 7.0, 3.4), (0.6, 10.5, 6.0), 17, tan, 1.6),
+        ("Roof wash", (5.0, 6.6, 3.2), (6.0, 10.2, 5.6), 9, tan, 1.6),
+        ("Roof wash", (-4.6, 6.4, 3.6), (-4.4, 10.2, 5.6), 6, tan, 1.4),
+        ("Deck pool", (0.2, 4.4, 5.8), (0.2, 5.4, 0), 50, (0.88, 1, 0.92), 1.2),
+        ("Deck pool", (3.6, 5.4, 5.4), (3.6, 6.2, 0), 38, (0.88, 1, 0.92), 1.0),
+        ("Deck pool", (-1.4, 3.2, 5.0), (-1.3, 4.2, 0), 14, white, 1.0),
+        ("Gate wash", wall.at(118, 196, 0.9), wall.at(108, 252, 0), 24, green, 0.6),
+        ("Gate fill", wall.at(70, 250, 2.2), wall.at(80, 262, 0), 3.5, tan, 0.8),
+        ("Exit wash", hatch.at(622, 250, 0.7), hatch.at(626, 300, 0), 13, orange, 0.4),
+        ("Exit bone", hatch.at(600, 200, 1.8), hatch.at(620, 240, 0), 7, (1, 0.93, 0.8), 0.8),
+        ("Starboard wash", hatch.at(552, 170, 2.0), hatch.at(555, 280, 0), 5, tan, 0.8),
+        ("Arc wash", point(264, 230, 9.1), point(258, 290, 10.4), 4, white, 0.15),
+        ("Rack glow", point(367, 290, 8.7), point(367, 290, 9.6), 1.2, (0.2, 1, 0.3), 0.3),
+    ):
+        light(scene, name, position, focus, power, tint, size)
+    u, v, d = quarantine.ARC
+    haze(scene, "Arc bloom", u, v, d - 0.4, 30, 26, (0.85, 0.9, 1), 0.3, 0.6)
+    haze(scene, "Arc core", u, v, d - 0.45, 9, 8, (0.95, 0.97, 1), 1.4, 0.9)
+    haze(scene, "Arc streak", u - 6, v, d - 0.5, 50, 1.6, (0.8, 0.85, 1), 0.8, 0.8)
+    haze(scene, "Arc ray", u, v, d - 0.52, 1.8, 30, (0.85, 0.9, 1), 0.5, 0.6)
+    haze(scene, "Gate bloom", 122, 198, 9.6, 50, 18, (0.85, 1, 0.75), 0.25, 0.6)
+    haze(scene, "Exit bloom", 622, 262, 8.7, 56, 26, (1, 0.5, 0.25), 0.3, 0.6)
+    haze(scene, "Rack bloom", 367, 288, 8.3, 30, 44, (0.2, 1, 0.3), 0.05, 0.6)
+>>>>>>> d4951b840cd4783cd8d7c930e06f09e4116132f6
 
 
 def markings(scene, room="alpha"):
@@ -932,7 +1363,14 @@ def settings(scene, width, samples, device):
     tree.links.new(glow.outputs[0], tree.nodes.get("Composite").inputs[0])
 
 
-SIGNS = {"europa": europa.SIGNS, "galspan": galspan_room.SIGNS, "bora": bora_room.SIGNS}
+SIGNS = {
+    "europa": europa.SIGNS,
+    "galspan": galspan_room.SIGNS,
+    "bora": bora_room.SIGNS,
+    "bora_dispatch": bora_dispatch.SIGNS,
+    "galspan_dispatch": galspan_dispatch.SIGNS,
+    "quarantine": quarantine.SIGNS,
+}
 # Each room has a set, a lighting plan and a camera exposure.
 ROOMS = {
     "alpha": (concourse.alpha, studio, -0.62),
@@ -940,6 +1378,9 @@ ROOMS = {
     "galspan": (galspan_room.headquarters, corporate, -0.62),
     "vegas": (vegas_room.casino, casino, -0.62),
     "bora": (bora_room.headquarters, frontier, -0.62),
+    "bora_dispatch": (bora_dispatch.dispatch, outpost, -0.62),
+    "galspan_dispatch": (galspan_dispatch.dispatch, drum, -0.62),
+    "quarantine": (quarantine.dock, berth, -0.62),
 }
 
 

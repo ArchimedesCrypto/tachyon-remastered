@@ -33,7 +33,19 @@ def main(argv=None):
     cards.add_argument("--samples", type=int, choices=(8, 16, 32, 64, 128, 192, 256), default=64)
     cards.add_argument("--device", choices=("CPU", "CUDA", "OPTIX"), default="CPU")
     room = actions.add_parser("room", help="Build an editable station set and a 4:3 Cycles plate")
-    room.add_argument("name", choices=("alpha", "europa", "galspan", "bora", "vegas"))
+    room.add_argument(
+        "name",
+        choices=(
+            "alpha",
+            "europa",
+            "galspan",
+            "bora",
+            "vegas",
+            "bora_dispatch",
+            "galspan_dispatch",
+            "quarantine",
+        ),
+    )
     room.add_argument("--blender", type=Path)
     room.add_argument("--device", choices=("CPU", "CUDA", "OPTIX"), default="CPU")
     room.add_argument("--width", type=int, choices=(960, 1280, 1920, 2880, 3840), default=2880)
