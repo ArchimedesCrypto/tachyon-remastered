@@ -28,19 +28,35 @@ def export_channels(paints):
             tree.nodes.remove(old)
 
 
-def dress_hull(paints, seed, x, z, radius, pitch, squash=1, bora=True, *, plume=None, tint=None):
-    """Register the burn pattern on the two aft-facing UV projections."""
+def lamp(paint, code, strength):
+    """Set both the unlit lens colour and the phosphor grid on a small emitter."""
     import bpy
     import numpy as np
 
-    from .finishes import rgb, texture
+    from .finishes import linear, rgb, texture
+
+    shader = paint.node_tree.nodes["Principled BSDF"]
+    shader.inputs["Base Color"].default_value = (*linear(rgb(code)), 1)
+    shader.inputs["Emission Strength"].default_value = strength
+    node = shader.inputs["Emission"].links[0].from_node
+    old = node.image
+    y, x = np.mgrid[:64, :64]
+    grid = 0.88 + 0.12 * np.cos(x * np.pi / 2) * np.cos(y * np.pi / 2)
+    node.image = texture(paint.name + " grid", grid[:, :, None] * rgb(code))
+    bpy.data.images.remove(old)
+
+
+def dress_armour(paints, seed, bora=True, tint=None):
+    """Weather the cladding and wire packed metal and roughness for Blender 3.3."""
+    import bpy
+    import numpy as np
+
+    from .finishes import texture
 
     if bora:
         bora_heavy.weather(paints, seed, [])
-        colors = ("effff3", "bfffe2", "32ff78", "0de859", "027638")
     else:
         galspan.weather(paints, seed)
-        colors = ("fff4bd", "ffd066", "ff8b18", "ff5004", "c42e02")
 
     # The capital ships have darker, more weathered armour than the fighter fleet.
     tint = tint or (
@@ -60,6 +76,19 @@ def dress_hull(paints, seed, x, z, radius, pitch, squash=1, bora=True, *, plume=
 
     export_channels(paints)
 
+
+def dress_hull(paints, seed, x, z, radius, pitch, squash=1, bora=True, *, plume=None, tint=None):
+    """Register the burn pattern on the two aft-facing UV projections."""
+    import bpy
+    import numpy as np
+
+    from .finishes import rgb, texture
+
+    dress_armour(paints, seed, bora, tint)
+    colors = (
+        ("effff3", "bfffe2", "32ff78", "0de859", "027638")
+        if bora else ("fff4bd", "ffd066", "ff8b18", "ff5004", "c42e02")
+    )
     v, u = (np.mgrid[:512, :512] + 0.5) / 512 * pitch
 
     def wrap(a):

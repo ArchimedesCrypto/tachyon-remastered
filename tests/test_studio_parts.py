@@ -18,6 +18,7 @@ from tools.studio import (
     bora_miner,
     cargo_crate,
     claymore,
+    comms_satellite,
     cutlass,
     galspan_carrier,
     galspan_cruiser,
@@ -27,6 +28,7 @@ from tools.studio import (
     ibis,
     kite,
     mace,
+    mega_gate,
     nav_buoy,
     pegasus,
     phoenix,
@@ -36,6 +38,7 @@ from tools.studio import (
     science_vessel,
     tern,
     warhammer,
+    worker_drone,
 )
 from tools.studio.parts import Kit
 
@@ -52,6 +55,7 @@ STUDIES = {
     "bora_miner": bora_miner,
     "cargo_crate": cargo_crate,
     "claymore": claymore,
+    "comms_satellite": comms_satellite,
     "cutlass": cutlass,
     "galspan_carrier": galspan_carrier,
     "galspan_cruiser": galspan_cruiser,
@@ -61,6 +65,7 @@ STUDIES = {
     "ibis": ibis,
     "kite": kite,
     "mace": mace,
+    "mega_gate": mega_gate,
     "nav_buoy": nav_buoy,
     "pegasus": pegasus,
     "phoenix": phoenix,
@@ -70,6 +75,7 @@ STUDIES = {
     "science_vessel": science_vessel,
     "tern": tern,
     "warhammer": warhammer,
+    "worker_drone": worker_drone,
 }
 
 
@@ -114,6 +120,21 @@ class ConstructionTests(unittest.TestCase):
                     for a, b in zip(face, face[1:] + face[:1]):
                         edges[tuple(sorted((a, b)))] += 1
                 self.assertEqual(set(edges.values()), {2})
+
+    def test_mega_gate_transit_clearance(self):
+        # Keep a 90 m diameter flight corridor clear along Y. Project each face
+        # onto its radial direction so even a plate spanning the bore will fail.
+        for fine in (True, False):
+            for name, body in mega_gate.build(fine).bodies.items():
+                with self.subTest(fine=fine, assembly=name):
+                    for face in body.faces:
+                        points = [body.points[i] for i in face]
+                        u, _, v = map(sum, zip(*points))
+                        radius = math.hypot(u, v)
+                        self.assertGreater(radius, 0)
+                        self.assertGreaterEqual(
+                            min(x * u + z * v for x, _, z in points), 45 * radius
+                        )
 
     def test_damaged_loft_is_refused(self):
         with self.assertRaisesRegex(ValueError, "loft"):

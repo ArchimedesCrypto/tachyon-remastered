@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "worker_drone",
+  "revision": "r01",
+  "label": "Worker Drone",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [4.6, 2.8, 6],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Titanium", "Ink", "Pearl", "Glass", "Drive", "Signal", "Brass", "Ochre"],
+  "anchors": {
+    "exhaust": [0, 2.35, 0.35],
+    "grip.port": [1.6, -2.6, -1],
+    "grip.starboard": [-1.6, -2.6, -1]
+  }
+}

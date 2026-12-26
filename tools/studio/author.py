@@ -21,6 +21,7 @@ from tools.studio import (
     bora_miner,
     cargo_crate,
     claymore,
+    comms_satellite,
     cutlass,
     galspan_carrier,
     galspan_cruiser,
@@ -30,6 +31,7 @@ from tools.studio import (
     ibis,
     kite,
     mace,
+    mega_gate,
     nav_buoy,
     pegasus,
     phoenix,
@@ -39,6 +41,7 @@ from tools.studio import (
     science_vessel,
     tern,
     warhammer,
+    worker_drone,
 )
 from tools.studio.finishes import finishes
 from tools.studio.parts import finish_set
@@ -228,6 +231,7 @@ def main(design_path, directory, mode="create", tiling="{}"):
             "galspan_destroyer": galspan_destroyer,
             "galspan_miner": galspan_miner,
             "mace": mace,
+            "mega_gate": mega_gate,
             "phoenix": phoenix,
             "archangel": archangel,
             "asteroid_brown": asteroid_brown,
@@ -239,7 +243,9 @@ def main(design_path, directory, mode="create", tiling="{}"):
             "bora_miner": bora_miner,
             "cargo_crate": cargo_crate,
             "claymore": claymore,
+            "comms_satellite": comms_satellite,
             "warhammer": warhammer,
+            "worker_drone": worker_drone,
             "bora_cruiser": bora_cruiser,
             "galspan_cruiser": galspan_cruiser,
         }
