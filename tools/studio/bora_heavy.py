@@ -74,6 +74,8 @@ def supple(rings):
 class Forge(Board):
     """A board with its own origin, mixed plating and the common Bora fittings."""
 
+    unit = UNIT  # Metres per layout unit. A larger hull can be drawn to a coarser scale.
+
     def __init__(self, fine, origin):
         super().__init__(fine)
         self.origin = origin
@@ -81,7 +83,8 @@ class Forge(Board):
 
     def raw(self, finish, vertices, faces, bevel=0):
         y0, z0 = self.origin
-        placed = [(x * UNIT, (y - y0) * UNIT, (z - z0) * UNIT) for x, y, z in vertices]
+        m = self.unit
+        placed = [(x * m, (y - y0) * m, (z - z0) * m) for x, y, z in vertices]
 
         def walls():
             return {(self.group, finish, bevel, *sorted(placed[i] for i in f)) for f in faces}

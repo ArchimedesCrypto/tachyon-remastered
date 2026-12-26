@@ -11,10 +11,10 @@ ANGLES = {
     "broadside": (15, -14, 9),
     "low": (15, -15, 3.8),
     "bow": (0, -20, 0),
-    "quarter": (15, -12, 6.7),
     "loadout": (0, -0.001, 25),
     "catalog": (8, -13, 11.7),
     "front": (11, -16, 11),
+    "quarter": (12.4, -15.6, 7.6),
     "rear": (-10, 16, 5.2),
     "top": (0, -0.001, 25),
     "side": (20, 0, 1.3),
@@ -28,15 +28,22 @@ def look(obj, point):
     obj.rotation_euler = (point - obj.location).to_track_quat("-Z", "Y").to_euler()
 
 
-def light(scene, label, power, direction, size, color):
+def reach(scene):
+    """How far the light rig stands back. Fighters keep the original stand, large hulls scale it."""
+    spots = [m.matrix_world @ v.co for m in scene.objects if m.type == "MESH" for v in m.data.vertices]
+    longest = max(max(axis) - min(axis) for axis in zip(*spots))
+    return longest / 14 if longest > 20 else 1.0
+
+
+def light(scene, label, power, direction, size, color, scale=1.0):
     data = bpy.data.lights.new(label, "AREA")
     data.shape = "DISK"
-    data.size = size
+    data.size = size * scale
     data.color = color
-    data.energy = power
+    data.energy = power * scale**2
     node = bpy.data.objects.new(label, data)
     scene.collection.objects.link(node)
-    node.location = Vector(direction)
+    node.location = Vector(direction) * scale
     look(node, Vector())
 
 
@@ -67,11 +74,12 @@ def environment(scene):
     link(bg.outputs[0], mix.inputs[1])
     link(dark.outputs[0], mix.inputs[2])
     link(mix.outputs[0], nodes.get("World Output").inputs["Surface"])
-    light(scene, "Key", 5240, (-9, -6, 11), 5, (1, 0.886, 0.75))
-    light(scene, "Rim", 7300, (2, 11, 7), 6, (0.52, 0.79, 1.0))
-    light(scene, "Strip", 1380, (10, -5, 2.3), 7, (0.67, 0.805, 1.0))
-    light(scene, "Earth bounce", 1020, (-4, -1, -8), 7, (0.58, 0.70, 1.0))
-    light(scene, "Backlight", 1950, (-9, 5, -1), 4, (1, 0.47, 0.19))
+    scale = reach(scene)
+    light(scene, "Key", 5240, (-9, -6, 11), 5, (1, 0.886, 0.75), scale)
+    light(scene, "Rim", 7300, (2, 11, 7), 6, (0.52, 0.79, 1.0), scale)
+    light(scene, "Strip", 1380, (10, -5, 2.3), 7, (0.67, 0.805, 1.0), scale)
+    light(scene, "Earth bounce", 1020, (-4, -1, -8), 7, (0.58, 0.70, 1.0), scale)
+    light(scene, "Backlight", 1950, (-9, 5, -1), 4, (1, 0.47, 0.19), scale)
     scene.use_nodes = True
     tree = scene.node_tree
     glare = tree.nodes.new("CompositorNodeGlare")

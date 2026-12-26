@@ -17,7 +17,7 @@ This document records the approved visual and technical direction for *Tachyon: 
 - **Current default:** **4:3 centered inside 4K (2880 × 2160)** remains the active default while assets are authored and verified against the game's original 640 × 480 projection and hitboxes. When authoring new 3D rooms, cockpits, and scenes in Blender, extend surrounding geometry beyond the 4:3 frustum edges so 16:9 widescreen crops/extensions require minimal rework later.
 
 ## 3. Replacing Earlier Placeholder Studies
-- Earlier non-faithful exploratory studies (`Haven 05`, `Ibis 22`, `Tern 31`, `Relay 12`, and the initial 11 briefing stills in [briefings.py](../tools/glide/briefings.py)) are superseded by this direction and will be replaced with 1:1 faithful remakes of the corresponding original *Tachyon* craft, props, and briefing scenes as their epics progress.
+- Earlier non-faithful exploratory studies (`Relay 12` and the initial 11 briefing stills in [briefings.py](../tools/glide/briefings.py)) are superseded by this direction and will be replaced with 1:1 faithful remakes of the corresponding original *Tachyon* craft, props, and briefing scenes as their epics progress. `Haven 05`, `Ibis 22` and `Tern 31` have been rebuilt as the original medical frigate, GalSpan frigate and cargo freighter.
 
 ## 4. Portraits & Cinematics (`E14`, `E15`)
 - Character portraits and pre-rendered cutscenes will be rebuilt as **faithful 4K 3D/Blender renders** in the same dark industrial art style, preserving 100% of the original voice acting, sound effects, music, and audio timing.

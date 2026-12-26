@@ -16,6 +16,8 @@ from tools.studio import (
     cutlass,
     galspan_cruiser,
     galspan_destroyer,
+    haven,
+    ibis,
     kite,
     mace,
     pegasus,
@@ -23,6 +25,7 @@ from tools.studio import (
     poseidon,
     relay,
     sable,
+    tern,
     warhammer,
 )
 from tools.studio.parts import Kit
@@ -38,6 +41,8 @@ STUDIES = {
     "cutlass": cutlass,
     "galspan_cruiser": galspan_cruiser,
     "galspan_destroyer": galspan_destroyer,
+    "haven": haven,
+    "ibis": ibis,
     "kite": kite,
     "mace": mace,
     "pegasus": pegasus,
@@ -45,6 +50,7 @@ STUDIES = {
     "poseidon": poseidon,
     "relay": relay,
     "sable": sable,
+    "tern": tern,
     "warhammer": warhammer,
 }
 

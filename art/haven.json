@@ -15,13 +15,13 @@
   "max_texture": 1024,
   "required_materials": ["Ceramic", "Vermilion", "Lagoon", "Ink", "Pearl", "Titanium", "Brass", "Glass", "Drive", "Signal"],
   "anchors": {
-    "bridge": [0, -7.78, 5.93],
-    "intake": [0, -23.13, -0.83],
-    "rescue.port": [10.88, -0.33, -0.11],
-    "rescue.starboard": [-10.88, -0.33, -0.11],
-    "beacon": [0, 4.87, 8.26],
-    "coupler": [0, -3.4, -5.61],
-    "exhaust.port": [7.07, 24.41, -0.32],
-    "exhaust.starboard": [-7.07, 24.41, -0.32]
+    "bridge": [0, -25.03, 1.93],
+    "intake": [0, -25.54, -0.5],
+    "rescue.port": [5.8, -12.94, -6.55],
+    "rescue.starboard": [-5.8, -12.94, -6.55],
+    "beacon": [0, -7.56, 7.06],
+    "coupler": [0, -7.39, -5.42],
+    "exhaust.port": [2.6, 26.12, -0.17],
+    "exhaust.starboard": [-2.6, 26.12, -0.17]
   }
 }
