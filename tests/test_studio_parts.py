@@ -6,16 +6,18 @@ import math
 from pathlib import Path
 import unittest
 
-from tools.studio import cutlass, kite, mace, pegasus, poseidon, relay, sable
+from tools.studio import archangel, cutlass, kite, mace, pegasus, phoenix, poseidon, relay, sable
 from tools.studio.parts import Kit
 
 ART = Path(__file__).resolve().parents[1] / "art"
 STUDIES = {
-    "kite": kite,
-    "pegasus": pegasus,
-    "poseidon": poseidon,
+    "archangel": archangel,
     "cutlass": cutlass,
+    "kite": kite,
     "mace": mace,
+    "pegasus": pegasus,
+    "phoenix": phoenix,
+    "poseidon": poseidon,
     "relay": relay,
     "sable": sable,
 }

@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "id": "archangel",
+  "revision": "r01",
+  "label": "Archangel",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [13.0, 4.2, 15.8],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "bow": [0, -5.72, 0.42],
+    "pilot": [0, -4.58, 0.65],
+    "muzzle.port": [5.20, -7.50, -0.375],
+    "muzzle.starboard": [-5.20, -7.50, -0.375],
+    "muzzle.port.inner": [5.03, -7.13, -0.375],
+    "muzzle.starboard.inner": [-5.03, -7.13, -0.375],
+    "exhaust.port": [0.31, 4.85, 0.19],
+    "exhaust.starboard": [-0.31, 4.85, 0.19],
+    "exhaust.port.outer": [0.93, 4.79, 0.19],
+    "exhaust.starboard.outer": [-0.93, 4.79, 0.19],
+    "marker": [0, 0, 1.75]
+  }
+}

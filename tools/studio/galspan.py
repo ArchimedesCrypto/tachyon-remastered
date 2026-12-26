@@ -84,7 +84,9 @@ class Surface:
         a = minus(self.place(u + step, v), self.place(u - step, v))
         b = minus(self.place(u, v + step), self.place(u, v - step))
         n = self.outward(unit(cross(a, b)), p)
-        aft = unit(tuple((1.0 if i == 1 else 0.0) - n[1] * n[i] for i in range(3)))
+        # A wall square to the keel line has no aft direction. Run its fittings upward instead.
+        k = 1 if abs(n[1]) < 0.999 else 2
+        aft = unit(tuple((1.0 if i == k else 0.0) - n[k] * n[i] for i in range(3)))
         return p, cross(aft, n), aft, n
 
 
@@ -189,6 +191,34 @@ class Hull:
     @property
     def keel(self):
         return self._ruled(lambda r: ((-r[4], r[5]), (r[4], r[5])), (0, 0, -1))
+
+
+class Vane:
+    """A thin lifting surface addressed by chord fraction and breadth.
+
+    Rows give x, leading station, trailing station, middle height and half thickness. Breadths and
+    stations are in layout units, heights in metres.
+    """
+
+    def __init__(self, table):
+        self.table = table
+        self.top = Surface(lambda t, x: self.skin(t, x, 1), (0, 0, 1))
+        self.under = Surface(lambda t, x: self.skin(t, x, -1), (0, 0, -1))
+
+    def skin(self, t, x, side, shrink=0.0):
+        lead, tail, z, thick = trace(self.table, x)
+        full = max(0.14, max(0.0, sin(pi * min(1.0, max(0.0, t)) ** 0.72)) ** 0.7)
+        return across(x), along(lead + (tail - lead) * t), z + side * (thick * full - shrink)
+
+    def at(self, x, y):
+        """Chord fraction of a station."""
+        lead, tail, *_ = trace(self.table, x)
+        return (y - lead) / (tail - lead)
+
+    def ring(self, x, count, shrink):
+        ticks = [i / count for i in range(count + 1)]
+        upper = [self.skin(t, x, 1, shrink) for t in ticks]
+        return upper + [self.skin(t, x, -1, shrink) for t in reversed(ticks)]
 
 
 class Yard(Kit):
@@ -472,6 +502,33 @@ class Yard(Kit):
         """The solid core of a beam. Distant levels paint the core and carry no plates."""
         rows = [beam.ring(row[0]) for row in beam.table]
         self.loft(frame if self.fine else finish, [[(s * x, y, z) for x, y, z in r] for r in rows])
+
+    def vane(self, finish, wing, s=1, frame="Ink"):
+        """The solid core of a lifting surface. Distant levels paint it and carry no plates."""
+        spots = [row[0] for row in wing.table]
+        count, shrink = (12, 0.008) if self.fine else (4, 0.0)
+        rings = [[(s * x, y, z) for x, y, z in wing.ring(spot, count, shrink)] for spot in spots]
+        self.loft(frame if self.fine else finish, rings)
+
+    def edging(self, finish, points, out, width, height):
+        """A wedge bead along an edge, in metres. Out is a plan vector on its open side."""
+        rings = []
+        for i, (x, y, z) in enumerate(points):
+            a, b = points[max(i - 1, 0)], points[min(i + 1, len(points) - 1)]
+            u, v = b[1] - a[1], a[0] - b[0]
+            size = sqrt(u * u + v * v)
+            if u * out[0] + v * out[1] < 0:
+                size = -size
+            u, v = u / size, v / size
+            back = 0.8 * width
+            rings.append(
+                [
+                    (x + u * width, y + v * width, z),
+                    (x - u * back, y - v * back, z + height),
+                    (x - u * back, y - v * back, z - height),
+                ]
+            )
+        self.loft(finish, rings)
 
     def clad(self, finish, beam, s, y0, y1, key, facets=range(8), size=1.3, busy=0.2, lift=0.02):
         """Plate the sides of a beam between two stations."""
