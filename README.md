@@ -18,7 +18,7 @@ The [Sol flight display](plan/instruments.md) adds an independently drawn sight,
 
 On the prepared Windows machine, open **[Play-Tachyon.cmd](Play-Tachyon.cmd)** with Docker Desktop running. Read the [controls and setup](docs/play.md) before launching. Use **Ctrl+M** for mouse steering, **Ctrl+R** to switch the art and **Ctrl+Enter** for a borderless window. Exit from the title screen to [retain the local pilot](docs/play.md#inspect-or-recover-a-checkpoint). The viewer carries the game's own sound. [Playback checks](plan/viewer-tests.md) used virtual devices.
 
-The [Mako study after exile](plan/mako.md#live-exterior-berth-and-cockpit-trials) adds Sable 18, with a single central drive, outboard pods, a dedicated cockpit and an equipment image. The [Fringe repair berth](plan/yard-tests.md#first-fringe-hangar) has its own finishes. The [Orion](plan/orion.md) and Mako designs still need individual review.
+The [Mako study after exile](plan/mako.md#live-exterior-berth-and-cockpit-trials) adds Sable 18, with the original Mako silhouette, hazard stripes and triple thrusters, a dedicated cockpit and an equipment image. The [Fringe repair berth](plan/yard-tests.md#first-fringe-hangar) has its own finishes. The [Orion](plan/orion.md) and Mako designs still need individual review.
 
 The [Alpha observation deck](plan/room-tests.md) adds a full-height Blender interior, a projected chart, responsive consoles, five animated displays and a new menu. The Hangar shortcut appears with an active contract. Its [Galactic Map](plan/chart-tests.md) shows seven new star fields with live routes, rotating destination markers and a high-resolution typeface.
 

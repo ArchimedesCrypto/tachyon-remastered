@@ -37,7 +37,7 @@ The 3D preview used a different material family from the Orion. A matching famil
 
 Accept Hub Escort. In the hangar open Configure Ship, buy two Glint Light Lasers and one Lead Target Assistant, then drag the purchases from Unmounted Stores to the two forward weapon slots and first system slot. Keep 2,500 credits. Exit from the control room and retain a separate checkpoint. Relaunch confirmed the new Hangar button, the available lasers and the targeting assistant initialization message.
 
-[Sable 18](studies.md) is a separate, editable [design](../art/sable.json). The flight study uses a central flywheel drive and an open frame with removable utility pods. The pilot and muzzle locations come from this model. The installed game owns weapon origins, targeting, collision, mission logic, audio and pilot state. Review the [4K frame](../assets/studies/sable/r01/review.png), chase and underside before accepting the exterior. Approval is still open.
+[Sable 18](studies.md) is a separate, editable [design](../art/sable.json). The flight study follows the original Mako: slatted chin and slung cannon, striped shoulders and spine, open box pods, a ventral keel and a banded tail over three thrusters. It replaces the earlier single-drive study, which the live trials below used; the new hull has not flown yet. The pilot and muzzle anchors still date from that earlier study. The installed game owns weapon origins, targeting, collision, mission logic, audio and pilot state. Review the [4K frame](../assets/studies/sable/r01/review.png), chase and underside before accepting the exterior. Approval is still open.
 
 ### Live exterior, berth and cockpit trials
 

@@ -54,13 +54,15 @@ def normals(obj):
     modifier.weight = 75
 
 
-def make_source(design, assemble, repeats):
+def make_source(design, assemble, repeats, dress=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.unit_settings.system = "METRIC"
     scene.unit_settings.scale_length = 1
     kits = [assemble(index == 0) for index in range(len(design["levels"]))]
     materials = finishes(finish_set(kits, repeats))
+    if dress:
+        dress(materials)
     root = item(design["id"], None, scene.collection)
     root["contract"] = design["schema"]
     root["revision"] = design["revision"]
@@ -177,7 +179,9 @@ def main(design_path, directory, mode="create", tiling="{}"):
         recipes = {"kite": kite, "relay": relay, "sable": sable, "tern": tern, "ibis": ibis, "haven": haven}
         recipe = recipes[design["id"]]
         defaults = getattr(recipe, "TILING", {})
-        make_source(design, recipe.build, {**defaults, **json.loads(tiling)})
+        make_source(
+            design, recipe.build, {**defaults, **json.loads(tiling)}, getattr(recipe, "dress", None)
+        )
     elif mode != "export":
         raise ValueError("Unknown author action")
     if bpy.data.libraries or bpy.data.texts or any(img.packed_file is None for img in bpy.data.images):
