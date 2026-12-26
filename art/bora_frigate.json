@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "bora_frigate",
+  "revision": "r01",
+  "label": "Bora Frigate",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [48, 24, 81],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Ochre", "Brass", "Titanium", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "bow": [0, -40.2, 0],
+    "pilot": [0, -4.55, 8.05],
+    "exhaust.port": [19, 26, -4],
+    "exhaust.starboard": [-19, 26, -4],
+    "marker": [0, 0, 15]
+  }
+}

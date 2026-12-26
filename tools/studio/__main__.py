@@ -80,6 +80,8 @@ def main(argv=None):
                 "--view",
                 choices=(
                     "front",
+                    "broadside",
+                    "low",
                     "top",
                     "side",
                     "belly",

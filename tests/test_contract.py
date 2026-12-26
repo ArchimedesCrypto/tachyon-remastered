@@ -36,7 +36,7 @@ class StaticProfileTests(unittest.TestCase):
             ("kite", 9), ("relay", 9), ("sable", 8), ("tern", 10), ("ibis", 10), ("haven", 11),
             ("poseidon", 8), ("pegasus", 8), ("phoenix", 8), ("archangel", 8),
             ("cutlass", 11), ("mace", 10), ("battleaxe", 9), ("claymore", 10),
-            ("warhammer", 10),
+            ("warhammer", 10), ("bora_frigate", 9), ("bora_destroyer", 9), ("galspan_destroyer", 8),
         ):
             spec = read_design(ROOT / f"art/{name}.json")
             folder = ROOT / "assets/studies" / name / spec["revision"]
@@ -44,6 +44,18 @@ class StaticProfileTests(unittest.TestCase):
             self.assertTrue(all(level["batches"] == batches for level in stats.values()))
             self.assertEqual(png_size((folder / "review.png").read_bytes(), 4096), (3840, 2160))
             self.assertGreater((folder / "source.blend").stat().st_size, 0)
+
+    def test_capital_armour_maps(self):
+        for name in ("bora_frigate", "bora_destroyer", "galspan_destroyer"):
+            spec = read_design(ROOT / f"art/{name}.json")
+            folder = ROOT / "assets/studies" / name / spec["revision"]
+            for level in ("near", "far"):
+                doc, _ = unpack_glb((folder / f"{level}.glb").read_bytes())
+                for mat in doc["materials"]:
+                    pbr = mat["pbrMetallicRoughness"]
+                    if "baseColorTexture" in pbr:
+                        with self.subTest(ship=name, level=level, material=mat["name"]):
+                            self.assertIn("metallicRoughnessTexture", pbr)
 
     def reject(self, operation, reason=None):
         doc = copy.deepcopy(self.doc)

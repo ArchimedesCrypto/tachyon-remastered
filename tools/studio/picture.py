@@ -8,6 +8,8 @@ import bpy
 from mathutils import Vector
 
 ANGLES = {
+    "broadside": (15, -14, 9),
+    "low": (15, -15, 3.8),
     "loadout": (0, -0.001, 25),
     "catalog": (8, -13, 11.7),
     "front": (11, -16, 11),
@@ -120,6 +122,14 @@ def render(source, output, view, width, samples, device, height):
     if "FINISHED" not in result:
         raise RuntimeError("Cannot open GLB")
     scene = bpy.context.scene
+    # The fixed inspection lights and camera are laid out for fighter-sized models.
+    # Fit large hulls inside that rig without changing source dimensions or UVs.
+    span = max(max(obj.dimensions) for obj in scene.objects if obj.type == "MESH")
+    if span > 60:
+        for obj in scene.objects:
+            if obj.parent is None:
+                obj.scale *= 18 / span
+        bpy.context.view_layer.update()
     scene.render.engine = "CYCLES"
     if device != "CPU":
         prefs = bpy.context.preferences.addons["cycles"].preferences

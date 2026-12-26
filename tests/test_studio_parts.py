@@ -9,8 +9,11 @@ import unittest
 from tools.studio import (
     archangel,
     battleaxe,
+    bora_destroyer,
+    bora_frigate,
     claymore,
     cutlass,
+    galspan_destroyer,
     kite,
     mace,
     pegasus,
@@ -26,8 +29,11 @@ ART = Path(__file__).resolve().parents[1] / "art"
 STUDIES = {
     "archangel": archangel,
     "battleaxe": battleaxe,
+    "bora_destroyer": bora_destroyer,
+    "bora_frigate": bora_frigate,
     "claymore": claymore,
     "cutlass": cutlass,
+    "galspan_destroyer": galspan_destroyer,
     "kite": kite,
     "mace": mace,
     "pegasus": pegasus,
