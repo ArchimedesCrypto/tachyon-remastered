@@ -25,6 +25,7 @@ from tools.studio import (
     claymore,
     colony_station,
     comms_satellite,
+    credit_crystal,
     cutlass,
     galspan_carrier,
     galspan_cruiser,
@@ -61,9 +62,12 @@ from tools.studio import (
     space_junk,
     space_mine,
     space_torpedo,
+    spy_probe,
     star_patrol_capital,
     star_patrol_enforcer,
     tern,
+    tns_inquirer,
+    training_beacon,
     warhammer,
     worker_drone,
 )
@@ -89,6 +93,7 @@ STUDIES = {
     "claymore": claymore,
     "colony_station": colony_station,
     "comms_satellite": comms_satellite,
+    "credit_crystal": credit_crystal,
     "cutlass": cutlass,
     "galspan_carrier": galspan_carrier,
     "galspan_cruiser": galspan_cruiser,
@@ -125,9 +130,12 @@ STUDIES = {
     "space_junk": space_junk,
     "space_mine": space_mine,
     "space_torpedo": space_torpedo,
+    "spy_probe": spy_probe,
     "star_patrol_capital": star_patrol_capital,
     "star_patrol_enforcer": star_patrol_enforcer,
     "tern": tern,
+    "tns_inquirer": tns_inquirer,
+    "training_beacon": training_beacon,
     "warhammer": warhammer,
     "worker_drone": worker_drone,
 }
@@ -150,6 +158,7 @@ class ConstructionTests(unittest.TestCase):
                     points = [p for body in kit.bodies.values() for p in body.points]
                     if meta["type"] in {"beacon", "cargo", "asteroid", "station", "structure"} or key in {
                         "bora_dagger", "cassitor_drone", "hajod_fighter", "star_patrol_capital",
+                        "spy_probe", "tns_inquirer",
                     }:
                         for name, body in kit.bodies.items():
                             for axis in zip(*body.points):

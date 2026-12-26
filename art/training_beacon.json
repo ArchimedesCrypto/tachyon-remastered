@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "training_beacon",
+  "revision": "r01",
+  "label": "Training Combat Beacon",
+  "type": "beacon",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 140, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [11, 11, 11],
+  "max_texture": 1024,
+  "required_materials": ["Ink", "Titanium", "Ochre", "Drive", "Signal"],
+  "anchors": {"axis": [0, 0, 0]}
+}
