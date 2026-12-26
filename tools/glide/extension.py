@@ -37,6 +37,9 @@ SOURCES = (
     "map_ui.h",
     "map_ui.cpp",
     "terminal.h",
+    "terminal_keys.h",
+    "terminal_screens.h",
+    "terminal_screens.cpp",
     "job_board.h",
     "job_board.cpp",
     "rooms.cpp",
@@ -213,6 +216,7 @@ def integrate(directory):
         elif name == "GLRender.cpp":
             source = (
                 '#include "rooms.h"\n#include "map_ui.h"\n#include "job_board.h"\n'
+                '#include "terminal_screens.h"\n'
                 '#include "plates.h"\n#include "dials.h"\n#include "canopy.h"\n#include "worlds.h"\n'
                 '#include "bolts.h"\n#include "aperture.h"\n#include "architecture.h"\n' + source
             )
@@ -293,8 +297,10 @@ def integrate(directory):
         (navigation::draw(material, OGLRender.TVertex, OGLRender.TColor,
                           OGLRender.TTexture, OGLRender.NumberOfTriangles, Glide.State.DepthBufferWritting) ||
          (Glide.State.DepthBufferWritting &&
-          contracts::draw(material, OGLRender.TVertex, OGLRender.TColor,
-                          OGLRender.TTexture, OGLRender.NumberOfTriangles))))
+          (terminal_screens::draw(material, OGLRender.TVertex, OGLRender.TColor,
+                                  OGLRender.TTexture, OGLRender.NumberOfTriangles) ||
+           contracts::draw(material, OGLRender.TVertex, OGLRender.TColor,
+                           OGLRender.TTexture, OGLRender.NumberOfTriangles)))))
     {
         OGLRender.NumberOfTriangles = 0;
         return;

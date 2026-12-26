@@ -1,0 +1,276 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+#include "GlOgl.h"
+#include <GL/glext.h>
+#include "GLRender.h"
+#include "terminal.h"
+#include "terminal_keys.h"
+#include "terminal_screens.h"
+
+namespace terminal_screens {
+namespace {
+using namespace terminal;
+constexpr Paint black{0,0,0};
+Sequence frame;
+
+// Coordinates are logical pixel boundaries. Keep open contours open where
+// the retail frame continues into a neighbouring panel or off the screen.
+struct Console {
+    const Tube& p;
+
+    void field(navigation::Theme theme) const {
+        const Paint center=mix(p.field,p.line,theme==navigation::Amber ? .19 : .07);
+        gradient(0,0,640,220,p.edge,center);
+        gradient(0,220,640,480,center,p.edge);
+        shimmer(295,245,400,260,p.key,.11);
+        color(p.line,.032);
+        for (int x=4;x<640;x+=8) tile(x,0,.32,480);
+        // Ghosted docking schematic and conduit runs behind the scan lines.
+        color(p.line,.14);
+        glPushMatrix();
+        glTranslated(300,245,0);
+        glRotated(-20,0,0,1);
+        for (double x:{-95.,75.}) {
+            arc(x,0,37,26,0,360,3);
+            arc(x,0,44,32,0,360,.7);
+        }
+        for (double y:{-29.,29.}) line(-95,y,75,y,2);
+        line(-78,27,48,90,2);
+        line(-58,7,65,69,2);
+        arc(95,104,50,32,0,360,3);
+        arc(95,104,56,38,0,360,.7);
+        line(89,32,101,70,2);
+        line(110,19,127,79,2);
+        glPopMatrix();
+        color(p.line,.1);
+        arc(565,438,98,98,0,360,.52);
+        line(372,50,372,172,.5);
+        line(464,222,534,222,.5);
+        line(534,222,534,345,.5);
+        line(235,320,235,408,.5);
+        line(92,408,235,408,.5);
+        raster(0,0,640,480,.36);
+    }
+
+    void path(std::initializer_list<Point> points,double radius=8) const {
+        // Trim the two legs of each orthogonal elbow by one radius.
+        for (double width:{7.,4.,1.42,.44}) {
+            color(width<1 ? mix(p.line,white,.46) : p.line,
+                  width>5 ? .055 : width>2 ? .13 : 1.);
+            Point from=*points.begin();
+            for (auto it=points.begin()+1;it!=points.end();++it) {
+                const Point b=*it;
+                if (it+1==points.end()) {
+                    line(from.x,from.y,b.x,b.y,width);
+                    break;
+                }
+                const Point a=it[-1],c=it[1];
+                const double dx=a.x-b.x,dy=a.y-b.y,ex=c.x-b.x,ey=c.y-b.y;
+                const double u=radius/(std::abs(dx)+std::abs(dy));
+                const double v=radius/(std::abs(ex)+std::abs(ey));
+                const double x=b.x+dx*u,y=b.y+dy*u;
+                line(from.x,from.y,x,y,width);
+                const double start=dx+ex>0 ? (dy+ey>0 ? 180 : 90) : (dy+ey>0 ? 270 : 0);
+                arc(x+ex*v,y+ey*v,radius,radius,start,start+90,width);
+                from={b.x+ex*v,b.y+ey*v};
+            }
+        }
+    }
+
+    void panel(double l,double t,double r,double b,Corners corners=rounded) const {
+        slab(l,t,r,b,corners,black,black,.34);
+        glowFrame(l,t,r,b,p.line,1.42,corners);
+    }
+
+    void tab(double l,double t,double r,double b) const {
+        slab(l,t,r,b,{8,8,0,0},black,black,.56);
+        glowFrame(l,t,r,b,p.line,1.42,rounded,true);
+    }
+
+    void rail(double x,double t,double b) const {
+        color(black,.85);
+        tile(x,t,13.5,b-t);
+        glowLine(x,t,x,b,p.key,.8);
+    }
+
+    void recess(double l,double t,double r,double b,double radius=1) const {
+        const Corners c{radius,radius,radius,radius};
+        band(l,t,r,b,c,false,0,5,p.key,.29,0);
+        band(l,t,r,b,c,false,0,.68,p.line,.57,.57);
+        slab(l,t,r,b,c,black,black,1);
+    }
+
+    void shipyard() const {
+        tab(392,12,611,35);
+        path({{10,240},{10,35},{630,35},{630,344},{362,344},{362,470},{10,470},{10,240}});
+        for (int x:{32,152,271,391,511}) recess(x,61,x+96,134,7);
+        recess(17,162,352,422,7);
+        glowFrame(17,162,352,422,p.line,1.42,{8,0,0,8});
+        rail(609.5,163,333);
+        panel(362,162,624,334,{0,8,8,0});
+    }
+
+    void inventory() const {
+        panel(21,60,262,265,{8,0,0,0});
+        rail(247.5,61,264);
+        tab(272,16,503,43);
+        rail(604.5,44,264);
+        panel(272,43,619,265,{0,8,8,0});
+        for (int y:{60,160}) for (int x:{290,390,490}) recess(x,y,x+88,y+88);
+        tab(21,278,360,308);
+        panel(21,308,619,418,{0,8,8,8});
+        for (int x:{28,147,265,383,502}) recess(x,314,x+88,402);
+    }
+
+    void loadout() const {
+        for (int side:{0,1}) {
+            glPushMatrix();
+            if (side) { glTranslated(640,0,0); glScaled(-1,1,1); }
+            panel(-16,39,160,323,{0,11,0,0});
+            glowLine(0,64.5,160,64.5,p.line);
+            rail(145.5,65,322);
+            path({{150,39},{189,0}});
+            slab(186,19,316,38,rounded,black,black,.46);
+            glPopMatrix();
+        }
+        slab(168,36,472,325,rounded,black,black,.68);
+        recess(185,294,330,313);
+        rail(445.5,376,457);
+        panel(-16,334,460,458,{0,12,12,0});
+        recess(-2,335,142,457);
+        color(p.key,.15);
+        for (int x=16;x<=124;x+=9) tile(x,350,.35,90);
+        for (int y=350;y<=440;y+=9) tile(16,y,108,.35);
+        glowLine(143,334,143,458,p.line);
+        glowLine(143,375.5,460,375.5,p.line,.85);
+    }
+
+    void personnel() const {
+        tab(40,66,271,93);
+        path({{362,93},{21,93},{21,417},{291,417}});
+        glowLine(21,277,362,277,p.line);
+        slab(362,21,618,277,rounded,black,black,.72);
+        glowFrame(362,21,618,277,p.line);
+        recess(272,277,618,417,8);
+        glowFrame(272,277,618,417,p.line);
+        color(p.line,.14);
+        for (int x=319;x<=571;x+=36) tile(x,296,.4,104);
+        for (int y=324;y<=396;y+=36) tile(287,y,317,.4);
+        brackets(282,286,608,396,5,.7);
+    }
+
+    void news() const {
+        path({{12,-1},{12,52},{650,52}});
+        path({{12,5},{235,5},{235,43}},8);
+        glowLine(235,43,640,43,p.line);
+        // The TNS masthead is part of the backdrop. Draw its strokes at
+        // presentation resolution without changing the game's font state.
+        color(p.line);
+        arc(28,21,10,10,0,360,.9);
+        facet({{28,13},{35,26},{21,26}});
+        glPushMatrix();
+        glTranslated(46,13,0);
+        const double italic[]={1,0,0,0,-.26,1,0,0,0,0,1,0,0,0,0,1};
+        glMultMatrixd(italic);
+        tile(0,0,17,2.4); tile(7,0,3,16);
+        tile(23,0,3,16); line(24,1,39,15,2.7); tile(38,0,3,16);
+        for (int y:{0,7,14}) tile(47,y,17,2.3);
+        tile(47,1,3,7); tile(61,8,3,7);
+        glPopMatrix();
+        recess(20,101,310,285);
+        path({{12,490},{12,55},{314,55},{314,100},{19,100},{19,286},{314,286},{314,490}});
+        glowLine(12,89,314,89,p.line);
+        glowLine(12,304,302,304,p.line);
+        rail(287.5,305,465);
+        glowLine(302,304,302,480,p.line);
+        glowLine(287,465,302,465,p.key,.8);
+        tab(355,103,654,126);
+        panel(328,126,623,397,{8,0,0,8});
+        rail(608.5,127,396);
+        glowLine(623,397,640,397,p.line);
+    }
+
+    void wingmen() const {
+        path({{332,-5},{332,32},{627,32},{627,265},{652,265}});
+        path({{627,52},{332,52},{332,265},{621,265},{621,81}});
+        glowLine(332,81,627,81,p.line);
+        glowLine(332,224,621,224,p.line);
+        rail(606.5,82,223);
+        path({{-8,224},{14,224},{14,455},{283,455},{283,496}});
+    }
+
+    void options() const {
+        path({{216,38},{25,38},{25,65}},12);
+        path({{216,65},{7,65},{7,412},{216,412}},12);
+        path({{216,89},{216,21},{632,21},{632,423},{216,423},{216,387}},12);
+        for (int y=89;y<=354;y+=53) {
+            slab(25,y,216,y+33,{13,0,0,13},p.edge,black,.65);
+            path({{216,double(y)},{25,double(y)},{25,y+33.},{216,y+33.}},13);
+            if (y<354) glowLine(216,y+33,216,y+53,p.line,1.42);
+        }
+    }
+
+    void debriefing() const {
+        tab(19,17,339,41);
+        panel(19,41,618,330,{0,8,8,8});
+        glowLine(339,41,339,330,p.line,1.42);
+        glowLine(19,236,339,236,p.line);
+        rail(324.5,42,235);
+        recess(350,100,606,261);
+        panel(19,345,339,464);
+        panel(352,345,655,464);
+    }
+};
+
+void render(Screen screen,navigation::Theme theme) {
+    Draw state;
+    Console console{tube(theme)};
+    console.field(theme);
+    switch (screen) {
+    case Screen::Shipyard: console.shipyard(); break;
+    case Screen::Inventory: console.inventory(); break;
+    case Screen::Loadout: console.loadout(); break;
+    case Screen::Personnel: console.personnel(); break;
+    case Screen::News: console.news(); break;
+    case Screen::Wingmen: console.wingmen(); break;
+    case Screen::Options: console.options(); break;
+    case Screen::Debriefing: console.debriefing(); break;
+    case Screen::Count: break;
+    }
+}
+} // namespace
+
+void reset() { frame={}; }
+
+bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
+          const TTextureStruct* uv,long count) {
+    instruments::Panel panel;
+    constexpr double full=240./255;
+    if (!v || !c || !uv || count!=2 || k.palette || k.format!=11 ||
+        Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
+        Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT ||
+        OpenGL.DstBlend!=GL_ONE_MINUS_SRC_ALPHA || !plates::enabled()) {
+        frame.tiles.next=0;
+        return false;
+    }
+    if (frame.screen==Screen::Count) {
+        if (k.height!=256 || !panel.read(v,c) || !panel.signal.same(full,full,full)) {
+            frame.tiles.next=0;
+            return false;
+        }
+        if (!frame.accept(k,panel.box)) return false;
+        render(frame.screen,frame.theme);
+        return true;
+    }
+    // Only NAV4 pills and right-edge NAV3 returns share the known faces.
+    // Leave all content, scroll controls and other sprites to the application.
+    if (k.width!=256 || k.height!=32 || !panel.read(v,c,150./255,654) ||
+        !panel.signal.same(full,full,full)) return false;
+    const auto& b=panel.box;
+    const bool primary=b.width==208 && b.right()<=640;
+    if (b.height!=29 || (!primary && (b.width!=140 || b.right()<640))) return false;
+    const auto face=navigation::buttonFace(k,primary,frame.theme);
+    if (!face) return false;
+    key(b,face,tube(frame.theme));
+    return true;
+}
+} // namespace terminal_screens
