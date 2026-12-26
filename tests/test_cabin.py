@@ -28,12 +28,16 @@ class CabinTests(TestCase):
 
     def test_pillared_cockpits_match_the_original_openings(self):
         images = {path: cabin.inspect(path) for path in cabin.WINDOWS}
-        self.assertEqual(set(images), {cabin.PHOENIX, cabin.MACE, cabin.WARHAMMER})
-        self.assertEqual(len({image.tobytes() for image in images.values()}), 3)
+        expected = {cabin.PHOENIX, cabin.MACE, cabin.WARHAMMER, cabin.CUTLASS, cabin.BATTLEAXE, cabin.CLAYMORE}
+        self.assertEqual(set(images), expected)
+        self.assertEqual(len({image.tobytes() for image in images.values()}), len(expected))
         for path in images:
             self.assertTrue((path.parent / "source.blend").is_file())
         # These original frame members cross the band that the Orion keeps clear.
         for path, points in {
+            cabin.CUTLASS: ((134, 200), (510, 200), (320, 62), (320, 400)),
+            cabin.BATTLEAXE: ((115, 200), (521, 200), (320, 333), (320, 451)),
+            cabin.CLAYMORE: ((114, 200), (541, 200), (320, 365)),
             cabin.PHOENIX: ((316, 365), (222, 412), (410, 412)),
             cabin.MACE: ((168, 200), (475, 200), (320, 440)),
             cabin.WARHAMMER: ((70, 200), (580, 200), (320, 420)),
@@ -42,6 +46,17 @@ class CabinTests(TestCase):
                 self.assertEqual(images[path].getpixel((round(x * 4.5), round(y * 4.5)))[3], 255, (path, x, y))
             # The sight stays clear in every cockpit.
             self.assertEqual(images[path].getpixel((1440, 1080))[3], 0)
+
+    def test_bora_side_windows_and_secondary_openings_are_clear(self):
+        for path, points in {
+            cabin.CUTLASS: ((320, 7), (52, 260), (590, 260)),
+            cabin.BATTLEAXE: ((20, 20), (61, 260), (590, 260), (320, 380)),
+            cabin.CLAYMORE: ((22, 320), (609, 320)),
+        }.items():
+            with self.subTest(path.parts[-4]):
+                image = cabin.inspect(path)
+                for x, y in points:
+                    self.assertEqual(image.getpixel((round(x * 4.5), round(y * 4.5)))[3], 0)
 
     def test_two_band_packet_refuses_pillared_cockpits(self):
         for path in cabin.WINDOWS:

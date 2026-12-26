@@ -16,10 +16,10 @@ Each ship definition names its cockpit model, its glass and its HUD. Several fil
 | Phoenix | `PHOENIX.DES` | `PHOXCPIT.PAK` | `PHOXGLAS` | `PHOENIX.HUD` | `PHNXSHLD` | Violet | [Phoenix 52](../assets/studies/phoenix/r01/cabin/forward.png) |
 | Archangel | `PEGASUS.DES` | `PEGAS_VC.PAK` | `PEGASGLS` | `ARCHANGL.HUD` | `ARCHSHLD` | Violet | Not built |
 | Mako | `MAKOAGT.DES`, `WASPF.DES` | `WASPCPIT.PAK` | None | `MAKO.HUD` | `MAKOSHLD` | Green | [Sable 18](../assets/studies/sable/r01/cabin/forward.png) |
-| Cutlass | `CUTLASS.DES` | `CUT_CAN.PAK` | `CUTLSGLS` | `CUTLASS.HUD` | `CUT_SHLD` | Orange | Not built |
-| Battleaxe | `MOHAWK.DES` | `MHCPIT.PAK` | `MOHWKGLS` | `BATTLAXE.HUD` | `BTL_SHLD` | Orange | Not built |
+| Cutlass | `CUTLASS.DES` | `CUT_CAN.PAK` | `CUTLSGLS` | `CUTLASS.HUD` | `CUT_SHLD` | Orange | [Cutlass](../assets/studies/cutlass/r01/cabin/forward.png) |
+| Battleaxe | `MOHAWK.DES` | `MHCPIT.PAK` | `MOHWKGLS` | `BATTLAXE.HUD` | `BTL_SHLD` | Orange | [Battleaxe](../assets/studies/battleaxe/r01/cabin/forward.png) |
 | Mace | `MACE.DES` | `MACECPIT.PAK` | `MACEGLAS` | `MACE.HUD` | `MCE_SHLD` | Orange | [Mace 44](../assets/studies/mace/r01/cabin/forward.png) |
-| Claymore | `SCARAB.DES` | `SCB_C.PAK` | `SCARBGLS` | `CLAYMORE.HUD` | `CLY_SHLD` | Orange | Not built |
+| Claymore | `SCARAB.DES` | `SCB_C.PAK` | `SCARBGLS` | `CLAYMORE.HUD` | `CLY_SHLD` | Orange | [Claymore](../assets/studies/claymore/r01/cabin/forward.png) |
 | Warhammer | `WARHAMMR.DES` | `WHCPIT.PAK` | `WRHMRGLS` | `WARHAMMR.HUD` | `WAR_SHLD` | Orange | [Warhammer 71](../assets/studies/warhammer/r01/cabin/forward.png) |
 
 Where a ship definition exists both loose and in the archive, both copies name the same cockpit and HUD. `ORIONAGT.DES`, the Orion flown in the Sol opening, has the same cockpit but no HUD entry. The data does not say where the game gets its default HUD.

@@ -9,6 +9,9 @@ SABLE = SOURCE.parents[2] / "sable" / "r01" / "cabin" / "forward.png"
 PHOENIX = SOURCE.parents[2] / "phoenix" / "r01" / "cabin" / "forward.png"
 MACE = SOURCE.parents[2] / "mace" / "r01" / "cabin" / "forward.png"
 WARHAMMER = SOURCE.parents[2] / "warhammer" / "r01" / "cabin" / "forward.png"
+CUTLASS = SOURCE.parents[2] / "cutlass" / "r01" / "cabin" / "forward.png"
+BATTLEAXE = SOURCE.parents[2] / "battleaxe" / "r01" / "cabin" / "forward.png"
+CLAYMORE = SOURCE.parents[2] / "claymore" / "r01" / "cabin" / "forward.png"
 HEADER = Struct("<4s5I")
 WIDTH, HEIGHT, ABOVE, BELOW = 2880, 2160, 216, 1404
 
@@ -16,6 +19,30 @@ WIDTH, HEIGHT, ABOVE, BELOW = 2880, 2160, 216, 1404
 # them. Each opening is traced from the original layout in its 640 by 480 frame.
 # Openings that leave the frame continue a little past its edge.
 WINDOWS = {
+    CUTLASS: (
+        ((127, -8), (146, 15), (509, 15), (531, -8)),
+        ((112, 108), (239, 329), (397, 329), (533, 108)),
+        ((-8, 182), (-8, 347), (178, 395), (217, 346), (40, 115)),
+        ((648, 174), (648, 349), (465, 395), (420, 346), (604, 115)),
+    ),
+    BATTLEAXE: (
+        ((-8, -8), (-8, 123), (39, 46), (103, 3), (534, 3), (607, 46), (648, 113), (648, -8)),
+        ((123, 85), (169, 304), (469, 304), (514, 85)),
+        ((64, 125), (-1, 260), (95, 422), (128, 347)),
+        ((582, 127), (517, 347), (548, 422), (646, 259)),
+        (
+            *((126, 474), (135, 488), (150, 488), (191, 412), (450, 412), (492, 488), (506, 488)),
+            *((516, 474), (484, 377), (458, 354), (181, 354), (159, 376)),
+        ),
+    ),
+    CLAYMORE: (
+        (
+            *((119, -8), (174, 206), (186, 258), (202, 318), (205, 338), (276, 338), (278, 336)),
+            *((365, 336), (368, 338), (444, 338), (448, 318), (483, 200), (550, -8)),
+        ),
+        ((-8, 201), (34, 253), (78, 303), (107, 353), (-8, 381)),
+        ((648, 225), (575, 304), (547, 353), (648, 377)),
+    ),
     PHOENIX: (
         (
             *((-8, 78), (-8, 415), (170, 466), (195, 431), (211, 412), (231, 391), (248, 377), (269, 364)),
