@@ -1,224 +1,633 @@
-"""Kite 07. An original twin-drive, split-tail survey craft.
+"""Kite 07. A modern reconstruction of the Orion that opens Tachyon: The Fringe.
 
-All shape, spacing and colors belong to this study. The design has no game data inputs.
+The planform, proportions, asymmetry and markings follow observations of the original ship on
+screen. All geometry and materials are authored here. No retail mesh, texture or image is used.
 """
 
-from .parts import Kit
-from .wings import drive, wing
 from .maintenance import service
+from .parts import Kit
+from .wings import bolt, dagger, delta, drive, inner, quad, scythe, seam, skin, trace, wear
+
+# y, then half-width and height of the spine edge, then half-width and height of the chine.
+CHINE = [
+    (-6.36, 0.050, 0.275, 0.090, 0.205),
+    (-5.60, 0.080, 0.420, 0.190, 0.270),
+    (-4.76, 0.120, 0.545, 0.295, 0.310),
+    (-3.60, 0.180, 0.620, 0.365, 0.350),
+    (-2.50, 0.235, 0.690, 0.470, 0.380),
+    (-1.50, 0.280, 0.755, 0.610, 0.390),
+    (-0.80, 0.310, 0.810, 0.770, 0.375),
+    (0.60, 0.360, 0.900, 1.080, 0.310),
+    (2.98, 0.440, 0.930, 1.540, 0.245),
+    (3.50, 0.450, 0.900, 1.640, 0.220),
+]
+# y, half-width and height of the stern deck, then of the shoulder.
+STERN = [
+    (3.15, 0.575, 0.965, 1.550, 0.490),
+    (5.47, 0.480, 0.655, 0.950, 0.480),
+    (6.00, 0.460, 0.575, 0.785, 0.475),
+    (6.38, 0.445, 0.500, 0.655, 0.465),
+]
 
 
-def fuselage(k):
-    k.group = "01 keel"
-    k.shell(
-        "Ink",
-        [
-            (-8.20, 0.38, -0.11, 0.15),
-            (-7.53, 0.72, -0.34, 0.26),
-            (-3.31, 1.24, -0.61, 0.50),
-            (-0.5, 1.59, -0.88, 0.86),
-            (2.55, 1.65, -0.81, 0.93),
-            (5.3, 1.3, -0.51, 0.48),
-            (5.97, 0.81, -0.33, 0.18),
-        ],
-        0.055,
-    )
-    k.shell(
-        "Titanium",
-        [
-            (-7.87, 0.34, -0.23, -0.06),
-            (-6, 0.65, -0.52, -0.09),
-            (-1, 1, -0.94, -0.31),
-            (1.8, 1.23, -1.02, -0.32),
-            (4.94, 0.63, -0.68, -0.18),
-        ],
-        0.06,
-    )
-    k.shell(
-        "Ink",
-        [
-            (-5.47, 0.18, -0.7, -0.35),
-            (-2.1, 0.60, -1.08, -0.52),
-            (3.9, 0.76, -1.13, -0.42),
-            (5.45, 0.23, -0.72, -0.21),
-        ],
-        0.025,
-    )
-    k.group = "02 nose"
-    k.shell(
-        "Ceramic",
-        [
-            (-8.12, 0.38, 0.018, 0.20),
-            (-7.38, 0.74, 0.026, 0.41),
-            (-4.29, 1.12, 0.06, 0.67),
-            (-3.59, 1.13, 0.095, 0.63),
-        ],
-        0.052,
-    )
-    k.shell(
-        "Lagoon",
-        [
-            (-7.99, 0.16, 0.17, 0.216),
-            (-7.36, 0.26, 0.37, 0.427),
-            (-4.28, 0.42, 0.62, 0.691),
-            (-3.76, 0.38, 0.55, 0.662),
-        ],
-        0.009,
-    )
-    k.shell("Copper", [(-7.36, 0.761, -0.24, 0.16), (-7.24, 0.785, -0.26, 0.18)], 0.014)
-    k.shell("Ink", [(-8.24, 0.349, 0.008, 0.125), (-8.09, 0.41, -0.01, 0.17)], 0.01)
-    k.box("Drive", (0, -8.245, 0.066), (0.31, 0.009, 0.042))
-    for side in (-1, 1):
-        k.beam("Titanium", (side * 0.71, -7.12, -0.195), (side * 1.18, -3.21, -0.35), 0.11, 0.13, 0.017)
-        k.beam("Ceramic", (side * 0.812, -6.72, -0.03), (side * 1.206, -3.68, -0.13), 0.105, 0.224, 0.02)
-        k.beam("Copper", (side * 0.80, -6.8, 0.078), (side * 1.20, -3.74, -0.02), 0.065, 0.032, 0.009)
-        if k.fine:
-            for i in range(7):
-                y = -5.45 + i * 0.125
-                k.box(
-                    "Ink",
-                    (side * (0.438 + i * 0.014), y, 0.578 + i * 0.0105),
-                    (0.21, 0.054, 0.021),
-                    0.005,
-                    side * 0.28,
-                )
-            for i in range(4):
-                y = -7.09 + i * 0.081
-                k.box(
-                    "Titanium", (side * (0.64 + i * 0.012), y, 0.283 + i * 0.006), (0.065, 0.025, 0.045), 0.003
-                )
-            for y in (-5.98, -5.71):
-                k.beam(
-                    "Pearl",
-                    (side * 0.025, y - 0.09, 0.55 + (y + 6) * 0.084),
-                    (side * 0.23, y + 0.012, 0.55 + (y + 6) * 0.084),
-                    0.048,
-                    0.014,
-                    0.004,
-                )
+class Assembly(Kit):
+    """Skip edge radii below 5 mm. They are smaller than a pixel in the 4K review."""
 
-    k.group = "03 deck"
-    k.shell(
-        "Ceramic",
-        [
-            (-0.77, 1.04, 0.41, 0.99),
-            (0.26, 1.28, 0.56, 1.32),
-            (2.34, 1.12, 0.67, 1.31),
-            (4.2, 0.92, 0.32, 0.84),
-            (5.29, 0.55, 0.24, 0.53),
-        ],
-        0.058,
-    )
-    k.shell("Lagoon", [(0.19, 0.54, 1.18, 1.36), (2.26, 0.51, 1.22, 1.37), (4.32, 0.42, 0.70, 0.88)], 0.021)
-    k.digits("07", (0, 1.09, 1.372), 0.61)
-    k.vent((0, 1.996, 1.377), 0.74, 0.48, 5)
-    for side in (-1, 1):
-        k.shell(
-            "Pearl",
-            [
-                (-3.79, 0.09, 0.20, 0.53, 0.972 * side),
-                (-1.39, 0.312, 0.18, 0.792, 1.21 * side),
-                (0.05, 0.309, 0.33, 0.888, 1.39 * side),
-                (1.34, 0.17, 0.50, 0.832, 1.39 * side),
-            ],
-            0.027,
+    def raw(self, finish, vertices, faces, bevel=0):
+        super().raw(finish, vertices, faces, bevel if bevel >= 0.005 else 0)
+
+
+def slope(table):
+    def height(x, y):
+        a, high, b, low = trace(table, y)
+        return high + (low - high) * max(0.0, (abs(x) - a) / (b - a))
+
+    return height
+
+
+flank = slope(CHINE)
+cowl = slope(STERN)
+
+
+def hull(k, finish, stations, bevel=0):
+    """Mirrored longitudinal shell from half sections of (x, z), or (x, z, shift) points."""
+    rings = []
+    for y, half in stations:
+        points = [(*p, 0)[:3] for p in half]
+        rings.append(
+            [(x, y + d, z) for x, z, d in points] + [(-x, y + d, z) for x, z, d in reversed(points)]
         )
-        k.beam("Ink", (1.04 * side, -3.56, 0.453), (1.53 * side, -0.15, 0.79), 0.05, 0.045, 0.006)
-        k.beam("Titanium", (0.72 * side, 2.58, 1.046), (0.43 * side, 4.97, 0.448), 0.112, 0.13, 0.022)
-        if k.fine:
-            for i in range(5):
-                k.box(
-                    "Ink", (0.705 * side, 0.80 + i * 0.122, 1.308), (0.179, 0.066, 0.041), 0.006, side * 0.12
-                )
-    k.group = "04 aft bus"
-    k.box("Ink", (0, 5.54, -0.034), (1.48, 0.87, 0.408), 0.076)
-    k.box("Copper", (0, 5.96, 0), (1.15, 0.10, 0.18), 0.03)
-    k.box("Signal", (0, 6.018, 0), (0.78, 0.026, 0.061), 0.009)
-    k.vent((0, 5.12, 0.466), 0.76, 0.50, 4)
-    k.drum("Titanium", (0, 4.24, -0.79), 0.41, 0.28, bevel=0.03)
-    k.ring("Copper", (0, 4.24, -0.947), 0.37, 0.25, 0.08, bevel=0.012)
-    if k.fine:
-        for x in (-0.45, 0.45):
-            for i in range(10):
-                k.box("Ink", (x, -0.79 + i * 0.235, -1.098), (0.209, 0.126, 0.088), 0.01)
+    k.loft(finish, rings, bevel)
 
 
-def cockpit(k):
-    k.group = "05 cabin"
-    k.shell(
+def body(k):
+    k.group = "01 Keel"
+    hull(
+        k,
         "Titanium",
         [
-            (-4.42, 0.414, 0.35, 0.70),
-            (-3.67, 0.79, 0.43, 0.88),
-            (-2.24, 0.98, 0.44, 1.03),
-            (-0.84, 1.04, 0.49, 1.13),
-            (0.04, 0.83, 0.60, 1.31),
+            (y, [(a, 0.12), (b, z + (0.12 - z) * 0.45), (c, z)])
+            for y, a, b, c, z in (
+                (-6.30, 0.085, 0.080, 0.055, 0.060),
+                (-5.55, 0.200, 0.190, 0.130, -0.130),
+                (-4.60, 0.330, 0.310, 0.220, -0.235),
+                (-2.50, 0.560, 0.530, 0.400, -0.390),
+                (0.50, 0.830, 0.790, 0.620, -0.560),
+                (3.20, 1.080, 1.020, 0.800, -0.690),
+                (5.28, 1.020, 0.960, 0.780, -0.750),
+            )
         ],
-        0.039,
+        0.016,
     )
-    k.shell(
+    # A flat dark belly plate runs the full length of the ship.
+    hull(
+        k,
         "Ink",
         [
-            (-4.01, 0.43, 0.64, 0.893),
-            (-2.94, 0.718, 0.672, 1.30),
-            (-1.48, 0.808, 0.70, 1.42),
-            (-0.53, 0.678, 0.74, 1.39),
-            (-0.23, 0.564, 0.77, 1.29),
+            (-5.42, [(0.100, -0.10), (0.092, -0.185)]),
+            (-4.60, [(0.200, -0.20), (0.185, -0.268)]),
+            (-2.50, [(0.375, -0.35), (0.355, -0.425)]),
+            (0.50, [(0.590, -0.52), (0.565, -0.597)]),
+            (3.20, [(0.765, -0.65), (0.740, -0.728)]),
+            (5.86, [(0.745, -0.73), (0.720, -0.805)]),
         ],
-        0.037,
+        0.010,
     )
-    k.shell(
+
+    k.group = "02 Bow"
+    hull(
+        k,
+        "Titanium",
+        [
+            (y, [(xt * 0.8, zt - 0.02), (xc * 1.04, zc - 0.012), (xc * 1.02, 0.08)])
+            for y, xt, zt, xc, zc in CHINE[:4]
+        ],
+        0.008,
+    )
+    hull(
+        k,
+        "Titanium",
+        [
+            (-6.46, [(0.055, 0.245), (0.070, 0.205), (0.050, 0.095)]),
+            (-6.34, [(0.070, 0.285), (0.108, 0.210), (0.080, 0.055)]),
+        ],
+        0.008,
+    )
+    k.box("Ink", (0, -6.462, 0.172), (0.062, 0.022, 0.060), 0.004)
+    k.box("Drive", (0, -6.473, 0.172), (0.034, 0.012, 0.022), 0.002)
+
+    k.group = "03 Dorsal"
+    # Broad teal flanks widen from the bow to the full stern shoulder.
+    rows = []
+    for y in (-6.18, *(r[0] for r in CHINE[1:-2]), 2.90):
+        xt, zt, xc, zc = trace(CHINE, y)
+        rows.append((y, [(xt, zt), (xc, zc), (xc * 0.97, zc - 0.08), (xc * 0.7, zc - 0.10)]))
+    # The rear edge slants. Each corner still lies on the same flank surface.
+    xt, zt, _, _ = trace(CHINE, 3.38)
+    _, _, xc, zc = trace(CHINE, 2.93)
+    rows.append((2.93, [(xt, zt, 0.45), (xc, zc), (xc * 0.97, zc - 0.10), (xc * 0.7, zc - 0.12, 0.25)]))
+    hull(k, "Lagoon", rows, 0.010)
+    # Steel after-rim, followed by a dark break before the stern block.
+    hull(
+        k,
+        "Titanium",
+        [
+            (2.98, [(0.43, 0.900, 0.41), (1.545, 0.235, -0.04), (1.50, 0.10, -0.04), (0.6, 0.1, 0.3)]),
+            (3.10, [(0.46, 0.800, 0.42), (1.500, 0.170, -0.03), (1.46, 0.08, -0.03), (0.6, 0.1, 0.3)]),
+        ],
+        0.012,
+    )
+    hull(
+        k,
+        "Ink",
+        [
+            (2.9, [(0.42, 0.74), (1.36, 0.22), (1.30, -0.16)]),
+            (3.85, [(0.42, 0.74), (1.36, 0.30), (1.30, -0.16)]),
+        ],
+        0.01,
+    )
+    if k.fine:
+        for s in (-1, 1):
+            for a, b in (
+                (-5.72, -4.80),
+                (-4.76, -3.52),
+                (-3.48, -2.02),
+                (-1.98, -0.62),
+                (-0.58, 1.12),
+                (1.16, 2.90),
+            ):
+                # Shallow separate teal sheets leave crisp joints between them.
+                sheets = []
+                for i in range(9):
+                    y = a + (b - a) * i / 8
+                    xt, _, xc, _ = trace(CHINE, y)
+                    sheets.append([(s * (xt + (xc - xt) * (0.10 + 0.14 * j)), y) for j in range(7)])
+                skin(k, "Lagoon", sheets, flank, 0.016, 0.05, 0.005)
+            for y, n in ((-3.0, 1), (-1.45, 1), (0.15, 2), (2.1, 2)):
+                xt, _, xc, _ = trace(CHINE, y)
+                x = xt + (xc - xt) * 0.66
+                skin(
+                    k,
+                    "Ink",
+                    quad(
+                        (s * x, y),
+                        (s * (x + 0.075), y),
+                        (s * (x + 0.10), y + 0.26),
+                        (s * (x + 0.025), y + 0.26),
+                        4,
+                    ),
+                    flank,
+                    0.024,
+                    0.03,
+                )
+                skin(
+                    k,
+                    "Titanium",
+                    quad(
+                        (s * (x + 0.02), y + 0.03),
+                        (s * (x + 0.055), y + 0.03),
+                        (s * (x + 0.077), y + 0.23),
+                        (s * (x + 0.042), y + 0.23),
+                        4,
+                    ),
+                    flank,
+                    0.030,
+                    0.03,
+                )
+            seam(k, flank, (s * 0.52, -0.55), (s * 0.80, 1.10), 0.012, 0.022)
+            seam(k, flank, (s * 0.86, 1.20), (s * 1.14, 2.84), 0.012, 0.022)
+
+    def brow(u, v):
+        y = -5.6 + 8.2 * u
+        a, _, b, _ = trace(CHINE, y)
+        return (a + (b - a) * (0.1 + 0.8 * abs(2 * v - 1))) * (1 if v > 0.5 else -1), y
+
+    wear(k, flank, brow, 70, 83, "Titanium", 0.017, 0.22)
+    for s in (-1, 1):
+        dagger(k, flank, (s * 0.735, 1.40), (s * 0.85, 2.90), 0.19, 0.022, rim=0.016)
+
+
+def cheeks(k):
+    """Rounded steel fairings with a small recessed inlet at each forward end."""
+    k.group = "04 Cheeks"
+    count = 15 if k.fine else 4
+
+    def section(y, w, low, high, shear=0.0):
+        root = 0.16 if y < -4 else 0.24
+        half = (high - low) / 2
+        points = [(root, y, low)]
+        for i in range(count):
+            a = -1.5708 + 3.1416 * i / (count - 1)
+            c, d = max(0.0, 1 - abs(a / 1.5708) ** 2.6) ** 0.5, a / 1.5708
+            x = root + 0.02 + (w - root - 0.02) * c
+            points.append((x, y + shear * (x - 0.6), low + half * (1 + d)))
+        points.append((root, y, high))
+        # Remove the coincident lower and upper seam points.
+        return points[1:-1]
+
+    for s in (-1, 1):
+
+        def shell(finish, rows, bevel=0):
+            k.loft(finish, [[(s * x, y, z) for x, y, z in section(*r)] for r in rows], bevel)
+
+        shell("Ink", [(-4.93, 0.46, -0.10, 0.27), (-4.72, 0.50, -0.12, 0.29)], 0.004)
+        shell(
+            "Titanium",
+            [(-4.76, 0.555, -0.19, 0.335), (-4.20, 0.660, -0.24, 0.375), (-3.60, 0.765, -0.27, 0.400)],
+            0.006,
+        )
+        shell("Ink", [(-3.64, 0.755, -0.25, 0.385), (-3.52, 0.765, -0.26, 0.390)])
+        shell(
+            "Titanium",
+            [(-3.57, 0.780, -0.275, 0.410), (-2.60, 0.880, -0.29, 0.440), (-1.90, 0.945, -0.28, 0.450)],
+            0.006,
+        )
+        shell("Ink", [(-1.94, 0.935, -0.25, 0.435), (-1.80, 0.945, -0.25, 0.435)])
+        shell(
+            "Titanium",
+            [(-1.87, 0.955, -0.27, 0.452), (-1.20, 1.010, -0.24, 0.452), (-0.55, 1.080, -0.2, 0.445)],
+            0.006,
+        )
+        # The teal paint starts on a slant, continuous with the shoulder marking.
+        shell(
+            "Lagoon",
+            [
+                (-0.62, 1.090, -0.18, 0.440, 0.45),
+                (0.30, 1.200, -0.16, 0.392, 0.20),
+                (1.40, 1.330, -0.14, 0.330),
+                (2.60, 1.475, -0.10, 0.270),
+            ],
+            0.006,
+        )
+        # Slanted blast plate beside the inlet.
+        k.beam("Titanium", (s * 0.375, -5.30, 0.03), (s * 0.545, -4.70, 0.06), 0.028, 0.23, 0.006)
+        k.beam("Titanium", (s * 0.23, -5.30, -0.11), (s * 0.45, -4.66, -0.16), 0.16, 0.04, 0.008)
+        if k.fine:
+            for i in range(3):
+                k.box("Titanium", (s * (0.36 + i * 0.05), -4.93, 0.07), (0.012, 0.05, 0.24), 0.002)
+            for y, x in ((-4.45, 0.612), (-3.85, 0.72), (-3.2, 0.815), (-2.3, 0.905)):
+                k.box("Ink", (s * x, y, 0.06), (0.03, 0.10, 0.030), 0.003)
+
+
+def spine(k):
+    k.group = "13 Spine"
+
+    def ridge(finish, y0, y1, a, b, lift, depth=0.06, bevel=0.005):
+        """A strip on the centerline between two half-width scales."""
+        n = 6 if k.fine else 2
+        rows = []
+        for i in range(n + 1):
+            y = y0 + (y1 - y0) * i / n
+            w = trace(CHINE, y)[0]
+            rows.append([(w * (a + (b - a) * j / 2), y) for j in range(3)])
+        skin(k, finish, rows, flank, lift, depth, bevel)
+
+    # Bow spine, optics turret, two silver strips and the bright block below the windscreen.
+    ridge("Titanium", -6.20, -5.18, -0.92, 0.92, 0.018)
+    ridge("Ink", -5.98, -5.46, -0.42, 0.42, 0.028)
+    ridge("Ink", -5.16, -4.02, -0.95, 0.95, 0.010)
+    hull(
+        k,
+        "Titanium",
+        [
+            (-5.14, [(0.030, 0.515), (0.055, 0.485), (0.062, 0.44)]),
+            (-4.86, [(0.060, 0.620), (0.095, 0.560), (0.105, 0.47)]),
+            (-4.64, [(0.065, 0.645), (0.108, 0.590), (0.118, 0.50)]),
+        ],
+        0.008,
+    )
+    hull(
+        k,
         "Glass",
         [
-            (-4.11, 0.409, 0.714, 0.866),
-            (-3.04, 0.714, 0.848, 1.373),
-            (-1.87, 0.832, 0.94, 1.59),
-            (-1.28, 0.812, 0.999, 1.625),
-            (-0.69, 0.699, 1.062, 1.539),
-            (-0.26, 0.599, 1.169, 1.351),
+            (-4.655, [(0.060, 0.635), (0.098, 0.585), (0.105, 0.52)]),
+            (-4.46, [(0.072, 0.655), (0.112, 0.605), (0.120, 0.52)]),
         ],
-        0.048,
-        0.29,
+        0.004,
     )
-    # A brushed pressure hoop and narrow canopy sills encircle the tinted panes.
-    k.shell("Ink", [(-1.27, 0.835, 0.952, 1.648), (-1.16, 0.82, 0.968, 1.638)], 0.013, 0.29)
-    k.shell("Titanium", [(-1.24, 0.844, 0.961, 1.654), (-1.185, 0.836, 0.973, 1.653)], 0.008, 0.29)
-    for side in (-1, 1):
-        k.beam("Copper", (0.454 * side, -4.01, 0.753), (0.91 * side, -1.21, 1.026), 0.061, 0.050, 0.012)
-        k.beam("Ink", (0.465 * side, -4.01, 0.716), (0.924 * side, -1.21, 0.943), 0.116, 0.076, 0.016)
+    hull(
+        k,
+        "Titanium",
+        [
+            (-4.47, [(0.076, 0.665), (0.120, 0.610), (0.128, 0.52)]),
+            (-4.02, [(0.085, 0.650), (0.142, 0.605), (0.150, 0.55)]),
+        ],
+        0.008,
+    )
+    k.box("Drive", (0, -4.948, 0.592), (0.030, 0.030, 0.018), 0.003)
+    for s in (-1, 1):
+        ridge("Titanium", -3.96, -1.28, s * 0.34, s * 1.12, 0.026)
+    ridge("Lagoon", -3.96, -1.28, -0.27, 0.27, 0.020)
+    ridge("Lagoon", -1.24, -0.98, -0.95, 0.95, 0.030)
+    ridge("Titanium", -0.95, -0.66, -0.95, 0.95, 0.030)
+    ridge("Ceramic", -0.63, -0.18, -0.95, 0.95, 0.036)
+    if k.fine:
+        ridge("Ink", -5.90, -5.54, -0.16, 0.16, 0.034)
+        for i in range(6):
+            y = -5.90 + i * 0.07
+            k.box("Titanium", (0, y, flank(0, y) + 0.030), (0.058, 0.026, 0.016), 0.003)
+        for i in range(4):
+            k.box("Ink", (0, -4.37 + i * 0.085, 0.660), (0.11, 0.030, 0.012), 0.002)
+        for i in range(5):
+            y = -0.90 + i * 0.05
+            k.box("Ink", (0, y, flank(0, y) + 0.032), (0.40, 0.014, 0.012))
+        for s in (-1, 1):
+            for y in (-0.55, -0.48, -0.41, -0.34):
+                k.box("Ink", (s * 0.135, y, flank(0, y) + 0.036), (0.18, 0.026, 0.014), 0.003)
+            for y in (-3.62, -2.94, -2.30, -1.70):
+                w = trace(CHINE, y)[0]
+                k.box("Ink", (s * w * 0.73, y, flank(0, y) + 0.026), (w * 0.72, 0.014, 0.012))
+                bolt(k, s * w * 0.73, y + 0.10, flank(0, y + 0.1) + 0.026)
+        ridge("Ink", -2.85, -2.35, -0.14, 0.14, 0.028)
+
+    k.group = "14 Canopy"
+    # The raked windscreen has two dark side quarters and a low, narrow roof.
+    hull(
+        k,
+        "Ink",
+        [
+            (-0.18, [(0.285, 0.850), (0.365, 0.800), (0.37, 0.70)]),
+            (0.70, [(0.270, 1.235), (0.365, 1.05), (0.45, 0.76)]),
+            (1.0, [(0.270, 1.235), (0.375, 1.05), (0.47, 0.76)]),
+        ],
+        0.010,
+    )
+    hull(
+        k,
+        "Glass",
+        [
+            (-0.125, [(0.262, 0.895), (0.350, 0.850), (0.362, 0.80)]),
+            (0.30, [(0.258, 1.090), (0.352, 0.985), (0.392, 0.83)]),
+            (0.745, [(0.250, 1.282), (0.352, 1.110), (0.432, 0.84)]),
+        ],
+        0.010,
+    )
+    hull(
+        k,
+        "Titanium",
+        [
+            (0.735, [(0.262, 1.300), (0.366, 1.125), (0.462, 0.82)]),
+            (0.985, [(0.310, 1.292), (0.420, 1.110), (0.492, 0.82)]),
+        ],
+        0.010,
+    )
+    k.beam("Titanium", (-0.30, -0.150, 0.880), (0.30, -0.150, 0.880), 0.055, 0.042, 0.008)
+    for s in (-1, 1):
+        k.beam("Ink", (s * 0.272, -0.13, 0.893), (s * 0.262, 0.74, 1.284), 0.030, 0.028, 0.005)
+        k.beam("Titanium", (s * 0.360, -0.13, 0.832), (s * 0.430, 0.74, 0.862), 0.034, 0.046, 0.007)
+    if k.fine:
+        k.beam("Ink", (-0.262, 0.30, 1.092), (0.262, 0.30, 1.092), 0.020, 0.020, 0.004)
+        for s in (-1, 1):
+            k.beam("Ink", (s * 0.262, 0.30, 1.088), (s * 0.394, 0.30, 0.850), 0.020, 0.020, 0.004)
+
+    k.group = "15 Roof"
+    top = [
+        (0.99, 0.310, 1.285, 0.425, 1.10, 0.515, 0.84),
+        (2.0, 0.335, 1.205, 0.455, 1.05, 0.555, 0.84),
+        (3.42, 0.395, 1.055, 0.515, 0.955, 0.600, 0.78),
+    ]
+    hull(k, "Lagoon", [(y, [(a, b), (c, d), (e, f)]) for y, a, b, c, d, e, f in top], 0.012)
+    hull(
+        k,
+        "Titanium",
+        [
+            (3.41, [(0.392, 1.045), (0.512, 0.945), (0.59, 0.74)]),
+            (3.56, [(0.405, 0.960), (0.520, 0.890), (0.59, 0.72)]),
+        ],
+        0.010,
+    )
+
+    def roof(x, y):
+        return trace([(r[0], r[2]) for r in top], y)[0]
+
+    skin(
+        k,
+        "Titanium",
+        quad((-0.215, 1.44), (0.215, 1.44), (0.225, 3.36), (-0.225, 3.36), 4),
+        roof,
+        0.016,
+        0.05,
+        0.006,
+    )
+    skin(
+        k,
+        "Ink",
+        quad((-0.165, 1.58), (0.165, 1.58), (0.170, 2.94), (-0.170, 2.94), 4),
+        roof,
+        0.022,
+        0.05,
+        0.004,
+    )
+    k.drum("Titanium", (0, 1.22, roof(0, 1.22) + 0.01), 0.055, 0.05, bevel=0.008)
+    k.box("Signal", (0, 1.22, roof(0, 1.22) + 0.036), (0.034, 0.034, 0.016), 0.003)
+    if k.fine:
+        for s in (-1, 1):
+            skin(
+                k,
+                "Titanium",
+                quad((s * 0.03, 1.66), (s * 0.135, 1.66), (s * 0.14, 2.86), (s * 0.03, 2.86), 4),
+                roof,
+                0.030,
+                0.03,
+                0.006,
+            )
+            seam(k, roof, (s * 0.262, 1.06), (s * 0.300, 3.34), 0.010, 0.006)
+            for i in range(9):
+                y = 1.72 + i * 0.135
+                k.box("Ink", (s * 0.084, y, roof(0, y) + 0.031), (0.075, 0.050, 0.010), 0.002)
+        for i in range(3):
+            y = 3.05 + i * 0.1
+            k.box("Ink", (0, y, roof(0, y) + 0.018), (0.30, 0.024, 0.012), 0.002)
+    for s in (-1, 1):
+        # Stacked cooling strakes sit in the canted roof side.
+        k.beam("Ink", (s * 0.474, 1.22, 0.970), (s * 0.504, 2.62, 0.920), 0.05, 0.16, 0.006)
+        for i in range(3):
+            k.beam(
+                "Titanium",
+                (s * (0.474 + 0.022 * i), 1.26, 1.028 - i * 0.052),
+                (s * (0.506 + 0.022 * i), 2.58, 0.974 - i * 0.050),
+                0.050,
+                0.026,
+                0.006,
+            )
+
+
+def stern(k):
+    k.group = "16 Stern"
+    rows = []
+    for y, a, high, b, low in STERN:
+        # The lower lip is wider than the roof edge, giving the stern its canted corners.
+        out, lip = trace(
+            [(3.15, 1.54, -0.30), (5.47, 1.10, 0.06), (6.00, 0.89, 0.26), (6.38, 0.67, 0.39)], y
+        )
+        rows.append((y, [(a, high), (b, low), (out, lip), (a, lip + 0.02)]))
+    a, high, b, low = trace(STERN, 3.71)
+    front = (3.15, [(a, high, 0.56), (1.55, 0.49), (1.54, -0.30), (a, -0.28, 0.4)])
+    hull(k, "Titanium", [front, *rows[1:]], 0.016)
+    # Dark engine bay: side walls and floor project beyond a recessed bulkhead.
+    hull(
+        k, "Ink", [(3.10, [(1.22, -0.05), (1.10, -0.70)]), (5.32, [(1.02, 0.02), (0.96, -0.72)])], 0.012
+    )
+    for s in (-1, 1):
+        k.loft(
+            "Ink",
+            [
+                [
+                    (s * (x + d), y, z)
+                    for d, z in ((0, 0.05), (w, 0.05), (w - 0.06, -0.72), (-0.06, -0.72))
+                ]
+                for y, x, w in ((5.25, 0.93, 0.10), (6.12, 0.865, 0.07))
+            ],
+            0.010,
+        )
+        k.box("Titanium", (s * 0.66, 5.98, -0.665), (0.44, 0.22, 0.10), 0.016)
+        k.beam("Titanium", (s * 0.965, 5.26, -0.60), (s * 0.880, 6.14, -0.60), 0.05, 0.10, 0.010)
+    hull(
+        k, "Ink", [(5.25, [(0.84, -0.62), (0.80, -0.75)]), (6.20, [(0.82, -0.62), (0.76, -0.79)])], 0.010
+    )
+    if k.fine:
+        for i in range(9):
+            x = (i - 4) * 0.19
+            k.box("Titanium", (x, 5.345, -0.33), (0.045, 0.06, 0.60), 0.006)
+        for z in (-0.12, -0.36, -0.58):
+            k.beam("Ink", (-0.86, 5.40, z), (0.86, 5.40, z), 0.05, 0.03, 0.006)
+        for s in (-1, 1):
+            k.beam("Copper", (s * 0.12, 5.35, -0.50), (s * 0.12, 6.05, -0.56), 0.035, 0.035, 0.006)
+            k.beam("Titanium", (s * 0.20, 5.35, -0.52), (s * 0.20, 6.05, -0.58), 0.05, 0.05, 0.008)
+
+    k.group = "17 Stern deck"
+    skin(
+        k,
+        "Ink",
+        quad((-0.550, 3.76), (0.550, 3.76), (0.475, 5.90), (-0.475, 5.90), 6 if k.fine else 2, 2),
+        cowl,
+        0.010,
+        0.05,
+        0.004,
+    )
+    skin(
+        k,
+        "Lagoon",
+        quad((-0.528, 3.78), (0.528, 3.78), (0.452, 5.87), (-0.452, 5.87), 6 if k.fine else 2, 2),
+        cowl,
+        0.040,
+        0.05,
+        0.008,
+    )
+    # Pale recessed service hatch with a raised maintenance plate.
+    skin(
+        k,
+        "Titanium",
+        quad((-0.325, 3.86), (0.325, 3.86), (0.305, 5.10), (-0.305, 5.10), 3),
+        cowl,
+        0.062,
+        0.05,
+        0.010,
+    )
+    skin(
+        k,
+        "Ink",
+        quad((-0.272, 3.92), (0.272, 3.92), (0.255, 5.04), (-0.255, 5.04), 3),
+        cowl,
+        0.066,
+        0.05,
+    )
+    skin(
+        k,
+        "Ceramic",
+        quad((-0.250, 3.95), (0.250, 3.95), (0.234, 5.01), (-0.234, 5.01), 3),
+        cowl,
+        0.076,
+        0.05,
+        0.008,
+    )
+    if k.fine:
+        for a, b, w in ((4.02, 4.30, 0.19), (4.35, 4.66, 0.19), (4.71, 4.94, 0.18)):
+            skin(k, "Ink", quad((-w, a), (w, a), (w, b), (-w, b)), cowl, 0.080, 0.03, 0.002)
+            skin(
+                k,
+                "Titanium",
+                quad(
+                    (-w + 0.016, a + 0.016),
+                    (w - 0.016, a + 0.016),
+                    (w - 0.016, b - 0.016),
+                    (-w + 0.016, b - 0.016),
+                ),
+                cowl,
+                0.088,
+                0.03,
+                0.006,
+            )
+        for i in range(6):
+            y = 4.40 + i * 0.04
+            k.box("Ink", (0, y, cowl(0, y) + 0.089), (0.26, 0.014, 0.012))
+        k.drum("Ink", (0, 4.16, cowl(0, 4.16) + 0.088), 0.075, 0.016, count=28)
+        k.drum("Titanium", (0, 4.16, cowl(0, 4.16) + 0.092), 0.045, 0.018, bevel=0.004, count=24)
+        k.box("Titanium", (0, 4.82, cowl(0, 4.82) + 0.094), (0.20, 0.035, 0.028), 0.006)
+        for s in (-1, 1):
+            for y in (3.90, 4.48, 5.06):
+                bolt(k, s * 0.29, y, cowl(0, y) + 0.063)
+            seam(k, cowl, (s * 0.40, 3.86), (s * 0.35, 5.78), 0.010, 0.044)
+        for y in (5.24, 5.52):
+            seam(k, cowl, (-0.40, y), (0.40, y), 0.012, 0.044)
+    for s in (-1, 1):
+        # Paired steel plates and a bright dagger on each sloping shoulder.
+        for y0, y1 in ((3.62, 4.58), (4.61, 5.56)):
+            rows = []
+            for i in range(5):
+                y = y0 + (y1 - y0) * i / 4
+                a, _, b, _ = trace(STERN, y)
+                start = max(a + 0.06, 0.0)
+                rows.append([(s * (start + (b - 0.05 - start) * j / 3), y) for j in range(4)])
+            skin(k, "Ink", [[(x * 1.0, y) for x, y in r] for r in rows], cowl, 0.006, 0.04)
+            inset = []
+            for i, r in enumerate(rows):
+                shift = 0.018 if i == 0 else -0.018 if i == 4 else 0
+                inset.append([(x + s * d, y + shift) for (x, y), d in zip(r, (0.018, 0, 0, -0.018))])
+            skin(k, "Titanium", inset, cowl, 0.026, 0.05, 0.008)
+        dagger(k, cowl, (s * 0.82, 3.80), (s * 0.70, 5.30), 0.105, 0.032, rim=0.014)
         if k.fine:
-            k.beam("Titanium", (0.48 * side, -3.85, 0.764), (0.73 * side, -3.032, 1.158), 0.028, 0.034, 0.005)
-            k.box("Signal", (0.868 * side, -1.013, 1.085), (0.034, 0.214, 0.054), 0.008)
-    k.shell(
-        "Ceramic", [(-0.76, 0.675, 1.09, 1.54), (-0.23, 0.726, 1.18, 1.502), (0.57, 0.52, 1.21, 1.352)], 0.025
-    )
+            seam(k, cowl, (s * 1.05, 3.70), (s * 0.95, 4.54), 0.012, 0.030)
+            seam(k, cowl, (s * 0.92, 4.66), (s * 0.80, 5.50), 0.012, 0.030)
+            for x, y in ((1.32, 3.72), (1.10, 4.48), (1.05, 4.74), (0.86, 5.46), (0.62, 5.46)):
+                bolt(k, s * x, y, cowl(x, y) + 0.027)
+            for i in range(4):
+                k.beam(
+                    "Ink",
+                    (s * (1.468 - i * 0.021), 3.50 + i * 0.10, 0.28),
+                    (s * (1.462 - i * 0.019), 3.50 + i * 0.10, 0.02),
+                    0.045,
+                    0.035,
+                    0.004,
+                )
+    wear(k, cowl, lambda u, v: ((u - 0.5) * 0.8, 5.14 + 0.45 * v), 24, 89, "Titanium", 0.041, 0.2)
+    wear(k, cowl, lambda u, v: ((u - 0.5) * 1.1, 5.92 + 0.22 * v), 26, 97, "Ink", 0.001, 0.2)
+    for s in (-1, 1):
+        wear(
+            k,
+            cowl,
+            lambda u, v: (s * (0.70 + (0.45 - 0.35 * v) * u), 3.8 + 1.4 * v),
+            18,
+            101 + s,
+            "Ink",
+            0.028,
+        )
+    k.box("Ink", (0, 6.05, cowl(0, 6.05) + 0.012), (0.90, 0.035, 0.035), 0.006)
+    if k.fine:
+        for i in range(7):
+            k.box("Ink", ((i - 3) * 0.13, 6.20, cowl(0, 6.2) + 0.002), (0.075, 0.10, 0.016), 0.003)
 
 
 def build(fine):
-    k = Kit(fine)
-    fuselage(k)
-    cockpit(k)
-    for s in (-1, 1):
-        wing(k, s)
-        drive(k, s)
-        k.group = "10 Instruments"
-        x = 3.36 * s
-        k.shell(
-            "Ink",
-            [
-                (-3.79, 0.12, -0.31, -0.08, x),
-                (-2.9, 0.215, -0.41, 0.04, x),
-                (-1.18, 0.315, -0.52, 0.229, x),
-                (-0.244, 0.276, -0.367, 0.21, x),
-            ],
-            0.026,
-        )
-        k.drum("Titanium", (x, -3.971, -0.20), 0.102, 1.35, "y", 0.01, 16)
-        k.ring("Ink", (x, -4.523, -0.20), 0.138, 0.068, 0.394, "y", 0.014, 16)
-        k.drum("Drive", (x, -4.694, -0.20), 0.067, 0.015, "y", 0, 16)
-        k.drum("Copper", (x, -3.746, -0.20), 0.158, 0.166, "y", 0.012, 16)
-        if fine:
-            for i in range(4):
-                k.drum("Ink", (x, -4.078 + i * 0.076, -0.20), 0.137, 0.031, "y", 0.004, 16)
+    k = Assembly(fine)
+    body(k)
+    cheeks(k)
+    drive(k)
+    for side in (-1, 1):
+        inner(k, side)
+    scythe(k)
+    delta(k)
+    spine(k)
+    stern(k)
     service(k)
     return k

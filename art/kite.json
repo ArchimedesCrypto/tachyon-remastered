@@ -15,12 +15,12 @@
   "max_texture": 1024,
   "required_materials": ["Ceramic", "Ink", "Titanium", "Copper", "Glass", "Drive", "Signal"],
   "anchors": {
-    "bow": [0, -8.2, 0.04],
-    "pilot": [0, -2.61, 1.27],
-    "muzzle.port": [3.36, -4.72, -0.20],
-    "muzzle.starboard": [-3.36, -4.72, -0.20],
-    "exhaust.port": [2.12, 6.75, 0.04],
-    "exhaust.starboard": [-2.12, 6.75, 0.04],
+    "bow": [0, -6.46, 0.17],
+    "pilot": [0, 0.35, 0.98],
+    "muzzle.port": [5.05, -3.98, -0.40],
+    "muzzle.starboard": [-5.91, -4.32, -0.40],
+    "exhaust.port": [0.375, 6.75, 0.02],
+    "exhaust.starboard": [-0.375, 6.75, 0.02],
     "marker": [0, 0, 2.25]
   }
 }
