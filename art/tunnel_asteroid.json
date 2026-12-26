@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "tunnel_asteroid",
+  "revision": "r01",
+  "label": "Hollow Tunnel Asteroid",
+  "type": "asteroid",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [157, 146, 119],
+  "max_texture": 1024,
+  "required_materials": ["Titanium", "Ceramic", "Ink", "Ochre", "Brass", "Glass", "Pearl", "Drive", "Signal", "Stone"],
+  "anchors": {"transit": [0, 0, 0], "approach": [0, -45, 0], "exit": [0, 45, 0]}
+}

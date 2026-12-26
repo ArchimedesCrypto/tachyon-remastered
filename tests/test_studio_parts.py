@@ -7,6 +7,7 @@ from pathlib import Path
 import unittest
 
 from tools.studio import (
+    accelerator_ring,
     archangel,
     asteroid_brown,
     asteroid_green,
@@ -22,11 +23,13 @@ from tools.studio import (
     bora_miner,
     bora_station,
     cargo_crate,
+    cargo_medical,
     cassitor_drone,
     claymore,
     colony_station,
     comms_satellite,
     credit_crystal,
+    credit_dropoff,
     cutlass,
     galspan_carrier,
     galspan_cruiser,
@@ -71,6 +74,7 @@ from tools.studio import (
     tern,
     tns_inquirer,
     training_beacon,
+    tunnel_asteroid,
     void_pirate,
     warhammer,
     worker_drone,
@@ -79,6 +83,7 @@ from tools.studio.parts import Kit
 
 ART = Path(__file__).resolve().parents[1] / "art"
 STUDIES = {
+    "accelerator_ring": accelerator_ring,
     "archangel": archangel,
     "asteroid_brown": asteroid_brown,
     "asteroid_green": asteroid_green,
@@ -94,11 +99,13 @@ STUDIES = {
     "bora_miner": bora_miner,
     "bora_station": bora_station,
     "cargo_crate": cargo_crate,
+    "cargo_medical": cargo_medical,
     "cassitor_drone": cassitor_drone,
     "claymore": claymore,
     "colony_station": colony_station,
     "comms_satellite": comms_satellite,
     "credit_crystal": credit_crystal,
+    "credit_dropoff": credit_dropoff,
     "cutlass": cutlass,
     "galspan_carrier": galspan_carrier,
     "galspan_cruiser": galspan_cruiser,
@@ -143,6 +150,7 @@ STUDIES = {
     "tern": tern,
     "tns_inquirer": tns_inquirer,
     "training_beacon": training_beacon,
+    "tunnel_asteroid": tunnel_asteroid,
     "void_pirate": void_pirate,
     "warhammer": warhammer,
     "worker_drone": worker_drone,
@@ -168,6 +176,7 @@ class ConstructionTests(unittest.TestCase):
                         "bora_dagger", "cassitor_drone", "hajod_fighter", "star_patrol_capital",
                         "spy_probe", "tns_inquirer",
                         "light_freighter", "void_pirate", "merc_corvus", "baronial_shuttle",
+                        "accelerator_ring",
                     }:
                         for name, body in kit.bodies.items():
                             for axis in zip(*body.points):
@@ -216,11 +225,16 @@ class ConstructionTests(unittest.TestCase):
                             points,
                         )
 
-    def test_mega_gate_transit_clearance(self):
-        # Keep a 90 m diameter flight corridor clear along Y. Project each face
-        # onto its radial direction so even a plate spanning the bore will fail.
+    def test_transit_clearance(self):
+        # Project whole faces along the radial direction. A plate across a
+        # flight path can obstruct it even with all its vertices outside.
+        for model, radius in ((mega_gate, 45), (accelerator_ring, 13.5), (tunnel_asteroid, 18.5)):
+            with self.subTest(model=model.__name__):
+                self.check_corridor(model, radius)
+
+    def check_corridor(self, model, clearance):
         for fine in (True, False):
-            for name, body in mega_gate.build(fine).bodies.items():
+            for name, body in model.build(fine).bodies.items():
                 with self.subTest(fine=fine, assembly=name):
                     for face in body.faces:
                         points = [body.points[i] for i in face]
@@ -228,7 +242,7 @@ class ConstructionTests(unittest.TestCase):
                         radius = math.hypot(u, v)
                         self.assertGreater(radius, 0)
                         self.assertGreaterEqual(
-                            min(x * u + z * v for x, _, z in points), 45 * radius
+                            min(x * u + z * v for x, _, z in points), clearance * radius
                         )
 
     def test_combat_store_bodies_straddle_origin(self):
