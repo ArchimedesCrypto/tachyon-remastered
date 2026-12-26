@@ -39,10 +39,12 @@ from tools.studio import (
     laser_mine,
     luxury_liner,
     mace,
+    medical_facility,
     mega_gate,
     merc_dart,
     merc_piranha,
     nav_buoy,
+    orbital_shipyard,
     pegasus,
     phoenix,
     pirate_demon,
@@ -55,6 +57,7 @@ from tools.studio import (
     sable,
     science_vessel,
     shuttle_medium,
+    singularity_array,
     space_junk,
     space_mine,
     space_torpedo,
@@ -100,10 +103,12 @@ STUDIES = {
     "laser_mine": laser_mine,
     "luxury_liner": luxury_liner,
     "mace": mace,
+    "medical_facility": medical_facility,
     "mega_gate": mega_gate,
     "merc_dart": merc_dart,
     "merc_piranha": merc_piranha,
     "nav_buoy": nav_buoy,
+    "orbital_shipyard": orbital_shipyard,
     "pegasus": pegasus,
     "phoenix": phoenix,
     "pirate_demon": pirate_demon,
@@ -116,6 +121,7 @@ STUDIES = {
     "sable": sable,
     "science_vessel": science_vessel,
     "shuttle_medium": shuttle_medium,
+    "singularity_array": singularity_array,
     "space_junk": space_junk,
     "space_mine": space_mine,
     "space_torpedo": space_torpedo,
@@ -142,7 +148,7 @@ class ConstructionTests(unittest.TestCase):
                             for axis in zip(*body.points):
                                 self.assertTrue(min(axis) < 0 < max(axis), name)
                     points = [p for body in kit.bodies.values() for p in body.points]
-                    if meta["type"] in {"beacon", "cargo", "asteroid", "station"} or key in {
+                    if meta["type"] in {"beacon", "cargo", "asteroid", "station", "structure"} or key in {
                         "bora_dagger", "cassitor_drone", "hajod_fighter", "star_patrol_capital",
                     }:
                         for name, body in kit.bodies.items():
@@ -174,6 +180,23 @@ class ConstructionTests(unittest.TestCase):
                     for a, b in zip(face, face[1:] + face[:1]):
                         edges[tuple(sorted((a, b)))] += 1
                 self.assertEqual(set(edges.values()), {2})
+
+    def test_shipyard_berth_clearance(self):
+        # Allow a diagonal separating plane for the braces across the corners
+        # of the 60 m square approach. The berth runs along the full Y axis.
+        normals = [(x, z) for x in (-1, 0, 1) for z in (-1, 0, 1) if x or z]
+        for fine in (True, False):
+            for name, body in orbital_shipyard.build(fine).bodies.items():
+                with self.subTest(fine=fine, assembly=name):
+                    for face in body.faces:
+                        points = [body.points[i] for i in face]
+                        self.assertTrue(
+                            any(
+                                min(u * x + v * z for x, _, z in points) >= 30 * (abs(u) + abs(v))
+                                for u, v in normals
+                            ),
+                            points,
+                        )
 
     def test_mega_gate_transit_clearance(self):
         # Keep a 90 m diameter flight corridor clear along Y. Project each face

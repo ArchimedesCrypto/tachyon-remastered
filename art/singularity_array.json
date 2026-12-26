@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "singularity_array",
+  "revision": "r01",
+  "label": "Ripstar Experimental Array",
+  "type": "structure",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [224, 200, 224],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Titanium", "Ink", "Pearl", "Glass", "Drive", "Signal", "Lagoon"],
+  "anchors": {
+    "emitter": [0, 0, 16],
+    "axis": [0, 0, 60]
+  }
+}

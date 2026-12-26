@@ -52,6 +52,7 @@ class StaticProfileTests(unittest.TestCase):
             ("gun_platform", 9), ("repair_platform", 9), ("laser_mine", 10),
             ("pirate_manta", 10), ("pirate_shrike", 10), ("pirate_demon", 10), ("merc_piranha", 10),
             ("space_torpedo", 8), ("space_mine", 8), ("powerup_core", 8),
+            ("medical_facility", 9), ("orbital_shipyard", 9), ("singularity_array", 8),
         ):
             spec = read_design(ROOT / f"art/{name}.json")
             folder = ROOT / "assets/studies" / name / spec["revision"]
@@ -90,6 +91,7 @@ class StaticProfileTests(unittest.TestCase):
             "mega_gate", "worker_drone", "comms_satellite",
             "gun_platform", "repair_platform", "laser_mine",
             "space_torpedo", "space_mine", "powerup_core",
+            "medical_facility", "orbital_shipyard", "singularity_array",
         ):
             spec = read_design(ROOT / f"art/{name}.json")
             folder = ROOT / "assets/studies" / name / spec["revision"]
