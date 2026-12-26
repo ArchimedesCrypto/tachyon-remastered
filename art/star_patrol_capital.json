@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "star_patrol_capital",
+  "revision": "r01",
+  "label": "Star Patrol Capital Ship",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [46, 40, 102],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Copper", "Drive", "Glass", "Ink", "Lagoon", "Ochre", "Pearl", "Signal", "Titanium"],
+  "anchors": {
+    "bow": [0, -49, 0],
+    "pilot": [0, 3, 12],
+    "exhaust.port": [10, 49, 0],
+    "exhaust.starboard": [-10, 49, 0]
+  }
+}

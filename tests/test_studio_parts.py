@@ -15,11 +15,13 @@ from tools.studio import (
     battleaxe,
     bora_carrier,
     bora_cruiser,
+    bora_dagger,
     bora_destroyer,
     bora_frigate,
     bora_miner,
     bora_station,
     cargo_crate,
+    cassitor_drone,
     claymore,
     colony_station,
     comms_satellite,
@@ -30,6 +32,7 @@ from tools.studio import (
     galspan_miner,
     galspan_station,
     gun_platform,
+    hajod_fighter,
     haven,
     ibis,
     kite,
@@ -55,6 +58,7 @@ from tools.studio import (
     space_junk,
     space_mine,
     space_torpedo,
+    star_patrol_capital,
     star_patrol_enforcer,
     tern,
     warhammer,
@@ -72,11 +76,13 @@ STUDIES = {
     "battleaxe": battleaxe,
     "bora_carrier": bora_carrier,
     "bora_cruiser": bora_cruiser,
+    "bora_dagger": bora_dagger,
     "bora_destroyer": bora_destroyer,
     "bora_frigate": bora_frigate,
     "bora_miner": bora_miner,
     "bora_station": bora_station,
     "cargo_crate": cargo_crate,
+    "cassitor_drone": cassitor_drone,
     "claymore": claymore,
     "colony_station": colony_station,
     "comms_satellite": comms_satellite,
@@ -87,6 +93,7 @@ STUDIES = {
     "galspan_miner": galspan_miner,
     "galspan_station": galspan_station,
     "gun_platform": gun_platform,
+    "hajod_fighter": hajod_fighter,
     "haven": haven,
     "ibis": ibis,
     "kite": kite,
@@ -112,6 +119,7 @@ STUDIES = {
     "space_junk": space_junk,
     "space_mine": space_mine,
     "space_torpedo": space_torpedo,
+    "star_patrol_capital": star_patrol_capital,
     "star_patrol_enforcer": star_patrol_enforcer,
     "tern": tern,
     "warhammer": warhammer,
@@ -134,7 +142,9 @@ class ConstructionTests(unittest.TestCase):
                             for axis in zip(*body.points):
                                 self.assertTrue(min(axis) < 0 < max(axis), name)
                     points = [p for body in kit.bodies.values() for p in body.points]
-                    if meta["type"] in {"beacon", "cargo", "asteroid", "station"}:
+                    if meta["type"] in {"beacon", "cargo", "asteroid", "station"} or key in {
+                        "bora_dagger", "cassitor_drone", "hajod_fighter", "star_patrol_capital",
+                    }:
                         for name, body in kit.bodies.items():
                             for axis in zip(*body.points):
                                 self.assertTrue(min(axis) < 0 < max(axis), name)
