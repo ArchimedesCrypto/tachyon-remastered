@@ -93,7 +93,7 @@ inline bool backdrop(Backdrop& image, unsigned index) {
     glMatrixMode(GL_PROJECTION);
     glPushMatrix();
     glLoadIdentity();
-    glOrtho(o.left,o.right,o.bottom,o.top,OpenGL.ZNear,OpenGL.ZFar);
+    glOrtho(o.left,o.right,o.bottom,o.top,-1,1);
     glMatrixMode(GL_MODELVIEW);
     widePlate=picture(texture,o.left,o.top,o.right,o.bottom);
     glMatrixMode(GL_PROJECTION);
