@@ -7,6 +7,9 @@ from tarfile import TarFile, TarInfo
 from tools.glide import briefings, build, cabin, model, plates, rooms, worlds
 
 
+ROOM_FILES = {slot: f"LabRoom{slot}.pack" for slot in rooms.ROOMS}
+
+
 def artwork(viewer, *, kite_revision=None, sable_revision=None):
     """Require every new input for an update. Never silently discard an existing map."""
     yield "Glide2x.dll", build.load_build(playback=viewer)[build.DRIVER]
@@ -19,8 +22,8 @@ def artwork(viewer, *, kite_revision=None, sable_revision=None):
         yield name, cabin.pack_full(path)
     for index in briefings.PICTURES:
         yield f"LabBrief{index}.pack", briefings.pack(index)
-    for index in rooms.ROOMS:
-        yield f"LabRoom{index}.pack", rooms.pack(index)
+    for index, filename in ROOM_FILES.items():
+        yield filename, rooms.pack(index)
     for index, (name, _, _) in worlds.MAPS.items():
         yield f"LabWorld{index}.pack", worlds.pack(index, worlds.ROOT / (name + ".png"))
 
@@ -33,7 +36,7 @@ FILES = (
     "LabCabin.pack",
     "LabSableCabin.pack",
     *cabin.FULL_PACKS,
-    *(f"LabRoom{i}.pack" for i in rooms.ROOMS),
+    *ROOM_FILES.values(),
     *(f"LabBrief{i}.pack" for i in briefings.PICTURES),
     *(f"LabWorld{i}.pack" for i in worlds.MAPS),
 )

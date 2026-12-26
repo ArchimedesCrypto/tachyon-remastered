@@ -11,8 +11,12 @@ ROOMS = {
     3: ("europa", 2880, 2160),
     4: ("galspan", 2880, 2160),
     5: ("bora", 2880, 2160),
+    6: ("vegas", 2880, 2160),
+    7: ("bora_dispatch", 2880, 2160),
+    8: ("galspan_dispatch", 2880, 2160),
+    9: ("quarantine", 2880, 2160),
 }
-WIDE_ROOMS = {1: ("alpha", 3840, 2160), 2: ("chart", 3840, 2160), 3: ("europa", 3840, 2160)}
+WIDE_ROOMS = {slot: (ROOMS[slot][0], 3840, 2160) for slot in (1, 2, 3, 6, 7, 8, 9)}
 
 
 def pack(index, *, wide=False):

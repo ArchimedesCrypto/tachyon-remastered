@@ -43,7 +43,7 @@ class RendererTests(unittest.TestCase):
             compile_fixture(HERE / "renderer" / "flight.cpp", exe)
             subprocess.run([str(exe)], check=True, timeout=10, cwd=work)
 
-    def test_headquarters_wall_signatures(self):
+    def test_station_wall_signatures(self):
         # Independent of the synthetic fixture, which feeds the tables back
         # into Frame. These identify the six zero-padded ARGB1555 uploads.
         source = (INCLUDE / "deck.h").read_text("utf8")
@@ -55,6 +55,22 @@ class RendererTests(unittest.TestCase):
             "bora": (
                 "14924e5b4aa3d647 70dbbefefbb0bee8 0328cd4a469af254 "
                 "4585bac90d0df7df f969480f62cebde7 1362f0ce7440167c"
+            ),
+            "vegas": (
+                "3ea9f66ad5d8e539 bb66aa5470d71f40 488a8ceefa24e9ee "
+                "48ab4861f73e1362 ed0b47c6199d7983 abf103264c603018"
+            ),
+            "bora_dispatch": (
+                "211c0285015d5687 f468c3110f42aab4 d1de18449d90a4ea "
+                "0f8bc2073841c521 2ba41614f9e6baa0 9f63712febdd9a73"
+            ),
+            "galspan_dispatch": (
+                "ff1890c3085d58fb a256e4a8d45726c0 b21f39ff7234d26c "
+                "191d2861d1568c4b b376100d354ab257 9f0a11d92528a0c9"
+            ),
+            "quarantine": (
+                "0c89fe950adcf736 1e020b951e8c4bb7 38aaa32ef9fccc73 "
+                "5fa4b981733e1ffd 676ca1910dba0065 588addcddc33a46e"
             ),
         }.items():
             with self.subTest(room=room):

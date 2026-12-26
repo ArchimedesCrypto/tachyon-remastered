@@ -444,10 +444,31 @@ def region(room, name):
 
 @skipUnless(find_spec("PIL"), "Install Pillow to check room renders")
 class RoomPacketTests(TestCase):
-    def test_room_slots_and_independent_headquarters_staging(self):
-        names = ("alpha", "chart", "europa", "galspan", "bora")
+    EXTRA = {
+        "vegas": (vegas_room, "vegasPanes"),
+        "bora_dispatch": (bora_dispatch, "boraDispatchPanes"),
+        "galspan_dispatch": (galspan_dispatch, "galSpanDispatchPanes"),
+        "quarantine": (quarantine, "quarantinePanes"),
+    }
+
+    def test_room_panes_follow_retail_control_strips(self):
+        labels = {
+            "News": "Network", "File": "Pilot", "Board": "Contracts", "Chart": "Map",
+        }
+        for name, (model, table) in self.EXTRA.items():
+            with self.subTest(room=name):
+                labels["Options"] = "Settings" if name == "vegas" else "News"
+                glass = panes(table)
+                self.assertEqual({labels[k]: v for k, v in glass.items()}, corners(model.SCREENS))
+                for control, quad in glass.items():
+                    x, y, w, h = region(name, control)
+                    u, v = (sum(axis) / 4 for axis in zip(*quad))
+                    self.assertTrue(x <= u < x + w and y <= v < y + h)
+
+    def test_room_slots_and_independent_staging(self):
+        names = ("alpha", "chart", "europa", "galspan", "bora", *self.EXTRA)
         self.assertEqual(rooms.ROOMS, {i: (name, 2880, 2160) for i, name in enumerate(names, 1)})
-        for missing in (4, 5):
+        for missing in range(4, 10):
             def pack(slot, *, wide=False):
                 if slot == missing:
                     raise FileNotFoundError()
@@ -455,6 +476,10 @@ class RoomPacketTests(TestCase):
 
             with patch.object(rooms, "pack", pack), redirect_stdout(StringIO()):
                 self.assertEqual(dict(rooms.available()), {i: pack(i) for i in rooms.ROOMS if i != missing})
+                self.assertEqual(
+                    dict(rooms.available(wide=True)),
+                    {i: pack(i, wide=True) for i in rooms.WIDE_ROOMS if i != missing},
+                )
 
     def test_wide_displays_align_to_the_pixel(self):
         from PIL import Image, ImageChops, ImageStat
@@ -464,6 +489,7 @@ class RoomPacketTests(TestCase):
             ("europa", europa.LENSES),
             ("galspan", galspan_room.SCREENS),
             ("bora", bora_room.SCREENS),
+            *((name, model.SCREENS) for name, (model, _) in self.EXTRA.items()),
         ):
             path = rooms.ROOT / (room + ".png")
             with Image.open(path) as centered, Image.open(path.parent / "wide" / path.name) as wide:
@@ -488,7 +514,7 @@ class RoomPacketTests(TestCase):
     def test_wide_plates_and_center_registration(self):
         from PIL import Image, ImageChops, ImageStat
 
-        for name in ("alpha", "europa", "galspan", "bora", "chart"):
+        for name in ("alpha", "europa", "galspan", "bora", "chart", *self.EXTRA):
             with self.subTest(room=name):
                 path = rooms.ROOT / "wide" / (name + ".png")
                 with Image.open(path) as wide, Image.open(rooms.ROOT / path.name) as reference:
@@ -507,7 +533,8 @@ class RoomPacketTests(TestCase):
 
     def test_wide_packets_only_bind_verified_slots(self):
         self.assertEqual(
-            {i: spec[0] for i, spec in rooms.WIDE_ROOMS.items()}, {1: "alpha", 2: "chart", 3: "europa"}
+            {i: spec[0] for i, spec in rooms.WIDE_ROOMS.items()},
+            {1: "alpha", 2: "chart", 3: "europa", **dict(enumerate(self.EXTRA, 6))},
         )
         with self.assertRaises(KeyError):
             rooms.pack(4, wide=True)

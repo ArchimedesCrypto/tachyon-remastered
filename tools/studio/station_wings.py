@@ -88,3 +88,19 @@ def extend(kit, room):
             d = 5.6 + 0.1 * i
             kit.tube("Oil black", [point(-40, y, d), point(-120, y + 24, d - 0.35)], 0.04, 10)
             kit.tube("Rust dark", [point(-36, y - 1, d + 0.04), point(-44, y + 1, d - 0.04)], 0.055)
+    elif room == "bora_dispatch":
+        kit.group = "Landing return"
+        kit.tube("Rail tan", [point(-90, v, 4.4) for v in (384, 424, 462, 504)], 0.037)
+        kit.tube("Rail tan", [point(-72, 292, 6.31), point(-72, 370, 6.31)], 0.033)
+        for v in (384, 424, 462):
+            kit.ball("Rail tan", point(-90, v, 4.4), 0.052, 16)
+        for v, end, radius in ((462, 491, 0.045), (448, 477, 0.03)):
+            kit.tube("Rail tan", [point(-60, v, 4.6), point(-90, end, 4.4)], radius)
+        wall = facing(7)
+        kit.slab("Deck umber", wall, [(-116, 164), (-15, 164), (-15, 271), (-116, 271)], 0.1, 0.02)
+        concourse.louvres(kit, wall, [(-93, 180), (-32, 180), (-32, 236), (-93, 236)], 9, "Gunmetal", 0.4, 0.07)
+    elif room == "galspan_dispatch":
+        kit.group = "Starboard hose couplings"
+        for u, v, r in ((648, 214, 0.062), (690, 132, 0.07), (712, 124, 0.06)):
+            kit.tube("Hose steel", [point(u, v, 5.65), point(u + 7, v + 11, 5.8), point(u + 8, v + 14, 7)], r, 16)
+            kit.tube("Shaft", [point(u, v, 5.65), point(u + 4, v + 6, 5.73)], r * 1.4, 16)

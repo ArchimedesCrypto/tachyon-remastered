@@ -250,7 +250,159 @@ constexpr RegionKey boraLights[] = {
     {{201,281,41,22},64,32,3,{0x549710f208b093e6ULL,0x7b98b211f561662aULL,0x0a6f3eee2409252dULL}},
 };
 
-enum Room { Alpha, Europa, GalSpan, Bora };
+// HUB_BK and controls in EN, EX, M1, M5, M3, M2, M4 order.
+constexpr RegionKey vegas[] = {
+    // Wall1
+    {{0,0,256,256},256,256,1,{0x3ea9f66ad5d8e539ULL}},
+    // Wall2
+    {{256,0,256,256},256,256,1,{0xbb66aa5470d71f40ULL}},
+    // Wall3
+    {{512,0,128,256},128,256,1,{0x488a8ceefa24e9eeULL}},
+    // Wall4
+    {{0,256,256,224},256,256,1,{0x48ab4861f73e1362ULL}},
+    // Wall5
+    {{256,256,256,224},256,256,1,{0xed0b47c6199d7983ULL}},
+    // Wall6
+    {{512,256,128,224},128,256,1,{0xabf103264c603018ULL}},
+    // Hangar
+    {{516,143,99,66},128,128,8,{0x8b1bc4cca29f6956ULL,0xd305b6b77ed31893ULL,0xf981cb5f453224ccULL,0x99d3f1c5b743bf43ULL,
+      0x55e1aa46c8d7f1b0ULL,0x96b61f3364f7b5a3ULL,0x394127ebda166144ULL,0x3bd71f23d45e00b8ULL}},
+    // Transit
+    {{0,314,210,166},256,256,8,{0x48b10eaaa587e16dULL,0xfd23bffcafdcb207ULL,0x999b73dddcd911f2ULL,0x2a431c04d051deacULL,
+      0xe8e7166e956b1d5fULL,0x3be6abdbd9566477ULL,0xb3cff4c671a89634ULL,0x6ebdae41c52620b0ULL}},
+    // File
+    {{285,306,64,68},64,128,8,{0x1ad9657b6739c09bULL,0xe932f532f3b173acULL,0xfce1d84872cb1a0fULL,0xaa7e3a696888f51bULL,
+      0x6b6dba219516d86cULL,0x8f7efe7879b697c2ULL,0x1baff85534385b4cULL,0xe4bc7b706b618d96ULL}},
+    // Options
+    {{559,27,77,51},128,64,8,{0x892fac934dfc114eULL,0x8fbcc0dd20c5f03bULL,0xd7756b78ad4a3bb5ULL,0xf7a1a78fe516c20aULL,
+      0x57d525466429490aULL,0x2747667b173108a8ULL,0x37c0ea99778b82c5ULL,0x26eb6fa33b482331ULL}},
+    // News
+    {{209,289,56,60},64,64,8,{0xf9c3094d0684d496ULL,0x2812d6277b5ed527ULL,0x1c9fd1cabcaaa3bfULL,0x90313c4f3bb0e988ULL,
+      0x796f5b60b599c8faULL,0x80b24bc4a17f2fc3ULL,0x3ff87b5cd5cc7d8aULL,0x71cc8952462f89fbULL}},
+    // Chart
+    {{497,217,84,85},128,128,8,{0x8f1cec0d6d47e6b1ULL,0x42f7e4228507f521ULL,0x46292bea5e2e2aadULL,0x2f2750f119a7b545ULL,
+      0x899163238dd095d8ULL,0x23dadd19dab6e0e7ULL,0x74598e671451577cULL,0xa9a0bc4bebf9630eULL}},
+    // Board
+    {{358,321,69,74},128,128,8,{0x71092dcbb3af0dabULL,0x84efac3c0803f896ULL,0x6acb5b01ba94ca0eULL,0xf027818040473f9dULL,
+      0xa85713e2ba294fc2ULL,0xfb11ff5e4b4fa795ULL,0xc07d8f9a665db817ULL,0x27bfda4728317582ULL}},
+};
+static_assert(sizeof(vegas)/sizeof(*vegas)==Signal,"missing vegas control");
+
+// BDIS_BK and controls in EN, EX, M1, M5, M3, M2, M4 order.
+constexpr RegionKey bora_dispatch[] = {
+    // Wall1
+    {{0,0,256,256},256,256,1,{0x211c0285015d5687ULL}},
+    // Wall2
+    {{256,0,256,256},256,256,1,{0xf468c3110f42aab4ULL}},
+    // Wall3
+    {{512,0,128,256},128,256,1,{0xd1de18449d90a4eaULL}},
+    // Wall4
+    {{0,256,256,224},256,256,1,{0x0f8bc2073841c521ULL}},
+    // Wall5
+    {{256,256,256,224},256,256,1,{0x2ba41614f9e6baa0ULL}},
+    // Wall6
+    {{512,256,128,224},128,256,1,{0x9f63712febdd9a73ULL}},
+    // Hangar
+    {{121,137,145,118},256,128,8,{0xa0494003c527e107ULL,0xaeae3e8227848641ULL,0x79d9e0243033122cULL,0xa4c822b669b7fbe6ULL,
+      0x48075a2fd6d9f58dULL,0x2391986d4759a211ULL,0x3ea81a0c8d1cff55ULL,0xe61b79cbba3fb634ULL}},
+    // Transit
+    {{429,117,112,147},128,256,8,{0x335aeb95fe46550eULL,0x4850cb13101958eeULL,0x4855622a8d9449e8ULL,0x2ea767e1f0aece0fULL,
+      0x7ebd9000879fb6a7ULL,0x4acff867fb37c30cULL,0x5b48a3feefa8b4b1ULL,0xd11401693e022cbaULL}},
+    // File
+    {{8,154,48,45},64,64,8,{0x12539e1112551d15ULL,0xb8239f4f128a5192ULL,0x9a71e3df601866aeULL,0x92f263ecc3b9f0b3ULL,
+      0xecc39ee5e37dea8eULL,0xefa176712b04db76ULL,0x65eaa57f285e19daULL,0x237d5635103d3f46ULL}},
+    // Options
+    {{292,168,45,40},64,64,8,{0x18f3398a663f2110ULL,0x9d46a3f2bb5ae63cULL,0x224cbe717c3ee440ULL,0x3e4c836ebfbefc91ULL,
+      0xab39a5f2b66035c9ULL,0x2296c68d5104fbd5ULL,0x7e1238b035709a04ULL,0x1a8677fa89524f6eULL}},
+    // News
+    {{374,228,55,85},64,128,8,{0x42142e588a51b678ULL,0xaf642f449cdc295bULL,0x7de07418e02ee82bULL,0x239efc13dc13e132ULL,
+      0x1e0f257e844118d2ULL,0xc3871a498419d581ULL,0xf3d78da395f84858ULL,0xb475d2513ebfb7b7ULL}},
+    // Chart
+    {{287,229,85,98},128,128,8,{0x4225ae865a4954abULL,0x55b5ec8d84027208ULL,0x129864ee142c8c99ULL,0xd81d573deabeb0b7ULL,
+      0x309d035e4512cc9aULL,0xb1a0a6ccaec068ceULL,0x72874fa48ce42421ULL,0x208ca2c7d10061b8ULL}},
+    // Board
+    {{570,176,70,61},128,64,8,{0xe41fd46c084bd1dbULL,0xe65bdb6c4a1433f7ULL,0xd5fc67212efcfd3cULL,0xe2686928423b3fd8ULL,
+      0xd62533192bf84547ULL,0x5e5895483c6f258dULL,0xbb4479f1bd2c845bULL,0xffbf105806504465ULL}},
+};
+static_assert(sizeof(bora_dispatch)/sizeof(*bora_dispatch)==Signal,"missing bora_dispatch control");
+
+// GDIS_BK and controls in EN, EX, M1, M5, M3, M2, M4 order.
+constexpr RegionKey galspan_dispatch[] = {
+    // Wall1
+    {{0,0,256,256},256,256,1,{0xff1890c3085d58fbULL}},
+    // Wall2
+    {{256,0,256,256},256,256,1,{0xa256e4a8d45726c0ULL}},
+    // Wall3
+    {{512,0,128,256},128,256,1,{0xb21f39ff7234d26cULL}},
+    // Wall4
+    {{0,256,256,224},256,256,1,{0x191d2861d1568c4bULL}},
+    // Wall5
+    {{256,256,256,224},256,256,1,{0xb376100d354ab257ULL}},
+    // Wall6
+    {{512,256,128,224},128,256,1,{0x9f0a11d92528a0c9ULL}},
+    // Hangar
+    {{358,281,246,188},256,256,8,{0xf6db90337dbb860fULL,0xb16b41714d3c365cULL,0xb738081479281315ULL,0x0c67e46319405313ULL,
+      0x6018ad1af1cbb103ULL,0x015b08a8c2752876ULL,0x5fbb69a7e4089715ULL,0xea9d2f3a909a7d21ULL}},
+    // Transit
+    {{0,268,89,212},128,256,8,{0x79129141c582c3b2ULL,0xf17c9949c725f77aULL,0x30cb2a5329439476ULL,0x110735f29a0caee0ULL,
+      0x6835bfb91f18481aULL,0x954600704d1ae122ULL,0x15640fb738ba79a1ULL,0x97a9b39c87ac49beULL}},
+    // File
+    {{234,298,70,86},128,128,8,{0xa190d01250f419efULL,0xca9abcf4e368d9dcULL,0xc10f1ba5e38bc044ULL,0x8d3d40f9e5f5c4f7ULL,
+      0xaf4f269f3c818418ULL,0xdf4a0e356df9183cULL,0x530805ab5bc1c868ULL,0xcf89ae49bd2bf975ULL}},
+    // Options
+    {{551,305,38,34},64,64,8,{0x3435a42e57957648ULL,0xf7e46e770d549cfaULL,0x475a9352ac63c7ddULL,0xd9f488413db85d8bULL,
+      0xecc11632eec22c1bULL,0xece8043b3315e5cfULL,0x0c8077c0fe677f9fULL,0x41f0669ec0d4d762ULL}},
+    // News
+    {{261,39,56,60},64,64,8,{0xd8ca1d13947870d2ULL,0xfa5b13a9e1633b2fULL,0x626d6a09872454f1ULL,0x4d0341b34e051f6cULL,
+      0x2242f10c8d59b6f2ULL,0x30a155d7091b140aULL,0x420ffda77b0ec12aULL,0xa5e22de954828ff2ULL}},
+    // Chart
+    {{158,120,142,162},256,256,8,{0x129b02da3530e719ULL,0xec7c15adcda6546eULL,0xb54b29ceedf79303ULL,0x7e643053056beff6ULL,
+      0xb29c3604dae99aa4ULL,0x57bd092a0e94e3b0ULL,0x8131e8d40e257f80ULL,0xf466f58bb5d5723cULL}},
+    // Board
+    {{128,267,74,94},128,128,8,{0x4dde84188d7a5916ULL,0x68fb2ba48b256d72ULL,0xf8dc23054dd6e0dbULL,0xec9a174e778139edULL,
+      0x110fbb8fa4f91df0ULL,0x8210588a335d9b43ULL,0xc7e962d6da08571bULL,0xee629240b7cf0a41ULL}},
+};
+static_assert(sizeof(galspan_dispatch)/sizeof(*galspan_dispatch)==Signal,"missing galspan_dispatch control");
+
+// QUAR_BK and controls in EN, EX, M1, M5, M3, M2, M4 order.
+constexpr RegionKey quarantine[] = {
+    // Wall1
+    {{0,0,256,256},256,256,1,{0x0c89fe950adcf736ULL}},
+    // Wall2
+    {{256,0,256,256},256,256,1,{0x1e020b951e8c4bb7ULL}},
+    // Wall3
+    {{512,0,128,256},128,256,1,{0x38aaa32ef9fccc73ULL}},
+    // Wall4
+    {{0,256,256,224},256,256,1,{0x5fa4b981733e1ffdULL}},
+    // Wall5
+    {{256,256,256,224},256,256,1,{0x676ca1910dba0065ULL}},
+    // Wall6
+    {{512,256,128,224},128,256,1,{0x588addcddc33a46eULL}},
+    // Hangar
+    {{40,190,189,221},256,256,8,{0x4e046b771fa103c7ULL,0x66331016920f0900ULL,0x0ccb25addf963540ULL,0x1790fc22680e032eULL,
+      0x8c6ec831b1e0a9e7ULL,0xbe8d05c1fb646474ULL,0x512e72a04d1127beULL,0xe62760e1cc9e0fe8ULL}},
+    // Transit
+    {{556,227,84,143},128,256,8,{0xefa423327a969e02ULL,0xea5b460422fc94aeULL,0x9f285f86814d1f9fULL,0x192aac2167f76195ULL,
+      0x70dfc0f0d3849385ULL,0xca1b028a11e2ac06ULL,0xda9fbc998a6fbf5cULL,0x56743cc18e11efafULL}},
+    // File
+    {{279,199,44,57},64,64,8,{0xe55d085e3699d577ULL,0xc02b13a17cca2546ULL,0x05c65c9a01c48a0dULL,0xf0e58b8cd33145baULL,
+      0xcbc513e29c2c7ed9ULL,0x41c6f62f030e60d6ULL,0x16097bad13d21af4ULL,0xfc54927f1b35415aULL}},
+    // Options
+    {{393,80,56,47},64,64,8,{0x281b15a3a6a7b4b5ULL,0xb3b7fbe61bd16732ULL,0x13be9a5b01f67bfeULL,0xb7816a700e9ef7e0ULL,
+      0x251fd36d0711076cULL,0x6a761690357546ffULL,0xa56102ee024f1c30ULL,0x673380bc0bf43670ULL}},
+    // News
+    {{0,346,89,76},128,128,8,{0xcb3112e430a283d5ULL,0xf9dc1fc7f37e1e6fULL,0xeb226c9a9ab3e124ULL,0x68e0890fab2b8657ULL,
+      0x3a16d4bd6c79f4e2ULL,0x620e22868f3fe0f9ULL,0x5e93a990aece343bULL,0x02464df48d6a611bULL}},
+    // Chart
+    {{146,283,70,48},128,64,8,{0x17c30a9374012ad8ULL,0xd3eeb8769e01e147ULL,0xec19544ea128dc88ULL,0x4883f605ae5a81f2ULL,
+      0x04798e19ba98c7e2ULL,0x64c899c223d06b18ULL,0x24f0c174f48a3886ULL,0xf7f47de4c235dbecULL}},
+    // Board
+    {{390,191,76,67},128,128,8,{0xb483985c9538606bULL,0xb2070da4bdde29bcULL,0xa95ce3aa1be5099fULL,0xed88c30ce74c2f1aULL,
+      0xd5bf84913ea14592ULL,0xd59bc7eb21a069e2ULL,0x07c546e74c300bf4ULL,0x0ba00b26d0ef1393ULL}},
+};
+static_assert(sizeof(quarantine)/sizeof(*quarantine)==Signal,"missing quarantine control");
+
+enum Room { Alpha, Europa, GalSpan, Bora, Vegas, BoraDispatch, GalSpanDispatch, Quarantine };
 struct Layout {
     const char* name;
     unsigned slot;
@@ -264,6 +416,10 @@ constexpr Layout layouts[]={
     {"europa",3,europa,Lamp,nullptr,0},
     {"galspan",4,galspan,Signal,galspanLights,sizeof(galspanLights)/sizeof(*galspanLights)},
     {"bora",5,bora,Signal,boraLights,sizeof(boraLights)/sizeof(*boraLights)},
+    {"vegas",6,vegas,Signal,nullptr,0},
+    {"bora_dispatch",7,bora_dispatch,Signal,nullptr,0},
+    {"galspan_dispatch",8,galspan_dispatch,Signal,nullptr,0},
+    {"quarantine",9,quarantine,Signal,nullptr,0},
 };
 
 struct Frame {
@@ -274,16 +430,16 @@ struct Frame {
 
     const Layout& layout() const { return layouts[room]; }
     Region end() const { return layout().end; }
-    bool hq() const { return room==GalSpan || room==Bora; }
+    bool sevenControls() const { return end()==Signal; }
 
-    // Validate the game's gradient and anchor together. HQ layouts can
+    // Validate the game's gradient and anchor together. Seven-control layouts can
     // place the same directory at either edge, above or below the glass.
     bool panel(const materials::Key& key, const Rect& b) {
         if (!complete() || key.format!=2 || key.palette || key.width!=256 || key.height!=256)
             return false;
         const bool mirrored=key.tag==0xeffbd7744341d725ULL;
         if (!mirrored && key.tag!=0xf186f1da3da06325ULL) return false;
-        if (!hq() && (mirrored!=(room==Europa) || b.top!=(mirrored ? 0 : 300))) return false;
+        if (!sevenControls() && (mirrored!=(room==Europa) || b.top!=(mirrored ? 0 : 300))) return false;
         if ((b.top!=0 && b.top!=300) || !b.at(mirrored ? 384 : 0,b.top,256,180)) return false;
         right=mirrored;
         top=b.top==0;
@@ -299,9 +455,9 @@ struct Frame {
         if (next && next<=Wall6 && layout().regions[next].resolve(key,box)==0)
             return ++next==Hangar;
         next=0;
-        for (Room candidate : {Alpha,Europa,GalSpan,Bora}) {
+        for (unsigned candidate=0;candidate<sizeof(layouts)/sizeof(*layouts);++candidate) {
             if (layouts[candidate].regions[Wall1].resolve(key,box)==0) {
-                room=candidate;
+                room=Room(candidate);
                 next=1;
                 break;
             }

@@ -3275,7 +3275,7 @@ void europaDeck() {
     assert(frame.room==deck::Alpha && !frame.complete());
 }
 
-void headquarters(deck::Room room, const deck::RegionKey* regions, unsigned slot) {
+void sevenControlRoom(deck::Room room, const deck::RegionKey* regions, unsigned slot) {
     const auto key=[](const deck::RegionKey& r, unsigned phase=0) {
         return materials::Key{r.tag[phase],0,r.width,r.height,11};
     };
@@ -3299,8 +3299,10 @@ void headquarters(deck::Room room, const deck::RegionKey* regions, unsigned slot
     // A missing or invalid packet leaves the native controls and lights intact.
     assert(!frame.active && !frame.complete());
     assert(frame.identify(key(first),first.rect,phase)==deck::Count);
-    const auto& light=frame.layout().lights[0];
-    assert(frame.light(key(light),light.rect,phase)<0);
+    if (frame.layout().lightCount) {
+        const auto& light=frame.layout().lights[0];
+        assert(frame.light(key(light),light.rect,phase)<0);
+    }
     frame.active=true;
     const materials::Key gradient{0xf186f1da3da06325ULL,0,256,256,2};
     for (unsigned i=deck::Hangar;i<=deck::Board;++i) {
@@ -3690,8 +3692,12 @@ int main() {
     mapGeometry();
     alphaDeck();
     europaDeck();
-    headquarters(deck::GalSpan,deck::galspan,4);
-    headquarters(deck::Bora,deck::bora,5);
+    sevenControlRoom(deck::GalSpan,deck::galspan,4);
+    sevenControlRoom(deck::Bora,deck::bora,5);
+    sevenControlRoom(deck::Vegas,deck::vegas,6);
+    sevenControlRoom(deck::BoraDispatch,deck::bora_dispatch,7);
+    sevenControlRoom(deck::GalSpanDispatch,deck::galspan_dispatch,8);
+    sevenControlRoom(deck::Quarantine,deck::quarantine,9);
     formationDepth();
     orbitPlume();
     singleDriveStudy();

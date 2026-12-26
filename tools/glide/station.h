@@ -26,6 +26,9 @@ struct RoomPalette { Paint bed, glow, ink, hot; };
 constexpr RoomPalette greenRoomPalette{crtDark,emerald,phosphor,limeHot};
 constexpr RoomPalette spanRoomPalette{{.012,.025,.042},{.10,.29,.40},{.39,.72,.88},{.79,.96,1}};
 constexpr RoomPalette boraRoomPalette{{.039,.024,.009},{.46,.24,.043},{.96,.61,.17},{1,.87,.48}};
+constexpr RoomPalette vegasRoomPalette{crtDark,emerald,{.31,.97,.48},{1,.84,.22}};
+constexpr RoomPalette dispatchRoomPalette{{.022,.015,.059},{.28,.15,.59},{.32,.84,.98},{.82,.85,1}};
+constexpr RoomPalette quarantineRoomPalette{{.007,.023,.009},{.036,.37,.12},{.46,.88,.15},{.86,1,.46}};
 inline Paint mix(Paint a, Paint b, double t) {
     return {a.r+(b.r-a.r)*t,a.g+(b.g-a.g)*t,a.b+(b.b-a.b)*t};
 }

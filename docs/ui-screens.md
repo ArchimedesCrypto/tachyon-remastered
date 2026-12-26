@@ -16,16 +16,16 @@ Eight compositions occupy ten entries. The Bora district and GalSpan crane room 
 |---|---|---|---|---:|---|---|---|
 | [Alpha](../plan/room-tests.md) · star pillar | `FRNT_BK.PCX` | 640×480 | Olive, emerald | 255 | `#FF00FF` `#292921` | `B05708A4` | Live · 1 |
 | [Europa](../plan/europa.md) · hangar | `AGT_BK.PCX` | 640×480 | Silver, blue, gold | 251 | `#000008` `#080808` | `668ECECB` | Live · 3 |
-| [GalSpan HQ](../assets/studies/rooms/r01/galspan.png) · crane | `GALBK.PCX` | 640×480 | Violet steel, cyan | 255 | `#FF00FF` `#101010` | `F21ABE8D` | Study |
+| [GalSpan HQ](../assets/studies/rooms/r01/galspan.png) · crane | `GALBK.PCX` | 640×480 | Violet steel, cyan | 255 | `#FF00FF` `#101010` | `F21ABE8D` | Offline · 4 |
 | GalSpan crane alternate | `GSB_BKGD.PCX` | 640×480 | Violet steel, cyan | 255 | `#FF00FF` `#101010` | `95A53F41` | Native |
-| [Bora HQ](../assets/studies/rooms/r01/bora.png) · projector | `BOR_BK.PCX` | 640×480 | Bronze, amber | 256 | `#000008` `#080800` | `8CABBBBE` | Study |
-| Bora district · duplicate door bays | `BDIS_BK.PCX` | 640×480 | Oxide, amber | 254 | `#000800` `#181008` | `669332A7` | Native |
+| [Bora HQ](../assets/studies/rooms/r01/bora.png) · projector | `BOR_BK.PCX` | 640×480 | Bronze, amber | 256 | `#000008` `#080800` | `8CABBBBE` | Offline · 5 |
+| Bora district · duplicate door bays | `BDIS_BK.PCX` | 640×480 | Oxide, amber | 254 | `#000800` `#181008` | `669332A7` | Offline · 7 |
 | Bora district alternate | `BSB_BKGD.PCX` | 640×480 | Brown, lime | 255 | `#000800` `#181008` | `FCAD9AF6` | Native |
-| GalSpan district · globe | `GDIS_BK.PCX` | 640×480 | Steel, ice blue | 253 | `#000008` `#101010` | `B8A3DEE7` | Native |
-| [Vegas / casino](../assets/studies/rooms/r01/vegas.png) · slot hall | `HUB_BK.PCX` | 640×480 | Chrome, yellow, green | 252 | `#101010` `#080808` | `5DA33C0A` | Study |
-| Quarry · industrial tower | `QUAR_BK.PCX` | 640×480 | Coal, green | 231 | `#000008` `#101010` | `1674F32C` | Native |
+| GalSpan district · globe | `GDIS_BK.PCX` | 640×480 | Steel, ice blue | 253 | `#000008` `#101010` | `B8A3DEE7` | Offline · 8 |
+| [Vegas / casino](../assets/studies/rooms/r01/vegas.png) · slot hall | `HUB_BK.PCX` | 640×480 | Chrome, yellow, green | 252 | `#101010` `#080808` | `5DA33C0A` | Offline · 6 |
+| Quarry · industrial tower | `QUAR_BK.PCX` | 640×480 | Coal, green | 231 | `#000008` `#101010` | `1674F32C` | Offline · 9 |
 
-The full casino plate uses magenta window keys. `A_VEGAS.PCX` and `B_VEGAS.PCX` are 256×256 previews of the same composition in blue wireframe and full color. No PCX name starts with VEG or CAS. The six bar images `L_BAR.PCX`, `L_BAR2.PCX`, `GL_BAR.PCX`, `GL_BAR2.PCX`, `AL_BAR.PCX` and `AL_BAR2.PCX` are all 512×512. The [Vegas set](../tools/studio/vegas_room.py) uses the full plate for projection and the lit preview for marquee colors and space outside. Its four blank panes still need runtime keys. Rebuild with `python -m tools.studio room vegas --width 2880 --samples 128 --device OPTIX` after [font setup](glide.md).
+The full casino plate uses magenta window keys. `A_VEGAS.PCX` and `B_VEGAS.PCX` are 256×256 previews of the same composition in blue wireframe and full color. No PCX name starts with VEG or CAS. The six bar images `L_BAR.PCX`, `L_BAR2.PCX`, `GL_BAR.PCX`, `GL_BAR2.PCX`, `AL_BAR.PCX` and `AL_BAR2.PCX` are all 512×512. The [Vegas set](../tools/studio/vegas_room.py) uses the full plate for projection and the lit preview for marquee colors and space outside. The driver draws the four monitor emblems over the plate and lights the modeled globe on focus. Rebuild with `python -m tools.studio room vegas --width 2880 --samples 128 --device OPTIX` after [font setup](glide.md).
 
 ## Station terminals by theme
 
@@ -146,6 +146,6 @@ Green uses emerald linework, amber uses orange on umber and the base set uses vi
 
 ## Runtime verification boundary
 
-- [Room packets](../tools/glide/rooms.py) assign Alpha to slot 1, chart art to slot 2 and Europa to slot 3. [Room matching](../tools/glide/deck.h) checks six backdrop pieces plus separate controls and animation phases. A Blender registration alone supplies no runtime slot.
+- [Room packets](../tools/glide/rooms.py) assign Alpha to slot 1, chart art to slot 2 and Europa to slot 3. GalSpan HQ, Bora HQ, Vegas, Bora Dispatch, GalSpan Dispatch and Quarantine occupy slots 4 through 9 in that order. [Room matching](../tools/glide/deck.h) checks six backdrop pieces plus separate controls and animation phases. A Blender registration alone supplies no runtime slot.
 - The [Job Board](../plan/contracts.md) and [Galactic Map](../plan/chart-tests.md) each recognize a station sheet via [six ordered tiles](../tools/glide/map_keys.h). The surround follows the matched green, amber or violet sheet. The in-flight Revert and EXIT controls in `MAP.MNU` use `GAL_MAP.PCX`. The separate `MAP_BKGD.PCX` chart also has violet keys. All map replacements require seven matching cloud draws before activation. Preserve native labels, hover states, scrolling, selection and transitions when collecting new variants.
 - The directory contains MAP, BORA, NEUTRAL, GALSPAN, TACHYON and SPACE menu files. Archive dimensions cannot determine their state transitions. Still to trace in the running game are pilot creation, selection and deletion, pause, save/load, controls and rebinding, settings tabs, loading transitions, multiplayer join/host/error paths and the credits roll. Inspect 512×256 menu dialogs and 64×64 keyboard resources separately. This inventory covers the archive portion of E13.1.

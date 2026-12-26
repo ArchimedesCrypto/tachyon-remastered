@@ -25,7 +25,15 @@ struct RoomState {
 RoomState states[sizeof(deck::layouts)/sizeof(*deck::layouts)];
 Totals& stats() { return states[frame.room].totals; }
 const RoomPalette& theme() {
-    return frame.room==deck::GalSpan ? spanRoomPalette : frame.room==deck::Bora ? boraRoomPalette : greenRoomPalette;
+    switch (frame.room) {
+    case deck::GalSpan: return spanRoomPalette;
+    case deck::Bora:
+    case deck::BoraDispatch: return boraRoomPalette;
+    case deck::Vegas: return vegasRoomPalette;
+    case deck::GalSpanDispatch: return dispatchRoomPalette;
+    case deck::Quarantine: return quarantineRoomPalette;
+    default: return greenRoomPalette;
+    }
 }
 bool legend=false, pointer=false;
 int focusY=0;
@@ -72,6 +80,33 @@ constexpr Pane boraPanes[]={
     {deck::Board,{{334,284},{368,281},{386,317},{337,324}}},
 };
 
+constexpr Pane vegasPanes[]={
+    {deck::News,{{222,291},{260,300},{256,340},{217,331}}},
+    {deck::File,{{300,309},{348,320},{343,363},{294,351}}},
+    {deck::Board,{{370,328},{423,341},{417,385},{364,372}}},
+    {deck::Options,{{562,31},{650,31},{659,73},{571,72}}},
+};
+constexpr Pane boraDispatchPanes[]={
+    {deck::Chart,{{299,247},{354,245},{353,307},{299,309}}},
+    {deck::News,{{381,240},{419,239},{418,281},{381,282}}},
+    {deck::Options,{{300,174},{329,174},{329,203},{300,203}}},
+    {deck::File,{{15,163},{47,162},{47,191},{16,194}}},
+    {deck::Board,{{581,184},{632,186},{630,227},{579,221}}},
+};
+constexpr Pane galSpanDispatchPanes[]={
+    {deck::Board,{{148,273},{193,272},{188,336},{149,336}}},
+    {deck::File,{{243,305},{281,306},{282,361},{243,360}}},
+    {deck::News,{{276,61},{302,59},{306,87},{281,90}}},
+    {deck::Options,{{557,309},{581,309},{582,332},{559,333}}},
+};
+constexpr Pane quarantinePanes[]={
+    {deck::Options,{{408,97},{438,90},{445,108.6},{407,117.6}}},
+    {deck::Board,{{412,202.4},{454,197.6},{454.6,248},{412,249.6}}},
+    {deck::File,{{292,208.6},{314,206.6},{314.4,243.6},{292.6,246}}},
+    {deck::Chart,{{150,290},{198,289.4},{212.6,321},{163,324.4}}},
+    {deck::News,{{1,362},{67,355.6},{81.4,402},{1,416}}},
+};
+
 const Pane* pane(Region id) {
     const auto find=[id](const auto& panes) -> const Pane* {
         for (const auto& p : panes) if (p.id==id) return &p;
@@ -80,6 +115,10 @@ const Pane* pane(Region id) {
     switch (frame.room) {
     case deck::GalSpan: return find(galspanPanes);
     case deck::Bora: return find(boraPanes);
+    case deck::Vegas: return find(vegasPanes);
+    case deck::BoraDispatch: return find(boraDispatchPanes);
+    case deck::GalSpanDispatch: return find(galSpanDispatchPanes);
+    case deck::Quarantine: return find(quarantinePanes);
     case deck::Europa: return find(solPanes);
     default: return find(alphaPanes);
     }
@@ -308,11 +347,29 @@ void passage(bool hangar, double lit) {
         {{21,210},{22,242},{44,280},26,30,{{4,219},{31,218},{38,261},{12,265}}},
         {{605,199},{599,232},{592,278},57,36,{{559,208},{640,205},{640,263},{556,254}}},
     };
+    constexpr Door vegasDoors[]={
+        {{162,324},{169,351},{165,390},38,31,{{131,326},{174,306},{204,370},{157,396}}},
+        {{575,147},{562,181},{563,210},48,34,{{521,146},{612,154},{606,213},{512,209}}},
+    };
+    constexpr Door outpostDoors[]={
+        {{507,147},{507,195},{506,241},35,49,{{481,146},{527,146},{527,245},{481,245}}},
+        {{205,135},{193,195},{192,245},64,58,{{151,143},{228,143},{250,248},{132,248}}},
+    };
+    constexpr Door districtDoors[]={
+        {{39,298},{33,342},{40,388},25,42,{{19,307},{56,307},{47,377},{10,377}}},
+        {{470,269},{469,335},{468,392},89,51,{{395,295},{528,292},{545,373},{392,375}}},
+    };
+    constexpr Door dockDoors[]={
+        {{620,260},{615,299},{611,342},33,38,{{604,268},{639,265},{639,333},{604,333}}},
+        {{123,197},{106,249},{108,319},49,52,{{64,207},{135,209},{141,300},{63,300}}},
+    };
     const bool sol=frame.room==deck::Europa;
-    const Door& d=(frame.room==deck::GalSpan ? galspanDoors : frame.room==deck::Bora ? boraDoors :
-                   sol ? solDoors : alphaDoors)[hangar];
+    const Door* const doors[]={alphaDoors,solDoors,galspanDoors,boraDoors,
+                                   vegasDoors,outpostDoors,districtDoors,dockDoors};
+    static_assert(sizeof(doors)/sizeof(*doors)==sizeof(deck::layouts)/sizeof(*deck::layouts));
+    const Door& d=doors[frame.room][hangar];
     const Paint lamp=hangar ? (sol ? coolLamp : theme().ink) : ember;
-    const Paint label=frame.hq() ? theme().hot :
+    const Paint label=frame.sevenControls() ? theme().hot :
                       hangar ? mix(coolLamp,phosphor,sol ? .1 : .5) : amberLamp;
     glPushAttrib(GL_COLOR_BUFFER_BIT);
     glBlendFunc(GL_SRC_ALPHA,GL_ONE);
@@ -609,6 +666,13 @@ void overlay(Region id, int phase) {
         shimmer(324,249,51,14,boraRoomPalette.hot,.45*lit);
         shimmer(324,123,57,12,boraRoomPalette.ink,.31*lit);
     }
+    else if (id==deck::Chart && (frame.room==deck::Vegas || frame.room==deck::GalSpanDispatch)) {
+        // Both charts are modeled in the plate, including the projected orbits.
+        const bool casino=frame.room==deck::Vegas;
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE);
+        shimmer(casino ? 536 : 228,casino ? 263 : 198,casino ? 43 : 66,casino ? 43 : 66,
+                theme().ink,.32*lit);
+    }
     else if (id<=deck::Board) terminal(id,lit);
     else {
         ++stats().animations;
@@ -666,8 +730,8 @@ bool menu(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     }
     if (!legend) return false;
     if (key.format==2 && key.width==128 && key.height==32) {
-        const auto context=frame.room==deck::GalSpan ? lettering::SpanDeck :
-                           frame.room==deck::Bora ? lettering::BoraDeck : lettering::Deck;
+        const auto context=(frame.room==deck::GalSpan || frame.room==deck::GalSpanDispatch) ? lettering::SpanDeck :
+                           (frame.room==deck::Bora || frame.room==deck::BoraDispatch) ? lettering::BoraDeck : lettering::Deck;
         const bool ok=lettering::draw(key,v,c,uv,count,frame.directory(),false,context);
         (ok ? stats().typeCells : stats().rejected)+=unsigned(count/2);
         return ok;
@@ -691,7 +755,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT || !plates::enabled()) return false;
     if (frame.active && (key.format==2 || (key.width==32 && key.height==32)))
         return menu(key,v,c,uv,count);
-    const unsigned minWidth=!frame.active || frame.room==deck::Alpha ? 64u : frame.hq() ? 16u : 32u;
+    const unsigned minWidth=!frame.active || frame.room==deck::Alpha ? 64u : frame.sevenControls() ? 16u : 32u;
     if (key.format!=11 || key.palette || key.width<minWidth || count!=2 ||
         OpenGL.DstBlend!=GL_ONE_MINUS_SRC_ALPHA) return false;
     instruments::Panel panel;
