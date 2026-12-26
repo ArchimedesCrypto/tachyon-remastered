@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "id": "cutlass",
+  "revision": "r01",
+  "label": "Cutlass 26",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 158, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [10.8, 4.6, 15.2],
+  "max_texture": 1024,
+  "loadout_px": [860, 1200],
+  "required_materials": ["Ochre", "Ink", "Pearl", "Brass", "Titanium", "Vermilion", "Copper", "Ceramic", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "bow": [0, -7.24, -1.84],
+    "pilot": [0, -5.32, 0.43],
+    "muzzle.center": [0, -7.24, -1.84],
+    "muzzle.port": [4.68, -1.5, -0.76],
+    "muzzle.starboard": [-4.68, -1.5, -0.76],
+    "exhaust.port": [0.724, 7.05, 0.283],
+    "exhaust.starboard": [-0.724, 7.05, 0.283],
+    "marker": [0, 0, 2.05]
+  }
+}

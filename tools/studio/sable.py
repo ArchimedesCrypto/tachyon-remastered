@@ -262,6 +262,10 @@ class Board(Kit):
             blade = (u0 + (u1 - u0) * a, v0 + (v1 - v0) * b, u0 + (u1 - u0) * c, v0 + (v1 - v0) * d)
             self.tile(finish, face, blade, 0.6, high, 0.005)
 
+    def coat(self, rng, finish):
+        """Finish for one service panel. A sister ship can scatter replacement plates here."""
+        return finish
+
     def skin(
         self, face, key, size=52, box=(0, 0, 1, 1), finish="Titanium", high=2.4, busy=0.5, bolts=True
     ):
@@ -272,7 +276,7 @@ class Board(Kit):
         rng = Random(key)
         for cell in cells(rng, box, face.lengths, size * 1.2):
             top = high + rng.choice((-0.5, 0.0, 0.0, 0.45))
-            self.tile(finish, face, cell, -0.6, top, 0.008, 1.0)
+            self.tile(self.coat(rng, finish), face, cell, -0.6, top, 0.008, 1.0)
             u0, v0, u1, v1 = cell
             a, b = (u1 - u0) * face.lengths[0], (v1 - v0) * face.lengths[1]
             if min(a, b) < 16 or not bolts:

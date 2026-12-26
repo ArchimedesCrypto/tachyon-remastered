@@ -8,6 +8,8 @@ The studies are new objects for testing the art workflow. The lab uses them as o
 | --- | --- | --- | --- |
 | Kite 07 | [Blender](../assets/studies/kite/r01/source.blend) | [Near](../assets/studies/kite/r01/near.glb) · [Far](../assets/studies/kite/r01/far.glb) | [kite.json](../art/kite.json) |
 | Sable 18 | [Blender](../assets/studies/sable/r01/source.blend) | [Near](../assets/studies/sable/r01/near.glb) · [Far](../assets/studies/sable/r01/far.glb) | [sable.json](../art/sable.json) |
+| Cutlass 26 | [Blender](../assets/studies/cutlass/r01/source.blend) | [Near](../assets/studies/cutlass/r01/near.glb) · [Far](../assets/studies/cutlass/r01/far.glb) | [cutlass.json](../art/cutlass.json) |
+| Mace 44 | [Blender](../assets/studies/mace/r01/source.blend) | [Near](../assets/studies/mace/r01/near.glb) · [Far](../assets/studies/mace/r01/far.glb) | [mace.json](../art/mace.json) |
 | Haven 05 | [Blender](../assets/studies/haven/r01/source.blend) | [Near](../assets/studies/haven/r01/near.glb) · [Far](../assets/studies/haven/r01/far.glb) | [haven.json](../art/haven.json) |
 | Ibis 22 | [Blender](../assets/studies/ibis/r01/source.blend) | [Near](../assets/studies/ibis/r01/near.glb) · [Far](../assets/studies/ibis/r01/far.glb) | [ibis.json](../art/ibis.json) |
 | Tern 31 | [Blender](../assets/studies/tern/r01/source.blend) | [Near](../assets/studies/tern/r01/near.glb) · [Far](../assets/studies/tern/r01/far.glb) | [tern.json](../art/tern.json) |

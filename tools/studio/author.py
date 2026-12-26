@@ -9,7 +9,7 @@ import bmesh
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tools.studio import haven, ibis, kite, pegasus, poseidon, relay, sable, tern
+from tools.studio import cutlass, haven, ibis, kite, mace, pegasus, poseidon, relay, sable, tern
 from tools.studio.finishes import finishes
 from tools.studio.parts import finish_set
 
@@ -185,6 +185,8 @@ def main(design_path, directory, mode="create", tiling="{}"):
             "haven": haven,
             "poseidon": poseidon,
             "pegasus": pegasus,
+            "cutlass": cutlass,
+            "mace": mace,
         }
         recipe = recipes[design["id"]]
         defaults = getattr(recipe, "TILING", {})
