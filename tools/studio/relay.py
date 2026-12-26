@@ -1,182 +1,281 @@
-"""Wayfinding relay 12. A three-arm beacon using the Kite study's original finishes."""
+"""Jump gate. A segmented armature around a clear transit bore, viewed along -Y."""
 
-from math import cos, sin, pi, tau
+from math import cos, pi, sin, tau
 
 from .parts import Kit
 
-
-def radial(theta, radius, z):
-    return (radius * cos(theta), radius * sin(theta), z)
+TILING = {"Ceramic": 0.79, "Lagoon": 0.93, "Titanium": 0.63}
 
 
-def collar(k):
-    k.group = "01 Array"
-    # Three sweep arms come together at a pair of open segmented hoops.
-    for z in (-0.16, 0.16):
-        k.ring("Titanium", (0, 0, z), 3.77, 3.63, 0.14, bevel=0.023, count=72)
-        k.ring("Drive", (0, 0, z), 3.82, 3.773, 0.048, bevel=0.006, count=72)
-    for i in range(3):
-        a = tau * i / 3 + pi / 2
+def dress(paints):
+    """Bake scuffed cladding, cold-rolled ribs and the two lamp spectra locally."""
+    import bpy
+    import numpy as np
 
-        def radial_box(finish, radius, z, width, length, height, bevel=0):
-            k.box(finish, radial(a, radius, z), (length, width, height), bevel, a)
+    from .finishes import brushed, freight_paint, linear, rgb, texture
 
-        radial_box("Ink", 2.5, 0, 0.49, 3.168, 0.429, 0.056)
-        radial_box("Pearl", 2.728, 0.145, 0.381, 2.492, 0.225, 0.044)
-        radial_box("Copper", 2.06, 0.245, 0.41, 0.384, 0.061, 0.014)
-        radial_box("Ink", 3.655, 0, 0.937, 0.819, 1.119, 0.091)
-        radial_box("Ceramic", 3.75, 0.31, 1.063, 0.75, 0.643, 0.084)
-        radial_box("Lagoon", 3.79, -0.45, 0.978, 0.707, 0.529, 0.054)
-        radial_box("Copper", 4.116, 0.174, 0.826, 0.087, 0.381, 0.016)
-        radial_box("Signal", 4.17, 0.175, 0.658, 0.034, 0.083, 0.008)
-        for side in (-1, 1):
-            k.beam("Ink", radial(a, 1.011, side * 1.693), radial(a, 3.826, side * 0.262), 0.152, 0.168, 0.024)
-            k.beam(
-                "Titanium", radial(a, 1.513, side * 1.471), radial(a, 2.913, side * 0.762), 0.197, 0.214, 0.027
+    def replace(name, socket, pixels, color=True):
+        node = (
+            paints[name]
+            .node_tree.nodes["Principled BSDF"]
+            .inputs[socket]
+            .links[0]
+            .from_node
+        )
+        if node.type == "SEPRGB":
+            node = node.inputs[0].links[0].from_node
+        old = node.image
+        label = old.name
+        bpy.data.images.remove(old)
+        node.image = texture(label, pixels, color=color)
+
+    coat, wear = freight_paint("77756b")
+    grit = brushed(1024)
+    oxide = np.clip((wear[:, :, 1:2] - 0.47) * 3, 0, 0.65)
+    replace("Ceramic", "Base Color", coat * (1 - oxide) + oxide * rgb("503a29"))
+    replace("Lagoon", "Base Color", coat * (0.58 + 0.12 * grit) * (0.91, 1, 1.14))
+    replace("Titanium", "Base Color", coat * (1.23 + 0.15 * grit) * (0.95, 1, 1.07))
+    wear[:, :, 2] = 0.78 - 0.46 * oxide[:, :, 0]
+    replace("Titanium", "Roughness", wear, False)
+    for name, code in (
+        ("Ink", "201f20"),
+        ("Copper", "b58b37"),
+        ("Pearl", "bfb79a"),
+        ("Glass", "312d49"),
+        ("Drive", "6662c2"),
+        ("Signal", "ffcf69"),
+    ):
+        shader = paints[name].node_tree.nodes["Principled BSDF"]
+        shader.inputs["Base Color"].default_value = (*linear(rgb(code)), 1)
+        if name == "Glass":
+            shader.inputs["Alpha"].default_value = 0.44
+        if name in ("Drive", "Signal"):
+            y, x = np.mgrid[:64, :64]
+            grid = 0.9 + 0.1 * np.cos(x * pi / 2) * np.cos(y * pi / 2)
+            replace(name, "Emission", grid[:, :, None] * rgb(code))
+            shader.inputs["Emission Strength"].default_value = (
+                3.6 if name == "Drive" else 2.8
             )
-            if k.fine:
-                for q in (-1, 1):
-                    k.beam(
-                        "Titanium",
-                        radial(a + q * 0.2, 1.14, side * 0.185),
-                        radial(a + q * 0.178, 3.68, side * 0.181),
-                        0.044,
-                        0.059,
-                        0.01,
-                    )
-                for j in range(4):
-                    rr = 1.388 + j * 0.478
-                    k.beam(
-                        "Copper",
-                        radial(a, rr, side * 0.116),
-                        radial(a, rr + 0.212, side * (1.409 - 0.233 * j)),
-                        0.071,
-                        0.066,
-                        0.008,
-                    )
-        if k.fine:
-            k.vent(radial(a, 3.741, 0.639), 0.541, 0.779, 6, a)
-            for j in range(4):
-                radial_box("Titanium", 1.397 + 0.212 * j, -0.211, 0.416, 0.069, 0.061, 0.008)
-        center = radial(a, 3.747, 0.728)
-        k.drum("Ink", center, 0.176, 0.278, bevel=0.021, count=16)
-        k.drum("Signal", radial(a, 3.747, 0.884), 0.113, 0.104, bevel=0.022, count=16)
-    if k.fine:
-        for i in range(36):
-            a = tau * i / 36
-            collar_color = "Copper" if i % 3 == 0 else "Ink"
-            k.box(collar_color, radial(a, 3.708, 0), (0.182, 0.143, 0.448), 0.017, a)
-            if i % 4 != 2:
-                k.box("Lagoon", radial(a + 0.0873, 3.724, 0), (0.161, 0.469, 0.161), 0.024, a + 0.0873)
-            if i % 6 == 0:
-                k.box("Signal", radial(a, 3.816, 0), (0.047, 0.129, 0.22), 0.008, a)
 
 
-def spindle(k):
-    k.group = "02 Pressure vessel"
-    k.lathe(
-        "Ink",
-        (0, 0, 0),
-        "z",
-        [(-2.526, 0.589), (-1.679, 1.033), (-1.478, 1.128), (0.951, 1.131), (1.439, 0.937), (2.161, 0.701)],
-        24,
-        0.035,
-        False,
+def point(angle, radius, offset, depth):
+    """Radial, tangential and axial coordinates. Positive depth faces the approach."""
+    return (
+        radius * cos(angle) - offset * sin(angle),
+        -depth,
+        radius * sin(angle) + offset * cos(angle),
     )
-    for z, r, length, mat in [
-        (-2.394, 0.749, 0.286, "Titanium"),
-        (-2.175, 0.934, 0.144, "Copper"),
-        (-1.863, 1.17, 0.438, "Ceramic"),
-        (-1.545, 1.218, 0.176, "Lagoon"),
-        (-1.328, 1.261, 0.169, "Titanium"),
-        (-1.177, 1.197, 0.106, "Drive"),
-        (1.125, 1.142, 0.179, "Copper"),
-        (1.393, 1.094, 0.256, "Pearl"),
-        (1.735, 0.945, 0.357, "Lagoon"),
-        (2.00, 0.777, 0.169, "Titanium"),
-    ]:
-        k.drum(mat, (0, 0, z), r, length, bevel=0.025, count=24)
-    for i in range(8):
-        a = tau * i / 8
-        if i != 6:
-            k.box("Ceramic", radial(a, 1.139, -0.062), (0.123, 0.764, 1.828), 0.042, a)
-            k.box("Lagoon", radial(a, 1.216, 0.015), (0.088, 0.501, 1.331), 0.022, a)
-            k.box("Pearl", radial(a, 1.248, -0.358), (0.12, 0.49, 0.263), 0.016, a)
+
+
+def panel(k, angle, finish, outline, back, front, bevel=0):
+    k.loft(
+        finish,
+        [[point(angle, r, t, d) for r, t in outline] for d in (back, front)],
+        bevel,
+    )
+
+
+def block(k, angle, finish, radius, offset, depth, length, width, height, bevel=0):
+    u, v = length / 2, width / 2
+    outline = [
+        (radius + x, offset + y) for x, y in ((-u, -v), (u, -v), (u, v), (-u, v))
+    ]
+    panel(k, angle, finish, outline, depth - height / 2, depth + height / 2, bevel)
+
+
+def bore(k):
+    k.group = "01 Field coils"
+    # Two stepped lips stand proud of the inlaid windings on both faces.
+    k.ring("Ink", (0, 0, 0), 3.21, 2.36, 0.91, "y", count=72)
+    for side in (-1, 1):
+        for mat, radius, width, depth, height in (
+            ("Titanium", 2.43, 0.12, 0.46, 0.19),
+            ("Drive", 2.54, 0.075, 0.463, 0.055),
+            ("Lagoon", 2.65, 0.082, 0.49, 0.184),
+            ("Copper", 2.68, 0.032, 0.58, 0.033),
+            ("Drive", 2.39, 0.092, 0.22, 0.102),
+        ):
+            k.ring(
+                mat, (0, side * depth, 0), radius, radius - width, height, "y", count=72
+            )
+    if k.fine:
+        for j in range(72):
+            a = j * tau / 72
+            block(k, a, "Titanium", 2.35, 0, 0, 0.07, 0.163, 0.31)
+            for sign in (-1, 1):
+                block(k, a, "Ink", 2.51, 0, sign * 0.5, 0.204, 0.036, 0.044)
+                block(k, a, "Ceramic", 2.395, 0, sign * 0.555, 0.11, 0.17, 0.025)
+
+
+def casing(k, a):
+    k.group = "02 Armoured race"
+    # Twelve mitred housings alternate with four pole shoes. Leave the joint faces exposed.
+    panel(
+        k,
+        a,
+        "Lagoon",
+        [(2.66, -0.525), (3.36, -0.66), (3.36, 0.66), (2.66, 0.525)],
+        -0.56,
+        0.56,
+        0.037,
+    )
+    block(k, a, "Ink", 3.38, 0, 0, 0.11, 1.25, 0.86, 0.023)
+    for s in (-1, 1):
+        block(k, a, "Titanium", 3.405, 0, s * 0.414, 0.134, 1.29, 0.147, 0.023)
+        block(k, a, "Ceramic", 3.05, 0, s * 0.57, 0.51, 1.065, 0.13, 0.039)
+        block(k, a, "Ink", 3.03, 0, s * 0.64, 0.204, 0.954, 0.062, 0.019)
+        block(k, a, "Signal", 3.03, 0, s * 0.673, 0.067, 0.857, 0.028)
+        if k.fine:
+            for j in range(-3, 4):
+                block(k, a, "Lagoon", 3.03, j * 0.124, s * 0.689, 0.156, 0.024, 0.022)
+            for r in (2.86, 3.23):
+                for t in (-0.45, 0.45):
+                    k.drum("Ink", point(a, r, t, s * 0.634), 0.028, 0.025, "y", count=8)
+    if k.fine:
+        # Clamp the radiator louvres to two longitudinal stringers.
+        for s in (-1, 1):
+            block(k, a, "Copper", 3.458, 0, s * 0.262, 0.054, 1.13, 0.042)
+            for t in (-0.54, 0.54):
+                block(k, a, "Titanium", 3.02, t, s * 0.584, 0.59, 0.078, 0.134, 0.014)
+        for j in range(-5, 6):
+            block(k, a, "Titanium", 3.432, j * 0.106, 0, 0.055, 0.041, 0.615)
+        for t in (-0.57, 0.57):
+            block(k, a, "Ceramic", 3.47, t, 0, 0.09, 0.112, 1.04, 0.015)
+
+
+def pier(k, a):
+    k.group = "03 Pole shoes"
+    # Broad heel over the race, tapering to an octagonal outboard terminal.
+    outline = [
+        (2.29, -0.338),
+        (2.78, -0.69),
+        (3.65, -0.69),
+        (4.16, -0.44),
+        (4.16, 0.44),
+        (3.65, 0.69),
+        (2.78, 0.69),
+        (2.29, 0.338),
+    ]
+    panel(k, a, "Ink", outline, -0.806, 0.806, 0.058)
+    block(k, a, "Titanium", 4.15, 0, 0, 0.237, 0.96, 1.72, 0.067)
+    block(k, a, "Lagoon", 4.275, 0, 0, 0.178, 0.68, 1.34, 0.037)
+    for s in (-1, 1):
+        block(k, a, "Copper", 4.34, 0, s * 0.475, 0.068, 0.696, 0.092)
+        block(k, a, "Signal", 4.365, 0, s * 0.35, 0.035, 0.365, 0.049)
+        for t in (-1, 1):
+            # Swept buttresses flank a recessed axial projector.
+            fin = [
+                (2.58, 0.37),
+                (3.85, 0.29),
+                (4.11, 0.44),
+                (3.52, 0.754),
+                (2.97, 1.11),
+                (2.93, 0.745),
+            ]
+            panel(
+                k,
+                a,
+                "Ceramic",
+                [(r, t * u) for r, u in fin],
+                s * 0.48,
+                s * 0.968,
+                0.037,
+            )
+            block(
+                k, a, "Titanium", 3.34, t * 0.337, s * 0.925, 1.05, 0.128, 0.282, 0.026
+            )
+            block(k, a, "Copper", 3.65, t * 0.337, s * 1.066, 0.141, 0.132, 0.015)
             if k.fine:
                 for j in range(6):
-                    k.box("Ink", radial(a, 1.266, 0.006 + 0.091 * j), (0.049, 0.431, 0.037), 0.007, a)
-                k.box("Copper", radial(a, 1.274, -0.359), (0.089, 0.375, 0.057), 0.009, a)
+                    block(
+                        k,
+                        a,
+                        "Lagoon",
+                        3.02 + j * 0.085,
+                        t * 0.535,
+                        s * 0.968,
+                        0.045,
+                        0.315 - j * 0.027,
+                        0.032,
+                    )
+        panel(
+            k,
+            a,
+            "Pearl",
+            [(2.35, 0), (2.72, -0.272), (2.72, 0.272)],
+            s * 0.8,
+            s * 0.855,
+            0.018,
+        )
+        panel(
+            k,
+            a,
+            "Signal",
+            [(2.405, 0), (2.669, -0.18), (2.669, 0.18)],
+            s * 0.85,
+            s * 0.87,
+        )
+        center = point(a, 3.23, 0, s * 0.936)
+        k.ring("Titanium", center, 0.345, 0.242, 0.366, "y", count=24)
+        k.drum("Drive", center, 0.248, 0.172, "y", count=24)
+        k.drum("Glass", point(a, 3.23, 0, s * 1.044), 0.244, 0.032, "y", count=24)
         if k.fine:
-            k.beam(
-                "Titanium",
-                radial(a + 0.392, 1.152, -1.227),
-                radial(a + 0.392, 1.152, 1.151),
-                0.079,
-                0.085,
-                0.014,
+            k.ring(
+                "Copper",
+                point(a, 3.23, 0, s * 1.115),
+                0.309,
+                0.275,
+                0.033,
+                "y",
+                count=32,
             )
-            k.beam("Ink", radial(a, 0.853, 1.684), radial(a, 0.753, 2.604), 0.095, 0.104, 0.015)
-    k.group = "03 Optical head"
-    k.drum("Titanium", (0, -1.053, 0), 0.618, 0.624, "y", 0.06, 32)
-    k.ring("Ink", (0, -1.393, 0), 0.644, 0.438, 0.31, "y", 0.038, 32)
-    k.ring("Copper", (0, -1.549, 0), 0.542, 0.404, 0.097, "y", 0.013, 32)
-    k.drum("Glass", (0, -1.51, 0), 0.412, 0.127, "y", 0.04, 32)
-    k.ring("Drive", (0, -1.581, 0), 0.286, 0.243, 0.036, "y", 0.003, 24)
-    k.drum("Drive", (0, -1.583, 0), 0.079, 0.023, "y", 0.005, 16)
+            # Nested aperture stop above the smoked projector window.
+            k.ring(
+                "Ink", point(a, 3.23, 0, s * 1.073), 0.25, 0.183, 0.032, "y", count=32
+            )
+            k.ring(
+                "Drive", point(a, 3.23, 0, s * 1.09), 0.206, 0.188, 0.012, "y", count=32
+            )
+            for j in range(12):
+                b = j * tau / 12
+                center = point(a, 3.23 + 0.326 * cos(b), 0.326 * sin(b), s * 1.121)
+                k.drum("Ink", center, 0.014, 0.014, "y", count=8)
+            block(k, a, "Lagoon", 3.86, 0, s * 0.912, 0.112, 0.56, 0.228, 0.016)
+            for j in range(8):
+                block(
+                    k,
+                    a,
+                    "Titanium",
+                    3.86,
+                    0,
+                    s * (0.849 + j * 0.025),
+                    0.28 - j * 0.027,
+                    0.47,
+                    0.016,
+                )
     if k.fine:
-        for i in range(12):
-            a = tau * i / 12
-            k.drum("Titanium", (0.598 * cos(a), -1.566, 0.598 * sin(a)), 0.026, 0.047, "y", 0.004, 8)
-    k.group = "04 Terminal"
-    k.drum("Ink", (0, 0, -3.111), 0.358, 1.668, bevel=0.016)
-    k.drum("Titanium", (0, 0, -3.213), 0.396, 0.776, bevel=0.026)
-    k.drum("Lagoon", (0, 0, -3.768), 0.516, 0.24, bevel=0.051)
-    k.lathe(
-        "Ceramic",
-        (0, 0, -4),
-        "z",
-        [(-0.164, 0.939), (-0.02, 0.941), (0.283, 0.531), (0.02, 0.327), (-0.125, 0.528)],
-        28,
-        0.022,
-    )
-    k.ring("Copper", (0, 0, -4.199), 0.914, 0.824, 0.122, bevel=0.013)
-    k.drum("Drive", (0, 0, -4.099), 0.463, 0.105, bevel=0.016)
-    for i in range(4):
-        a = tau * i / 4
-        k.beam("Ink", radial(a, 0.739, -2.449), radial(a, 0.558, -3.978), 0.123, 0.143, 0.014)
-        if k.fine:
-            k.beam("Copper", radial(a, 0.698, -2.702), radial(a, 0.596, -3.466), 0.138, 0.159, 0.017)
-
-
-def lamp(k):
-    k.group = "05 Lantern"
-    k.drum("Ink", (0, 0, 2.312), 0.637, 0.866, bevel=0.04, count=16)
-    k.drum("Pearl", (0, 0, 2.468), 0.702, 0.444, bevel=0.046, count=16)
-    k.drum("Copper", (0, 0, 2.724), 0.678, 0.116, bevel=0.017, count=16)
-    k.drum("Glass", (0, 0, 3.318), 0.518, 1.183, bevel=0.058)
-    k.drum("Drive", (0, 0, 3.392), 0.432, 1.108, bevel=0.048)
-    for z in (2.91, 3.72):
-        k.ring("Drive", (0, 0, z), 0.553, 0.487, 0.072, bevel=0.01, count=24)
-    for i in range(6):
-        a = tau * i / 6
-        k.beam("Titanium", radial(a, 0.566, 2.707), radial(a, 0.566, 3.967), 0.082, 0.073, 0.011)
-    k.drum("Lagoon", (0, 0, 3.979), 0.635, 0.268, bevel=0.029, count=16)
-    k.drum("Ink", (0, 0, 4.128), 0.486, 0.126, bevel=0.03, count=16)
-    k.drum("Titanium", (0, 0, 4.588), 0.137, 0.944, bevel=0.014, count=12)
-    k.drum("Copper", (0, 0, 4.873), 0.207, 0.159, bevel=0.019, count=12)
-    k.drum("Signal", (0, 0, 5.033), 0.189, 0.234, bevel=0.039, count=12)
-    if k.fine:
-        for i in range(8):
-            k.drum("Titanium", (0, 0, -2.607 - i * 0.094), 0.503, 0.044, bevel=0.006, count=16)
-        for i in range(3):
-            a = tau * i / 3 + 0.522
-            k.beam("Titanium", radial(a, 0.55, 2.069), radial(a, 0.982, 4.146), 0.047, 0.044, 0.007)
-            k.drum("Signal", radial(a, 0.981, 4.154), 0.044, 0.11, bevel=0.007, count=10)
+        # Diagonal caution paint on both exposed flanks of the end casting.
+        for t in (-1, 1):
+            block(k, a, "Lagoon", 4.14, t * 0.48, 0, 0.155, 0.044, 1.46, 0.012)
+            for j in range(-4, 5):
+                k.beam(
+                    "Copper",
+                    point(a, 4.07, t * 0.505, j * 0.152 - 0.047),
+                    point(a, 4.21, t * 0.505, j * 0.152 + 0.047),
+                    0.012,
+                    0.063,
+                )
+        for j in range(-4, 5):
+            block(k, a, "Ink", 4.363, 0, j * 0.066, 0.028, 0.569, 0.035)
 
 
 def build(fine):
     k = Kit(fine)
-    spindle(k)
-    collar(k)
-    lamp(k)
+    bore(k)
+    for i in range(16):
+        a = tau * i / 16
+        if i % 4:
+            casing(k, a)
+        else:
+            pier(k, a)
     return k
