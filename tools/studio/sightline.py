@@ -5,7 +5,7 @@ drawn in the 640 by 480 station layout and cast onto planes in metres, so each
 panel keeps its place in the frame and still has real depth and thickness.
 """
 
-from math import cos, pi, sin, tau
+from math import atan2, cos, pi, sin, tau
 
 from .parts import Kit
 
@@ -81,6 +81,32 @@ def facing(depth):
 
 
 FLOOR = Plane((0, 0, 0), (0, 0, 1))
+
+
+class Barrel:
+    """The far inner side of a round room. Lift moves a trace toward its axis."""
+
+    def __init__(self, center, radius):
+        self.center = center
+        self.radius = radius
+
+    def spot(self, angle, z, lift=0.0):
+        r = self.radius - lift
+        return self.center[0] + r * cos(angle), self.center[1] + r * sin(angle), z
+
+    def at(self, u, v, lift=0.0):
+        x, y = self.center
+        a = (u - 320) / FOCAL
+        half, gap = a * x + y, x * x + y * y - (self.radius - lift) ** 2
+        root = half * half - (a * a + 1) * gap
+        if root < 0 or half + root**0.5 <= 0:
+            raise ValueError(f"({u}, {v}) looks past the wall")
+        return point(u, v, (half + root**0.5) / (a * a + 1))
+
+    def azimuth(self, u, lift=0.0):
+        """Bearing of a column in the frame, continuous except behind the camera."""
+        x, y, _ = self.at(u, HORIZON, lift)
+        return pi / 2 - atan2(x - self.center[0], y - self.center[1])
 
 
 def curve(points, steps=6):
@@ -162,6 +188,24 @@ class Set(Kit):
         """A ribbon between two space curves, extruded by one thickness vector."""
         rings = [[a, b, add(b, thick), add(a, thick)] for a, b in zip(left, right)]
         self.loft(finish, rings, bevel)
+
+    def wrap(self, finish, barrel, top, low, thick=0.1, bevel=0.0, lift=0.0):
+        """Bend a panel around a round wall between two traced edges."""
+        back = lift - thick
+        rings = [
+            [barrel.at(*a, lift), barrel.at(*b, lift), barrel.at(*b, back), barrel.at(*a, back)]
+            for a, b in zip(top, low)
+        ]
+        self.loft(finish, rings, bevel)
+
+    def arc(self, finish, center, section, start, end, count=48, bevel=0.0):
+        """Turn a closed (radius, height) section about a vertical axis."""
+        x, y = center
+        loop = abs(end - start) > tau - 1e-6
+        angles = [start + (end - start) * i / count for i in range(count if loop else count + 1)]
+        self.loft(
+            finish, [[(x + r * cos(a), y + r * sin(a), z) for r, z in section] for a in angles], bevel, loop
+        )
 
     def tube(self, finish, path, radius, count=12, ribs=0.0):
         """Hose, rail or vessel. Give one radius, or one for each point of the path.

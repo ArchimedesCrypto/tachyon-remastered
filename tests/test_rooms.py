@@ -3,6 +3,7 @@
 from contextlib import redirect_stdout
 from importlib.util import find_spec
 from io import StringIO
+from math import hypot, isfinite
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
@@ -12,7 +13,7 @@ from zlib import crc32
 
 from tools.glide import rgb, rooms
 from tools.lab import revisions
-from tools.studio import concourse, europa
+from tools.studio import bora_room, concourse, europa, galspan_room, sightline
 
 GLIDE = Path(rooms.__file__).parent
 
@@ -110,6 +111,73 @@ class ConcourseTests(TestCase):
                     u, v = (sum(axis) / 4 for axis in zip(*quad))
                     self.assertLess(abs(u - left - width / 2), 13)
                     self.assertLess(abs(v - top - height / 2), 13)
+
+
+class HeadquartersTests(TestCase):
+    """The GalSpan and Bora sets build without Blender and keep the traced layout."""
+
+    ROOMS = {"galspan": galspan_room, "bora": bora_room}
+
+    def test_sets_build_with_finite_closed_geometry(self):
+        for name, room in self.ROOMS.items():
+            with self.subTest(room=name):
+                kit = room.headquarters()
+                self.assertGreater(len({section for section, _, _ in kit.bodies}), 12)
+                for key, body in kit.bodies.items():
+                    self.assertTrue(body.points and body.faces, key)
+                    self.assertTrue(all(isfinite(axis) for point in body.points for axis in point), key)
+                    self.assertTrue(all(0 <= i < len(body.points) for face in body.faces for i in face), key)
+
+    def test_sets_build_the_same_way_every_time(self):
+        for name, room in self.ROOMS.items():
+            with self.subTest(room=name):
+                first, second = room.headquarters().bodies, room.headquarters().bodies
+                self.assertEqual(first.keys(), second.keys())
+                self.assertTrue(all(first[key].points == second[key].points for key in first))
+
+    def test_dark_glass_lands_on_the_traced_displays(self):
+        self.assertEqual(set(galspan_room.SCREENS), {"Map", "Pilot", "News", "Traffic", "Contracts"})
+        self.assertEqual(set(bora_room.SCREENS), {"Map", "Pilot", "News", "Contracts"})
+        for name, room in self.ROOMS.items():
+            glass = [
+                project(point)
+                for (_, finish, _), body in room.headquarters().bodies.items()
+                if finish == "Screen"
+                for point in body.points
+            ]
+            self.assertEqual(len(glass), 8 * len(room.SCREENS))
+            for screen, quad in room.SCREENS.items():
+                with self.subTest(room=name, screen=screen):
+                    for u, v in quad:
+                        self.assertTrue(0 <= u <= 640 and 0 <= v <= 480)
+                        # A recessed pane may shift by a pixel or two behind its bezel.
+                        self.assertLess(min(hypot(u - a, v - b) for a, b in glass), 3)
+
+    def test_sets_reach_past_a_widescreen_frame(self):
+        half = 240 * 16 / 9
+        for name, room in self.ROOMS.items():
+            with self.subTest(room=name):
+                frame = [
+                    project(point)
+                    for body in room.headquarters().bodies.values()
+                    for point in body.points
+                    if point[1] > 0.5
+                ]
+                self.assertLess(min(u for u, _ in frame), 320 - half)
+                self.assertGreater(max(u for u, _ in frame), 320 + half)
+
+    def test_curved_walls_return_to_the_traced_pixel(self):
+        wall = sightline.Barrel((0.3, 7.8), 6.6)
+        for u, v in ((-100, 60), (20, 200), (320, 240), (610, 120), (740, 300)):
+            with self.subTest(u=u, v=v):
+                a, b = project(wall.at(u, v))
+                self.assertAlmostEqual(a, u)
+                self.assertAlmostEqual(b, v)
+
+
+def project(point):
+    x, y, z = point
+    return 320 + 464 * x / y, 206 - 464 * (z - 2.55) / y
 
 
 def corners(quads):

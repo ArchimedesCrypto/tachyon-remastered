@@ -9,7 +9,7 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from tools.studio import concourse, europa
+from tools.studio import bora_room, concourse, europa, galspan_room
 from tools.studio.author import item, normals, part_mesh
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -51,6 +51,28 @@ LAMPS = {
     "Pip green": ((0.08, 0.85, 0.2), 0.8),
     "Star": ((0.86, 0.92, 1.0), 2.4),
     "Star dim": ((0.8, 0.86, 1.0), 0.7),
+    "Lens": ((1.0, 0.94, 0.82), 2.6),
+    "Violet tube": ((0.55, 0.55, 1.0), 2.6),
+    "Rose lamp": ((1.0, 0.3, 0.25), 7.0),
+    "Glow teal": ((0.2, 0.75, 1.0), 1.6),
+    "Glow green": ((0.05, 0.5, 0.13), 0.32),
+    "Pip gold": ((1.0, 0.56, 0.05), 1.0),
+    "Pip lime": ((0.2, 0.9, 0.3), 0.65),
+    "Pip orange": ((1.0, 0.3, 0.06), 1.0),
+    "Holo disc": ((1.0, 0.5, 0.05), 0.36),
+    "Holo core": ((1.0, 0.57, 0.08), 0.75),
+    "Holo rim": ((1.0, 0.66, 0.2), 0.9),
+    "Holo line": ((1.0, 0.56, 0.04), 0.3),
+    "Holo thread": ((1.0, 0.5, 0.03), 0.17),
+    "Dish glow": ((1.0, 0.6, 0.07), 0.9),
+    "Dish ember": ((1.0, 0.5, 0.05), 0.5),
+    "Spot lamp": ((0.95, 0.96, 1.0), 9.0),
+    "Lime tube": ((0.4, 1.0, 0.12), 2.6),
+    "Glow lime": ((0.12, 0.9, 0.12), 1.2),
+    "Glow bottle": ((0.03, 0.2, 0.09), 0.06),
+    "Beacon amber": ((1.0, 0.5, 0.06), 5.0),
+    "Beacon rose": ((1.0, 0.36, 0.3), 3.2),
+    "Ember deep": ((1.0, 0.09, 0.02), 1.6),
 }
 # Linear albedo, metal, roughness, share of grime, share of worn edges
 WEATHERED = {
@@ -104,6 +126,67 @@ WEATHERED = {
     "Key white": ((0.62, 0.62, 0.6), 0.0, 0.4, 0.35, 0.0),
     "Key red": ((0.36, 0.03, 0.02), 0.0, 0.4, 0.3, 0.0),
     "Key amber": ((0.66, 0.3, 0.03), 0.0, 0.4, 0.3, 0.0),
+    # GalSpan keeps its plant clean: cool castings, violet steel, dark polish.
+    "Soffit": ((0.085, 0.085, 0.09), 0.35, 0.44, 0.22, 0.2),
+    "Ash": ((0.12, 0.12, 0.126), 0.45, 0.4, 0.25, 0.4),
+    "Ash dark": ((0.045, 0.045, 0.049), 0.45, 0.4, 0.22, 0.35),
+    "Ash light": ((0.26, 0.26, 0.275), 0.6, 0.34, 0.25, 0.35),
+    "Hull": ((0.15, 0.15, 0.156), 0.45, 0.38, 0.28, 0.35),
+    "Hull light": ((0.32, 0.32, 0.335), 0.55, 0.34, 0.26, 0.3),
+    "Hull white": ((0.46, 0.46, 0.48), 0.35, 0.34, 0.15, 0.0),
+    "Shaft": ((0.25, 0.245, 0.245), 0.7, 0.33, 0.25, 0.2),
+    "Chute": ((0.155, 0.142, 0.142), 0.5, 0.36, 0.34, 0.3),
+    "Louvre": ((0.06, 0.072, 0.13), 0.6, 0.3, 0.2, 0.4),
+    "Pod grey": ((0.105, 0.105, 0.115), 0.45, 0.4, 0.34, 0.4),
+    "Door grey": ((0.18, 0.172, 0.172), 0.5, 0.38, 0.4, 0.4),
+    "Olive paint": ((0.07, 0.064, 0.042), 0.2, 0.5, 0.45, 0.0),
+    "Ochre faded": ((0.125, 0.105, 0.055), 0.1, 0.5, 0.6, 0.0),
+    "Badge": ((0.13, 0.13, 0.19), 0.5, 0.34, 0.2, 0.0),
+    "Badge dark": ((0.075, 0.072, 0.075), 0.5, 0.4, 0.2, 0.0),
+    "Copper plate": ((0.05, 0.041, 0.035), 0.6, 0.34, 0.15, 0.3),
+    "Bronze": ((0.115, 0.098, 0.072), 0.5, 0.38, 0.35, 0.3),
+    "Bezel olive": ((0.043, 0.04, 0.028), 0.35, 0.42, 0.2, 0.3),
+    "Violet steel": ((0.16, 0.16, 0.25), 0.55, 0.34, 0.25, 0.4),
+    "Violet light": ((0.36, 0.36, 0.53), 0.45, 0.34, 0.22, 0.3),
+    "Navy panel": ((0.036, 0.037, 0.056), 0.45, 0.38, 0.25, 0.4),
+    "Walkway": ((0.15, 0.15, 0.153), 0.3, 0.22, 0.06, 0.0),
+    "Walkway dark": ((0.15, 0.148, 0.155), 0.25, 0.3, 0.08, 0.0),
+    "Tread steel": ((0.065, 0.068, 0.105), 0.6, 0.34, 0.25, 0.5),
+    "Arm": ((0.013, 0.013, 0.012), 0.5, 0.32, 0.15, 0.4),
+    "Arm light": ((0.045, 0.045, 0.04), 0.5, 0.36, 0.2, 0.5),
+    "Chrome trim": ((0.52, 0.52, 0.53), 0.7, 0.28, 0.0, 0.0),
+    "Chrome": ((0.5, 0.5, 0.52), 0.95, 0.2, 0.0, 0.0),
+    "Polished": ((0.66, 0.66, 0.67), 0.85, 0.27, 0.0, 0.0),
+    "Hose teal": ((0.012, 0.03, 0.033), 0.2, 0.36, 0.0, 0.0),
+    "Key lime": ((0.09, 0.34, 0.09), 0.0, 0.4, 0.3, 0.0),
+    # Bora patches its station with rusted, oil-stained salvage.
+    "Oil black": ((0.009, 0.0085, 0.008), 0.3, 0.45, 0.3, 0.25),
+    "Olive wall": ((0.052, 0.049, 0.033), 0.35, 0.5, 0.85, 0.45),
+    "Olive dark": ((0.024, 0.023, 0.017), 0.35, 0.5, 0.7, 0.4),
+    "Olive light": ((0.1, 0.095, 0.066), 0.35, 0.48, 0.8, 0.5),
+    "Rust bone": ((0.25, 0.222, 0.15), 0.3, 0.48, 0.8, 0.55),
+    "Rust plate": ((0.17, 0.138, 0.084), 0.35, 0.48, 0.85, 0.55),
+    "Rust brown": ((0.115, 0.077, 0.049), 0.35, 0.5, 0.85, 0.5),
+    "Rust dark": ((0.045, 0.033, 0.023), 0.35, 0.5, 0.8, 0.4),
+    "Rust ochre": ((0.16, 0.125, 0.045), 0.3, 0.48, 0.85, 0.5),
+    "Rust panel": ((0.105, 0.095, 0.052), 0.3, 0.5, 0.8, 0.35),
+    "Rust red": ((0.11, 0.063, 0.045), 0.35, 0.5, 0.85, 0.5),
+    "Olive rim": ((0.085, 0.076, 0.035), 0.3, 0.5, 0.6, 0.4),
+    "Rust door": ((0.115, 0.092, 0.075), 0.3, 0.52, 0.9, 0.35),
+    "Rust scuff": ((0.05, 0.04, 0.026), 0.4, 0.42, 0.9, 0.0),
+    "Mesh rust": ((0.2, 0.095, 0.04), 0.4, 0.5, 0.8, 0.3),
+    "Ochre worn": ((0.15, 0.13, 0.02), 0.05, 0.55, 1.0, 0.0),
+    "Slate worn": ((0.095, 0.098, 0.104), 0.45, 0.45, 0.75, 0.5),
+    "Duct": ((0.17, 0.158, 0.135), 0.55, 0.38, 0.7, 0.4),
+    "Spot shell": ((0.08, 0.075, 0.05), 0.5, 0.4, 0.6, 0.4),
+    "Deck olive": ((0.07, 0.058, 0.03), 0.3, 0.46, 0.7, 0.2),
+    "Deck brown": ((0.082, 0.062, 0.034), 0.3, 0.46, 0.7, 0.2),
+    "Deck grey": ((0.056, 0.052, 0.047), 0.2, 0.62, 0.8, 0.2),
+    "Violet pit": ((0.3, 0.27, 0.4), 0.2, 0.45, 0.6, 0.0),
+    "Dish shade": ((0.3, 0.17, 0.05), 0.6, 0.4, 0.5, 0.2),
+    "Dish gold": ((0.6, 0.43, 0.11), 0.75, 0.3, 0.3, 0.0),
+    "Cable": ((0.004, 0.004, 0.004), 0.0, 1.0, 0.0, 0.0),
+    "Cable tan": ((0.07, 0.054, 0.034), 0.0, 0.65, 0.5, 0.0),
 }
 
 
@@ -278,9 +361,49 @@ def brushing(mat):
     link(bump.outputs[0], bs.inputs["Normal"])
 
 
+# Factory-fresh finishes with one even roughness.
+SMOOTH = {"Chrome trim", "Chrome", "Polished", "Hull white", "Walkway", "Ash light"}
+# Bora's chart is pure light and takes none from the set.
+PROJECTED = {
+    "Holo disc",
+    "Holo core",
+    "Holo rim",
+    "Holo line",
+    "Holo thread",
+    "Dish glow",
+    "Dish ember",
+    "Glow bottle",
+}
+
+
+def veil(mat, tint, strength, opacity):
+    """Clear projected light. It adds a glow and casts no shadow."""
+    nodes, link = mat.node_tree.nodes, mat.node_tree.links.new
+    nodes.remove(nodes.get("Principled BSDF"))
+    ray, glow = nodes.new("ShaderNodeLightPath"), nodes.new("ShaderNodeEmission")
+    glow.inputs[0].default_value = (*tint, 1)
+    glow.inputs[1].default_value = strength
+    rim = nodes.new("ShaderNodeLayerWeight")
+    rim.inputs["Blend"].default_value = 0.35
+    level = ramp(nodes, 0.0, 1.0, opacity, min(1, opacity * 2.6))
+    link(rim.outputs["Facing"], level.inputs[0])
+    seen = nodes.new("ShaderNodeMath")
+    seen.operation = "MULTIPLY"
+    link(ray.outputs["Is Camera Ray"], seen.inputs[0])
+    link(level.outputs[0], seen.inputs[1])
+    blend = nodes.new("ShaderNodeMixShader")
+    link(seen.outputs[0], blend.inputs[0])
+    link(nodes.new("ShaderNodeBsdfTransparent").outputs[0], blend.inputs[1])
+    link(glow.outputs[0], blend.inputs[2])
+    link(blend.outputs[0], nodes["Material Output"].inputs[0])
+    return mat
+
+
 def surface(name):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
+    if name == "Holo veil":
+        return veil(mat, (1.0, 0.58, 0.03), 0.075, 0.2)
     nodes, link = mat.node_tree.nodes, mat.node_tree.links.new
     bs = nodes.get("Principled BSDF")
     if name in LAMPS:
@@ -288,6 +411,9 @@ def surface(name):
         bs.inputs["Base Color"].default_value = (*tint, 1)
         bs.inputs["Emission"].default_value = (*tint, 1)
         bs.inputs["Emission Strength"].default_value = power
+        if name in PROJECTED:
+            bs.inputs["Base Color"].default_value = (0, 0, 0, 1)
+            bs.inputs["Specular"].default_value = 0
         if hasattr(mat.cycles, "use_multiple_importance_sampling"):
             mat.cycles.use_multiple_importance_sampling = False
         return mat
@@ -299,8 +425,15 @@ def surface(name):
             plating(mat)
         elif name.startswith("Brushed"):
             brushing(mat)
-        elif name == "Void":
+        elif name == "Violet pit":
+            bs.inputs["Emission"].default_value = (0.3, 0.26, 0.46, 1)
+            bs.inputs["Emission Strength"].default_value = 0.06
+        elif name in ("Void", "Cable"):
             bs.inputs["Specular"].default_value = 0
+        elif name in SMOOTH:
+            link = bs.inputs["Roughness"].links[0]
+            mat.node_tree.links.remove(link)
+            bs.inputs["Roughness"].default_value = WEATHERED[name][2]
         return mat
     albedo, metal, rough = SURFACES[name]
     mat.diffuse_color = (*albedo, 1)
@@ -514,15 +647,141 @@ def orbital(scene):
     haze(scene, "Hatch bloom", 85, 178, 20.4, 34, 20, (1, 0.3, 0.14), 0.5, 0.42)
 
 
-def markings(scene, sol=False):
+def corporate(scene):
+    """GalSpan: small hard downlights, violet strips and a bright operator desk."""
+    ambient(scene, (0.5, 0.5, 0.6), 0.055)
+    white, violet = (0.96, 0.97, 1), (0.6, 0.55, 1)
+    point = galspan_room.point
+    for u, v, d, power in (
+        (128, 62.5, 10.9, 130),
+        (317, 90, 13.2, 60),
+        (404, 89, 13.0, 55),
+        (507, 78, 11.8, 110),
+        (5, 24, 8.3, 110),
+    ):
+        x, y, z = point(u, v, d)
+        light(scene, "Downlight", (x, y, z - 0.03), (x, y - 0.4, 0), power, white, 0.4)
+        light(
+            scene,
+            "Downlight halo",
+            (x * 0.93, y - 0.75, z - 0.5),
+            (x, y + 0.4, z + 0.3),
+            power * 0.07,
+            white,
+            0.4,
+        )
+    for name, position, focus, power, tint, size, depth in (
+        ("Dome wash", (0.9, 10.4, 5.9), (0.9, 13.9, 7.6), 120, white, 0.8, None),
+        ("Dome wash port", (-2.0, 7.6, 6.4), (-4.4, 10.4, 7.6), 22, white, 0.7, None),
+        ("Dome wash starboard", (3.6, 7.6, 6.6), (5.6, 10.6, 7.6), 22, white, 0.7, None),
+        ("Pod lamp", (-1.95, 9.7, 3.6), (-2.0, 11.1, 2.6), 26, white, 0.5, None),
+        ("Pod key", (-2.6, 7.2, 5.0), (-2.0, 11.0, 1.8), 52, white, 0.7, None),
+        ("Chute key", (-0.9, 8.0, 4.4), (-1.6, 11.0, 4.0), 15, (1, 0.96, 0.93), 0.8, None),
+        ("Fin key", (3.4, 7.8, 5.6), (5.2, 9.4, 3.0), 24, (0.82, 0.85, 1), 0.7, None),
+        ("Shaft key", (1.4, 10.6, 4.6), (2.5, 13.2, 3.0), 34, white, 0.5, None),
+        ("Service lift lamp", (2.45, 12.6, 2.1), (2.45, 13.2, 1.2), 5, (1, 0.35, 0.25), 0.3, None),
+        ("Desk key", (1.0, 4.6, 4.5), (1.5, 5.0, 1.4), 88, white, 0.6, None),
+        ("Desk rake", (3.6, 5.6, 3.6), (2.0, 4.8, 1.2), 42, white, 0.6, None),
+        ("Desk fill", (1.2, 1.4, 2.4), (1.5, 4.8, 1.3), 13, (0.75, 0.75, 1), 0.9, None),
+        ("Crane rim", (2.6, 8.6, 6.4), (2.2, 6.9, 4.0), 34, white, 0.6, None),
+        ("Crane glint", (3.6, 3.0, 7.4), (2.2, 6.9, 4.0), 28, white, 1.8, 0.25),
+        ("Flank light", (3.0, 3.6, 3.2), (2.3, 5.2, 1.4), 16, white, 0.5, None),
+        ("Deck pool", (-0.7, 6.0, 5.6), (-0.8, 7.6, 0), 105, white, 1.2, None),
+        ("Well light", (0.9, 3.8, 4.6), (0.9, 4.3, -0.3), 95, white, 0.6, None),
+        ("Apron violet", (0.3, 3.4, 0.5), (1.3, 4.6, 0.7), 13, violet, 0.6, None),
+        ("Kiosk lamp", (-2.6, 4.7, 2.1), (-2.7, 5.3, 1.75), 5, (1, 0.72, 0.36), 0.2, None),
+        ("Kiosk key", (-2.4, 3.6, 4.0), (-3.0, 5.2, 1.4), 48, white, 0.6, None),
+        ("Kiosk pit light", (-2.0, 4.9, 0.15), (-2.8, 4.9, 0.3), 5, violet, 0.4, None),
+        ("Far kiosk lamp", (4.9, 7.6, 2.6), (5.2, 8.7, 1.4), 9, white, 0.3, None),
+    ):
+        light(scene, name, position, focus, power, tint, size, depth)
+    for u, v, d, power in ((148, 387, 6.2, 6), (240, 428, 4.95, 2), (288, 405, 5.8, 5), (296, 308, 10.3, 14)):
+        x, y, z = point(u, v, d)
+        light(scene, "Violet strip", (x, y, z), (x + 0.3, y - 1.0, z - 0.5), power, violet, 0.5, 0.1)
+    for u, v, d, w, strength in (
+        (128, 60, 10.4, 34, 0.7),
+        (317, 88, 12.6, 27, 0.55),
+        (404, 87, 12.4, 27, 0.55),
+        (507, 76, 11.2, 30, 0.5),
+        (5, 20, 7.9, 46, 0.7),
+    ):
+        haze(scene, "Lamp bloom", u, v, d, w, w * 0.8, (0.92, 0.93, 1), strength, 0.75)
+    haze(scene, "Door bloom", 236, 206, 9.0, 40, 15, (0.92, 0.93, 1), 0.45, 0.6)
+    haze(scene, "Step bloom", 148, 387, 6.1, 26, 14, violet, 0.4, 0.45)
+
+
+def frontier(scene):
+    """Bora: amber chart light, tired spots under the roof and a violet lower deck."""
+    ambient(scene, (0.6, 0.55, 0.42), 0.04)
+    white, tan, amber, violet = (0.95, 0.97, 1), (1, 0.83, 0.53), (1, 0.62, 0.12), (0.68, 0.62, 1)
+    point = bora_room.point
+    for name, position, focus, power, tint, size, depth in (
+        ("Emitter", (0.06, 6.1, 3.66), (0.06, 6.1, 2.0), 55, amber, 1.1, None),
+        ("Dish return", (0.06, 6.1, 2.05), (0.06, 6.1, 4.0), 10, amber, 0.9, None),
+        ("Slit glow", (0.0, 5.05, 0.72), (0.0, 4.7, 0.5), 12, amber, 0.8, 0.1),
+        ("Podium key", (-1.3, 0.6, 3.3), (0.0, 5.0, 0.9), 150, tan, 0.6, None),
+        ("Strut light", (-3.4, 1.6, 2.6), (-1.7, 5.3, 0.6), 80, tan, 0.5, None),
+        ("Rim wash port", (-2.9, 5.6, 3.3), (-2.4, 6.4, 4.6), 6, tan, 0.8, None),
+        ("Rim wash starboard", (3.0, 5.6, 3.3), (2.4, 6.4, 4.6), 4, tan, 0.8, None),
+        ("Podium rake", (-2.6, 4.6, 3.6), (0.2, 5.4, 1.2), 50, tan, 0.7, None),
+        ("Chest light", (0.1, 0.7, 2.7), (1.0, 4.8, 0.6), 100, tan, 0.5, None),
+        ("Saucer key", (-0.6, 2.6, 2.4), (0.0, 5.4, 4.5), 10, tan, 1.0, None),
+        ("Port walk", (-3.4, 8.0, 4.4), (-3.4, 8.6, 0.0), 50, white, 1.0, None),
+        ("Starboard walk", (3.6, 8.0, 4.4), (3.8, 8.6, 0.0), 50, white, 1.0, None),
+        ("Port hull wash", (-4.5, 11.0, 4.0), (-7.0, 15.0, 2.4), 72, tan, 1.0, None),
+        ("Starboard hull wash", (5.0, 11.0, 4.0), (8.0, 15.4, 2.4), 72, tan, 1.0, None),
+        ("Bay wash", (-1.6, 11.6, 3.4), (-3.0, 16.0, 2.4), 60, tan, 1.0, None),
+        ("Bay wash", (2.0, 11.6, 3.4), (3.2, 16.0, 2.4), 45, tan, 1.0, None),
+    ):
+        light(scene, name, position, focus, power, tint, size, depth)
+    for u, v, d, r in bora_room.SPOTS:
+        x, y, z = point(u, v, d)
+        light(scene, "Roof spot", (x, y, z - 0.03), (x * 1.05, y + 0.3, 0), 24, white, r * 2)
+        light(scene, "Roof spill", (x, y - 0.5, z - 0.4), (x, y + 0.6, z + 0.4), 0.8, white, 0.3)
+    for name, u, v, d, aim, power, tint in (
+        ("Port strip", 40, 280, 12.6, (0, -1, -1), 26, white),
+        ("Starboard strip", 558, 273, 12.8, (0, -1, -1), 26, white),
+        ("Port beacon", 22, 211, 13.6, (0, 0.4, -1), 16, (1, 0.55, 0.12)),
+        ("Lime tube", 606, 199, 13.2, (0, 0.6, -1), 9, (0.5, 1, 0.2)),
+        ("Rose beacon", 242, 216, 5.2, (0, 0.6, 1), 1.5, (1, 0.4, 0.3)),
+    ):
+        x, y, z = point(u, v, d)
+        light(scene, name, (x, y, z), (x + aim[0], y + aim[1], z + aim[2]), power, tint, 0.8)
+    for name, position, power, size in (
+        ("Port pit", (-5.0, 11.4, -0.2), 60, 1.0),
+        ("Port lower pit", (-4.6, 6.6, -0.2), 40, 0.8),
+        ("Starboard pit", (5.6, 11.8, -0.2), 60, 0.8),
+        ("Starboard lower pit", (4.9, 6.9, -0.2), 22, 0.8),
+    ):
+        x, y, _ = position
+        light(scene, name, position, (x, y + 0.2, -2), power, violet, size)
+    for i, (u, v, d, _) in enumerate(bora_room.SPOTS):
+        # Neighboring halos overlap, so each card has its own depth.
+        haze(scene, "Spot bloom", u, v, d - 0.4 - 0.03 * i, 27, 21, (0.9, 0.92, 1), 0.42, 0.65)
+    for name, u, v, d, w, h, tint, strength in (
+        ("Port strip bloom", 41, 279, 12.0, 44, 15, white, 0.45),
+        ("Starboard strip bloom", 558, 272, 12.0, 40, 14, white, 0.45),
+        ("Lime bloom", 606, 199, 13.0, 50, 13, (0.4, 1, 0.12), 0.35),
+        ("Beacon bloom", 22, 209, 13.0, 18, 13, (1, 0.5, 0.06), 0.4),
+        ("Rose bloom", 242, 214, 5.0, 22, 14, (1, 0.45, 0.35), 0.25),
+        ("Port ember", 232, 101, 5.6, 14, 9, (1, 0.14, 0.04), 0.4),
+        ("Starboard ember", 425, 92, 5.2, 14, 11, (1, 0.14, 0.04), 0.4),
+        ("Slit bloom", 298, 381, 4.7, 52, 9, (1, 0.72, 0.08), 0.5),
+        ("Dish bloom", 322, 246, 5.3, 66, 30, (1, 0.66, 0.1), 0.35),
+        ("Emitter bloom", 324, 123, 5.2, 74, 24, (1, 0.7, 0.15), 0.3),
+    ):
+        haze(scene, name, u, v, d, w, h, tint, strength, 0.7)
+
+
+def markings(scene, room="alpha"):
     path = ROOT / ".local/glide/sources/type/BarlowSemiCondensed-SemiBold.ttf"
     if not path.is_file():
         raise FileNotFoundError("Prepare the Barlow face with the local renderer build first")
     face = bpy.data.fonts.load(str(path))
     pigment = surface("Pale stencil")
     signs = (
-        [(msg, concourse.point(x, y, d), size) for msg, x, y, d, size in europa.SIGNS]
-        if sol
+        [(msg, concourse.point(x, y, d), size) for msg, x, y, d, size in SIGNS[room]]
+        if room in SIGNS
         else [
             ("A - 01", concourse.KITE.at(287, 116.5, 0.2), 0.15),
             ("CAUTION", concourse.KITE.at(321, 116.5, 0.2), 0.12),
@@ -593,10 +852,20 @@ def settings(scene, width, samples, device):
     tree.links.new(glow.outputs[0], tree.nodes.get("Composite").inputs[0])
 
 
+SIGNS = {"europa": europa.SIGNS, "galspan": galspan_room.SIGNS, "bora": bora_room.SIGNS}
+# Each room has a set, a lighting plan and a camera exposure.
+ROOMS = {
+    "alpha": (concourse.alpha, studio, -0.62),
+    "europa": (europa.departures, orbital, -0.62),
+    "galspan": (galspan_room.headquarters, corporate, -0.62),
+    "bora": (bora_room.headquarters, frontier, -0.62),
+}
+
+
 def render(destination, width, samples, device, room="alpha"):
-    if room not in ("alpha", "europa"):
+    if room not in ROOMS:
         raise ValueError("Unknown station")
-    sol = room == "europa"
+    assemble, illuminate, exposure = ROOMS[room]
     if not bpy.app.background or "--factory-startup" not in sys.argv:
         raise RuntimeError("Use a fresh background Blender session")
     output = Path(destination).resolve()
@@ -607,13 +876,10 @@ def render(destination, width, samples, device, room="alpha"):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     settings(scene, width, samples, device)
-    realize(scene, europa.departures() if sol else concourse.alpha())
-    if sol:
-        orbital(scene)
-    else:
-        studio(scene)
-    markings(scene, sol)
-    scene.view_settings.exposure = -0.62
+    realize(scene, assemble())
+    illuminate(scene)
+    markings(scene, room)
+    scene.view_settings.exposure = exposure
     scene.render.filepath = str(output)
     bpy.ops.wm.save_as_mainfile(
         filepath=str(output.with_suffix(".blend")), compress=True, relative_remap=True
