@@ -90,7 +90,7 @@ Start with **the Orion in Sol**. Test the **Mako after exile** as the second cra
 <a id="e05"></a>
 ## E05. Cockpit displays, HUD and widescreen interaction
 
-- [ ] E05.1 Inventory the 13 HUD definitions and verify actual reuse. Separate camera-attached cockpit parts, world-space markers and screen-space text.
+- [x] E05.1 Inventory the 13 HUD definitions and verify actual reuse. Separate camera-attached cockpit parts, world-space markers and screen-space text. [Reuse inventory](../docs/hud-inventory.md)
 - [ ] E05.2 Establish projection and safe areas for 4:3 and 16:9. Align the lead indicator, targeting brackets, mouse aim and hit regions at center and edges.
 - [ ] E05.3 Rebuild radar, warnings, objectives, messages, shields, weapons, speed, power, damage, font atlases and faction variations. Preserve visibility and warning timing.
 - [ ] E05.4 Compare cockpit-on, cockpit-off, rear/external views and zoom with keyboard, mouse and joystick. Check for stretched icons and spin on focus changes.

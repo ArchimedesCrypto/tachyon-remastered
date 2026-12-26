@@ -26,6 +26,46 @@ class CabinTests(TestCase):
         self.assertEqual(crc32(packet[24:]), cabin.HEADER.unpack_from(packet)[-1])
         self.assertNotEqual(packet, cabin.pack())
 
+    def test_pillared_cockpits_match_the_original_openings(self):
+        images = {path: cabin.inspect(path) for path in cabin.WINDOWS}
+        self.assertEqual(set(images), {cabin.PHOENIX, cabin.MACE, cabin.WARHAMMER})
+        self.assertEqual(len({image.tobytes() for image in images.values()}), 3)
+        for path in images:
+            self.assertTrue((path.parent / "source.blend").is_file())
+        # These original frame members cross the band that the Orion keeps clear.
+        for path, points in {
+            cabin.PHOENIX: ((316, 365), (222, 412), (410, 412)),
+            cabin.MACE: ((168, 200), (475, 200), (320, 440)),
+            cabin.WARHAMMER: ((70, 200), (580, 200), (320, 420)),
+        }.items():
+            for x, y in points:
+                self.assertEqual(images[path].getpixel((round(x * 4.5), round(y * 4.5)))[3], 255, (path, x, y))
+            # The sight stays clear in every cockpit.
+            self.assertEqual(images[path].getpixel((1440, 1080))[3], 0)
+
+    def test_two_band_packet_refuses_pillared_cockpits(self):
+        for path in cabin.WINDOWS:
+            with self.subTest(path.parts[-4]), self.assertRaisesRegex(ValueError, "window"):
+                cabin.pack(path)
+
+    def test_opening_check_finds_stray_pixels_and_gaps(self):
+        from PIL import Image
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "study.png"
+            Image.new("RGBA", (640, 480)).save(path)
+            with self.assertRaisesRegex(ValueError, "RGBA"):
+                cabin.inspect(path, cabin.MACE)
+            for point, color, error in (
+                ((1440, 1080), (255, 0, 0, 1), "open window"),
+                ((1440, 1980), (90, 80, 70, 254), "gap"),
+            ):
+                plate = cabin.inspect(cabin.MACE)
+                plate.putpixel(point, color)
+                plate.save(path, compress_level=1)
+                with self.assertRaisesRegex(ValueError, error):
+                    cabin.inspect(path, cabin.MACE)
+
     def test_invalid_study_never_occupies_the_flight_window(self):
         from PIL import Image
 

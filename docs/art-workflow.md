@@ -101,6 +101,27 @@ $blender = (python -c "from tools.probe import blender_path; print(blender_path(
 & $blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/studio/sable_cabin.py -- .local/cockpit/sable-review 2880 96 OPTIX
 ```
 
+### Pillared cockpits
+
+The [reuse inventory](hud-inventory.md) shows that every flyable ship has its own cockpit. Three of the nine ships after the Orion and Mako have one so far.
+
+| Cockpit | Original | Render | Source | Builder |
+| --- | --- | --- | --- | --- |
+| Phoenix 52 | Phoenix | [Render](../assets/studies/phoenix/r01/cabin/forward.png) | [Scene](../assets/studies/phoenix/r01/cabin/source.blend) | [Recipe](../tools/studio/phoenix_cabin.py) |
+| Mace 44 | Mace | [Render](../assets/studies/mace/r01/cabin/forward.png) | [Scene](../assets/studies/mace/r01/cabin/source.blend) | [Recipe](../tools/studio/mace_cabin.py) |
+| Warhammer 71 | Warhammer | [Render](../assets/studies/warhammer/r01/cabin/forward.png) | [Scene](../assets/studies/warhammer/r01/cabin/source.blend) | [Recipe](../tools/studio/warhammer_cabin.py) |
+
+They use the Kite 07 camera and procedural finishes, plus a [shared parts module](../tools/studio/bulkhead.py) for folded frames, screens and switchgear. Screens show a dim fixed pattern with no lettering or readings. The frames continue past the 4:3 edges for the later 16:9 view.
+
+```powershell
+$blender = (python -c "from tools.probe import blender_path; print(blender_path())").Trim()
+& $blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/studio/mace_cabin.py -- .local/cockpit/mace-review 2880 96 OPTIX
+```
+
+As in the original game, these pillars and hoops cross the middle of the view. The clear band used for Kite 07 and Sable 18 does not apply. `inspect` in the [cabin tool](../tools/glide/cabin.py) instead checks each render against the traced original openings, within 4 original pixels. Glass must be fully clear and the frame fully solid.
+
+**These three are not in the game yet.** The driver accepts only an upper and a lower band, and `pack` refuses anything between them. It needs a full-frame overlay, and a way to recognize each cockpit, before they can be flown. The original glass reflections are not modeled.
+
 ## Projected texture detail
 
 Run the optional NumPy check from the project root after building a candidate. It reads only the verified GLBs. Other studio commands still work without NumPy.

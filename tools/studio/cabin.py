@@ -711,6 +711,11 @@ def render(folder, width=1280, samples=12, device="CPU", source="", *, builder=a
     scene = bpy.context.scene
     scene.render.filepath = "//forward.png"
     bpy.context.preferences.filepaths.save_version = 0
+    # Blender remembers a folder in its file browser. Blank it before saving.
+    for space in (s for screen in bpy.data.screens for a in screen.areas for s in a.spaces):
+        if space.type == "FILE_BROWSER" and space.params:
+            space.params.directory = b"/" * 250
+            space.params.directory = b"//"
     # The finishes are procedural. Pack anything an edited scene has added.
     bpy.ops.file.pack_all()
     bpy.ops.wm.save_as_mainfile(filepath=str(folder / "source.blend"), compress=True)
