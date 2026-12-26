@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "id": "battleaxe",
+  "revision": "r01",
+  "label": "Battleaxe",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [11.4, 7.2, 13.2],
+  "max_texture": 1024,
+  "loadout_px": [1000, 1200],
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Ochre", "Brass", "Titanium", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "bow": [0.53, -6.31, -0.57],
+    "pilot": [0.53, -5.59, 0.1],
+    "muzzle.port": [4.93, -4.6, -2.12],
+    "muzzle.starboard": [-4.93, -4.6, -2.12],
+    "exhaust.port": [4.93, 1.15, -2.12],
+    "exhaust.starboard": [-4.93, 1.15, -2.12],
+    "exhaust.center": [0, 6.34, 0.02],
+    "exhaust.ventral": [0, -1.26, -2.17],
+    "marker": [0, 0, 3.75]
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "claymore",
+  "revision": "r01",
+  "label": "Claymore",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [10.2, 5.2, 15.8],
+  "max_texture": 1024,
+  "loadout_px": [760, 1200],
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Ochre", "Vermilion", "Brass", "Titanium", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "bow": [0, -7.53, -0.22],
+    "pilot": [0, -6.66, 0.39],
+    "muzzle.port": [1.82, -7.26, -1.77],
+    "muzzle.starboard": [-1.82, -7.26, -1.77],
+    "muzzle.port.inner": [1.35, -7.13, -1.77],
+    "muzzle.starboard.inner": [-1.35, -7.13, -1.77],
+    "muzzle.port.nose": [0.73, -7.5, -0.64],
+    "muzzle.starboard.nose": [-0.73, -7.5, -0.64],
+    "exhaust.port": [2.03, 7.54, -0.98],
+    "exhaust.starboard": [-2.03, 7.54, -0.98],
+    "exhaust.center": [0, 7.58, 0.75],
+    "marker": [0, 0, 2.75]
+  }
+}

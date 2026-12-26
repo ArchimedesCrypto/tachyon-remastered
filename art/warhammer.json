@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "id": "warhammer",
+  "revision": "r01",
+  "label": "Warhammer",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [11.0, 4.2, 16.6],
+  "max_texture": 1024,
+  "loadout_px": [800, 1200],
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Ochre", "Vermilion", "Brass", "Titanium", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "bow": [0, -6.38, -0.26],
+    "pilot": [0, -5.23, 0.1],
+    "muzzle.port": [3.61, -8.04, -1.06],
+    "muzzle.starboard": [-3.61, -8.04, -1.06],
+    "exhaust.port": [0.5, 7.9, 0.38],
+    "exhaust.starboard": [-0.5, 7.9, 0.38],
+    "exhaust.port.hip": [2.16, 1.81, 0.0],
+    "exhaust.starboard.hip": [-2.16, 1.81, 0.0],
+    "marker": [0, 0, 2.35]
+  }
+}
