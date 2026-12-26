@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // The slot and dimensions are fixed by the caller. No size is taken from unvalidated data.
 #pragma once
-#include <cstdio>
-#include <cstring>
-#include <vector>
 #include "GlOgl.h"
 #include <GL/glext.h>
-#include "checksum.h"
+#include "rgb_packet.h"
 
 namespace surface {
 struct Map {
@@ -16,14 +13,8 @@ struct Map {
 };
 
 inline bool upload(FILE* file, Map& m, unsigned index, const char* magic, GLint wrapS, GLint wrapT) {
-    struct Header { char tag[4]; uint32_t slot, w, h, crc; } header;
-    static_assert(sizeof(Header)==20,"SKY1 header mismatch");
-    if (std::fread(&header,sizeof(header),1,file)!=1 || std::memcmp(header.tag,magic,4) ||
-        header.slot!=index || header.w!=m.width || header.h!=m.height) return false;
-    const unsigned size = m.width*m.height*3;
-    std::vector<uint8_t> image(size);
-    if (std::fread(image.data(),1,size,file)!=size || std::fgetc(file)!=EOF ||
-        std::ferror(file) || transport::checksum(image.data(),size)!=header.crc) return false;
+    std::vector<uint8_t> image;
+    if (!readPacket(file,index,magic,m.width,m.height,image)) return false;
     glGenTextures(1,&m.texture);
     if (!m.texture) return false;
     glPushAttrib(GL_TEXTURE_BIT);

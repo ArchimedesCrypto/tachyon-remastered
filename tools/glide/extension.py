@@ -31,6 +31,7 @@ SOURCES = (
     "worlds.h",
     "worlds.cpp",
     "rgb.h",
+    "rgb_packet.h",
     "rooms.h",
     "deck.h",
     "display.h",
@@ -169,11 +170,15 @@ def integrate(directory):
     {
         SetWindowLong(hwnd, GWL_STYLE, WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
         MoveWindow(hwnd, 0, 0, 640, 480, false);
+        if (presentation::tryWide(hwnd,hWND,hDC,hRC)) goto contextReady;
         hwnd = presentation::open(hwnd, width, height);
         if (!hwnd) return false;
+        GlideMsg("Presentation: 2880x2160+480+0\\n");
     }
     else if ( UserConfig.InitFullScreen )""",
     )
+    anchor = "    wglMakeCurrent( hDC, hRC );"
+    source = substitute(source, anchor, anchor + "\ncontextReady:")
     anchor = "ReleaseDC( hWND, hDC );"
     source = substitute(source, anchor, anchor + "\n    presentation::close();")
     path.write_text(source, encoding="latin1", newline="\n")
@@ -182,6 +187,7 @@ def integrate(directory):
         shutil.copyfile(HERE / name, directory / name)
     cache_sampling(directory)
     for name in (
+        "Glide.cpp",
         "PGTexture.cpp",
         "GLRender.cpp",
         "grguBuffer.cpp",
@@ -192,6 +198,10 @@ def integrate(directory):
     ):
         path = directory / name
         source = '#include "materials.h"\n#include "placement.h"\n' + path.read_text("latin1")
+        # Offset raster operations only. Clip extents, projection and LFB stride stay safe.
+        source = '#include "layout.h"\n' + source
+        for call in ("glViewport", "glScissor", "glReadPixels"):
+            source = source.replace(f"{call}( ", f"{call}( presentation::offset() + ")
         if name == "PGTexture.cpp":
             anchor = "glBindTexture( GL_TEXTURE_2D, texNum );\n        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S,"
             head, sep, body = source.partition("bool PGTexture::MakeReady( void )")
@@ -238,6 +248,7 @@ def integrate(directory):
         OpenGL.Texture, Glide.State.DepthBufferMode, Glide.State.DepthBufferWritting, OpenGL.Blend);
     const auto& material = materials::selected();
     const bool art = plates::enabled();
+    const bool roomArt = art || (presentation::active.wide && !plates::requested());
     const canopy::Result cabin = canopy::submit(material, OGLRender.TVertex,
         OGLRender.NumberOfTriangles, OpenGL.Texture && !use_two_tex);
     if (cabin == canopy::Displayed)
@@ -293,12 +304,12 @@ def integrate(directory):
         OGLRender.NumberOfTriangles = 0;
         return;
     }
-    if (art && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
+    if (roomArt && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && OpenGL.SrcBlend == GL_SRC_ALPHA &&
         (OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA || OpenGL.DstBlend == GL_ONE) &&
         (navigation::draw(material, OGLRender.TVertex, OGLRender.TColor,
                           OGLRender.TTexture, OGLRender.NumberOfTriangles, Glide.State.DepthBufferWritting) ||
-         (Glide.State.DepthBufferWritting &&
+         (art && Glide.State.DepthBufferWritting &&
           (terminal_screens::draw(material, OGLRender.TVertex, OGLRender.TColor,
                                   OGLRender.TTexture, OGLRender.NumberOfTriangles) ||
            contracts::draw(material, OGLRender.TVertex, OGLRender.TColor,
@@ -307,10 +318,10 @@ def integrate(directory):
         OGLRender.NumberOfTriangles = 0;
         return;
     }
-    if (art && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
+    if (roomArt && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && Glide.State.DepthBufferWritting &&
         OpenGL.SrcBlend == GL_SRC_ALPHA &&
-        ((OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA &&
+        ((art && OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA &&
           dials::draw(material, OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture,
                       OGLRender.NumberOfTriangles)) ||
          ((OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA || OpenGL.DstBlend == GL_ONE) &&

@@ -39,10 +39,12 @@ class Window:
         if self.channel:
             self.channel.set_volume(volume / 100)
         w, h = pg.display.get_desktop_sizes()[0]
-        factor = max(1, min((w - 70) // 4, (h - 110) // 3, 480 if uhd else 320))
-        self.size = (factor * 4, factor * 3)
+        self.aspect = (16, 9) if bridge.wide else (4, 3)
+        x, y = self.aspect
+        factor = max(1, min((w - 70) // x, (h - 110) // y, (1920 if uhd else 1280) // x))
+        self.size = (factor * x, factor * y)
         self.screen = pg.display.set_mode(self.size, pg.RESIZABLE)
-        self.viewport = Viewport.inside(*self.screen.get_size())
+        self.viewport = Viewport.inside(*self.screen.get_size(), wide=self.bridge.wide)
         self.title()
         self.loading()
         if self.channel:
@@ -82,7 +84,7 @@ class Window:
         else:
             self.screen = pg.display.set_mode(self.size, pg.RESIZABLE)
         self.full = not self.full
-        self.viewport = Viewport.inside(*self.screen.get_size())
+        self.viewport = Viewport.inside(*self.screen.get_size(), wide=self.bridge.wide)
         self.draw()
 
     def event(self, e):
@@ -96,8 +98,8 @@ class Window:
             self.focus = True
         elif e.type in (pg.WINDOWSIZECHANGED, pg.WINDOWRESIZED):
             w, h = self.screen.get_size()
-            if w >= 4 and h >= 3:
-                self.viewport = Viewport.inside(w, h)
+            if w >= self.aspect[0] and h >= self.aspect[1]:
+                self.viewport = Viewport.inside(w, h, wide=self.bridge.wide)
                 self.draw()
         elif not self.focus:
             return True
@@ -132,6 +134,8 @@ class Window:
                 return True
             self.controls.press("button", e.button, down)
         elif e.type == pg.MOUSEWHEEL and e.y:
+            if self.bridge.wide and not self.aim and self.viewport.target(pg.mouse.get_pos()) is None:
+                return True
             button = 4 if e.y > 0 else 5
             self.controls.press("button", button, True)
             self.controls.press("button", button, False)

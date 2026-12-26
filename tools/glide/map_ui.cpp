@@ -14,7 +14,7 @@ using namespace station;
 constexpr Paint green{.1,1,.16}, yellow{1,.93,.1}, lilac{.72,.42,1}, azure{.12,.52,.9};
 constexpr Paint clamp{.87,.6,.34}, silver{.8,.8,.86};
 constexpr double full=240./255;
-surface::Map picture{2880,2160};
+station::Backdrop picture;
 struct Frame {
     TileSequence tiles;
     const Sheet* sheet=nullptr;
@@ -198,7 +198,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
           const TTextureStruct* uv, long count, bool write) {
     if (!v || !c || !uv || count<2 || count%2 || key.palette ||
         Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
-        Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT || !plates::enabled()) return false;
+        Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return false;
     const bool standard=OpenGL.DstBlend==GL_ONE_MINUS_SRC_ALPHA;
     if (frame.active && standard && write && key.format==2 && key.height==16) {
         const bool ok=lettering::draw(key,v,c,uv,count,{},false,lettering::Chart,frame.sheet->theme);
@@ -233,7 +233,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
         glPushMatrix();
         glLoadIdentity();
         glOrtho(0,640,480,0,OpenGL.ZNear,OpenGL.ZFar);
-        glViewport(0,0,OpenGL.WindowWidth,OpenGL.WindowHeight);
+        glViewport(presentation::offset(),0,OpenGL.WindowWidth,OpenGL.WindowHeight);
         glMatrixMode(GL_MODELVIEW);
         frame.active=backdrop(picture,2);
         if (frame.active) console();
@@ -305,7 +305,7 @@ void present() {
 }
 void release() {
     frame={};
-    surface::release(picture);
+    picture.release();
     pages=complete=dots=circles=pointers=letters=retained=0;
 }
 } // namespace navigation

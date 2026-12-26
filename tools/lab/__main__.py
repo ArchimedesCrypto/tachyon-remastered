@@ -37,6 +37,7 @@ def main(argv=None):
     start.add_argument(
         "--uhd", action="store_true", help="Center the 4:3 Glide view on a 3840 x 2160 screen"
     )
+    start.add_argument("--widescreen", action="store_true", help="Enable wide room backgrounds with --glide --uhd")
     start.add_argument("--resolution", type=int, choices=[0, 1, 2], default=0)
     launch = actions.add_parser("launch", help="Start space.exe in this desktop")
     launch.add_argument(
@@ -148,6 +149,7 @@ def main(argv=None):
                 args.resolution,
                 glide=args.glide,
                 uhd=args.uhd,
+                widescreen=args.widescreen,
                 survey=args.survey,
                 study=args.study,
                 shape=args.shape,

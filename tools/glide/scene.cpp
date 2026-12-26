@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <utility>
 #include "scene.h"
+#include "layout.h"
 #include "launchmask.h"
 
 namespace scene {
@@ -124,12 +125,12 @@ bool setup(Layer& layer) {
     glGetIntegerv(GL_SAMPLES, &samples);
     glGetIntegerv(GL_CURRENT_PROGRAM, &active);
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &target);
-    layer.width = GLsizei(OpenGL.WindowWidth);
+    layer.width = presentation::physicalWidth(OpenGL.WindowWidth);
     layer.height = GLsizei(OpenGL.WindowHeight);
     GlideMsg("Scene: client %dx%d depth=%d samples=%d\n", layer.width, layer.height, depth, samples);
     if (target || active || samples > 1 || (depth != 16 && depth != 24 && depth != 32) ||
         layer.width <= 0 || layer.height <= 0 || layer.width > maxSize || layer.height > maxSize ||
-        layer.width > 2880 || layer.height > 2160) return false;
+        layer.width > presentation::active.drawable().width || layer.height > 2160) return false;
     layer.transfer = api.program(passVertex, passFragment);
     if (!layer.transfer) return false;
     const GLint color = api.uniform(layer.transfer, "surface");
@@ -164,7 +165,7 @@ static bool available(Layer& layer) {
         layer.ready = setup(layer);
         GlideMsg("Scene: %s\n", layer.ready ? "opaque layer ready" : "unsupported, passing through");
     }
-    return layer.ready && OpenGL.WindowWidth==layer.width && OpenGL.WindowHeight==layer.height;
+    return layer.ready && presentation::physicalWidth(OpenGL.WindowWidth)==layer.width && OpenGL.WindowHeight==layer.height;
 }
 
 bool moveDistant() {
@@ -226,7 +227,7 @@ bool backBuffer() {
 // multisampling, a different target, or a changed depth convention.
 bool opaqueDepth() {
     const Layer& layer=layers[0];
-    if (!layer.ready || bound || OpenGL.WindowWidth!=layer.width ||
+    if (!layer.ready || bound || presentation::physicalWidth(OpenGL.WindowWidth)!=layer.width ||
         OpenGL.WindowHeight!=layer.height || !glIsEnabled(GL_DEPTH_TEST) ||
         glIsEnabled(GL_STENCIL_TEST) || glIsEnabled(GL_BLEND) ||
         glIsEnabled(GL_COLOR_LOGIC_OP)) return false;
@@ -245,7 +246,7 @@ bool opaqueDepth() {
 bool clipOpening() {
     // grClipWindow already maps the logical opening onto a narrow
     // viewport. Convert logical coordinates using the full drawable.
-    const GLint view[]={0,0,GLint(OpenGL.WindowWidth),GLint(OpenGL.WindowHeight)};
+    const GLint view[]={presentation::offset(),0,GLint(OpenGL.WindowWidth),GLint(OpenGL.WindowHeight)};
     GLint rect[4]{};
     glGetIntegerv(glIsEnabled(GL_SCISSOR_TEST) ? GL_SCISSOR_BOX : GL_VIEWPORT,rect);
     if (!launchmask::intersect(view,rect)) return false;

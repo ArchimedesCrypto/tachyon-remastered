@@ -3,6 +3,7 @@
 #pragma once
 #include "display.h"
 #include "rgb.h"
+#include "layout.h"
 #include "lettering.h"
 
 namespace station {
@@ -68,8 +69,37 @@ inline bool picture(GLuint texture,double left,double top,double right,double bo
     return true;
 }
 
-inline bool backdrop(surface::Map& image, unsigned index) {
-    return picture(surface::texture(image,"Room","BAY1",index),0,0,640,480);
+struct Backdrop {
+    surface::Map centered{2880,2160}, wide{3840,2160};
+    void release() {
+        surface::release(centered);
+        surface::release(wide);
+    }
+};
+
+inline bool backdrop(Backdrop& image, unsigned index) {
+    using namespace presentation;
+    const GLuint texture=active.wide ? surface::texture(image.wide,"RoomWide","BAY2",index) : 0;
+    if (!texture)
+        return picture(surface::texture(image.centered,"Room","BAY1",index),0,0,640,480);
+
+    // Only the static picture may extend past the safe viewport.
+    const auto pass=active.full(Pass::Wide);
+    const auto& v=pass.viewport;
+    const auto& o=pass.ortho;
+    glPushAttrib(GL_SCISSOR_BIT|GL_TRANSFORM_BIT|GL_VIEWPORT_BIT);
+    glViewport(v.x,v.y,v.width,v.height);
+    glDisable(GL_SCISSOR_TEST);
+    glMatrixMode(GL_PROJECTION);
+    glPushMatrix();
+    glLoadIdentity();
+    glOrtho(o.left,o.right,o.bottom,o.top,OpenGL.ZNear,OpenGL.ZFar);
+    glMatrixMode(GL_MODELVIEW);
+    widePlate=picture(texture,o.left,o.top,o.right,o.bottom);
+    glMatrixMode(GL_PROJECTION);
+    glPopMatrix();
+    glPopAttrib();
+    return widePlate;
 }
 
 inline void shimmer(double x, double y, double w, double h, Paint tint, double strength) {

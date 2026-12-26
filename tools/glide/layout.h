@@ -80,4 +80,9 @@ struct Layout {
         return {dx*640/(wide ? .75*outer.width : outer.width), dy*480/outer.height};
     }
 };
+// Glide keeps its safe buffer width and LFB stride in both UHD modes.
+extern Layout active;
+extern bool widePlate;
+inline int offset() { return active.safe().x; }
+inline int physicalWidth(int safeWidth) { return active.wide ? active.drawable().width : safeWidth; }
 } // namespace presentation

@@ -13,15 +13,27 @@ class Viewport:
     top: int
     width: int
     height: int
+    wide: bool = False
 
     @classmethod
-    def inside(cls, width, height):
-        require(width >= 4 and height >= 3, "Window is too small")
-        factor = min(width // 4, height // 3)
-        w, h = 4 * factor, 3 * factor
-        return cls((width - w) // 2, (height - h) // 2, w, h)
+    def inside(cls, width, height, *, wide=False):
+        x, y = (16, 9) if wide else (4, 3)
+        factor = min(width // x, height // y)
+        require(factor >= 1, "Window is too small")
+        w, h = x * factor, y * factor
+        return cls((width - w) // 2, (height - h) // 2, w, h, wide)
+
+    @property
+    def safe(self):
+        # Exact integer edges because wide viewports are multiples of 16.
+        if not self.wide:
+            return self
+        margin = self.width // 8
+        return Viewport(self.left + margin, self.top, self.width - 2 * margin, self.height)
 
     def target(self, pos):
+        if self.wide:
+            return self.safe.target(pos)
         x, y = pos[0] - self.left, pos[1] - self.top
         if not (0 <= x < self.width and 0 <= y < self.height):
             return None
@@ -78,7 +90,7 @@ class Input:
     def look(self, viewport, delta):
         # Keep subpixel travel so slow tracking on a high-resolution display still works.
         dx, dy = self.delta
-        dx += delta[0] * 640 / viewport.width
+        dx += delta[0] * 640 / viewport.safe.width
         dy += delta[1] * 480 / viewport.height
         self.delta = [dx - int(dx), dy - int(dy)]
         x, y = max(-320, min(319, int(dx))), max(-240, min(239, int(dy)))

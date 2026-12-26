@@ -25,6 +25,7 @@ def open_desktop(
     *,
     game=None,
     uhd=False,
+    widescreen=False,
     gpu=False,
     original=None,
     refresh=False,
@@ -42,9 +43,13 @@ def open_desktop(
         )
         # A newly created desktop already contains the full selected revision.
         refresh = refresh_art = False
-        desk.start(game, glide=True, uhd=uhd, viewer=True, gpu=gpu, study="enamel", shape="kite")
+        desk.start(
+            game, glide=True, uhd=uhd, viewer=True, gpu=gpu, study="enamel", shape="kite",
+            **({"widescreen": True} if widescreen else {}),
+        )
         state = "new"
     else:
+        require(not widescreen, "Use --widescreen only for a new desktop")
         require(exists == desk.name, "Unexpected desktop selection")
         require(game is None, "An existing desktop already has its read-only game files")
         desk.connect()
@@ -101,6 +106,7 @@ def main(argv=None):
     )
     parser.add_argument("--game", type=Path, help="Installed game folder on first start")
     parser.add_argument("--gpu", action="store_true", help="Use the optional Wine 11 WSL D3D12 image")
+    parser.add_argument("--widescreen", action="store_true", help="Enable wide rooms with --uhd on a new desktop")
     parser.add_argument(
         "--uhd", action="store_true", help="Use a 2880 × 2160 view on a 3840 × 2160 desktop"
     )
@@ -137,6 +143,7 @@ def main(argv=None):
             args.session,
             game=args.game,
             uhd=args.uhd,
+            widescreen=args.widescreen,
             gpu=args.gpu,
             original=args.original,
             refresh=args.refresh_driver,

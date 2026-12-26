@@ -534,10 +534,10 @@ class RoomPacketTests(TestCase):
     def test_wide_packets_only_bind_verified_slots(self):
         self.assertEqual(
             {i: spec[0] for i, spec in rooms.WIDE_ROOMS.items()},
-            {1: "alpha", 2: "chart", 3: "europa", **dict(enumerate(self.EXTRA, 6))},
+            {1: "alpha", 2: "chart", 3: "europa", 4: "galspan", 5: "bora", **dict(enumerate(self.EXTRA, 6))},
         )
         with self.assertRaises(KeyError):
-            rooms.pack(4, wide=True)
+            rooms.pack(10, wide=True)
         for slot in rooms.WIDE_ROOMS:
             packet = rooms.pack(slot, wide=True)
             payload = memoryview(packet)[rgb.HEADER.size :]

@@ -30,8 +30,11 @@ struct DisplayBuffer {
         width = DisplayWidth(d, screen);
         height = DisplayHeight(d, screen);
         if (width == 3840 && height == 2160) {
-            left = 480;
-            width = 2880;
+            const char *wide = std::getenv("FLIGHT_WIDE");
+            if (!wide || std::strcmp(wide, "1")) {
+                left = 480;
+                width = 2880;
+            }
         } else if (width != 640 || height != 480) return false;
         if (DefaultDepth(d,screen) != 24 || !XShmQueryExtension(d)) return false;
         img = XShmCreateImage(d, DefaultVisual(d,screen), 24, ZPixmap, nullptr,

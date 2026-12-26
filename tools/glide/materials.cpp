@@ -7,6 +7,7 @@
 #include "GlOgl.h"
 #include "GLRender.h"
 #include "materials.h"
+#include "layout.h"
 #include "cadence.h"
 #include "plates.h"
 #include "instruments.h"
@@ -85,7 +86,7 @@ void finish() {
 
 void upload(unsigned texture, unsigned width, unsigned height, int format,
             unsigned palette, const unsigned char* pixels, unsigned available) {
-    if (!enabled() && !plates::requested()) return;
+    if (!enabled() && !plates::requested() && !presentation::active.wide) return;
     identifiers.erase(texture);
     if (!pixels || !width || !height || width > 256 || height > 256 ||
         format < 0 || format > 15 || identifiers.size() >= 16384) return;
@@ -101,7 +102,7 @@ void upload(unsigned texture, unsigned width, unsigned height, int format,
 }
 
 void select(unsigned texture) {
-    if (!enabled() && !plates::requested()) return;
+    if (!enabled() && !plates::requested() && !presentation::active.wide) return;
     const auto it = identifiers.find(texture);
     current = it == identifiers.end() ? Key{} : it->second;
 }

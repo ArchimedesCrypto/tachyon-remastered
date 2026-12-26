@@ -185,7 +185,7 @@ def video_settings(hardware, resolution, glide, uhd):
     return text.replace("\n", "\r\n").encode("ascii")
 
 
-def start_args(docker, name, files, hardware=True, uhd=False, *, viewer=False, gpu=False):
+def start_args(docker, name, files, hardware=True, uhd=False, *, viewer=False, gpu=False, widescreen=False):
     require(hardware or not viewer, "Viewer needs the 24-bit desktop")
     require(hardware or not gpu, "GPU rendering needs the 24-bit desktop")
     args = [
@@ -207,6 +207,8 @@ def start_args(docker, name, files, hardware=True, uhd=False, *, viewer=False, g
         "--cpus=4",
         "--shm-size=128m",
     ]
+    if widescreen:
+        args.extend(["--label", f"{LABEL}.widescreen=1"])
     if gpu:
         args.extend(["--device=/dev/dxg:/dev/dxg:rw", "--label", f"{LABEL}.viewer={int(viewer)}"])
         for path in GPU_DIRS:
@@ -245,10 +247,12 @@ class Desktop:
         self.id = None
         self.viewer = False
         self.gpu = False
+        self.widescreen = self.wide_active = False
 
     def connect(self, expected=None):
         info = json.loads(call([*self.docker, "inspect", "--type", "container", self.name]))[0]
         self.id = check_isolation(info, self.name, expected)
+        self.widescreen = info["Config"]["Labels"].get(f"{LABEL}.widescreen") == "1"
         self.gpu = info["Config"]["Image"] == GPU_IMAGE
         self.viewer = info["Config"]["Image"] == VIEWER_IMAGE or (
             self.gpu and info["Config"]["Labels"].get(f"{LABEL}.viewer") == "1"
@@ -267,6 +271,7 @@ class Desktop:
         *,
         glide=False,
         uhd=False,
+        widescreen=False,
         survey=False,
         study=None,
         shape=None,
@@ -275,6 +280,7 @@ class Desktop:
         viewer=False,
         gpu=False,
     ):
+        require(not widescreen or (glide and uhd), "Widescreen needs --glide --uhd")
         require(not gpu or glide, "The GPU lab needs --glide")
         require(not viewer or glide, "The interactive viewer needs --glide")
         require(not survey or glide, "A frame survey requires --glide")
@@ -288,7 +294,7 @@ class Desktop:
         if kite_revision is not None or sable_revision is not None:
             require(shape == "kite", "Choose --shape kite to test ship revisions")
         cfg = video_settings(hardware, resolution, glide, uhd)
-        driver = renderer.load_build(playback=viewer) if glide else None
+        driver = renderer.load_build(playback=viewer and not widescreen) if glide else None
         images = plates.pack(plates.study(study)) if study else None
         mesh = sable = None
         forward = courier = None
@@ -315,7 +321,9 @@ class Desktop:
         _, tables, baseline = check_plan()
         check_installation(report, tables, baseline)
         files = pick_files(root, report)
-        args = start_args(self.docker, self.name, files, hardware, uhd, viewer=viewer, gpu=gpu)
+        args = start_args(
+            self.docker, self.name, files, hardware, uhd, viewer=viewer, gpu=gpu, widescreen=widescreen
+        )
         identifier = call(args, timeout=150).strip()
         require(re.fullmatch("[a-f0-9]{64}", identifier), "No test container ID")
         try:
@@ -337,6 +345,8 @@ class Desktop:
                     self.run(
                         "sh", "-ec", "set -C; cat > LabArt.pack; : > LabArt.enabled", input_data=images
                     )
+                if mesh or widescreen:
+                    self.stage_rooms(widescreen)
                 if survey:
                     self.run("sh", "-ec", "set -C; : > LabSurvey.enabled")
                 if shape:
@@ -359,10 +369,6 @@ class Desktop:
                         for index, material in briefings.available():
                             self.run(
                                 "sh", "-ec", f"set -C; cat > LabBrief{index}.pack", input_data=material
-                            )
-                        for index, material in rooms.available():
-                            self.run(
-                                "sh", "-ec", f"set -C; cat > LabRoom{index}.pack", input_data=material
                             )
                         for index, material in worlds.available():
                             self.run(
@@ -388,6 +394,14 @@ class Desktop:
         except BaseException:
             call([*self.docker, "stop", "-t", "2", identifier])
             raise
+
+    def stage_rooms(self, widescreen=False):
+        for wide in (False, True) if widescreen else (False,):
+            prefix = "LabRoomWide" if wide else "LabRoom"
+            for index, material in rooms.available(wide=wide):
+                self.run("sh", "-ec", f"set -C; cat > {prefix}{index}.pack", input_data=material)
+        if widescreen:
+            self.run("sh", "-ec", "set -C; : > LabWidescreen.enabled")
 
     def start_audio(self):
         """Render only the virtual desktop's audio to its own output monitor."""
@@ -432,14 +446,13 @@ class Desktop:
             )
         payload, digest, extra = None, "", ()
         if refresh_art:
-            payload, checksum = revisions.bundle(
-                revisions.artwork(
-                    self.viewer, kite_revision=kite_revision, sable_revision=sable_revision
-                )
+            records = revisions.artwork(
+                self.viewer and not self.widescreen, kite_revision=kite_revision, sable_revision=sable_revision
             )
-            extra = (checksum, *revisions.FILES)
+            payload, checksum = revisions.bundle(records, widescreen=self.widescreen)
+            extra = (checksum, *revisions.files(self.widescreen))
         elif refresh_driver:
-            payload = renderer.load_build(playback=self.viewer)[renderer.DRIVER]
+            payload = renderer.load_build(playback=self.viewer and not self.widescreen)[renderer.DRIVER]
             digest = sha256(payload).hexdigest()
         # Wine may keep a process alive after its window goes away. Wait for a clean
         # exit and never terminate the old client to gain access to a pilot's save.
@@ -486,7 +499,7 @@ class Desktop:
             input_data=payload,
         )
         if refresh_art:
-            print(f"Refreshed {len(revisions.FILES)} lab components from visual bundle {checksum}")
+            print(f"Refreshed {len(extra) - 1} lab components from visual bundle {checksum}")
         if refresh_driver:
             print(f"Refreshed lab OpenGLide SHA-256 {digest}")
         cmd = "trap 'rmdir /tmp/flight-active' EXIT; WINEDEBUG=+loaddll wine ./space.exe > /tmp/flight.log 2>&1"
@@ -510,6 +523,7 @@ class Desktop:
     def check_glide(self):
         screen = self.run("xdotool", "getdisplaygeometry").strip()
         require(screen in {"640 480", "3840 2160"}, "Unexpected lab display")
+        self.wide_active = False
         uhd = screen == "3840 2160"
         width, height = UHD_VIEW if uhd else (WIDTH, HEIGHT)
         target = ("xdotool", "search", "--onlyvisible", "--name")
@@ -540,7 +554,22 @@ class Desktop:
                 if uhd:
                     backdrop = self.run(*target, "^Glide presentation$", "getwindowgeometry", "--shell")
                     require("X=0\nY=0\nWIDTH=3840\nHEIGHT=2160\n" in backdrop, "Invalid backdrop")
-                    self.run("grep", "-q", f"^Presentation: {width}x{height}+{x}+0", "OpenGLid.log")
+                    # Wine may recreate the context. Only its last verified child is active.
+                    mode = self.run(
+                        "sh", "-ec",
+                        r"""
+                        last=$(grep -a '^Presentation:' OpenGLid.log | tail -1 | tr -d '\r')
+                        if printf '%s\n' "$last" | grep -qx "$1"; then exit 0; fi
+                        test -f LabWidescreen.enabled && test "$last" = 'Presentation: 3840x2160+0+0' ||
+                            { echo 'Unexpected Glide presentation' >&2; exit 1; }
+                        echo wide
+                        """,
+                        "presentation", f"^Presentation: {width}x{height}+{x}+0",
+                    ).strip()
+                    if mode == "wide":
+                        self.wide_active = True
+                        width, height = UHD
+                        x = 0
                 print(
                     f"OpenGLide active. {width} x {height} at ({x}, 0) on {screen.replace(' ', ' x ')}."
                 )

@@ -19,7 +19,7 @@ struct Totals {
     unsigned panels=0, typeCells=0, rejected=0, cursors=0;
 };
 struct RoomState {
-    surface::Map image{2880,2160};
+    Backdrop image;
     Totals totals;
 };
 RoomState states[sizeof(deck::layouts)/sizeof(*deck::layouts)];
@@ -752,7 +752,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
           const TTextureStruct* uv, long count) {
     if (!v || !c || !uv || count<2 || count%2 ||
         Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
-        Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT || !plates::enabled()) return false;
+        Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return false;
     if (frame.active && (key.format==2 || (key.width==32 && key.height==32)))
         return menu(key,v,c,uv,count);
     const unsigned minWidth=!frame.active || frame.room==deck::Alpha ? 64u : frame.sevenControls() ? 16u : 32u;
@@ -790,6 +790,20 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
 }
 
 void present() {
+    // Both back buffers can retain a previous room through fades and art toggles.
+    if (presentation::active.wide && !presentation::widePlate) {
+        const auto safe=presentation::active.safe();
+        glPushAttrib(GL_SCISSOR_BIT|GL_COLOR_BUFFER_BIT);
+        glEnable(GL_SCISSOR_TEST);
+        glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+        glClearColor(0,0,0,1);
+        for (int x : {0,safe.x+safe.width}) {
+            glScissor(x,0,safe.x,safe.height);
+            glClear(GL_COLOR_BUFFER_BIT);
+        }
+        glPopAttrib();
+    }
+    presentation::widePlate=false;
     if (frame.active) {
         auto& r=stats();
         if (frame.complete()) ++r.complete;
@@ -809,7 +823,7 @@ void present() {
 void release() {
     frame={};
     for (auto& state : states) {
-        surface::release(state.image);
+        state.image.release();
         state.totals={};
     }
     legend=pointer=false;

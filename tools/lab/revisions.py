@@ -51,24 +51,38 @@ MAX_ARCHIVE = 4 * MAX_COMPONENT + FULL_CABINS + sum(
 )
 
 
-def bundle(records):
+WIDE_FILES = {slot: f"LabRoomWide{slot}.pack" for slot in rooms.WIDE_ROOMS}
+
+
+def files(widescreen):
+    return (*FILES, *WIDE_FILES.values()) if widescreen else FILES
+
+
+def bundle(records, *, widescreen=False):
     """A private, deterministic, flat transfer. No disk walks or game inputs."""
+    allowed = files(widescreen)
+    limit = MAX_ARCHIVE
+    if widescreen:
+        from itertools import chain
+
+        records = chain(records, ((name, rooms.pack(slot, wide=True)) for slot, name in WIDE_FILES.items()))
+        limit += len(WIDE_FILES) * MAX_COMPONENT
     output = BytesIO()
     names = []
     with TarFile(mode="w", fileobj=output) as archive:
         for name, data in records:
-            if name not in FILES or name in names or not data:
+            if name not in allowed or name in names or not data:
                 raise ValueError("Invalid or duplicate renderer component")
-            if len(data) > MAX_COMPONENT or output.tell() + len(data) > MAX_ARCHIVE:
+            if len(data) > MAX_COMPONENT or output.tell() + len(data) > limit:
                 raise ValueError("Oversized renderer component")
             names.append(name)
             info = TarInfo(name=name)
             info.mode = 0o600
             info.size = len(data)
             archive.addfile(info, BytesIO(data))
-    if set(names) != set(FILES):
+    if set(names) != set(allowed):
         raise ValueError("Incomplete visual refresh")
-    if output.tell() > MAX_ARCHIVE:
+    if output.tell() > limit:
         raise ValueError("Oversized rendering archive")
     payload = output.getvalue()
     return payload, sha256(payload).hexdigest()

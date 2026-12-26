@@ -8,10 +8,10 @@ import subprocess
 from threading import Event, Lock, Thread
 from time import monotonic
 
-from tools.lab.session import Desktop, require
+from tools.lab.session import Desktop, UHD, UHD_VIEW, require
 
 HEADER = struct.Struct("<III")
-SIZES = {(640, 480), (2880, 2160)}
+SIZES = {(640, 480), UHD_VIEW, UHD}
 RATE = 44_100
 CHANNELS = 2
 CHUNK = 2048 * CHANNELS * 2
@@ -78,6 +78,7 @@ class Bridge:
         require(desk.id and desk.viewer, "Start a local --viewer desktop first")
         require(1 <= fps <= 120, "Choose a stream rate between 1 and 120")
         self.desk = desk
+        self.wide = desk.wide_active is True
         self.audio = audio
         self.interval = 1.0 / fps
         self.images = deque(maxlen=1)
@@ -93,7 +94,8 @@ class Bridge:
 
     def __enter__(self):
         try:
-            self.video = start_child(self.desk, VIDEO)
+            script = "export FLIGHT_WIDE=1\n" + VIDEO if self.wide else VIDEO
+            self.video = start_child(self.desk, script)
             self.start(self._frames)
             if self.audio:
                 self.sound = start_child(self.desk, SOUND)
@@ -137,6 +139,10 @@ class Bridge:
             if frame is None:
                 self.closed.set()
                 return
+            require(
+                ((frame.width, frame.height) == UHD) == self.wide,
+                "Viewer capture mode mismatch. Rebuild the lab viewer image.",
+            )
             self.images.append(frame)
             self.stopped.wait(max(0, self.interval - (monotonic() - t0)))
 
