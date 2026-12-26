@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "laser_mine",
+  "revision": "r01",
+  "label": "Heavy Laser Proximity Mine",
+  "type": "ordnance-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 160, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [4, 3.8, 4.4],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Ochre", "Brass", "Titanium", "Vermilion", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "left": [-1.08, -2.385, 0],
+    "right": [1.08, -2.385, 0],
+    "sensor": [0, -1.851, 0]
+  }
+}

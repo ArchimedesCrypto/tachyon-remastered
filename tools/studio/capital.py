@@ -50,7 +50,6 @@ def dress_armour(paints, seed, bora=True, tint=None):
     """Weather the cladding and wire packed metal and roughness for Blender 3.3."""
     import bpy
     import numpy as np
-
     from .finishes import texture
 
     if bora:

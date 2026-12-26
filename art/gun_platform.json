@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "gun_platform",
+  "revision": "r01",
+  "label": "Armored Defense Gun Platform",
+  "type": "structure-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 160, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [31, 20, 32],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Ochre", "Brass", "Titanium", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "upper": [0, 0, 5.4],
+    "lower": [0, 0, -5.4]
+  }
+}
