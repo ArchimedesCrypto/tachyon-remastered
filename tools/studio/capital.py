@@ -14,7 +14,7 @@ GOLD = "Ochre"
 BLUE = "Lagoon"
 
 
-def dress_hull(paints, seed, x, z, radius, pitch, squash=1, bora=True):
+def dress_hull(paints, seed, x, z, radius, pitch, squash=1, bora=True, *, plume=None, tint=None):
     """Register the burn pattern on the two aft-facing UV projections."""
     import bpy
     import numpy as np
@@ -29,7 +29,7 @@ def dress_hull(paints, seed, x, z, radius, pitch, squash=1, bora=True):
         colors = ("fff4bd", "ffd066", "ff8b18", "ff5004", "c42e02")
 
     # The capital ships have darker, more weathered armour than the fighter fleet.
-    tint = (
+    tint = tint or (
         {"Titanium": 0.76, "Ceramic": 0.74, "Brass": 0.81, "Ochre": 0.89}
         if bora
         else {"Ceramic": 0.81, "Titanium": 0.74, "Lagoon": (0.65, 0.62, 0.58)}
@@ -66,7 +66,7 @@ def dress_hull(paints, seed, x, z, radius, pitch, squash=1, bora=True):
         / radius
     )
     fire = np.stack(
-        [np.interp(d, (0, 0.36, 0.68, 0.9, 1), c) for c in zip(*map(rgb, colors))],
+        [np.interp(d, (0, 0.36, 0.68, 0.9, 1), c) for c in zip(*map(rgb, plume or colors))],
         axis=2,
     )
     shader = paints["Signal"].node_tree.nodes["Principled BSDF"]
