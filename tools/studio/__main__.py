@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+from . import framing
 from .contract import check, png_size
 from .library import BUNDLED, ROOT, audited, blender, build, select, selection, specification, stamp
 
@@ -32,7 +33,7 @@ def main(argv=None):
     cards.add_argument("--blender", type=Path)
     cards.add_argument("--samples", type=int, choices=(8, 16, 32, 64, 128, 192, 256), default=64)
     cards.add_argument("--device", choices=("CPU", "CUDA", "OPTIX"), default="CPU")
-    room = actions.add_parser("room", help="Build an editable station set and a 4:3 Cycles plate")
+    room = actions.add_parser("room", help="Build an editable station set and a Cycles plate")
     room.add_argument(
         "name",
         choices=(
@@ -48,8 +49,9 @@ def main(argv=None):
     )
     room.add_argument("--blender", type=Path)
     room.add_argument("--device", choices=("CPU", "CUDA", "OPTIX"), default="CPU")
-    room.add_argument("--width", type=int, choices=(960, 1280, 1920, 2880, 3840), default=2880)
-    room.add_argument("--samples", type=int, choices=(8, 16, 32, 64, 128, 192, 256), default=192)
+    room.add_argument("--aspect", choices=framing.SPANS, default="4:3")
+    room.add_argument("--width", type=int, choices=(960, 1280, 1920, 2880, 3840))
+    room.add_argument("--samples", type=int, choices=(8, 16, 32, 64, 96, 128, 192, 256), default=192)
     surfaces = actions.add_parser(
         "finishes", help="Rebuild a flight-study paint set from scratch in Blender"
     )
@@ -138,19 +140,20 @@ def main(argv=None):
                 print(dest, flush=True)
             return 0
         if args.action == "room":
+            width, height = framing.dimensions(args.width, args.aspect)
             out = ROOT / ".local" / "studio" / "station" / args.name / stamp()
             out.mkdir(parents=True, exist_ok=False)
             dest = out / (args.name + ".png")
             blender(
                 "stage.py",
-                [dest, args.width, args.samples, args.device, args.name],
+                [dest, width, args.samples, args.device, args.name, "--aspect", args.aspect],
                 out / "render.log",
                 path=args.blender,
                 timeout=4600,
             )
             check(dest.with_suffix(".blend").is_file(), "Missing editable room")
             check(
-                png_size(dest.read_bytes(), 4096) == (args.width, args.width * 3 // 4),
+                png_size(dest.read_bytes(), 4096) == (width, height),
                 "Unexpected room plate size",
             )
             print(dest)

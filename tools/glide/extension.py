@@ -7,6 +7,7 @@ from textwrap import indent
 
 HERE = Path(__file__).resolve().parent
 SOURCES = (
+    "layout.h",
     "sampling.h",
     "materials.h",
     "materials.cpp",

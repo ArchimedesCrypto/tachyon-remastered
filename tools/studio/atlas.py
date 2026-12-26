@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from . import framing
 from .atmosphere import ease, fBm, mix, rgb
 
 # The chart window in the 640 x 480 view, with the frame's rounded corners.
@@ -509,30 +510,59 @@ def window(x, y):
     return 1 - ease(-0.5, 0.5, outside)
 
 
-def build(width):
+def surround(x, y):
+    """Recessed cooling fins, violet strip lights and bolted steel end plates."""
+    u = np.abs(x - 320) - 320
+    v = np.abs(y - 240)
+    grain = noise(x, y, 12, 717, 5, 0.7)
+    light = 0.5 + 0.45 * np.cos((u - 28) / 29) + 0.16 * grain
+    # Distance from the bevel of a chamfered grille.
+    dx = np.abs(u - 63)
+    d = np.maximum(np.maximum(dx - 25, v - 164), dx + v - 181)
+    light += 0.7 * np.exp(-((d - 2) ** 2)) - 0.45 * np.exp(-((d - 4) ** 2))
+    fins = np.maximum(0, 1 - (y % 6) / 4)
+    light *= np.where(d < 0, 0.14 + 0.62 * fins, 1)
+    bolt = np.hypot(dx - 20, v - 178)
+    light += np.exp(-((bolt - 2.3) ** 2) * 6) - 0.7 * (bolt < 2)
+    light *= np.where(np.abs(v - 189) < 1, 0.18, 1)
+    metal = rgb((5, 3, 12)) + light[..., None] * rgb((25, 25, 36))
+    strip = np.hypot(u - 18, np.maximum(v - 152, 0))
+    glow = np.exp(-strip / 5) * 0.32 + np.exp(-strip**2) * (v % 32 < 29)
+    return mix(rgb(MARGIN), metal + glow[..., None] * rgb((80, 47, 162)), ease(0, 14, u)[..., None])
+
+
+def build(width=None, aspect="4:3"):
+    width, h = framing.dimensions(width, aspect)
     if width not in (640, 960, 1280, 1920, 2880, 3840):
-        raise ValueError("Expected a 4:3 chart width")
-    h = width * 3 // 4
-    scale = width / 640
-    image = np.zeros((h, width, 3), dtype="f")
+        raise ValueError(f"Expected a {aspect} chart width")
+    scale = h / 480
+    offset = (width - round(640 * scale)) // 2
+    # Keep star positions and the dither sequence local to the interactive inset.
+    inset = width - 2 * offset
+    image = np.zeros((h, inset, 3), dtype="f")
     for i, design in enumerate(CLOUDS):
         cloud(image, scale, design, 17701 + i * 519)
     # Roll off like film, so bright cores stay colored instead of clipping.
     image = 255 * (1 - np.exp(-1.32 * image / 255))
     points(image, scale, 924)
-    x = (np.arange(width, dtype="f") + 0.5) / scale
+    x = (np.arange(inset, dtype="f") + 0.5) / scale
     y = (np.arange(h, dtype="f")[:, None] + 0.5) / scale
     image = mix(rgb(MARGIN), image, window(x, y)[..., None])
     # Sub-level dither keeps the long, dark gradients from banding.
-    image += np.random.default_rng(31).uniform(-0.5, 0.5, (h, width, 1)).astype("f") * (image > 1)
+    image += np.random.default_rng(31).uniform(-0.5, 0.5, (h, inset, 1)).astype("f") * (image > 1)
+    if offset:
+        # Pixel centers in the signed logical domain, starting at L = -offset / scale.
+        u = (np.arange(width, dtype="f") + 0.5 - offset) / scale
+        image = np.concatenate((surround(u[:offset], y), image, surround(u[-offset:], y)), axis=1)
     return Image.fromarray(np.clip(np.rint(image), 0, 255).astype(np.uint8))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("destination", type=Path)
-    parser.add_argument("--width", type=int, default=2880)
+    parser.add_argument("--width", type=int)
+    parser.add_argument("--aspect", choices=framing.SPANS, default="4:3")
     args = parser.parse_args()
-    chart = build(args.width)
+    chart = build(args.width, args.aspect)
     with args.destination.open("xb") as output:
         chart.save(output, "PNG", compress_level=8)

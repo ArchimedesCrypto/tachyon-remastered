@@ -12,16 +12,21 @@ ROOMS = {
     4: ("galspan", 2880, 2160),
     5: ("bora", 2880, 2160),
 }
+WIDE_ROOMS = {1: ("alpha", 3840, 2160), 2: ("chart", 3840, 2160), 3: ("europa", 3840, 2160)}
 
 
-def pack(index):
+def pack(index, *, wide=False):
+    if wide:
+        spec = WIDE_ROOMS[index]
+        return rgb.encode(b"BAY2", index, spec, ROOT / "wide" / (spec[0] + ".png"))
     spec = ROOMS[index]
     return rgb.encode(b"BAY1", index, spec, ROOT / (spec[0] + ".png"))
 
 
-def available():
-    for index, (name, _, _) in ROOMS.items():
+def available(*, wide=False):
+    registry = WIDE_ROOMS if wide else ROOMS
+    for index, (name, _, _) in registry.items():
         try:
-            yield index, pack(index)
+            yield index, pack(index, wide=wide)
         except (OSError, ValueError) as exc:
             print(f"Skipping room study {name} ({exc})")

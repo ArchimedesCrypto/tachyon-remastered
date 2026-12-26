@@ -4,6 +4,7 @@
 #include <initializer_list>
 #include <limits>
 #include "registration.h"
+#include "layout.h"
 #include "sampling.h"
 #include "chaseview.h"
 #include "launchmask.h"
@@ -3494,7 +3495,97 @@ void textureSampling() {
     assert(a.update(0,6,7,8));
 }
 
+void stationLayout() {
+    using namespace presentation;
+    const Layout centered{}, wide{true};
+    const auto nearValue = [](double a, double b) { assert(std::abs(a-b) < 1e-9); };
+    const auto rect = [](Rect v, int x, int y, int w, int h) {
+        assert(v.x == x && v.y == y && v.width == w && v.height == h);
+    };
+    const auto safe = Pass::Safe, world = Pass::Wide;
+    const auto upper = Origin::UpperLeft, lower = Origin::LowerLeft;
+    nearValue(Layout::s, 4.5);
+    nearValue(Layout::r, (16./9)/(4./3));
+    nearValue(Layout::W, 640*Layout::r);
+    nearValue(Layout::L, 320-Layout::W/2);
+    nearValue(Layout::R, 320+Layout::W/2);
+    nearValue(Layout::producerX(0), Layout::L);
+    nearValue(Layout::producerX(640), Layout::R);
+    nearValue(Layout::producerX(320), 320);
+    rect(wide.drawable(), 0, 0, 3840, 2160);
+    rect(wide.safe(), 480, 0, 2880, 2160);
+    rect(centered.drawable(), 0, 0, 2880, 2160);
+    for (auto origin : {upper, lower}) {
+        const Clip scene = wide.full(world, origin);
+        rect(scene.viewport, 0, 0, 3840, 2160);
+        nearValue(scene.ortho.left, Layout::L);
+        nearValue(scene.ortho.right, Layout::R);
+        nearValue(scene.ortho.bottom, origin == upper ? 480 : 0);
+        nearValue(scene.ortho.top, origin == upper ? 0 : 480);
+        for (auto child : {centered, wide}) {
+            const int offset = child.wide ? 480 : 0;
+            const Clip hud = child.full(safe, origin);
+            rect(hud.viewport, offset, 0, 2880, 2160);
+            nearValue(hud.ortho.left, 0);
+            nearValue(hud.ortho.right, 640);
+            nearValue(hud.ortho.bottom, scene.ortho.bottom);
+            nearValue(hud.ortho.top, scene.ortho.top);
+            // The two odd edges must be floored before subtraction.
+            const Clip inset = child.clip(1, 3, 8, 10, origin);
+            rect(inset.viewport, offset+4, origin == upper ? 2115 : 13, 32, 32);
+            nearValue(inset.ortho.left, 1);
+            nearValue(inset.ortho.right, 8);
+            nearValue(inset.ortho.bottom, origin == upper ? 10 : 3);
+            nearValue(inset.ortho.top, origin == upper ? 3 : 10);
+            nearValue(child.ndc(0, 0, safe, origin).y, origin == upper ? 1 : -1);
+        }
+        rect(wide.clip(-1, 0, 1, 1, origin).viewport, 475, origin == upper ? 2156 : 0, 9, 4);
+    }
+    rect(centered.full(world).viewport, 0, 0, 2880, 2160);
+    nearValue(centered.full(world).ortho.left, 0);
+    nearValue(centered.full(world).ortho.right, 640);
+    nearValue(wide.ndc(Layout::L, 0, world).x, -1);
+    nearValue(wide.ndc(Layout::R, 480, world).x, 1);
+    for (Point p : {Point{0,0}, {320,240}, {640,480}, {321.5,422.5}, {214.5,404.5}}) {
+        const auto v = wide.raster(p.x, p.y);
+        nearValue(v.x, 1920 + 4.5*(p.x-320));
+        nearValue(v.y, 1080 + 4.5*(p.y-240));
+        nearValue(centered.raster(p.x, p.y).x, v.x-480);
+        nearValue(wide.ndc(p.x,p.y,world).x, .75*centered.ndc(p.x,p.y,world).x);
+        nearValue(wide.ndc(p.x,p.y,safe).x, (p.x-320)/320);
+        nearValue(wide.ndc(p.x,p.y,world).y, (240-p.y)/240);
+    }
+    for (double f : {focal, 464., 2*focal}) {
+        const auto screen = Layout::project(2, 1, 10, f);
+        nearValue(screen.x, 320 + f*.2);
+        nearValue(screen.y, 240 - f*.1);
+        const double old = 2*std::atan(320/f);
+        nearValue(wide.horizontalFov(old, world), 2*std::atan((1280./3)/f));
+        nearValue(wide.horizontalFov(old, safe), old);
+        nearValue(centered.horizontalFov(old, world), old);
+        nearValue(wide.ndc(screen.x,screen.y,world).y, f/2400);
+    }
+    Pixel p{17,42};
+    const Rect desktop = wide.drawable();
+    for (int x : {0,479,3360,3839}) assert(!wide.click(desktop,x,0,p));
+    for (int y : {-1,2160}) assert(!wide.click(desktop,1920,y,p));
+    assert(p.x == 17 && p.y == 42);
+    assert(wide.click(desktop,480,0,p) && p.x == 0 && p.y == 0);
+    assert(wide.click(desktop,3359,2159,p) && p.x == 639 && p.y == 479);
+    assert(wide.click(desktop,1920,1080,p) && p.x == 320 && p.y == 240);
+    const Rect scaled{11,23,1280,720};
+    assert(!wide.click(scaled,170,23,p) && !wide.click(scaled,1131,23,p));
+    assert(wide.click(scaled,171,23,p) && p.x == 0 && p.y == 0);
+    assert(wide.click(scaled,1130,742,p) && p.x == 639 && p.y == 479);
+    assert(centered.click({480,0,2880,2160},1920,1080,p) && p.x == 320 && p.y == 240);
+    assert(!wide.click({},0,0,p));
+    nearValue(wide.relative(scaled,1,-1).x, 2./3);
+    nearValue(wide.relative(scaled,1,-1).y, -2./3);
+    nearValue(centered.relative({0,0,640,480},1,-1).x, 1);
+}
+
 int main() {
+    stationLayout();
     textureSampling();
     jobBoard();
     mapGeometry();

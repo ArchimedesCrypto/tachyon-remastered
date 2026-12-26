@@ -1,5 +1,6 @@
 """Build the editable station scenes and render their independent plate art."""
 
+import argparse
 from math import atan2, pi
 from pathlib import Path
 import sys
@@ -14,9 +15,11 @@ from tools.studio import (
     bora_room,
     concourse,
     europa,
+    framing,
     galspan_dispatch,
     galspan_room,
     quarantine,
+    station_wings,
     vegas_room,
 )
 from tools.studio.author import item, normals, part_mesh
@@ -1317,12 +1320,12 @@ def markings(scene, room="alpha"):
         sign.rotation_euler = (pi / 2, 0, yaw.get(msg, 0))
 
 
-def settings(scene, width, samples, device):
+def settings(scene, width, samples, device, aspect="4:3"):
+    width, height = framing.dimensions(int(width), aspect)
     cam = bpy.data.cameras.new("Concourse")
     cam.sensor_fit = "HORIZONTAL"
     cam.sensor_width = 36
-    cam.lens = 36 * concourse.FOCAL / 640
-    cam.shift_y = (concourse.HORIZON - 240) / 640
+    cam.lens, cam.shift_y = framing.camera(aspect)
     cam.clip_end = 400
     obj = item(cam.name, cam, scene.collection)
     obj.location = (0, 0, concourse.EYE)
@@ -1344,8 +1347,8 @@ def settings(scene, width, samples, device):
     scene.cycles.use_denoising = True
     scene.cycles.seed = 137
     scene.render.resolution_percentage = 100
-    scene.render.resolution_x = int(width)
-    scene.render.resolution_y = int(width) * 3 // 4
+    scene.render.resolution_x = width
+    scene.render.resolution_y = height
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
     scene.view_settings.view_transform = "Filmic"
@@ -1384,7 +1387,7 @@ ROOMS = {
 }
 
 
-def render(destination, width, samples, device, room="alpha"):
+def render(destination, width, samples, device, room="alpha", aspect="4:3"):
     if room not in ROOMS:
         raise ValueError("Unknown station")
     assemble, illuminate, exposure = ROOMS[room]
@@ -1397,9 +1400,29 @@ def render(destination, width, samples, device, room="alpha"):
         raise ValueError("Select a new PNG and Blender output name")
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
-    settings(scene, width, samples, device)
-    realize(scene, assemble())
+    settings(scene, width, samples, device, aspect)
+    kit = assemble()
+    if aspect == "16:9":
+        station_wings.extend(kit, room)
+    realize(scene, kit)
     illuminate(scene)
+    if aspect == "16:9" and room in ("alpha", "europa"):
+        orbital_room = room == "europa"
+        for u, wall in ((-63, concourse.LEFT), (703, concourse.RIGHT)):
+            if orbital_room:
+                wall = europa.WALL
+            v = 60 if orbital_room else 80
+            tint = (0.68, 0.78, 1) if orbital_room or u > 640 else (1, 0.54, 0.3)
+            light(
+                scene,
+                "Service wash",
+                wall.at(u, v, 4 if orbital_room else 2),
+                wall.at(u, v + 46),
+                170 if orbital_room else 32,
+                tint,
+                1.2,
+                0.25,
+            )
     markings(scene, room)
     scene.view_settings.exposure = exposure
     scene.render.filepath = str(output)
@@ -1410,4 +1433,11 @@ def render(destination, width, samples, device, room="alpha"):
 
 
 if __name__ == "__main__":
-    render(*sys.argv[sys.argv.index("--") + 1 :])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("destination")
+    parser.add_argument("width", type=int)
+    parser.add_argument("samples", type=int)
+    parser.add_argument("device")
+    parser.add_argument("room", nargs="?", default="alpha", choices=ROOMS)
+    parser.add_argument("--aspect", choices=framing.SPANS, default="4:3")
+    render(**vars(parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])))

@@ -18,10 +18,12 @@ from tools.studio import (
     bora_room,
     concourse,
     europa,
+    framing,
     galspan_dispatch,
     galspan_room,
     quarantine,
     sightline,
+    station_wings,
     vegas_room,
 )
 
@@ -29,6 +31,59 @@ GLIDE = Path(rooms.__file__).parent
 
 
 class ConcourseTests(TestCase):
+    def test_room_cli_keeps_aspect_independent_of_width(self):
+        from tools.studio import __main__ as studio
+
+        for flags, width, height, aspect in (
+            ([], 2880, 2160, "4:3"),
+            (["--width", "3840"], 3840, 2880, "4:3"),
+            (["--aspect", "16:9"], 3840, 2160, "16:9"),
+            (["--aspect", "16:9", "--width", "960"], 960, 540, "16:9"),
+        ):
+
+            def render(script, params, *args, **kwargs):
+                self.assertEqual(script, "stage.py")
+                self.assertEqual(params[1:], [width, 192, "CPU", "alpha", "--aspect", aspect])
+                params[0].touch()
+                params[0].with_suffix(".blend").touch()
+
+            with (
+                self.subTest(flags=flags),
+                TemporaryDirectory() as temp,
+                patch.object(studio, "ROOT", Path(temp)),
+                patch.object(studio, "blender", render),
+                patch.object(studio, "png_size", return_value=(width, height)),
+                redirect_stdout(StringIO()),
+            ):
+                self.assertEqual(studio.main(["room", "alpha", *flags]), 0)
+
+    def test_station_aspect_is_independent_of_preview_width(self):
+        self.assertEqual(framing.dimensions(None, "4:3"), (2880, 2160))
+        self.assertEqual(framing.dimensions(None, "16:9"), (3840, 2160))
+        self.assertEqual(framing.dimensions(3840, "4:3"), (3840, 2880))
+        self.assertEqual(framing.dimensions(960, "16:9"), (960, 540))
+        with self.assertRaises(ValueError):
+            framing.dimensions(3840, "auto")
+        for aspect, offset in (("4:3", 0), ("16:9", 480)):
+            width, height = framing.dimensions(None, aspect)
+            lens, shift = framing.camera(aspect)
+            for u, v in ((0, 0), (320, 240), (598, 369), (640, 480)):
+                x, d, z = concourse.point(u, v, 3.305)
+                self.assertAlmostEqual(width / 2 + width * lens * x / (36 * d), offset + 4.5 * u)
+                self.assertAlmostEqual(
+                    height / 2 + width * (shift - lens * (z - concourse.EYE) / (36 * d)), 4.5 * v
+                )
+
+    def test_service_extensions_stay_outside_the_safe_view(self):
+        for room in ("alpha", "europa", "bora"):
+            kit = sightline.Set()
+            station_wings.extend(kit, room)
+            self.assertTrue(kit.bodies)
+            for body in kit.bodies.values():
+                xs = [project(point)[0] for point in body.points]
+                for face in body.faces:
+                    self.assertTrue(all(xs[i] < 0 for i in face) or all(xs[i] > 640 for i in face), room)
+
     def test_projection_inverts_the_blender_camera(self):
         # Every interactive monitor is centered on its own logical region.
         for u, v, depth in (
@@ -393,13 +448,94 @@ class RoomPacketTests(TestCase):
         names = ("alpha", "chart", "europa", "galspan", "bora")
         self.assertEqual(rooms.ROOMS, {i: (name, 2880, 2160) for i, name in enumerate(names, 1)})
         for missing in (4, 5):
-            def pack(slot):
+            def pack(slot, *, wide=False):
                 if slot == missing:
                     raise FileNotFoundError()
                 return bytes([slot])
 
             with patch.object(rooms, "pack", pack), redirect_stdout(StringIO()):
                 self.assertEqual(dict(rooms.available()), {i: pack(i) for i in rooms.ROOMS if i != missing})
+
+    def test_wide_displays_align_to_the_pixel(self):
+        from PIL import Image, ImageChops, ImageStat
+
+        for room, panes_by_name in (
+            ("alpha", concourse.SCREENS),
+            ("europa", europa.LENSES),
+            ("galspan", galspan_room.SCREENS),
+            ("bora", bora_room.SCREENS),
+        ):
+            path = rooms.ROOT / (room + ".png")
+            with Image.open(path) as centered, Image.open(path.parent / "wide" / path.name) as wide:
+                reference = centered.convert("L")
+                plate = wide.convert("L")
+            for name, quad in panes_by_name.items():
+                with self.subTest(room=room, screen=name):
+                    # Include the bezel around each dark glass pane, even at the top edge.
+                    x, y = zip(*quad)
+                    left, right = max(1, round(min(x) * 4.5) - 40), min(2879, round(max(x) * 4.5) + 40)
+                    top, bottom = max(1, round(min(y) * 4.5) - 40), min(2159, round(max(y) * 4.5) + 40)
+                    bezel = reference.crop((left, top, right, bottom))
+
+                    def error(dx, dy):
+                        box = (left + dx, top + dy, right + dx, bottom + dy)
+                        return ImageStat.Stat(ImageChops.difference(bezel, plate.crop(box))).mean[0]
+
+                    aligned = error(480, 0)
+                    for dx, dy in ((479, 0), (481, 0), (480, -1), (480, 1)):
+                        self.assertLess(aligned, error(dx, dy))
+
+    def test_wide_plates_and_center_registration(self):
+        from PIL import Image, ImageChops, ImageStat
+
+        for name in ("alpha", "europa", "galspan", "bora", "chart"):
+            with self.subTest(room=name):
+                path = rooms.ROOT / "wide" / (name + ".png")
+                with Image.open(path) as wide, Image.open(rooms.ROOT / path.name) as reference:
+                    self.assertEqual(wide.size, (3840, 2160))
+                    self.assertEqual(wide.mode, "RGB")
+                    self.assertFalse(wide.is_animated)
+                    for start in (0, 3360):
+                        band = wide.crop((start, 0, start + 480, 2160))
+                        self.assertGreater(ImageStat.Stat(band.convert("L")).stddev[0], 5)
+                    delta = ImageChops.difference(reference, wide.crop((480, 0, 3360, 2160)))
+                    if name == "chart":
+                        self.assertIsNone(delta.getbbox())
+                    else:
+                        # Allow Cycles noise, reflections and spill from the new service lamps.
+                        self.assertLess(max(ImageStat.Stat(delta).mean), 5)
+
+    def test_wide_packets_only_bind_verified_slots(self):
+        self.assertEqual(
+            {i: spec[0] for i, spec in rooms.WIDE_ROOMS.items()}, {1: "alpha", 2: "chart", 3: "europa"}
+        )
+        with self.assertRaises(KeyError):
+            rooms.pack(4, wide=True)
+        for slot in rooms.WIDE_ROOMS:
+            packet = rooms.pack(slot, wide=True)
+            payload = memoryview(packet)[rgb.HEADER.size :]
+            self.assertEqual(len(payload), 3840 * 2160 * 3)
+            self.assertEqual(rgb.HEADER.unpack_from(packet), (b"BAY2", slot, 3840, 2160, crc32(payload)))
+            self.assertLess(len(packet), revisions.MAX_COMPONENT)
+
+    def test_wide_packets_reject_missing_corrupt_centered_and_alpha_sources(self):
+        from PIL import Image
+
+        with TemporaryDirectory() as temp, patch.object(rooms, "ROOT", Path(temp)):
+            folder = Path(temp) / "wide"
+            folder.mkdir()
+            path = folder / "alpha.png"
+            with redirect_stdout(StringIO()):
+                self.assertEqual(list(rooms.available(wide=True)), [])
+                path.write_bytes(b"incomplete")
+                self.assertEqual(list(rooms.available(wide=True)), [])
+                Image.new("RGB", (2880, 2160)).save(path)
+                self.assertEqual(list(rooms.available(wide=True)), [])
+                Image.new("RGBA", (3840, 2160)).save(path)
+                self.assertEqual(list(rooms.available(wide=True)), [])
+                Image.new("RGB", (3840, 2160)).save(folder / "chart.png")
+                self.assertEqual([i for i, _ in rooms.available(wide=True)], [2])
+                self.assertEqual(list(rooms.available()), [])
 
     def test_production_packets_fit_in_the_transfer(self):
         for slot, (name, w, h) in rooms.ROOMS.items():
@@ -430,6 +566,13 @@ class RoomPacketTests(TestCase):
 
 @skipUnless(find_spec("PIL") and find_spec("numpy"), "Install Pillow and NumPy to render star charts")
 class ChartStudyTests(TestCase):
+    def test_wide_chart_preserves_all_center_pixels(self):
+        from tools.studio import atlas
+
+        wide = atlas.build(1280, "16:9")
+        self.assertEqual(wide.size, (1280, 720))
+        self.assertEqual(wide.crop((160, 0, 1120, 720)).tobytes(), atlas.build(960).tobytes())
+
     def test_repeatable_chart_with_margin_for_live_labels(self):
         from tools.studio import atlas
 

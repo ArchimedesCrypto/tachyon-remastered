@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+// Logical coordinates are pixel edges. Only raster clips and clicks round to integers.
+#pragma once
+#include <cmath>
+
+namespace presentation {
+enum class Pass { Safe, Wide };
+enum class Origin { UpperLeft, LowerLeft };
+struct Point { double x, y; };
+struct Pixel { int x, y; };
+struct Rect { int x, y, width, height; };
+struct Ortho { double left, right, bottom, top; };
+struct Clip {
+    Rect viewport;  // Also set the scissor for restricted clears.
+    Ortho ortho;
+};
+
+struct Layout {
+    static constexpr double s = 2160.0 / 480;
+    static constexpr double r = 4.0 / 3;
+    static constexpr double W = 2560.0 / 3;
+    static constexpr double L = -320.0 / 3;
+    static constexpr double R = 2240.0 / 3;
+
+    bool wide = false;  // Physical child, independent of the current pass.
+
+    Rect drawable() const { return {0, 0, wide ? 3840 : 2880, 2160}; }
+    Rect safe() const { return {wide ? 480 : 0, 0, 2880, 2160}; }
+
+    Point raster(double x, double y) const { return {safe().x + s*x, s*y}; }
+
+    // Only call for producers that normalized the widened field back to 0..640.
+    static double producerX(double x) { return 320 + (x - 320)*r; }
+
+    static Point project(double x, double y, double distance, double focal) {
+        return {320 + focal*x/distance, 240 - focal*y/distance};
+    }
+
+    double horizontalFov(double oldRadians, Pass pass) const {
+        return wide && pass == Pass::Wide ? 2*std::atan(r*std::tan(oldRadians/2)) : oldRadians;
+    }
+
+    Point ndc(double x, double y, Pass pass, Origin origin = Origin::UpperLeft) const {
+        const double half = wide && pass == Pass::Wide ? W/2 : 320;
+        return {(x - 320)/half, (origin == Origin::UpperLeft ? 240 - y : y - 240)/240};
+    }
+
+    // Only a verified full pass may expand. Partial clips keep their logical bounds.
+    Clip full(Pass pass, Origin origin = Origin::UpperLeft) const {
+        const bool expand = wide && pass == Pass::Wide;
+        return clip(expand ? L : 0, 0, expand ? R : 640, 480, origin);
+    }
+
+    Clip clip(double x0, double y0, double x1, double y1, Origin origin) const {
+        const auto edge = [this](double x) {
+            if (wide && x == L) return 0;
+            if (wide && x == R) return 3840;
+            return safe().x + int(std::floor(s*x));
+        };
+        const int a = edge(x0), b = edge(x1);
+        const int low = int(std::floor(s*y0)), high = int(std::floor(s*y1));
+        const bool upper = origin == Origin::UpperLeft;
+        return {{a, upper ? 2160 - high : low, b - a, high - low},
+                {x0, x1, upper ? y1 : y0, upper ? y0 : y1}};
+    }
+
+    // Viewer coordinates only. The game owner already receives logical events.
+    bool click(Rect outer, double x, double y, Pixel& target) const {
+        if (outer.width <= 0 || outer.height <= 0) return false;
+        const double u = (x - outer.x)*drawable().width/outer.width;
+        const double v = (y - outer.y)*2160/outer.height;
+        const Rect area = safe();
+        if (!(u >= area.x && u < area.x + area.width && v >= 0 && v < 2160)) return false;
+        target = {int(std::floor((u - area.x)/s)), int(std::floor(v/s))};
+        return true;
+    }
+
+    Point relative(Rect outer, double dx, double dy) const {
+        if (outer.width <= 0 || outer.height <= 0) return {};
+        return {dx*640/(wide ? .75*outer.width : outer.width), dy*480/outer.height};
+    }
+};
+} // namespace presentation

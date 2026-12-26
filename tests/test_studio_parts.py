@@ -159,7 +159,6 @@ class ConstructionTests(unittest.TestCase):
                         edges[tuple(sorted((a, b)))] += 1
                 self.assertEqual(set(edges.values()), {2})
 
-<<<<<<< HEAD
     def test_mega_gate_transit_clearance(self):
         # Keep a 90 m diameter flight corridor clear along Y. Project each face
         # onto its radial direction so even a plate spanning the bore will fail.
@@ -174,7 +173,7 @@ class ConstructionTests(unittest.TestCase):
                         self.assertGreaterEqual(
                             min(x * u + z * v for x, _, z in points), 45 * radius
                         )
-=======
+
     def test_combat_store_bodies_straddle_origin(self):
         for key in ("space_torpedo", "space_mine", "powerup_core"):
             for fine in (True, False):
@@ -183,7 +182,6 @@ class ConstructionTests(unittest.TestCase):
                         for axis in zip(*body.points):
                             self.assertLess(min(axis), 0)
                             self.assertGreater(max(axis), 0)
->>>>>>> 35b4a507e20ab7c630a1376992b96eb177965676
 
     def test_damaged_loft_is_refused(self):
         with self.assertRaisesRegex(ValueError, "loft"):
