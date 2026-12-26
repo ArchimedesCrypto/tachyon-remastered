@@ -12,10 +12,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.studio import (
     archangel,
     battleaxe,
+    bora_cruiser,
     bora_destroyer,
     bora_frigate,
     claymore,
     cutlass,
+    galspan_cruiser,
     galspan_destroyer,
     haven,
     ibis,
@@ -214,6 +216,8 @@ def main(design_path, directory, mode="create", tiling="{}"):
             "bora_frigate": bora_frigate,
             "claymore": claymore,
             "warhammer": warhammer,
+            "bora_cruiser": bora_cruiser,
+            "galspan_cruiser": galspan_cruiser,
         }
         recipe = recipes[design["id"]]
         defaults = getattr(recipe, "TILING", {})

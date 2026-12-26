@@ -82,6 +82,8 @@ def main(argv=None):
                     "front",
                     "broadside",
                     "low",
+                    "bow",
+                    "quarter",
                     "top",
                     "side",
                     "belly",

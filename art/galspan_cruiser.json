@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "galspan_cruiser",
+  "revision": "r01",
+  "label": "GalSpan Cruiser",
+  "type": "cruiser-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [87, 55, 251],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "bow": [0, -125, 0],
+    "bridge": [0, 33.5, 23.5],
+    "exhaust.port": [10, 76, 2],
+    "exhaust.starboard": [-10, 76, 2],
+    "turret.port": [23, -6, 3.4],
+    "turret.starboard": [-23, -6, 3.4]
+  }
+}

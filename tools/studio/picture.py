@@ -10,6 +10,8 @@ from mathutils import Vector
 ANGLES = {
     "broadside": (15, -14, 9),
     "low": (15, -15, 3.8),
+    "bow": (0, -20, 0),
+    "quarter": (15, -12, 6.7),
     "loadout": (0, -0.001, 25),
     "catalog": (8, -13, 11.7),
     "front": (11, -16, 11),

@@ -37,6 +37,7 @@ class StaticProfileTests(unittest.TestCase):
             ("poseidon", 8), ("pegasus", 8), ("phoenix", 8), ("archangel", 8),
             ("cutlass", 11), ("mace", 10), ("battleaxe", 9), ("claymore", 10),
             ("warhammer", 10), ("bora_frigate", 9), ("bora_destroyer", 9), ("galspan_destroyer", 8),
+            ("bora_cruiser", 9), ("galspan_cruiser", 8),
         ):
             spec = read_design(ROOT / f"art/{name}.json")
             folder = ROOT / "assets/studies" / name / spec["revision"]
