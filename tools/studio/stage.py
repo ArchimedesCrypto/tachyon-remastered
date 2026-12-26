@@ -1080,7 +1080,6 @@ def frontier(scene):
         haze(scene, name, u, v, d, w, h, tint, strength, 0.7)
 
 
-<<<<<<< HEAD
 def casino(scene):
     ambient(scene, (0.73, 0.74, 0.85), 0.105)
     white, warm = (0.89, 0.93, 1), (1, 0.86, 0.73)
@@ -1148,7 +1147,8 @@ def casino_signs(scene, face):
         mesh.materials.append(surface(finish))
         item(message, mesh, scene.collection)
         bpy.data.objects.remove(sign, do_unlink=True)
-=======
+
+
 def outpost(scene):
     """Bora dispatch: hard roof lamps, a green gate, a red exit and fire below deck."""
     ambient(scene, (0.6, 0.52, 0.42), 0.02)
@@ -1282,7 +1282,6 @@ def berth(scene):
     haze(scene, "Gate bloom", 122, 198, 9.6, 50, 18, (0.85, 1, 0.75), 0.25, 0.6)
     haze(scene, "Exit bloom", 622, 262, 8.7, 56, 26, (1, 0.5, 0.25), 0.3, 0.6)
     haze(scene, "Rack bloom", 367, 288, 8.3, 30, 44, (0.2, 1, 0.3), 0.05, 0.6)
->>>>>>> d4951b840cd4783cd8d7c930e06f09e4116132f6
 
 
 def markings(scene, room="alpha"):

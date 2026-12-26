@@ -89,6 +89,8 @@ No separate exile, branch, ending or credits movie was found. For both endings, 
 
 ## E15.3 · Two pilot shots
 
+The [offline intro study](intro-pilot.md) records the edit list, packed Blender scene and both frame 533 renders.
+
 - **In engine.** Start with a repeatable Alpha departure or gate flyby. Identify the actual SEN call and confirm geometry reaches the [Glide wrapper](glide.md). Substitute approved meshes and materials through the isolated `Glide2x.dll` path. Retain engine camera transforms, interpolation, visibility, ship motion, event dispatch and mixer. Fall back on unknown draws. Check a slow GPU and a skipped transition.
 - **Offline picture.** Rebuild one intro shot in Blender Cycles with matching camera, exposure, motion blur, frame indices and cuts. Render 2880×2160 centered in 3840×2160 per [art direction](art-direction.md). Extend scenery for a separate 16:9 review. Keep the original 15 fps timeline. For a private comparison only, mux the new picture with local original sound at unchanged rate and timestamps in a compatible container, preserving the tail. For playback prefer a picture-only replacement following the original player’s audio position. Never run both sound paths or distribute the track. Verify whether movie playback bypasses Glide before selecting a presentation hook.
 
