@@ -150,6 +150,17 @@ class GlideTests(unittest.TestCase):
             self.assertEqual(guarded.count("GL_TEXTURE_" + name), 2)
         self.assertTrue(after.lstrip().startswith("return use_two_textures;"))
 
+    def test_combat_shader_is_a_verified_build_input(self):
+        header = self.root / "impacts.h"
+        with patch.object(extension, "HERE", self.root), patch.object(extension, "revision", return_value={}):
+            with self.assertRaises(FileNotFoundError):
+                build.renderer_revision()
+            header.write_bytes(b"shader source")
+            inputs = build.renderer_revision()
+            self.assertEqual(inputs["impacts.h"], build.digest(header.read_bytes()))
+            header.write_bytes(b"changed")
+            self.assertNotEqual(inputs, build.renderer_revision())
+
     def test_staging_and_failure_preserve_selected_build(self):
         def prepare(path, fetch):
             path.mkdir()
@@ -180,6 +191,12 @@ class GlideTests(unittest.TestCase):
                 self.assertEqual(build.load_build(playback=True)[build.DRIVER], library())
                 with self.assertRaisesRegex(ValueError, "Rebuild"):
                     build.promote()
+            shader = folder / "playback-inputs/impacts.h"
+            self.assertEqual(shader.read_bytes(), (extension.HERE / "impacts.h").read_bytes())
+            shader.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "Rebuild"):
+                build.load_build(playback=True)
+            shader.write_bytes((extension.HERE / "impacts.h").read_bytes())
             (folder / "playback-inputs/extension.py").write_bytes(b"changed")
             with self.assertRaisesRegex(ValueError, "Rebuild"):
                 build.load_build(playback=True)

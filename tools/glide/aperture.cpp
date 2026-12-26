@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+#include <string>
 #include "aperture.h"
+#include "bolts.h"
+#include "impacts.h"
 #include "aurora.h"
 #include "airframe.h"
 #include "light.h"
@@ -28,15 +31,12 @@ bool prepare() {
     if (tried) return program!=0;
     if (!api.programInfo) return false;
     tried=true;
-    program=api.program(aurora::vertex,aurora::fragment);
-    if (!program) return false;
-    settings=api.uniform(program,"optic");
-    if (settings<0) {
-        api.deleteProgram(program);
-        program=0;
-        return false;
-    }
-    return true;
+    const std::string fragment=std::string(impacts::common)+impacts::radial+aurora::fragmentBody;
+    program=impacts::prepare(api,aurora::vertex,fragment.c_str(),[](GLuint id) {
+        settings=api.uniform(id,"optic");
+        return settings>=0;
+    });
+    return program!=0;
 }
 
 bool valid(Effect& fx,const TVertexStruct* v,const TColorStruct* c,const TTextureStruct* uv,long count) {
@@ -82,6 +82,7 @@ bool valid(Effect& fx,const TVertexStruct* v,const TColorStruct* c,const TTextur
     }
     if (!collected || !(box.q.hi<.85 && box.u.width()>0 && box.v.width()>0))
         return false;
+    if (radialLight(fx.pass)) return billboard(box,v,uv);
     if (masked(fx.pass)) return chartFits(fx.pass,box);
     if (fx.pass==Flood)
         return box.u.lo>=-12 && box.u.hi<=12 && box.v.lo>=-12 && box.v.hi<=12;
@@ -108,6 +109,7 @@ void coverage(Pass p) {
 }
 
 bool blendMatches(Pass p) {
+    if (radialLight(p)) return bolts::additiveState();
     return p==Sun || (OpenGL.SrcBlend==GL_SRC_ALPHA &&
                       OpenGL.DstBlend==(masked(p) ? GL_ONE_MINUS_SRC_ALPHA : GL_ONE));
 }
@@ -121,9 +123,9 @@ void start(Effect fx) {
     glDisable(GL_COLOR_SUM);
     glDisable(GL_ALPHA_TEST);
     glDisable(GL_CULL_FACE);
-    glDisable(GL_POLYGON_OFFSET_FILL);
+    if (!radialLight(fx.pass)) glDisable(GL_POLYGON_OFFSET_FILL);
     glEnable(GL_BLEND);
-    coverage(fx.pass);
+    if (!radialLight(fx.pass)) coverage(fx.pass);
     api.use(program);
     if (fx.radius>0)
         api.setColor(settings,float(fx.pass),fx.centerX,fx.centerY,fx.radius);

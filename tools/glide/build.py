@@ -56,8 +56,13 @@ def check_driver(data):
         raise ValueError("Expected an x86 Windows DLL")
 
 
+def renderer_revision():
+    return {**extension.revision(), "impacts.h": digest((extension.HERE / "impacts.h").read_bytes())}
+
+
 def compile_library(directory):
     extension.integrate(directory)
+    shutil.copyfile(extension.HERE / "impacts.h", directory / "impacts.h")
     env = compiler_environment()
     compiler = shutil.which("cl", path=env["PATH"])
     if not compiler:
@@ -90,9 +95,9 @@ def build(fetch=False):
     with tempfile.TemporaryDirectory(dir=ROOT) as work:
         source = Path(work) / "source"
         prepare(source, fetch)
-        inputs = extension.revision()
+        inputs = renderer_revision()
         command = compile_library(source)
-        if inputs != extension.revision():
+        if inputs != renderer_revision():
             raise ValueError("Renderer sources changed during compilation")
         files = {name: digest((source / name).read_bytes()) for name in OUTPUTS}
         report = {
@@ -145,7 +150,7 @@ def load_build(tag=None, *, playback=False):
         if not {"extension.py", "presentation.h"} <= expected.keys():
             raise ValueError("Incomplete playback source snapshot")
     else:
-        expected = extension.revision()
+        expected = renderer_revision()
     if record.get("format") != 2 or record.get("sources") != PINS or record.get("extension") != expected:
         raise ValueError("Rebuild with the pinned OpenGLide inputs")
     outputs = {name: (folder / name).read_bytes() for name in OUTPUTS}
@@ -163,12 +168,12 @@ def promote():
     with tempfile.TemporaryDirectory(dir=ROOT) as work:
         stage = Path(work) / "inputs"
         stage.mkdir()
-        for name in extension.INPUTS:
+        for name in renderer_revision():
             shutil.copyfile(extension.HERE / name, stage / name)
         if not target.exists():
             stage.rename(target)
         load_build(tag)
-        if {p.name: digest(p.read_bytes()) for p in target.iterdir()} != extension.revision():
+        if {p.name: digest(p.read_bytes()) for p in target.iterdir()} != renderer_revision():
             raise ValueError("Playback snapshot differs from the selected source")
         choice = Path(work) / "playback"
         choice.write_text(tag, encoding="ascii")

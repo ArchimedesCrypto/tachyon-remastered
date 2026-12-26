@@ -24,6 +24,7 @@
 #include "courier.h"
 #include "orbit.h"
 #include "bolts.h"
+#include "impacts.h"
 #include "aperture.h"
 #include "architecture.h"
 #include "course.h"
@@ -1964,6 +1965,72 @@ void roundWorld() {
     assert(identify({0xdf42efd291f4bee7ULL,0x0273f3c2,128,128,5}) == Other);
 }
 
+void combatLights() {
+    using namespace aperture;
+    // These are the two Rapier layers. Neither the shared palette nor a
+    // projectile cap authorizes a new impact draw.
+    const materials::Key shock{0xa38ab62dcf0575c0ULL,0x4921afa9,128,128,5};
+    const materials::Key blast{0xc492de867c55c406ULL,shock.palette,128,128,5};
+    assert(identify(shock,2,true).pass==Shock && radialLight(Shock));
+    assert(identify(blast,2,true).pass==Blast && radialLight(Blast));
+    assert(!radialLight(Flash) && !radialLight(Jet) && !radialLight(Shell));
+    for (auto key : {shock,blast}) {
+        assert(!bolts::identify(key,2).pass);
+        assert(!identify(key,2,true,true).pass && !identify(key,2,false).pass);
+        ++key.tag;
+        assert(!identify(key,2,true).pass);
+    }
+    struct Position { double ax,ay,az,bx,by,bz,cx,cy,cz; };
+    struct Chart { double as,at,aoow,bs,bt,boow,cs,ct,coow; };
+    struct Color { double ar,ag,ab,aa,br,bg,bb,ba,cr,cg,cb,ca; };
+    Position v[]={{100,100,.02, 200,100,.02, 200,200,.02},
+                  {100,100,.02, 200,200,.02, 100,200,.02}};
+    Chart uv[]={{0,0,.5, .5,0,.5, .5,.5,.5},{0,0,.5, .5,.5,.5, 0,.5,.5}};
+    const Color white{1,1,1,1,1,1,1,1,1,1,1,1};
+    Color c[]={white,white};
+    light::Bounds b;
+    assert(b.collect(v,c,uv,2) && billboard(b,v,uv) && bolts::uniformTint(b));
+    b.a.lo=.99;
+    assert(!bolts::uniformTint(b));
+    b.edges=1;
+    assert(!billboard(b,v,uv));
+    b.edges=0;
+    b.points=3;
+    assert(!billboard(b,v,uv));
+    b.points=6;
+    v[1].ax+=1;
+    assert(!billboard(b,v,uv));
+    v[1].ax-=1;
+    uv[1].cs=.23;
+    assert(!billboard(b,v,uv));
+    uv[1].cs=0;
+    b.q.hi=.04;
+    assert(!billboard(b,v,uv));
+    b.q.hi=.02;
+    assert(billboard(b,v,uv));
+    v[1]=v[0];
+    uv[1]=uv[0];
+    assert(!billboard(b,v,uv));
+
+    struct Compiler {
+        unsigned result=0, deleted=0;
+        unsigned program(const char*,const char*) { return result; }
+        void deleteProgram(unsigned id) { deleted=id; }
+    } api;
+    unsigned queried=0;
+    auto prepare=[&](bool valid) {
+        return impacts::prepare(api,impacts::boltVertex,impacts::boltBody,[&](unsigned id) {
+            queried=id;
+            return valid;
+        });
+    };
+    assert(!prepare(true) && !queried && !api.deleted);
+    api.result=7;
+    assert(!prepare(false) && queried==7 && api.deleted==7);
+    api.result=8;
+    assert(prepare(true)==8 && queried==8 && api.deleted==7);
+}
+
 void pulses() {
     const materials::Key beam{0x7436fd0bc4ef5490ULL,0x5281eb61,16,16,5};
     assert(bolts::identify(beam,24).pass==bolts::Trail);
@@ -3640,6 +3707,7 @@ int main() {
     launchViews();
     inclinedOrbit();
     sternTransition();
+    combatLights();
     pulses();
     roundWorld();
     forwardView();

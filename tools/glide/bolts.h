@@ -45,6 +45,15 @@ inline Effect identify(const materials::Key& key, long count) {
     return {};
 }
 
+// The reconstructed trail has no per-vertex chart. Never average a gradient
+// into a single colour or alpha. Tips and halos retain their own vertices.
+inline bool uniformTint(const light::Bounds& b) {
+    return b.r.width()==0 && b.g.width()==0 && b.b.width()==0 && b.a.width()==0;
+}
+
+// Shared with the two additive radial passes in the aperture renderer.
+bool additiveState();
+
 inline double dot(Vec a, Vec b) { return a.x*b.x+a.y*b.y+a.z*b.z; }
 inline Vec camera(double x, double y, double q) {
     const double z=1./q;

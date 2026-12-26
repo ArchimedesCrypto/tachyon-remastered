@@ -15,31 +15,12 @@ void main() {
 }
 )glsl";
 
-constexpr const char* fragment=R"glsl(#version 120
+constexpr const char* fragmentBody=R"glsl(
 varying vec4 chart;
 varying vec4 tint;
 varying vec2 screen;
 uniform vec4 optic; // type and phase, or type and radial placement
 const float tau=6.28318531;
-
-float sqr(float a) { return a*a; }
-float spot(float d,float w) { return exp(-sqr(d/w)); }
-float strand(float d,float width,float px) {
-    float w=max(width,px*.62);
-    return (width/w)*exp(-sqr(d/w));
-}
-float wave(float x) { return .5+.5*cos(x); }
-float hash(vec2 p) {
-    vec3 q=fract(vec3(p.xyx)*vec3(.1031,.11369,.13787));
-    q+=dot(q,q.yzx+19.19);
-    return fract((q.x+q.y)*q.z);
-}
-float drift(vec2 p) {
-    vec2 i=floor(p), f=fract(p);
-    f=f*f*(3.0-2.0*f);
-    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
-               mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
-}
 
 // Each point on the membrane is shaded at its live perspective-correct
 // coordinate. Three ranks of filaments converge near the axial guide.
@@ -199,6 +180,8 @@ vec3 detonation(vec2 p,float layer) {
         float glint=strand(p.x,.08,px)+strand(p.y,.08,px);
         return edge*(.88*core*spot(r,.29)+.23*ice*spot(r,.65)+.23*core*glint);
     }
+    // Expansion and timing come from the original chart, never a local clock.
+    if (layer<11.5) return layer>10.5 ? ripple(p,.82,px) : fireball(p,px);
     float offset=1.0-energy;
     float fog=turbidity(p*(4.6+1.44*offset)+vec2(.34,-.71)*offset,px*6.0);
     float curl=fog-.5;
@@ -213,23 +196,9 @@ vec3 detonation(vec2 p,float layer) {
         float ray=.48*spoke*spot(r-.53,.26)*(1.0-smoothstep(.06,.16,px));
         return edge*(core*spot(r,.39)*.68+hot*ray);
     }
-    if (layer>11.5) {
-        float flash=spot(r+curl*.17,.59);
-        float flare=strand(p.y+.04*curl,.023,px)*spot(p.x,.65);
-        return edge*(core*(flash*.61+.48*flare)+hot*.18*spot(r,.77));
-    }
-    if (layer>10.5) {
-        float radius=r-.821+curl*.09;
-        float front=strand(radius,.012,px)+.34*strand(radius+.052,.008,px);
-        float sheath=spot(radius+.08,.126)*(.33+fog*.37);
-        return edge*ice*(front*(.22+.68*fog)+sheath*.44);
-    }
-    float d=r+.27*curl;
-    float heat=1.0-smoothstep(.12,.78,d);
-    float rim=strand(d-.64,.084,px);
-    float cloud=smoothstep(.25,.68,fog);
-    vec3 flame=mix(vec3(.94,.16,.022),core,heat*heat);
-    return edge*(flame*(.51+.65*cloud)*heat+hot*rim*(.29+.54*cloud));
+    float flash=spot(r+curl*.17,.59);
+    float flare=strand(p.y+.04*curl,.023,px)*spot(p.x,.65);
+    return edge*(core*(flash*.61+.48*flare)+hot*.18*spot(r,.77));
 }
 
 // The underlying 3D mesh keeps its own depth and silhouette. Use the
@@ -339,7 +308,8 @@ void main() {
     vec2 uv=chart.xy/max(chart.z,1.0e-10);
     if (optic.x>9.5) {
         vec3 burst=detonation(2.0*uv-1.0,optic.x);
-        gl_FragColor=vec4(burst*tint.rgb*tint.a*.50,0.0);
+        if (optic.x<11.5) gl_FragColor=emission(burst*.50,tint);
+        else gl_FragColor=vec4(burst*tint.rgb*tint.a*.50,0.0);
         return;
     }
     if (optic.x>8.5) {

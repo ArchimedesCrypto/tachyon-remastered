@@ -10,6 +10,46 @@ namespace aperture {
 enum Pass { Other, Veil, Beacon, Glint, Mote, Sun, Corona, Tunnel, Wake, Drift,
             Blast, Shock, Flash, Jet, Cinder, Spark, Stream, Fleck, Halo, Shell, Front,
             Grain, Girder, Lattice, Flood, Propulsion, Count };
+inline bool radialLight(Pass pass) { return pass==Blast || pass==Shock; }
+
+// Complete, camera-facing sheets only. The two layers have independent
+// positions and sizes, so never infer one draw from the other.
+template<class Position,class UV>
+bool billboard(const light::Bounds& b,const Position* v,const UV* uv) {
+    const double w=b.x.width(), h=b.y.width();
+    if (!v || !uv || b.points!=6 || b.edges || !(w>0 && h>0 && w<=1.01*h && h<=1.01*w &&
+        b.q.lo>0 && b.q.hi<=b.q.lo*1.0001)) return false;
+    // A bounding box alone also admits two unrelated or duplicate triangles.
+    // Index corners by their UV bits and require a shared diagonal.
+    light::Vec corners[4]={};
+    unsigned seen=0, shared=0;
+    for (int i=0;i<2;++i) {
+        unsigned face=0;
+        auto corner=[&](double x,double y,double s,double t,double q) {
+            const double u=s/q, vCoord=t/q;
+            const unsigned index=(u>.5 ? 1 : 0)+(vCoord>.5 ? 2 : 0);
+            const unsigned bit=1u<<index;
+            if (std::fabs(u-(index&1))>.01 || std::fabs(vCoord-(index>>1))>.01 ||
+                (face&bit)) return false;
+            const light::Vec p{x,y,0};
+            if ((seen&bit) && (p-corners[index]).length()>.001) return false;
+            corners[index]=p;
+            face|=bit;
+            return true;
+        };
+        const auto& p=v[i];
+        const auto& t=uv[i];
+        if (!corner(p.ax,p.ay,t.as,t.at,t.aoow) || !corner(p.bx,p.by,t.bs,t.bt,t.boow) ||
+            !corner(p.cx,p.cy,t.cs,t.ct,t.coow)) return false;
+        shared=seen&face;
+        seen|=face;
+    }
+    const auto x=corners[1]-corners[0], y=corners[2]-corners[0];
+    return (shared==9 || shared==6) && (corners[3]-corners[0]-x-y).length()<.01*w &&
+           x.cross(y).length()>.99*x.length()*y.length() &&
+           std::fabs(x.length()-y.length())<.01*w;
+}
+
 struct Effect {
     Pass pass=Other;
     float phase=0;
