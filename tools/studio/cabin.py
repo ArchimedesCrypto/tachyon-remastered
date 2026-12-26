@@ -15,6 +15,8 @@ from mathutils import Vector
 FOCAL = 686.21
 # One layout pixel at a metre. Thickness, bevels and lifts use this unit.
 PIXEL = 1 / FOCAL
+# Visible layout width and full raster of each aspect. Both share 4.5 pixels per unit.
+ASPECTS = {"4:3": (640, 2880, 2160), "16:9": (640 * 4 / 3, 3840, 2160)}
 COLORS = {}
 GROUPS = {}
 PARENT = None
@@ -487,7 +489,10 @@ def console():
         slab("Rocker", "Charcoal", dash, cut(u + 1, 474.2, 6.4, 10, 0.8), 3, 0.5, 2.4)
 
 
-def wings():
+def wings(wide=False):
+    # The long trim runs past the edge of the picture in both aspects.
+    end = -130 if wide else -60
+    out = -60 - end
     for side in (-1, 1):
         collection("06  |  Port wing" if side < 0 else "07  |  Starboard wing")
         rng = Random(21 if side < 0 else 34)
@@ -510,14 +515,14 @@ def wings():
             "Charcoal",
             ledge,
             [
-                (-60, 471.5),
+                (end, 471.5 + 0.2417 * out),
                 (0, 457),
                 (92, 434),
                 (184, 411.4),
                 (214, 412),
                 (214, 416),
                 (178, 421),
-                (-60, 491.5),
+                (end, 491.5 + 0.2962 * out),
             ],
             22,
             1.6,
@@ -539,11 +544,12 @@ def wings():
         for x in (12, 68, 120, 172):
             u, v = mirror([(x - 5, 471.5 - 0.2427 * (x + 55) + 3.9)], side)[0]
             bolt(ledge, u, v, 0.72)
-        path = [ledge.at(*mirror([(x, rail(x))], side)[0], 1.7) for x in (-60, 60, 178)]
+        path = [ledge.at(*mirror([(x, rail(x))], side)[0], 1.7) for x in (end, 60, 178)]
         tube("Grab rail", "Raw steel", path, 1.5)
-        path = [ledge.at(*mirror([(x, rail(x, 1.9))], side)[0], -0.6) for x in (-60, 60, 182)]
+        path = [ledge.at(*mirror([(x, rail(x, 1.9))], side)[0], -0.6) for x in (end, 60, 182)]
         tube("Rail gasket", "Seal", path, 1.5)
-        panel("Side deck", "Charcoal", deck, [(-60, 494), (206, 414), (212, 530), (-60, 530)], 10, 0, -1.2)
+        foot = [(end, 494 + 0.3008 * out), (206, 414), (212, 530), (end, 530)]
+        panel("Side deck", "Charcoal", deck, foot, 10, 0, -1.2)
         # Lamp channel parallel to the rail.
         a, b = 6, 176
         panel(
@@ -632,6 +638,104 @@ def wings():
         )
 
 
+def side_pod(side):
+    """A switch pod behind the port ledge, wholly outside the 4:3 picture."""
+    rng = Random(55 if side < 0 else 89)
+
+    def trace(x, y, d):
+        return (x if side < 0 else 640 - x, y, d)
+
+    face = Plane(trace(-6, 480, 1.0), trace(-107, 480, 0.93), trace(-6, 400, 1.07))
+
+    def panel(name, material, outline, thick=2, width=0.4, lift=0.0):
+        return slab(name, material, face, mirror(outline, side), thick, width, lift)
+
+    def stud(x, y, r=0.75, lift=0.0):
+        bolt(face, *mirror([(x, y)], side)[0], r, lift)
+
+    # The body recedes along the sight lines so its flank never enters the old view.
+    shell = [(-7, 505), (-7, 452), (-13, 432), (-31, 407), (-50, 399), (-135, 403), (-135, 505)]
+    rear = facing(1.3)
+    outline = mirror(shell, side)
+    loft("Pod body", "Charcoal", [[face.at(*p, -2) for p in outline], [rear.at(*p) for p in outline]], 1.4)
+    inner = [(-12, 503), (-12, 453), (-17.5, 434.5), (-34, 411.5), (-51, 404), (-133, 408), (-133, 503)]
+    panel("Pod face", "Slate", inner, 4, 0.8, 0)
+    frame("Pod rim", "Gunmetal", face, outline, mirror(inner, side), 5, 0.8, 1.3)
+    # The brow tube drops behind the ledge, which hides its foot.
+    brow = mirror([(-9, 480), (-9, 451), (-14.6, 432.8), (-32, 409), (-50.4, 401.2), (-135, 405.2)], side)
+    tube("Pod brow", "Gunmetal", [face.at(*p, 2.4) for p in brow], 0.9)
+
+    bay(face, mirror([(-64, 413), (-39.5, 413), (-38, 453), (-64, 453)], side), 4, 7, rng)
+    # An unlit standby dial. Its glass carries no reading.
+    x, y = -87, 428
+    for r, hole, material, lift in ((15.4, 13.6, "Gunmetal", 3.2), (13.7, 12.4, "Seal", 2.3)):
+        rings = (mirror(oval(x, y, k, k * 0.94), side) for k in (r, hole))
+        frame("Standby bezel", material, face, *rings, 5, 0.6, lift)
+    panel("Standby glass", "Well", oval(x, y, 12.6, 12), 1, 0, 0.7)
+    for i in range(6):
+        a = pi * (2 * i + 1) / 6
+        stud(x + 14.5 * cos(a), y + 13.6 * sin(a), 0.6, 3.2)
+
+    panel("Shoulder cover", "Gunmetal", [(-32.5, 419), (-20.5, 436.5), (-17, 449), (-32.5, 449)], 2.4, 0.6, 1.5)
+    for x, y in ((-30.6, 424.5), (-30.6, 446.8), (-19.8, 446.8)):
+        stud(x, y, 0.7, 1.5)
+    for i in range(2):
+        y = 438 + 4 * i
+        panel("Pod louver", "Seal", [(-28, y), (-22, y), (-21.4, y + 1.8), (-28, y + 1.8)], 1, 0.2, 1.75)
+    panel("Pod lamp channel", "Charcoal", [(-104, 456.5), (-35, 456.5), (-35, 468), (-104, 468)], 2, 0.5, 0.9)
+    panel("Pod lamp trough", "Well", [(-102, 458.4), (-37, 458.4), (-37, 466), (-102, 466)], 1, 0, 1.1)
+    for i in range(7):
+        x = -100 + i * 9.1
+        tone = "Charcoal" if i in (2, 6) else "Amber" if i % 3 else "Amber low"
+        panel("Pod lamp", tone, cut(x, 460.4, 6.6, 3.2, 0.4), 1.2, 0.3, 1.8)
+    for x, y in ((-106, 411.5), (-67, 409), (-36.4, 416), (-35.4, 454)):
+        stud(x, y)
+
+
+def canopy_quarter(side):
+    """The canopy rail that crosses each upper corner of the wide picture."""
+    rng = Random(144 if side < 0 else 233)
+
+    def trace(x, y, d):
+        return (x if side < 0 else 640 - x, y, d)
+
+    plane = Plane(trace(-40, 32, 1.0), trace(-107, 32, 0.94), trace(-40, -10, 0.89))
+
+    def panel(name, material, outline, thick=2, width=0.4, lift=0.0):
+        return slab(name, material, plane, mirror(outline, side), thick, width, lift)
+
+    panel("Quarter core", "Seal", [(-135, -16), (-8, -16), (-60, 27), (-88, 41), (-135, 43)], 16, 0.8, -1.6)
+    lip = [(-135, -16), (-11, -16), (-61, 25.5), (-88.5, 39.5), (-135, 41.5)]
+    panel("Quarter lip", "Charcoal", lip, 5, 1.2, -0.4)
+    panel("Quarter panel", "Slate", [(-68.5, -14), (-22, -14), (-62.5, 19.5), (-68.5, 22.5)], 3, 0.7, 1)
+    panel("Quarter panel", "Slate", [(-135, -14), (-71.5, -14), (-71.5, 24), (-90, 33.5), (-135, 35)], 3, 0.7, 1)
+    edge = mirror([(-16, -14), (-61.5, 23), (-89.2, 37), (-135, 38.6)], side)
+    tube("Canopy rail", "Raw steel", [plane.at(*p, 2.2) for p in edge], 1.1)
+    for x, foot in ((-60, 13), (-50, 5), (-40, -3)):
+        panel("Quarter rib", "Charcoal", cut(x, -14, 2.6, foot + 14, 0.8), 3, 0.5, 2.3)
+    bay(plane, mirror([(-102, 11), (-79, 11), (-79, 22), (-102, 22)], side), 4, 2, rng)
+    panel("Quarter latch", "Charcoal", cut(-102, -3, 23, 7, 1.4), 2, 0.5, 1.9)
+    panel("Quarter slot", "Well", cut(-99.5, -1.2, 18, 3.2, 0.8), 1, 0.2, 2.1)
+    for x, y in ((-104, 29.6), (-91, 30.2), (-75, 22.4), (-75, 7), (-65.4, 16.4)):
+        bolt(plane, *mirror([(x, y)], side)[0], 0.82, 1)
+
+
+def extend():
+    """Add the 16:9 wings last, which leaves every earlier part and its finish alone."""
+    for side in (-1, 1):
+        collection("09  |  Port 16:9 wing" if side < 0 else "10  |  Starboard 16:9 wing")
+        trace = ((186, 412, 1.19), (0, 457, 0.90), (166, 426, 1.10))
+        ledge = Plane(*((x if side < 0 else 640 - x, y, d) for x, y, d in trace))
+        a, b = -128, -62
+        top = [473 - 0.2427 * (x + 60) for x in (a, b)]
+        low = [471.4 - 0.2952 * x for x in (a, b)]
+        plate = mirror([(a, top[0]), (b, top[1]), (b, low[1]), (a, low[0])], side)
+        slab("Ledge plate", "Slate", ledge, plate, 2, 0.55)
+        bolt(ledge, *mirror([(-67, 477.2)], side)[0], 0.72)
+        side_pod(side)
+        canopy_quarter(side)
+
+
 def area(name, color, pos, target, power, size, size_y=None):
     data = bpy.data.lights.new(name, "AREA")
     data.energy = power
@@ -644,9 +748,11 @@ def area(name, color, pos, target, power, size, size_y=None):
     obj.location = Vector(pos)
     obj.visible_camera = False
     obj.rotation_euler = (Vector(target) - obj.location).to_track_quat("-Z", "Y").to_euler()
+    return data
 
 
-def studio(label="Kite 07", ambient=(0.05, 0.05, 0.066), level=0.5, exposure=-0.2):
+def studio(label="Kite 07", ambient=(0.05, 0.05, 0.066), level=0.5, exposure=-0.2, aspect="4:3"):
+    span, width, height = ASPECTS[aspect]
     collection("08  |  Cabin illumination and camera")
     scene = bpy.context.scene
     world = bpy.data.worlds.new("Night flight")
@@ -659,7 +765,7 @@ def studio(label="Kite 07", ambient=(0.05, 0.05, 0.066), level=0.5, exposure=-0.
     view = place(label + "  |  Forward", data)
     scene.camera = view
     data.type = "PERSP"
-    data.lens = 36 * FOCAL / 640
+    data.lens = 36 * FOCAL / span
     data.sensor_fit = "HORIZONTAL"
     data.sensor_width = 36
     data.clip_start = 0.04
@@ -677,37 +783,57 @@ def studio(label="Kite 07", ambient=(0.05, 0.05, 0.066), level=0.5, exposure=-0.
     scene.cycles.use_denoising = True
     scene.cycles.seed = 27
     scene.render.resolution_percentage = 100
-    scene.render.resolution_x = 2880
-    scene.render.resolution_y = 2160
+    scene.render.resolution_x = width
+    scene.render.resolution_y = height
 
 
-def assemble():
+def assemble(aspect="4:3"):
+    wide = aspect == "16:9"
     palette()
     visor()
     console()
-    wings()
-    studio()
+    wings(wide)
+    studio(aspect=aspect)
     # Starlight through the canopy, with a faint violet return from the instruments.
     area("Canopy light", (1, 0.97, 0.95), (-0.2, 0.62, -0.16), (0, -0.28, -1.03), 23, 0.9, 0.3)
     area("Far rim", (0.86, 0.86, 1), (0.1, 0.24, -1.9), (0, -0.2, -1.0), 4.5, 0.7, 0.12)
     area("Warm return", (1, 0.72, 0.5), (0.62, 0.26, -0.5), (0.2, -0.3, -0.98), 1.6, 0.3)
     area("Instrument spill", (0.55, 0.28, 1), (0, -0.16, -0.70), (0, -0.28, -1.02), 0.10, 0.4, 0.1)
     area("Visor return", (0.7, 0.72, 1), (0, 0.02, -0.55), (0, 0.33, -0.97), 0.55, 0.5, 0.06)
+    if wide:
+        extend()
 
 
-def render(folder, width=1280, samples=12, device="CPU", source="", *, builder=assemble):
+def options(arguments):
+    """Split an optional --aspect from the positional render arguments."""
+    arguments, aspect = list(arguments), "4:3"
+    if "--aspect" in arguments:
+        at = arguments.index("--aspect")
+        if arguments[at + 1 : at + 2] not in (["4:3"], ["16:9"]):
+            raise ValueError("Expected --aspect 4:3 or 16:9")
+        aspect = arguments[at + 1]
+        del arguments[at : at + 2]
+    return arguments, aspect
+
+
+def render(folder, width=1280, samples=12, device="CPU", source="", *, builder=assemble, aspect="4:3"):
     if not bpy.app.background or "--factory-startup" not in sys.argv:
         raise RuntimeError("Use background factory-startup Blender")
     width, samples = int(width), int(samples)
-    if width not in (640, 1280, 1920, 2880) or not 1 <= samples <= 512:
+    _, full, height = ASPECTS[aspect]
+    if width not in (640, 1280, 1920, full) or not 1 <= samples <= 512:
         raise ValueError("Choose a standard preview size and 1 to 512 samples")
     folder = Path(folder).resolve()
     folder.mkdir(parents=True, exist_ok=False)
     if source:
         bpy.ops.wm.open_mainfile(filepath=str(Path(source).resolve()), load_ui=False, use_scripts=False)
+        saved = bpy.context.scene.render
+        if saved.resolution_x * height != saved.resolution_y * full:
+            raise ValueError("The saved scene was built for another aspect")
     else:
         bpy.ops.wm.read_factory_settings(use_empty=True)
-        builder()
+        # Only builders with modeled side wings accept a wide view.
+        builder(aspect) if aspect != "4:3" else builder()
     scene = bpy.context.scene
     scene.render.filepath = "//forward.png"
     bpy.context.preferences.filepaths.save_version = 0
@@ -720,7 +846,7 @@ def render(folder, width=1280, samples=12, device="CPU", source="", *, builder=a
     bpy.ops.file.pack_all()
     bpy.ops.wm.save_as_mainfile(filepath=str(folder / "source.blend"), compress=True)
     scene.render.resolution_x = width
-    scene.render.resolution_y = width * 3 // 4
+    scene.render.resolution_y = width * height // full
     scene.render.resolution_percentage = 100
     scene.cycles.samples = samples
     if device != "CPU":
@@ -740,4 +866,5 @@ def render(folder, width=1280, samples=12, device="CPU", source="", *, builder=a
 
 
 if __name__ == "__main__":
-    render(*sys.argv[sys.argv.index("--") + 1 :])
+    values, shape = options(sys.argv[sys.argv.index("--") + 1 :])
+    render(*values, aspect=shape)

@@ -101,6 +101,17 @@ $blender = (python -c "from tools.probe import blender_path; print(blender_path(
 & $blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/studio/sable_cabin.py -- .local/cockpit/sable-review 2880 96 OPTIX
 ```
 
+### 16:9 plates
+
+Kite 07 and Sable 18 also have 3840 × 2160 plates for the [widescreen plan](widescreen-plan.md#4-asset-contracts): [Kite render](../assets/studies/cabin/r01/wide/forward.png), [Kite scene](../assets/studies/cabin/r01/wide/source.blend), [Sable render](../assets/studies/sable/r01/cabin/wide/forward.png) and [Sable scene](../assets/studies/sable/r01/cabin/wide/source.blend). Add `--aspect 16:9` to either builder. The default remains 4:3.
+
+```powershell
+& $blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/studio/cabin.py -- .local/cockpit/wide 3840 96 OPTIX --aspect 16:9
+& $blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/studio/sable_cabin.py -- .local/cockpit/sable-wide 3840 96 OPTIX --aspect 16:9
+```
+
+The camera keeps its pose and uses a lens of `36 * FOCAL / (640 * 4 / 3)`, so columns 480 through 3359 show the 4:3 picture. The wings are added after every shared part, which preserves its finish. The [checks](../tests/test_wide_cabins.py) compare the center with the original and require rows 216 through 1403 to stay clear across all 3840 columns. The renderer does not load these plates yet.
+
 ### Pillared cockpits
 
 The [reuse inventory](hud-inventory.md) shows that every flyable ship has its own cockpit. The table lists those built so far.

@@ -23,6 +23,7 @@ from tools.studio.cabin import (
     frame,
     lamp,
     loft,
+    options,
     palette,
     render,
     slab,
@@ -38,8 +39,9 @@ class Hoop:
     first point of the (radius, height) profile to its last.
     """
 
-    def __init__(self, center, profile):
+    def __init__(self, center, profile, offset=0.0):
         self.center = center
+        self.offset = offset
         self.profile = profile
         spans = [((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 for a, b in zip(profile, profile[1:])]
         self.stops = [sum(spans[:i]) / sum(spans) for i in range(len(profile))]
@@ -58,7 +60,7 @@ class Hoop:
             nr, ny = -nr, -ny
         r, y = r + nr * lift * PIXEL, y + ny * lift * PIXEL
         a = angle * pi / 180
-        return Vector((r * sin(a), y, -self.center - r * cos(a)))
+        return Vector((self.offset + r * sin(a), y, -self.center - r * cos(a)))
 
     def plate(self, name, material, corners, thick=2.0, width=0.5, lift=0.0):
         """A curved plate from (angle, across) corners, clockwise from the outer left."""
@@ -336,7 +338,57 @@ def column():
         y += h + 0.9
 
 
-def assemble():
+def shoulder(side):
+    """Side hoops for the 16:9 wings. They pass behind the main coaming and arch.
+
+    Each repeats the main profiles on a wider ring centered beyond the picture.
+    """
+
+    def ring(center, x, grow, rise, source):
+        return Hoop(center, [(r + grow, y + rise) for r, y in source.profile], side * x)
+
+    rng = Random(29 if side < 0 else 47)
+    collection("05  |  Port 16:9 hoops" if side < 0 else "06  |  Starboard 16:9 hoops")
+    hoop(ring(0.80, 1.062, 0.138, 0.054, ARCH), ring(0.80, 1.062, 0.138, 0.054, LIP), 100, 10, rng, False)
+    place = (0.90, 1.073, 0.195, -0.1095)
+    hoop(ring(*place, COAMING), ring(*place, EDGE), 100, 10, rng, True)
+    well = ring(*place, WELL)
+    well.plate("Well core", "Seal", [(-100, 0), (100, 0), (100, 1), (-100, 1)], 5, 0, -3)
+    # Angles below run from the outer edge of the picture in toward the main hoop.
+    for i in range(6):
+        a, b = 18 * i - 36, 18 * i - 18
+
+        def panel(name, material, corners, *shape):
+            if side > 0:
+                corners = [(-corners[k][0], corners[k][1]) for k in (1, 0, 3, 2)]
+            well.plate(name, material, corners, *shape)
+
+        def box(a, b, top, foot):
+            return [(a, top), (b, top), (b, foot), (a, foot)]
+
+        panel("Kick plate", "Well steel", box(a + 0.5, b - 0.5, 0.03, 1), 2.5, 0.8)
+        panel("Seam trunking", "Charcoal", box(b - 0.8, b + 0.8, 0.01, 1), 4, 0.6, 2.2)
+        panel("Switch rack", "Charcoal", box(a + 3.2, b - 3.2, 0.07, 0.33), 2, 0.5, 1.4)
+        for row in range(3):
+            top = 0.095 + 0.077 * row
+            panel("Circuit module", "Column steel", box(a + 4, b - 4, top, top + 0.062), 2, 0.25, 2.8)
+            for k in range(6):
+                tone = rng.choice(("Pip violet", "Pip green", "Pip amber", "Weathered", "Well", "Well"))
+                x = a + 4.6 + 1.55 * k
+                panel("Circuit cell", tone, box(x, x + 0.95, top + 0.016, top + 0.045), 0.7, 0, 3.2)
+        for angle in (a + 1.9, b - 1.9):
+            for across in (0.08, 0.2, 0.32):
+                well.rivet(-side * angle, across, 0.5)
+    # Narrow lamps face outward so the shared center keeps its original light.
+    tone = (1, 0.80, 0.64) if side < 0 else (0.80, 0.72, 1)
+    for name, y, target, power in (
+        ("Side coaming light", 0.05, (1.0 * side, -0.40, -1.42), 7),
+        ("Side arch light", 0.08, (1.0 * side, 0.46, -1.34), 3.5),
+    ):
+        area(name, tone, (0.72 * side, y, -1.02), target, power, 0.16).spread = 2.1
+
+
+def assemble(aspect="4:3"):
     palette()
     finish("Bronze", (0.200, 0.146, 0.098), 0.5, 0.46, 0.75, 0.75)
     finish("Bronze worn", (0.25, 0.188, 0.132), 0.5, 0.45, 0.8, 0.8)
@@ -359,7 +411,7 @@ def assemble():
     hoop(COAMING, EDGE, 126, 9, rng, True)
     foot_well()
     column()
-    studio("Sable 18", (0.058, 0.044, 0.062), 0.45, -0.68)
+    studio("Sable 18", (0.058, 0.044, 0.062), 0.45, -0.68, aspect)
     # Warm sun from port. The starboard side falls away into violet shade.
     area("Port sun", (1, 0.80, 0.62), (0.52, 0.52, -0.62), (-0.34, -0.26, -0.95), 38, 0.22, 0.16)
     area("Column key", (1, 0.86, 0.74), (-0.34, 0.36, -0.3), (0.0, -0.3, -1.1), 1.1, 0.3)
@@ -369,7 +421,12 @@ def assemble():
     area("Violet shade", (0.62, 0.52, 1), (-0.5, 0.46, -0.6), (0.36, -0.26, -0.95), 5, 0.4)
     area("Arch return", (1, 0.78, 0.62), (-0.12, -0.02, -0.55), (-0.24, 0.40, -0.98), 2.4, 0.4, 0.1)
     area("Arch shade", (0.6, 0.5, 1), (0.2, 0.0, -0.55), (0.2, 0.40, -1.0), 1.2, 0.4, 0.1)
+    if aspect == "16:9":
+        # Last, so earlier parts keep their names and the batch tones derived from them.
+        for side in (-1, 1):
+            shoulder(side)
 
 
 if __name__ == "__main__":
-    render(*sys.argv[sys.argv.index("--") + 1 :], builder=assemble)
+    values, shape = options(sys.argv[sys.argv.index("--") + 1 :])
+    render(*values, builder=assemble, aspect=shape)
