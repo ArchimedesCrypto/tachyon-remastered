@@ -130,7 +130,8 @@ def span(scene):
     celestial.space(scene, 89, (0.264, 0.083, 0.038), (0.94, 0.644, 0.234))
     planet, radius = celestial.globe(scene, 14, 0.738, 0.504, 0.559, 132, *OCHRE, bands=True)
     celestial.belt(planet, radius, 451, (0.914, 0.677, 0.423))
-    ship(scene, "poseidon", (-16, 16, 10), -7, (0.5, 0.565), 0.738, burn=3)
+    ship(scene, "ibis", (-21, 14, 8), -7, (0.49, 0.55), 0.78)
+    ship(scene, "poseidon", (-16, 16, 10), -7, (0.21, 0.83), 0.27, 12, burn=3)
     ship(scene, "pegasus", (-13, 16, 7), -9, (0.767, 0.196), 0.288, 23, burn=4)
     light(scene, (1, 0.765, 0.507), (0.986, 0.613, 0.27))
 
@@ -250,9 +251,10 @@ def blockade(scene):
 def convoy(scene):
     celestial.space(scene, 997, (0.069, 0.105, 0.284), (0.837, 0.372, 0.561))
     celestial.globe(scene, 97, 0.094, 1.027, 0.625, 144, *OCHRE)
-    ship(scene, "warhammer", (-16, 15, 9), 2, (0.664, 0.58), 0.548, 10, burn=3.2)
-    ship(scene, "claymore", (-12, 14, 8), -8, (0.221, 0.255), 0.292, -13, burn=3)
-    ship(scene, "sable", (-9, 17, 5), -14, (0.344, 0.816), 0.214, 28, burn=6)
+    ship(scene, "tern", (-21, 14, 9), 2, (0.556, 0.519), 0.764, 10)
+    ship(scene, "warhammer", (-16, 15, 9), 2, (0.804, 0.197), 0.29, -8, burn=3.2)
+    ship(scene, "claymore", (-12, 14, 8), -8, (0.241, 0.14), 0.232, -13, burn=3)
+    ship(scene, "sable", (-9, 17, 5), -14, (0.321, 0.868), 0.178, 28, burn=6)
     light(scene, (1, 0.789, 0.625), (0.312, 0.568, 1))
 
 
@@ -270,7 +272,9 @@ def hospital(scene):
             (0.027, 0.341, 0.121, 5),
         ],
     )
-    ship(scene, "archangel", (12, -15, 13), -6, (0.452, 0.527), 0.714, burn=3)
+    ship(scene, "haven", (19, -14, 9), -6, (0.459, 0.516), 0.73)
+    ship(scene, "archangel", (12, -15, 13), -6, (0.417, 0.183), 0.237, -8, burn=3)
+    ship(scene, "kite", (13, -16, 9), -9, (0.645, 0.868), 0.192, 12, burn=3)
     prop(scene, course.pod(), (11, -16, 14), 21, (0.681, 0.204), 0.204, -8)
     prop(scene, debris.panel(), (13, -3, 15), 42, (0.875, 0.566), 0.106, 17)
     light(scene, (1, 0.878, 0.776), (0.482, 1, 0.733))
@@ -290,8 +294,9 @@ def rescue(scene):
             (0.894, 0.929, 0.123, 21),
         ],
     )
-    ship(scene, "pegasus", (-11, 16, 10), 5, (0.65, 0.563), 0.544, 8, burn=3.7)
-    ship(scene, "mace", (-10.8, 13, 10), -11, (0.204, 0.32), 0.285, -12, burn=3)
+    ship(scene, "haven", (-19, 13, 7), 5, (0.576, 0.494), 0.706, 8)
+    ship(scene, "pegasus", (-11, 16, 10), 5, (0.736, 0.844), 0.197, 18, burn=3.7)
+    ship(scene, "mace", (-10.8, 13, 10), -11, (0.266, 0.177), 0.239, -12, burn=3)
     prop(scene, course.pod(), (-11, -15, 16), -26, (0.325, 0.771), 0.185, 16)
     prop(scene, debris.panel(), (7, -8, 15), 24, (0.662, 0.151), 0.096, -13)
     light(scene, (1, 0.73, 0.497), (0.829, 0.689, 1))

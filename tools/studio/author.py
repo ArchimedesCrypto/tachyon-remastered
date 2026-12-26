@@ -11,12 +11,15 @@ import bpy
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.studio import (
     archangel,
+    asteroid_brown,
+    asteroid_green,
     battleaxe,
     bora_carrier,
     bora_cruiser,
     bora_destroyer,
     bora_frigate,
     bora_miner,
+    cargo_crate,
     claymore,
     cutlass,
     galspan_carrier,
@@ -27,6 +30,7 @@ from tools.studio import (
     ibis,
     kite,
     mace,
+    nav_buoy,
     pegasus,
     phoenix,
     poseidon,
@@ -47,7 +51,7 @@ def item(name, mesh, collection, parent=None):
     return obj
 
 
-def part_mesh(name, body, material, repeat):
+def part_mesh(name, body, material, repeat, project=None):
     data = bpy.data.meshes.new(name)
     data.from_pydata(body.points, [], body.faces)
     data.materials.append(material)
@@ -60,9 +64,14 @@ def part_mesh(name, body, material, repeat):
         axis = max(range(3), key=lambda i: abs(face.normal[i]))
         side = 1 if face.normal[axis] > 0 else -1
         u, v = [(1, 2), (0, 2), (0, 1)][axis]
+        if project:
+            center = face.calc_center_median()
         for loop in face.loops:
             point = loop.vert.co
-            loop[layer].uv = (point[u] * side * repeat, point[v] * repeat)
+            if project:
+                loop[layer].uv = project(point, center)
+            else:
+                loop[layer].uv = (point[u] * side * repeat, point[v] * repeat)
         face.smooth = True
     bm.to_mesh(data)
     bm.free()
@@ -80,7 +89,7 @@ def normals(obj):
     modifier.weight = 75
 
 
-def make_source(design, assemble, repeats, dress=None):
+def make_source(design, assemble, repeats, dress=None, project=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.unit_settings.system = "METRIC"
@@ -107,7 +116,8 @@ def make_source(design, assemble, repeats, dress=None):
         for (assembly, finish, radius), body in kits[index].bodies.items():
             name = f"{assembly} | {finish} | {level['id']}"
             obj = item(
-                name, part_mesh(name, body, materials[finish], repeats.get(finish, 0.37)), group, root
+                name, part_mesh(name, body, materials[finish], repeats.get(finish, 0.37), project),
+                group, root
             )
             if radius:
                 bevel = obj.modifiers.new("Edge radius", "BEVEL")
@@ -211,6 +221,7 @@ def main(design_path, directory, mode="create", tiling="{}"):
             "ibis": ibis,
             "haven": haven,
             "poseidon": poseidon,
+            "nav_buoy": nav_buoy,
             "pegasus": pegasus,
             "cutlass": cutlass,
             "galspan_carrier": galspan_carrier,
@@ -219,11 +230,14 @@ def main(design_path, directory, mode="create", tiling="{}"):
             "mace": mace,
             "phoenix": phoenix,
             "archangel": archangel,
+            "asteroid_brown": asteroid_brown,
+            "asteroid_green": asteroid_green,
             "battleaxe": battleaxe,
             "bora_carrier": bora_carrier,
             "bora_destroyer": bora_destroyer,
             "bora_frigate": bora_frigate,
             "bora_miner": bora_miner,
+            "cargo_crate": cargo_crate,
             "claymore": claymore,
             "warhammer": warhammer,
             "bora_cruiser": bora_cruiser,
@@ -232,7 +246,8 @@ def main(design_path, directory, mode="create", tiling="{}"):
         recipe = recipes[design["id"]]
         defaults = getattr(recipe, "TILING", {})
         make_source(
-            design, recipe.build, {**defaults, **json.loads(tiling)}, getattr(recipe, "dress", None)
+            design, recipe.build, {**defaults, **json.loads(tiling)},
+            getattr(recipe, "dress", None), getattr(recipe, "project", None),
         )
     elif mode != "export":
         raise ValueError("Unknown author action")

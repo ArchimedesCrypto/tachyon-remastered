@@ -14,6 +14,20 @@ GOLD = "Ochre"
 BLUE = "Lagoon"
 
 
+def export_channels(paints):
+    # Blender 3.3 glTF reads Separate Color but silently drops Separate RGB.
+    for paint in paints.values():
+        tree = paint.node_tree
+        for old in [n for n in tree.nodes if n.type == "SEPRGB"]:
+            new = tree.nodes.new("ShaderNodeSeparateColor")
+            new.location = old.location
+            tree.links.new(old.inputs[0].links[0].from_socket, new.inputs[0])
+            for a, b in zip(old.outputs, new.outputs):
+                for target in [link.to_socket for link in a.links]:
+                    tree.links.new(b, target)
+            tree.nodes.remove(old)
+
+
 def dress_hull(paints, seed, x, z, radius, pitch, squash=1, bora=True, *, plume=None, tint=None):
     """Register the burn pattern on the two aft-facing UV projections."""
     import bpy
@@ -44,17 +58,7 @@ def dress_hull(paints, seed, x, z, radius, pitch, squash=1, bora=True, *, plume=
         node.image = texture(name + " armour", values * factor)
         bpy.data.images.remove(old)
 
-    # Blender 3.3 glTF reads Separate Color but silently drops Separate RGB.
-    for paint in paints.values():
-        tree = paint.node_tree
-        for old in [n for n in tree.nodes if n.type == "SEPRGB"]:
-            new = tree.nodes.new("ShaderNodeSeparateColor")
-            new.location = old.location
-            tree.links.new(old.inputs[0].links[0].from_socket, new.inputs[0])
-            for a, b in zip(old.outputs, new.outputs):
-                for target in [link.to_socket for link in a.links]:
-                    tree.links.new(b, target)
-            tree.nodes.remove(old)
+    export_channels(paints)
 
     v, u = (np.mgrid[:512, :512] + 0.5) / 512 * pitch
 

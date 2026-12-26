@@ -8,12 +8,15 @@ import unittest
 
 from tools.studio import (
     archangel,
+    asteroid_brown,
+    asteroid_green,
     battleaxe,
     bora_carrier,
     bora_cruiser,
     bora_destroyer,
     bora_frigate,
     bora_miner,
+    cargo_crate,
     claymore,
     cutlass,
     galspan_carrier,
@@ -24,6 +27,7 @@ from tools.studio import (
     ibis,
     kite,
     mace,
+    nav_buoy,
     pegasus,
     phoenix,
     poseidon,
@@ -38,12 +42,15 @@ from tools.studio.parts import Kit
 ART = Path(__file__).resolve().parents[1] / "art"
 STUDIES = {
     "archangel": archangel,
+    "asteroid_brown": asteroid_brown,
+    "asteroid_green": asteroid_green,
     "battleaxe": battleaxe,
     "bora_carrier": bora_carrier,
     "bora_cruiser": bora_cruiser,
     "bora_destroyer": bora_destroyer,
     "bora_frigate": bora_frigate,
     "bora_miner": bora_miner,
+    "cargo_crate": cargo_crate,
     "claymore": claymore,
     "cutlass": cutlass,
     "galspan_carrier": galspan_carrier,
@@ -54,6 +61,7 @@ STUDIES = {
     "ibis": ibis,
     "kite": kite,
     "mace": mace,
+    "nav_buoy": nav_buoy,
     "pegasus": pegasus,
     "phoenix": phoenix,
     "poseidon": poseidon,
@@ -76,6 +84,10 @@ class ConstructionTests(unittest.TestCase):
                     finishes = {finish for _, finish, _ in kit.bodies}
                     self.assertTrue(set(meta["required_materials"]) <= finishes)
                     points = [p for body in kit.bodies.values() for p in body.points]
+                    if meta["type"] in {"beacon", "cargo", "asteroid"}:
+                        for name, body in kit.bodies.items():
+                            for axis in zip(*body.points):
+                                self.assertTrue(min(axis) < 0 < max(axis), name)
                     self.assertTrue(all(math.isfinite(v) for point in points for v in point))
                     x, y, z = (max(v) - min(v) for v in zip(*points))
                     levels.append((x, z, y))

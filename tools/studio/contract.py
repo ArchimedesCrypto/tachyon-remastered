@@ -86,11 +86,16 @@ def read_design(path):
             "invalid anchor list",
         )
         mats = spec["required_materials"]
+        roles = {
+            "asteroid": {"Stone"},
+            "cargo": {"Titanium", "Ochre", "Drive"},
+            "beacon": {"Titanium", "Ochre", "Drive", "Signal"},
+        }.get(spec.get("type"), {"Glass", "Drive", "Signal"})
         check(
             isinstance(mats, list)
             and all(isinstance(m, str) and m for m in mats)
             and len(mats) == len(set(mats))
-            and {"Glass", "Drive", "Signal"} <= set(mats),
+            and roles <= set(mats),
             "material roles missing",
         )
         levels = spec["levels"]
@@ -212,9 +217,9 @@ def materials(doc, spec):
                 and numbers([strength], 1, 0.001, 100),
                 f"{name}: incomplete emissive map or invalid strength",
             )
-        if name in ("Ceramic", "Titanium", "Lagoon", "Brass", "Ochre", "Vermilion"):
+        if name in ("Stone", "Ceramic", "Titanium", "Lagoon", "Brass", "Ochre", "Vermilion"):
             check("baseColorTexture" in pbr, f"{name}: paint map is missing")
-        if name in {"Titanium", "Ochre", "Vermilion"}:
+        if name in {"Stone", "Titanium", "Ochre", "Vermilion"}:
             check("metallicRoughnessTexture" in pbr, f"{name}: missing metal and roughness map")
         for field, owner in [
             ("baseColorTexture", pbr),

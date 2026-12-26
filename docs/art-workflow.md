@@ -15,6 +15,12 @@ The studies are new objects for testing the art workflow. The lab uses them as o
 | Tern 31 | [Blender](../assets/studies/tern/r01/source.blend) | [Near](../assets/studies/tern/r01/near.glb) · [Far](../assets/studies/tern/r01/far.glb) | [tern.json](../art/tern.json) |
 | Wayfinding relay 12 | [Blender](../assets/studies/relay/r01/source.blend) | [Near](../assets/studies/relay/r01/near.glb) · [Far](../assets/studies/relay/r01/far.glb) | [relay.json](../art/relay.json) |
 
+## E11 scenery studies
+
+The [navigation buoy](../assets/studies/nav_buoy/r01/review.png) and [cargo crate](../assets/studies/cargo_crate/r01/review.png) use the same metre scale as the ships. The buoy's editable source alternates amber and green over 24 frames. Static GLBs retain the frame-one emission levels. The [green ore](../assets/studies/asteroid_green/r01/review.png) and [brown iron](../assets/studies/asteroid_brown/r01/review.png) asteroids use a single non-emissive stone finish with octahedral UVs. Their mineral glints depend on the light direction.
+
+Use `python -m tools.studio build nav_buoy` or substitute `cargo_crate`, `asteroid_green` or `asteroid_brown`. For the 3840 × 2160 reviews use `--view relay` for the buoy and `--view broadside` for the other three, with `--width 3840 --samples 48 --device OPTIX`.
+
 ## Render a briefing in Blender
 
 Run `python -m tools.studio briefings hospital rescue --device OPTIX` to build both Hospital Emergency images. Use `all` by itself to rebuild every illustration in the [inventory](../tools/glide/briefings.py). Omit the device option for CPU rendering. The default is 64 Cycles samples. For a quick look pass `--samples 8`.

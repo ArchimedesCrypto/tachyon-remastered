@@ -33,6 +33,7 @@ class StaticProfileTests(unittest.TestCase):
 
     def test_committed_pairs_and_review_resolution(self):
         for name, batches in (
+            ("nav_buoy", 5), ("cargo_crate", 5), ("asteroid_green", 1), ("asteroid_brown", 1),
             ("kite", 9), ("relay", 9), ("sable", 8), ("tern", 10), ("ibis", 10), ("haven", 11),
             ("poseidon", 8), ("pegasus", 8), ("phoenix", 8), ("archangel", 8),
             ("cutlass", 11), ("mace", 10), ("battleaxe", 9), ("claymore", 10),
@@ -48,8 +49,9 @@ class StaticProfileTests(unittest.TestCase):
             self.assertEqual(png_size((folder / "review.png").read_bytes(), 4096), (3840, 2160))
             self.assertGreater((folder / "source.blend").stat().st_size, 0)
 
-    def test_capital_armour_maps(self):
+    def test_armour_and_scenery_maps(self):
         for name in (
+            "nav_buoy", "cargo_crate", "asteroid_green", "asteroid_brown",
             "bora_frigate", "bora_destroyer", "galspan_destroyer",
             "bora_carrier", "galspan_carrier",
             "bora_miner", "galspan_miner", "science_vessel",
@@ -61,8 +63,11 @@ class StaticProfileTests(unittest.TestCase):
                 for mat in doc["materials"]:
                     pbr = mat["pbrMetallicRoughness"]
                     if "baseColorTexture" in pbr:
-                        with self.subTest(ship=name, level=level, material=mat["name"]):
+                        with self.subTest(asset=name, level=level, material=mat["name"]):
                             self.assertIn("metallicRoughnessTexture", pbr)
+                            if spec["type"] == "asteroid":
+                                self.assertNotIn("emissiveTexture", mat)
+                                self.assertFalse(any(mat.get("emissiveFactor", [])))
 
     def reject(self, operation, reason=None):
         doc = copy.deepcopy(self.doc)
