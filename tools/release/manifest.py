@@ -52,6 +52,9 @@ def study_files():
             cabin = "assets/studies/cabin/r01" if name == "kite" else f"{base}/cabin"
             for leaf in ("forward.png", "source.blend"):
                 files[f"{cabin}/{leaf}"] = "cockpits"
+            files[f"{cabin}/wide/forward.png"] = "cockpits"
+            if name in ("kite", "sable"):
+                files[f"{cabin}/wide/source.blend"] = "cockpits"
 
     def pictures(folder, category, names):
         for name in names.split():
@@ -78,6 +81,11 @@ def study_files():
         "cinematics",
         """
         intro_shot_16x9 intro_shot_4x3
+        shot01_gate_approach_16x9 shot01_gate_approach_4x3
+        shot02_galspan_patrol_16x9 shot02_galspan_patrol_4x3
+        shot03_bora_raiders_16x9 shot03_bora_raiders_4x3
+        shot04_dogfight_flash_16x9 shot04_dogfight_flash_4x3
+        shot05_finale_horizon_16x9 shot05_finale_horizon_4x3
     """,
     )
     pictures(
@@ -143,8 +151,9 @@ def study_files():
         "stills/r01",
         "stills",
         """
-        loading_bora loading_galspan loading_sol nws_bora_fleet nws_galspan_fleet nws_medical
-        nws_megagate nws_mining nws_science
+        loading_arena loading_bora loading_galspan loading_quarantine loading_sol loading_vegas
+        news_carrier_fleet news_hypergate news_pirate_raid
+        nws_bora_fleet nws_galspan_fleet nws_medical nws_megagate nws_mining nws_science
     """,
     )
     pictures(
