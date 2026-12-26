@@ -84,21 +84,21 @@ void point(double x, double y, double s, double t) {
 Paint offerTone(const Glyph& glyph, Style style) {
     const auto& box=glyph.field.box;
     const auto p=glyph.field.signal;
-    if (p.same(0,0,0)) return {.003,.011,.024};
-    if (p.same(.392,.392,.392)) return {.443,.535,.59};
+    constexpr Paint title{1,.44,.1};
+    if (p.same(0,0,0)) return {0,.012,.004};
+    if (p.same(.392,.392,.392)) return {.36,.47,.37};
     if (style==Heading) {
-        if (box.top==32) return {.976,.995,1};
-        if (p.r>.85 && p.g>.52 && p.b<.17) return {1,.82,.421};
-        if (glyph.code=='_') return {.204,.94,1};
-        return {.927,.986,1};
+        if (box.top==32) return title;
+        if (p.r>.85 && p.g>.52 && p.b<.17) return {.94,1,.4};
+        if (glyph.code=='_') return {.45,1,.42};
+        return {.95,1,.94};
     }
-    if (style==Label) return box.top==219 ? Paint{.454,.916,.974} : Paint{1,.772,.302};
-    if (box.left<300) return box.top==240 ? Paint{1,.842,.516} : Paint{.799,.89,.927};
+    if (style==Label) return box.top==219 ? title : Paint{1,.6,.17};
+    if (box.left<300) return box.top==240 ? Paint{1,.72,.27} : Paint{.8,.94,.78};
     const int start=box.top>=310 ? 310 : box.top>=186 ? 186 : 61;
-    if (p.same(.996,.361,.016)) return {1,.612,.277};
-    if (box.top==start) return {1,.992,.954};
-    if (box.top>=start+48) return box.left>=528 ? Paint{1,.79,.35} : Paint{.739,.849,.898};
-    return {.612,.8,.886};
+    if (p.same(.996,.361,.016)) return title;
+    if (box.top==start) return {.98,1,.96};
+    return {.8,.94,.78};
 }
 
 void letter(const Glyph& glyph, Style style, bool shadow, Context context) {

@@ -44,8 +44,8 @@ bool illustrate(const materials::Key& key,const Rect& box) {
 // An independent sun and orbital ephemeris for the flat Sol title card.
 // The game controls when it gives way to a model on a separate background.
 void solar() {
-    gradient(38,15,294,176,ink,{.035,.116,.178});
-    shimmer(166,78,120,62,blue,.39);
+    gradient(38,15,294,176,{.004,.008,.024},{.03,.07,.17});
+    shimmer(166,78,120,62,blue,.32);
     for (int j=0;j<86;++j) {
         const double x=46+(j*131)%239, y=20+(j*j*47+j*83)%111;
         const double r=j%17 ? .39 : .84;
@@ -89,13 +89,14 @@ void solar() {
 // a briefing, an animation, or a still at the measured picture aperture.
 void standby(Screen face=UnknownScreen) {
     if (face==SolGovernment) return solar();
-    const Paint tint=face==Union ? amber : face==Corporation ? blue : sea;
-    gradient(38,15,294,176,ink,plate);
-    shimmer(166,92,123,77,tint,face ? .288 : .126);
-    color(pale,.098);
+    const Paint tint=face==Union ? amber : face==Corporation ? blue : phosphor;
+    gradient(38,15,294,176,{0,0,0},face ? plate : Paint{.003,.012,.005});
+    if (!face) return;
+    shimmer(166,92,123,77,tint,.24);
+    color(pale,.08);
     for (int i=-7;i<=7;++i) line(166+16*i,17,166+16*i,174,.28);
     for (int i=-4;i<=4;++i) line(39,95+16*i,293,95+16*i,.28);
-    color(pale,.31);
+    color(mix(tint,pale,.4),.34);
     for (int i=0;i<4;++i) {
         const double a=i*90;
         arc(166,91,56,56,a+3,a+87,.38);
@@ -105,123 +106,126 @@ void standby(Screen face=UnknownScreen) {
         const double a=degree*(i*5),d=(i%9 ? 59 : 62);
         line(166+57*std::cos(a),91+57*std::sin(a),166+d*std::cos(a),91+d*std::sin(a),.5);
     }
-    if (face) {
-        color(tint,.84);
-        brackets(44,21,288,170,7,.85);
-        for (int i=0;i<11;++i) {
-            const int y=41+i*10;
-            const double d=i%5==0 ? 6 : 2;
-            tile(49,y,d,.61);
-            tile(283-d,y,d,.61);
-        }
-        if (face==Union || face==Corporation) {
-            color(ink,.925);
-            tile(72,153,188,17);
-            color(tint);
-            line(72,153,260,153,.54);
-            color(white);
-            caption(face==Union ? "BORA MINING GUILD" : "GALSPAN CORPORATION",166,161.4,8.2,175,.21);
-        }
-        return;
+    color(tint,.84);
+    brackets(44,21,288,170,7,.85);
+    for (int i=0;i<11;++i) {
+        const int y=41+i*10;
+        const double d=i%5==0 ? 6 : 2;
+        tile(49,y,d,.61);
+        tile(283-d,y,d,.61);
     }
-    color(sea,.88);
-    arc(166,91,24,24,-44,103,.8);
-    arc(166,91,24,24,111,302,.8);
-    disk(183,74,2.1,2.1);
-    color(ice);
-    facet({{153,89},{176,81},{170.5,91.5},{163,93}});
-    facet({{161,94.5},{170,93.1},{163.9,102.5}});
-    color(pale);
-    caption("PREVIEW",166,162,5.9,70,.32);
-    brackets(44,21,288,170,5,.75);
+    if (face==Union || face==Corporation) {
+        color(ink,.925);
+        tile(72,153,188,17);
+        color(tint);
+        line(72,153,260,153,.54);
+        color(white);
+        caption(face==Union ? "BORA MINING GUILD" : "GALSPAN CORPORATION",166,161.4,8.2,175,.21);
+    }
+}
+
+// Faint engineering drawings behind the glass: three coupled docking rings
+// in perspective, a range circle, conduit runs and columns of listings.
+void watermark() {
+    const Paint p=greenTube.line, sheen{.02,.6,.24};
+    const struct { double x,y,w,h; } rings[]={{205,255,37,21},{366,186,40,13},{300,293,108,29},{382,290,46,24}};
+    glPushMatrix();
+    glTranslated(300,245,0);
+    glRotated(-7,0,0,1);
+    glTranslated(-300,-245,0);
+    for (const auto& q:rings) {
+        for (int i=0;i<4;++i) {
+            color(sheen,.05);
+            arc(q.x,q.y,q.w,q.h,0,360,17-4*i);
+        }
+        color({0,0,0},.34);
+        arc(q.x,q.y,q.w,q.h,0,360,4.4);
+        color(sheen,.3);
+        arc(q.x,q.y,q.w+3,q.h+3,0,360,.6);
+        arc(q.x,q.y,q.w-3,q.h-3,0,360,.6);
+    }
+    const Point spokes[][2]={{{236,243},{330,190}},{{238,263},{338,280}},{{372,200},{379,266}}};
+    for (const auto& q:spokes) {
+        color(sheen,.075);
+        line(q[0].x,q[0].y,q[1].x,q[1].y,11);
+        color({0,0,0},.28);
+        line(q[0].x,q[0].y,q[1].x,q[1].y,4);
+    }
+    glPopMatrix();
+    color(p,.13);
+    arc(565,438,98,98,0,360,.6);
+    arc(565,438,93,93,200,310,.35);
+    const Point runs[][2]={
+        {{464,222},{534,222}},{{534,222},{534,345}},{{30,237},{30,263}},{{30,263},{166,263}},{{235,320},{235,408}},
+        {{92,408},{235,408}},{{383,396},{539,396}},{{539,396},{539,480}},{{383,396},{383,426}},{{383,426},{470,426}},
+        {{75,366},{75,480}},{{79,382},{79,480}},{{85,390},{85,480}},{{0,366},{75,366}},{{372,50},{372,172}},
+        {{475,50},{475,90}},{{475,90},{603,90}},{{441,404},{441,480}}
+    };
+    for (const auto& q:runs) line(q[0].x,q[0].y,q[1].x,q[1].y,.5);
+    listing(38,98,11,11,56,p,.25);
+    listing(592,63,11,31,42,p,.17,3);
+    listing(300,345,11,12,66,p,.15,7);
 }
 
 void directory() {
     Draw state;
-    gradient(0,0,640,480,{.028,.087,.13},ink);
-    shimmer(605,0,505,350,blue,.094);
-    color(steel,.61);
-    tile(320,19,.55,400);
-    tile(23,429,594,.42);
-    tile(23,19,.56,165);
-    tile(309,19,.56,165);
-    for (int y : {56,83,110,137,164}) {
-        tile(23,y,6,.53);
-        tile(304,y,6,.53);
-    }
-    // A small, warm status mark on the display housing.
-    color(ink);
-    tile(34,11,264,169);
+    const Tube& tube=greenTube;
+    const Paint black{0,0,0};
+    gradient(0,0,640,205,tube.edge,tube.field);
+    gradient(0,205,640,310,tube.field,tube.field);
+    gradient(0,310,640,480,tube.field,tube.edge);
+    color(tube.line,.03);
+    for (int x=8;x<640;x+=8) line(x,0,x,480,.4);
+    watermark();
+
+    // Darken the reading areas, headers and scroll tracks under the raster.
+    gradient(24,236,298,382,black,black,.34);
+    slab(24,213,313.5,236,{8,8,0,0},black,black,.66);
+    slab(24,382,313.5,420,{0,0,8,8},black,black,.3);
+    slab(369,27,618,50,{8,8,0,0},black,black,.66);
+    gradient(330,51,603,420,black,black,.3);
+    gradient(298,236,313.5,309,black,black,.75);
+    gradient(298,309,313.5,382,black,black,.75);
+    slab(603.5,50,618,420,{0,0,8,0},black,black,.75);
+    raster(0,0,640,480,.36);
+
+    // The display runs off the top of the screen, with curved glass each side.
+    color(black);
+    tile(35,-1,264,181);
+    falloff(24,-1,35,180,black,.15,1);
+    falloff(299,-1,310.5,180,black,1,.15);
+    gradient(35,180,299,199,black,black);
+    falloff(24,180,35,199,black,.15,1);
+    falloff(299,180,310.5,199,black,1,.15);
     standby();
-    color(steel);
-    rim(36.5,13.5,295.5,177.5,.54);
-    color(ice,.79);
-    brackets(35,12,297,179,11,.93);
-    color(sea);
-    tile(38,188,20,1.26);
-    color(pale);
-    caption("BRIEFING",93,189,5.34,57,.26);
-    color(steel);
-    line(131,188.7,275,188.7,.42);
-    color(amber);
-    for (int j=0;j<3;++j) line(282+4*j,191,285+4*j,186,.93);
+    glowFrame(24,-20,310.5,200.5,tube.line);
+
+    glowFrame(369,27,618,50,tube.line,1.3,{8,8,0,0},true);
+    glowFrame(329,50,618,420,tube.line,1.3,{8,0,8,8});
+    glowLine(603.5,50.5,603.5,419.5,tube.line,.8);
+    for (int i=0;i<2;++i) glowLine(339,172+124*i,596,172+124*i,tube.line,.85);
 
     // Detail pane. No predicted job status, fee or selected row.
-    gradient(23,210,314,380,plate,ink);
-    color(blueSlate,.94);
-    tile(23,210,291,25);
-    color(steel);
-    rim(23,210,314,380,.49);
-    for (double x : {25,252}) line(x,225,x+58,225,.46);
-    line(296.5,237,296.5,378,.51);
-    color(ice);
-    tile(23,210,31,.98);
-    tile(57,210,6,.98);
-    color(steel,.84);
-    tile(305,257,.6,105);
-    tile(610,70,.6,323);
-    for (int i=0;i<4;++i) {
-        color(i ? steel : sea);
-        tile(333+4*i,33,1.65,10);
-    }
-    color(steel);
-    line(355,38,422,38,.57);
-    line(550,38,615,38,.57);
-    for (double y:{55,180,304}) {
-        color(ink,.54);
-        tile(333,y,267,116);
-        color(blueSlate,.6);
-        line(474,y+22,590,y+22,.38);
-    }
-    color(steel,.83);
-    for (int i=0;i<4;++i) line(331,51+124*i,617,51+124*i,.5);
-
-    // Footer carries only the screen name. Its return label comes from the game.
-    color(ice);
-    for (int i=-1;i<=1;++i) {
-        disk(30,455+i*5,1.25,1.25);
-        tile(34,454.42+i*5,12-i*2,1.16);
-    }
-    color(white);
-    caption("JOB BOARD",96,455.2,8.15,80,.245);
-    color(steel);
-    line(149,455,475,455,.51);
-    for (int i=0;i<5;++i) tile(23+3*i,473,1.52,1.03);
+    glowFrame(24,213,313.5,420,tube.line);
+    glowLine(24.5,236,313,236,tube.line);
+    glowLine(24.5,382,313,382,tube.line);
+    glowLine(298,236.5,298,381.5,tube.line,.8);
+    glowLine(306,213,329,213,tube.line);
 }
 
 void item(Border kind,const Rect& box) {
     const bool selected=kind==Choice || kind==Hover;
-    const Paint p=kind==Hover ? amber : selected ? ice : steel;
+    const Paint p=kind==Hover ? limeHot : selected ? phosphor : emerald;
     const double x=box.left,y=box.top,r=box.right(),b=box.bottom();
     if (selected) {
-        color(p,.066);
-        tile(333,y-6,267,116);
-        color(p,.85);
-        tile(333,y-6,1.55,116);
+        // Tint the reading side only. The picture keeps its own colors.
+        falloff(468,y-10,603,y+110,p,0,.14);
+        color(p,.9);
+        tile(331,y-9,1.55,118);
         line(592,y+6,596,y+10,1.16);
         line(596,y+10,592,y+14,1.16);
     }
-    color(p,.89);
+    color(p,.95);
     rim(x,y,r,b,1);
     if (selected) brackets(x-.86,y-.86,r+.86,b+.86,9.65,.95);
 }
@@ -298,7 +302,7 @@ bool draw(const materials::Key& k, const TVertexStruct* v, const TColorStruct* c
         if (!kind) return false;
         const unsigned bit=navigation::resetButton(kind) ? 1 : 2;
         if (frame.buttons&bit) return false;
-        terminal::key(p.box,kind);
+        terminal::key(p.box,kind,greenTube);
         frame.buttons|=bit;
         return true;
     }
@@ -325,11 +329,11 @@ bool indicator(const TVertexStruct& v, const TColorStruct& c) {
     const int i=railColumn(v,c);
     if (i<0) return false;
     Draw state;
-    color(i==4 ? ice : i>=3 && i<=5 ? sea : steel,i==4 ? .89 : .75);
+    color(i%2 ? emerald : i==4 ? limeHot : phosphor,i==4 ? .8 : i%2 ? .6 : .72);
     tile(v.ax,v.ay,1,v.by-v.ay);
     if (i>0 && i<8 && v.by-v.ay>14) {
         const double cy=.5*(v.ay+v.by);
-        color(pale);
+        color(ink,.8);
         for (double delta:{-3.,0.,3.}) tile(v.ax,cy+delta,1,.61);
     }
     ++stats.stripes;

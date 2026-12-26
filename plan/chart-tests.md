@@ -2,7 +2,9 @@
 
 [Background](../assets/studies/rooms/r01/chart.png) · [Illustration code](../tools/studio/atlas.py) · [Display](../tools/glide/map_ui.cpp) · [Geometry checks](../tools/glide/map_keys.h)
 
-The new chart uses seven independently drawn star fields. All names, connections, visible sectors, highlights, rotation, travel decisions and click regions come from the running game. Opening the map never causes the display code to select a destination or change the pilot.
+The new chart paints seven landmark clouds at the sector positions of the original: a blue-violet spiral, a rust-brown hook, a blue burst with a crimson heart, an orange crest over teal, a red furnace, golden plumes and a green-gold nebula. The frame, coordinate grid, keys and markers are drawn live in violet, green, yellow and white.
+
+The violet comes from the original in-flight map (Revert and EXIT). The sheet that the renderer recognizes belongs to the station map, whose original frame is green. To follow the station color instead, set `frameTube` in the display to `greenTube` from [terminal.h](../tools/glide/terminal.h). The in-flight sheet has its own identifiers and still uses the original draw. All names, connections, visible sectors, highlights, rotation, travel decisions and click regions come from the running game. Opening the map never causes the display code to select a destination or change the pilot.
 
 ## Rebuild and fallback
 

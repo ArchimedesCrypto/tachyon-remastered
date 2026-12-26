@@ -172,9 +172,22 @@ class ChartStudyTests(TestCase):
         self.assertEqual(candidate.size, (640, 480))
         self.assertEqual(candidate.mode, "RGB")
         self.assertEqual(candidate.tobytes(), atlas.build(640).tobytes())
-        self.assertEqual(candidate.getpixel((52, 420)), (5, 13, 23))
+        self.assertEqual(candidate.getpixel((52, 420)), (9, 4, 22))
         for x, y, *_ in atlas.CLOUDS:
             box = candidate.crop((x - 55, y - 55, x + 55, y + 55))
             self.assertTrue(any(hi - lo > 85 for lo, hi in box.getextrema()))
         with self.assertRaises(ValueError):
             atlas.build(641)
+
+    def test_painted_clouds_stay_on_the_sectors_served_by_the_game(self):
+        from tools.studio import atlas
+
+        source = (GLIDE / "map_keys.h").read_text("utf8")
+        table = source.split("constexpr Cloud clouds[]={", 1)[1].split("};", 1)[0]
+        boxes = [tuple(map(int, m)) for m in re.findall(r"\{(\d+),(\d+),(\d+),(\d+)\}", table)]
+        self.assertEqual(len(boxes), 7)
+        for left, top, width, height in boxes:
+            middle = left + width / 2, top + height / 2
+            self.assertTrue(
+                any(abs(x - middle[0]) < 6 and abs(y - middle[1]) < 6 for x, y, *_ in atlas.CLOUDS)
+            )

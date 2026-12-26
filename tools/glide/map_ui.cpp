@@ -5,14 +5,16 @@
 #include "GlOgl.h"
 #include <GL/glext.h>
 #include "GLRender.h"
-#include "station.h"
-#include "map_keys.h"
+#include "terminal.h"
 #include "map_ui.h"
 
 namespace navigation {
 namespace {
 using namespace station;
-constexpr Paint mint{.198,1,.675}, lilac{.803,.654,1};
+// The frame, corners and keys share one tube. See terminal.h for the other.
+constexpr terminal::Tube frameTube=terminal::violetTube;
+constexpr Paint green{.1,1,.16}, yellow{1,.93,.1}, lilac{.72,.42,1}, azure{.12,.52,.9};
+constexpr Paint clamp{.87,.6,.34}, silver{.8,.8,.86};
 constexpr double full=240./255;
 surface::Map picture{2880,2160};
 struct Frame {
@@ -23,144 +25,102 @@ struct Frame {
 } frame;
 unsigned pages=0, complete=0, dots=0, circles=0, pointers=0, letters=0, retained=0;
 
+// The game lays a small mask over each corner after the clouds and paths.
+// Renew the frame there, so a path never crosses it.
 void bracket(int i) {
-    const int x=i%2 ? 620 : 19, y=i>1 ? 413 : 32;
-    const int u=i%2 ? -1 : 1, v=i>1 ? -1 : 1;
+    const int x=i%2 ? 611 : 28, y=i>1 ? 404 : 41;
+    const double a=i==0 ? 180 : i==1 ? 270 : i==2 ? 90 : 0;
     Draw state;
-    color(ice,.96);
-    line(x,y+v*14,x,y,.91);
-    line(x-u*.46,y,x+u*14,y,.91);
-    color(blue,.89);
-    line(x,y+v*18,x,y+v*23,.76);
-    line(x+u*18,y,x+u*23,y,.76);
+    color(frameTube.line);
+    arc(x,y,8.5,8.5,a,a+90,1.5);
+    color(mix(frameTube.line,white,.55),.6);
+    arc(x,y,8.5,8.5,a,a+90,.45);
 }
 
 void console() {
+    using namespace terminal;
+    const Tube& tube=frameTube;
+    const Paint black{0,0,0};
     Draw state;
-    color(steel);
-    for (int y : {32,413}) line(19,y,620,y,.53);
-    for (int x : {19,620}) line(x,32,x,413,.53);
-    for (int i=1;i<60;++i) {
-        const int x=20+10*i;
-        const bool major=i%5==0;
-        if (major) {
-            color(ice,.061);
-            line(x,33,x,412,.23);
-        }
-        color(sea,major ? .93 : .54);
-        for (int y : {32,413})
-            line(x,y,x,y+(y==32 ? 1 : -1)*(major ? 3.5 : 1.42),major ? .55 : .28);
-    }
-    for (int i=1;i<38;++i) {
-        const int y=32+10*i;
-        const bool major=i%5==0;
-        if (major) {
-            color(ice,.061);
-            line(20,y,619,y,.23);
-        }
-        color(sea,major ? .93 : .54);
-        for (int x : {19,620})
-            line(x,y,x+(x==19 ? 1 : -1)*(major ? 3.5 : 1.42),y,major ? .55 : .28);
-    }
-    // Leave the application title and all four operational rows clear.
-    color(steel,.65);
-    facet({{19,10},{72,10},{79,17},{79,25},{19,25}});
-    color(ice);
-    caption("NAV",49,17.5,7,32,.22);
-    color(sea);
-    for (int i=0;i<3;++i) line(23+i*2.6,21,26+i*2.6,14,.98);
-    color(steel);
-    line(219,17.6,430,17.6,.5);
-    for (int i=0;i<2;++i) {
-        const double x=i ? 535 : 450;
-        color(i ? sand : mint);
-        arc(x,17.6,4,4,0,360,.85);
-        disk(x,17.6,1.54,1.54);
-        color(white,.89);
-        caption(i ? "DESTINATION" : "LOCATION",i ? 582 : 488,17.7,6.33,i ? 74 : 56,.14);
-    }
-    color(steel,.9);
-    line(19,473,620,473,.44);
-    for (int i=0;i<4;++i) {
-        color(i==0 ? mint : (i==1 ? sand : sea),.96);
-        tile(19,423.5+12*i,1.82,5.3);
-    }
-    color(steel,.8);
-    for (int i=0;i<12;++i) line(584+3*i,467.6,586+3*i,463,.61);
-}
+    // Shade only the surround. The chart is a separate, finished picture.
+    const auto surround=[&](double t,double b,Paint top,Paint low) {
+        gradient(0,t,19.5,b,top,low);
+        gradient(620,t,640,b,top,low);
+    };
+    gradient(0,0,640,32.5,tube.edge,mix(tube.edge,tube.field,.3));
+    surround(32.5,215,mix(tube.edge,tube.field,.3),tube.field);
+    surround(215,330,tube.field,tube.field);
+    surround(330,412.5,tube.field,mix(tube.edge,tube.field,.62));
+    gradient(0,412.5,640,480,mix(tube.edge,tube.field,.62),tube.edge);
+    color(tube.line,.34);
+    for (int i=0;i<11;++i) for (int j=0;j<3;++j) tile(6+4.4*j,97+11*i,1.4+(i*5+j*3)%7*.35,2.6);
+    listing(317,420,11,6,64,tube.line,.12,7);
+    listing(596,418,11,6,44,tube.line,.12,3);
+    color(tube.line,.17);
+    for (int x:{75,79,85,383,441,539}) line(x,413,x,480,.5);
+    line(383,426,470,426,.5);
+    line(0,366,19,366,.5);
+    line(620,357,640,374,.5);
+    slab(47,9,254.5,32.5,{8,8,0,0},black,black,.62);
+    raster(0,0,640,32.5,.34);
+    raster(0,32.5,19.5,412.5,.34);
+    raster(620,32.5,640,412.5,.34);
+    raster(0,412.5,640,480,.34);
 
-void control(Button kind) {
-    const bool reset=resetButton(kind);
-    const bool pressed=kind==ResetDown || kind==BackDown;
-    const bool hot=pressed || kind==ResetFocus || kind==BackFocus;
-    const double l=reset ? 300 : 514, r=reset ? 508 : 638;
-    const Paint p=hot ? sand : sea;
-    Draw state;
-    color(mix(midnight,p,pressed ? .36 : hot ? .2 : .12));
-    facet({{l,429},{l+6,423},{r,423},{r,446},{r-6,452},{l,452}});
-    color(p,hot ? 1 : .67);
-    line(l,429,l+6,423,.65);
-    line(l+6,423,r,423,.65);
-    line(r,423,r,446,.65);
-    line(r,446,r-6,452,.65);
-    line(r-6,452,l,452,.65);
-    line(l,452,l,429,.65);
-    tile(l+3,431,1.8,13);
-    if (pressed) {
-        color(midnight,.76);
-        tile(l+6,424,r-l-7,2.5);
-        color(white,.94);
-        line(l+2,450.7,r-6,450.7,.72);
+    // Eight by six coordinate squares, dim enough to read through the clouds.
+    color({.17,.11,.72},.5);
+    for (int x=84;x<620;x+=64) line(x,33,x,412,.42);
+    for (int y=99;y<412;y+=64) line(20,y,619,y,.42);
+    color({.42,.28,1},.55);
+    for (int x=84;x<620;x+=64) for (int y=99;y<412;y+=64) {
+        line(x-1.7,y,x+1.7,y,.42);
+        line(x,y-1.7,x,y+1.7,.42);
     }
-    if (reset) {
-        color(hot ? sand : ice);
-        arc(l+24,437.5,5,5,-132,172,1.12);
-        facet({{l+17.7,437},{l+18,431.6},{l+23.1,435.7}});
-    }
+    glowFrame(47,9,254.5,32.5,tube.line,1.5,rounded,true);
+    glowFrame(19.5,32.5,619.5,412.5,tube.line,1.5);
 }
 
 void beacon(Mark mark, double x, double y) {
     const bool hot=mark==Active || mark==ActiveBase;
     const bool station=mark==Base || mark==ActiveBase;
-    const Paint p=hot ? sand : (station ? lilac : ice);
-    shimmer(x,y,9.11,9.11,p,hot ? .94 : .38);
+    const Paint ring=hot ? yellow : station ? lilac : azure;
+    shimmer(x,y,9.11,9.11,ring,hot ? .8 : .3);
     color(midnight,.99);
-    disk(x,y,5.07,5.07);
-    color(p,.97);
-    if (station) {
-        for (int i=0;i<4;++i) {
-            const double a=90*i;
-            arc(x,y,5.1,5.1,a+12,a+78,1.24);
-        }
-        facet({{x,y-2.9},{x+2.9,y},{x,y+2.9},{x-2.9,y}});
-    } else {
-        arc(x,y,4.77,4.77,0,360,.67);
-        disk(x,y,2.32,2.32);
+    disk(x,y,6,6);
+    color(ring,.97);
+    arc(x,y,5.55,5.55,0,360,.95);
+    // Three docking clamps, as on the station marks of the original chart.
+    for (int i=0;i<3;++i) {
+        const double a=(120*i-90)*degree,u=std::cos(a),v=std::sin(a);
+        const auto at=[&](double r,double w) { return Point{x+u*r-v*w,y+v*r+u*w}; };
+        color(station ? silver : clamp);
+        facet({at(4.5,1.35),at(4.5,-1.35),at(6.1,-2.1),at(7.4,-1.7),at(7.4,1.7),at(6.1,2.1)});
+        color(midnight,.5);
+        facet({at(5.3,.75),at(5.3,-.75),at(6.5,-.95),at(6.5,.95)});
     }
+    color(station ? Paint{.8,.4,1} : Paint{.2,.72,1});
+    disk(x,y,2.5,2.5);
     color(white,.97);
-    disk(x,y,.99,.99);
-    if (hot) {
-        color(white);
-        for (int i=0;i<4;++i) arc(x,y,6.48,6.48,90*i+34,90*i+56,.84);
-    }
+    disk(x,y,1.5,1.5);
 }
 
 void orbit(Mark kind, const Ring& ring) {
     const bool here=kind==Location;
-    const Paint tint=here ? mint : sand;
-    const double size=here ? 9.15 : 12.1;
+    const Paint tint=here ? green : yellow;
+    const double size=here ? 9.6 : 12.1;
     const double x=ring.x,y=ring.y;
     color(midnight,.83);
-    arc(x,y,size,size,0,360,2.1);
+    arc(x,y,size,size,0,360,2.3);
+    color(tint,.2);
+    arc(x,y,size,size,0,360,4.4);
+    color(tint);
+    arc(x,y,size,size,0,360,1.25);
     for (int i=0;i<4;++i) {
         const double a=ring.angle/degree+90*i;
-        color(tint);
-        arc(x,y,size,size,a+5,a+85,1.25);
-        color(white,.94);
         const double u=std::cos(a*degree),v=std::sin(a*degree);
-        const double r=size+1.5;
-        facet({{x+u*(r+2),y+v*(r+2)},
-               {x+u*r-v*1.56,y+v*r+u*1.56},{x+u*r+v*1.56,y+v*r-u*1.56}});
+        const double r=size+1.4;
+        facet({{x+u*r,y+v*r},
+               {x+u*(r+2.9)-v*1.9,y+v*(r+2.9)+u*1.9},{x+u*(r+2.9)+v*1.9,y+v*(r+2.9)-u*1.9}});
     }
 }
 
@@ -181,11 +141,11 @@ bool region(const materials::Key& key, const TVertexStruct* v, long count) {
             const double x=r.x+std::cos(a)*m,y=r.y+std::sin(a)*m;
             const double u=r.x+std::cos(b)*m,w=r.y+std::sin(b)*m;
             if (x<26 || x>613 || y<39 || y>406) continue;
-            color(ice,.58);
+            color(lilac,.62);
             line(x,y,u,w,.44);
             if (n!=m) line(x,y,r.x+std::cos(a)*n,r.y+std::sin(a)*n,.42);
             if (phase>=30 && phase<=60) {
-                color(blue,.62);
+                color({.42,.36,.86},.66);
                 line(r.x+std::cos(a)*105,r.y+std::sin(a)*105,
                      r.x+std::cos(b)*105,r.y+std::sin(b)*105,1.09);
             }
@@ -290,7 +250,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
         if (kind==None) return false;
         const unsigned bit=resetButton(kind) ? 1 : 2;
         if (frame.buttons&bit) return false;
-        control(kind);
+        terminal::key(p.box,kind,frameTube);
         frame.buttons|=bit;
         return true;
     }
@@ -309,7 +269,7 @@ bool connection(const TVertexStruct& v, const TColorStruct& c) {
     const auto id=track(v,c);
     if (!id) return false;
     const bool selected=id==Selected;
-    const Paint tone=selected ? sand : id==Path ? mint : Paint{1,.307,.209};
+    const Paint tone=selected ? yellow : id==Path ? green : Paint{1,.2,.14};
     Draw state;
     color(midnight,.85);
     line(v.ax,v.ay,v.bx,v.by,selected ? 2.61 : 1.35);

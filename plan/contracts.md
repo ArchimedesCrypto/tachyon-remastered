@@ -1,12 +1,12 @@
 # Station Job Board
 
-The game supplies the current contract, employer, objectives, available jobs, wingman restriction, fees and actions. The [board renderer](../tools/glide/job_board.cpp) draws a dark briefing panel, three contract cards, two independent scroll controls, live lettering and the pointer. It checks a complete sequence of six background panels in a 640 × 480 station view. Unknown widgets, text runs and incomplete or altered batches continue through the original renderer. Ctrl+R switches the art for comparison. The renderer reads no pilot data and issues no clicks.
+The game supplies the current contract, employer, objectives, available jobs, wingman restriction, fees and actions. The [board renderer](../tools/glide/job_board.cpp) draws a dark briefing panel, three contract cards, two independent scroll controls, live lettering and the pointer. It checks a complete sequence of six background panels in a 640 × 480 station view. Unknown widgets, text runs and incomplete or altered batches continue through the original renderer. The drawn frame follows the original dark green terminal: raster lines, a faint engineering watermark, rounded phosphor frames and tabs, pill-shaped keys and orange section titles. Ctrl+R switches the art for comparison. The renderer reads no pilot data and issues no clicks.
 
 ## Alpha interaction test
 
 On the isolated RTX 3090 desktop use the saved Alpha pilot with Hub Escort active. The 4K desktop contains a centered 2880 × 2160 play area. Open the Job Board on the observation deck.
 
-1. Leave Hub Escort selected. Hover over The Blockade. In `rv13-bora-before` and `rv13-bora-hover` the active job and the 5,460 payment stay fixed, with separate cyan and amber indicators on the new board. Hover over the action. Do not accept a new job.
+1. Leave Hub Escort selected. Hover over The Blockade. In `rv13-bora-before` and `rv13-bora-hover` the active job and the 5,460 payment stay fixed, with separate green and yellow-green indicators on the new board (cyan and amber in those early captures). Hover over the action. Do not accept a new job.
 2. Hold the right arrow down. The list scrolls. Pick Hospital Emergency and hold the down control on the left. Check that the briefing advances while the offers stay fixed. The private views are `rv14-down-held`, `rv14-medic` and `rv14-detail-held`.
 3. Select Ring Training Course and check 100 and No Wingman. Return up the list and inspect The Blockade and GalSpan Escort. Check 8,750 and 4,060. The pilot is still assigned to Hub Escort. Watch the 3D course model turn inside the briefing window.
 4. Select the original job, then Continue Job. The game opens the Mako berth. Launch, fly to Star Patrol Farpost, return to the station and exit through the game menu. Check the disposable pilot against its initial 24,827-byte checkpoint.
@@ -38,7 +38,7 @@ The private `rv18` surveys included the selected title and the preview layers. T
 | The Blockade | 46 | Two moving parts with 37 distinct sets of projected limits | Amber background with name strip |
 | GalSpan Escort | 46 | Two moving parts with 44 sets of limits | Blue background with name strip |
 | Hospital Emergency | 45 | One flat picture | Wide still aperture |
-| Ring Training Course | 45 | Five or six moving opaque parts plus lit components | Cyan grid behind the original object |
+| Ring Training Course | 45 | Five or six moving opaque parts plus lit components | Green grid behind the original object |
 
 With `f845bba`, the first seven illustrations loaded in the 33-component study. In `rv19`, scroll the GalSpan job from the bottom of the list to the top, open Hospital Emergency, hold the detail arrow and select Ring Training. Through 2,400 board presentations the lab counted 4,795 new cards, 1,122 animated background panels, no missing image requests and 1,249,245 replaced cells of text. The two new Alpha pictures at the top of the list were Hub Escort and GalSpan Escort. The course was also new at the bottom. Two offers still used their original cards. The active job remained Hub Escort.
 
