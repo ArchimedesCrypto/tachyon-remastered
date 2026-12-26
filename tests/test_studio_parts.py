@@ -12,6 +12,7 @@ from tools.studio import (
     asteroid_green,
     asteroid_grey,
     asteroid_ice,
+    baronial_shuttle,
     battleaxe,
     bora_carrier,
     bora_cruiser,
@@ -38,10 +39,12 @@ from tools.studio import (
     ibis,
     kite,
     laser_mine,
+    light_freighter,
     luxury_liner,
     mace,
     medical_facility,
     mega_gate,
+    merc_corvus,
     merc_dart,
     merc_piranha,
     nav_buoy,
@@ -68,6 +71,7 @@ from tools.studio import (
     tern,
     tns_inquirer,
     training_beacon,
+    void_pirate,
     warhammer,
     worker_drone,
 )
@@ -80,6 +84,7 @@ STUDIES = {
     "asteroid_green": asteroid_green,
     "asteroid_grey": asteroid_grey,
     "asteroid_ice": asteroid_ice,
+    "baronial_shuttle": baronial_shuttle,
     "battleaxe": battleaxe,
     "bora_carrier": bora_carrier,
     "bora_cruiser": bora_cruiser,
@@ -106,10 +111,12 @@ STUDIES = {
     "ibis": ibis,
     "kite": kite,
     "laser_mine": laser_mine,
+    "light_freighter": light_freighter,
     "luxury_liner": luxury_liner,
     "mace": mace,
     "medical_facility": medical_facility,
     "mega_gate": mega_gate,
+    "merc_corvus": merc_corvus,
     "merc_dart": merc_dart,
     "merc_piranha": merc_piranha,
     "nav_buoy": nav_buoy,
@@ -136,6 +143,7 @@ STUDIES = {
     "tern": tern,
     "tns_inquirer": tns_inquirer,
     "training_beacon": training_beacon,
+    "void_pirate": void_pirate,
     "warhammer": warhammer,
     "worker_drone": worker_drone,
 }
@@ -159,6 +167,7 @@ class ConstructionTests(unittest.TestCase):
                     if meta["type"] in {"beacon", "cargo", "asteroid", "station", "structure"} or key in {
                         "bora_dagger", "cassitor_drone", "hajod_fighter", "star_patrol_capital",
                         "spy_probe", "tns_inquirer",
+                        "light_freighter", "void_pirate", "merc_corvus", "baronial_shuttle",
                     }:
                         for name, body in kit.bodies.items():
                             for axis in zip(*body.points):
