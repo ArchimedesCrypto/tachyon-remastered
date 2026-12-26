@@ -10,6 +10,8 @@ from tools.studio import (
     archangel,
     asteroid_brown,
     asteroid_green,
+    asteroid_grey,
+    asteroid_ice,
     battleaxe,
     bora_carrier,
     bora_cruiser,
@@ -36,6 +38,7 @@ from tools.studio import (
     relay,
     sable,
     science_vessel,
+    space_junk,
     tern,
     warhammer,
     worker_drone,
@@ -47,6 +50,8 @@ STUDIES = {
     "archangel": archangel,
     "asteroid_brown": asteroid_brown,
     "asteroid_green": asteroid_green,
+    "asteroid_grey": asteroid_grey,
+    "asteroid_ice": asteroid_ice,
     "battleaxe": battleaxe,
     "bora_carrier": bora_carrier,
     "bora_cruiser": bora_cruiser,
@@ -73,6 +78,7 @@ STUDIES = {
     "relay": relay,
     "sable": sable,
     "science_vessel": science_vessel,
+    "space_junk": space_junk,
     "tern": tern,
     "warhammer": warhammer,
     "worker_drone": worker_drone,
@@ -89,6 +95,10 @@ class ConstructionTests(unittest.TestCase):
                     kit = model.build(i == 0)
                     finishes = {finish for _, finish, _ in kit.bodies}
                     self.assertTrue(set(meta["required_materials"]) <= finishes)
+                    if meta["type"] == "scenery-study":
+                        for name, body in kit.bodies.items():
+                            for axis in zip(*body.points):
+                                self.assertTrue(min(axis) < 0 < max(axis), name)
                     points = [p for body in kit.bodies.values() for p in body.points]
                     if meta["type"] in {"beacon", "cargo", "asteroid"}:
                         for name, body in kit.bodies.items():

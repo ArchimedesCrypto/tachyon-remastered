@@ -86,15 +86,18 @@ def read_design(path):
             "invalid anchor list",
         )
         mats = spec["required_materials"]
+        # Inert scenery has no drive, navigation lamps or cockpit.
         roles = {
             "asteroid": {"Stone"},
             "cargo": {"Titanium", "Ochre", "Drive"},
             "beacon": {"Titanium", "Ochre", "Drive", "Signal"},
+            "scenery-study": set(),
         }.get(spec.get("type"), {"Glass", "Drive", "Signal"})
         check(
             isinstance(mats, list)
             and all(isinstance(m, str) and m for m in mats)
             and len(mats) == len(set(mats))
+            and len(mats) > 0
             and roles <= set(mats),
             "material roles missing",
         )

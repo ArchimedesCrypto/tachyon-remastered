@@ -34,6 +34,7 @@ class StaticProfileTests(unittest.TestCase):
     def test_committed_pairs_and_review_resolution(self):
         for name, batches in (
             ("nav_buoy", 5), ("cargo_crate", 5), ("asteroid_green", 1), ("asteroid_brown", 1),
+            ("asteroid_ice", 5), ("asteroid_grey", 3), ("space_junk", 5),
             ("kite", 9), ("relay", 9), ("sable", 8), ("tern", 10), ("ibis", 10), ("haven", 11),
             ("poseidon", 8), ("pegasus", 8), ("phoenix", 8), ("archangel", 8),
             ("cutlass", 11), ("mace", 10), ("battleaxe", 9), ("claymore", 10),
@@ -49,6 +50,20 @@ class StaticProfileTests(unittest.TestCase):
             self.assertTrue(all(level["batches"] == batches for level in stats.values()))
             self.assertEqual(png_size((folder / "review.png").read_bytes(), 4096), (3840, 2160))
             self.assertGreater((folder / "source.blend").stat().st_size, 0)
+
+    def test_scenery_material_roles(self):
+        for name in ("asteroid_ice", "asteroid_grey", "space_junk"):
+            spec = read_design(ROOT / f"art/{name}.json")
+            for level in ("near", "far"):
+                path = ROOT / "assets/studies" / name / spec["revision"] / f"{level}.glb"
+                doc, _ = unpack_glb(path.read_bytes())
+                for mat in doc["materials"]:
+                    with self.subTest(study=name, level=level, material=mat["name"]):
+                        self.assertNotIn("emissiveTexture", mat)
+                        if mat["name"] != "Glass":
+                            pbr = mat["pbrMetallicRoughness"]
+                            self.assertIn("baseColorTexture", pbr)
+                            self.assertIn("metallicRoughnessTexture", pbr)
 
     def test_armour_and_scenery_maps(self):
         for name in (
@@ -147,6 +162,8 @@ class StaticProfileTests(unittest.TestCase):
             path = Path(root) / "wrong.json"
             for change in (
                 {"id": "../other"},
+                {"required_materials": ["Titanium"]},
+                {"type": "scenery-study", "required_materials": []},
                 {"schema": 15},
                 {"levels": []},
                 {"units": "ft"},
