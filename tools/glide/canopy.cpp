@@ -6,6 +6,8 @@
 #include <vector>
 #include "canopy.h"
 #include "courier.h"
+#include "instruments.h"
+#include "layout.h"
 #include "pillars.h"
 #include "scene.h"
 #include "GLRender.h"
@@ -16,6 +18,7 @@
 namespace canopy {
 namespace {
 constexpr unsigned width = 2880, height = 2160, above = 216, below = 1404;
+constexpr unsigned wideWidth = 3840;
 constexpr unsigned rows = above+height-below;
 constexpr unsigned bytes = width*rows*4;
 static_assert(bytes == 11197440, "CAB1 image extent");
@@ -26,12 +29,23 @@ struct Bands {
 };
 Bands front{"LabCabin.pack"}, cabin{"LabSableCabin.pack"};
 Bands full[pillarCount]{};
+// Optional 16:9 counterparts. Each fails on its own and leaves the centered image.
+Bands wideFront{"LabCabinWide.pack"}, wideCabin{"LabSableCabinWide.pack"};
+Bands wideFull[pillarCount]{};
+struct Format {
+    const char* magic;
+    unsigned width, upper, lower, rows;
+};
+constexpr Format formats[2][2]={
+    {{"CAB1",width,above,below,rows}, {"CAB2",width,0,height,height}},
+    {{"CAB3",wideWidth,above,below,rows}, {"CAB4",wideWidth,0,height,height}}
+};
 const Pillar* staging=nullptr;
 const Pillar* displayed=nullptr;
 unsigned lighting=0, layers=0, extra=0;
 Drift frame, glass;
 Courier courier;
-bool showingCourier=false, showingKite=false;
+bool showingCourier=false, showingKite=false, wideShown=false;
 unsigned postGlass=0;
 Layer pending = NoLayer;
 Motion motion;
@@ -40,17 +54,16 @@ unsigned moving = 0;
 unsigned interruptions = 0;
 unsigned reported = 0;
 
-bool load(FILE* file,GLuint& image,bool whole=false) {
-    const unsigned imageRows=whole ? height : rows;
-    const unsigned size=width*imageRows*4;
+bool load(FILE* file,GLuint& image,const Format& format) {
+    const unsigned size=format.width*format.rows*4;
     struct Header {
         char magic[4];
         uint32_t x,y,upper,lower,crc;
     } header;
     static_assert(sizeof(Header)==24, "CAB1 header size");
-    if (std::fread(&header,sizeof(header),1,file)!=1 || std::memcmp(header.magic,whole ? "CAB2" : "CAB1",4) ||
-        header.x != width || header.y != height || header.upper != (whole ? 0 : above) ||
-        header.lower != (whole ? height : below))
+    if (std::fread(&header,sizeof(header),1,file)!=1 || std::memcmp(header.magic,format.magic,4) ||
+        header.x != format.width || header.y != height || header.upper != format.upper ||
+        header.lower != format.lower)
         return false;
     std::vector<uint8_t> rgba(size);
     if (std::fread(rgba.data(),1,size,file)!=size || std::fgetc(file) != EOF ||
@@ -69,71 +82,158 @@ bool load(FILE* file,GLuint& image,bool whole=false) {
     glPixelStorei(GL_UNPACK_ROW_LENGTH,0);
     glPixelStorei(GL_UNPACK_SKIP_ROWS,0);
     glPixelStorei(GL_UNPACK_SKIP_PIXELS,0);
-    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,width,imageRows,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba.data());
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,format.width,format.rows,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba.data());
     GLint x=0, y=0, mip=0;
     glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&x);
     glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_HEIGHT,&y);
     glGetTexLevelParameteriv(GL_TEXTURE_2D,1,GL_TEXTURE_WIDTH,&mip);
-    if (mip == width/2) glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
+    if (mip == GLint(format.width/2)) glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
     glPopClientAttrib();
     glPopAttrib();
-    return x == width && y == imageRows;
+    return x == GLint(format.width) && y == GLint(format.rows);
 }
 
-bool available(Bands& bands,bool whole=false) {
+bool available(Bands& bands,bool whole=false,bool wide=false) {
     auto& image=bands.texture;
     if (bands.tried) return image != 0 && glIsTexture(image);
     bands.tried = true;
     bool ok = false;
     FILE* file = std::fopen(bands.path,"rb");
     if (file) {
-        try { ok = load(file,image,whole); } catch (...) { ok = false; }
+        try { ok = load(file,image,formats[wide][whole]); } catch (...) { ok = false; }
         std::fclose(file);
     }
     if (!ok && image) {
         glDeleteTextures(1,&image);
         image = 0;
     }
-    GlideMsg("Cabin: %s (%s)\n",ok ? "forward image ready" : "original, no valid cabin image",bands.path);
+    GlideMsg("Cabin: %s (%s)\n",ok ? "forward image ready" : wide ? "centered, no valid wide image" :
+             "original, no valid cabin image",bands.path);
     return ok;
 }
 
-void band(bool top, double x, double y, double tilt) {
+// A wide image takes a third more memory. Keep the current ship's image only.
+// A rejected file stays rejected until the context closes.
+void discard(const Bands* keep) {
+    const auto drop=[keep](Bands& bands) {
+        if (&bands==keep || !bands.texture) return;
+        glDeleteTextures(1,&bands.texture);
+        bands.texture=0;
+        bands.tried=false;
+    };
+    for (auto* bands : {&front,&cabin,&wideFront,&wideCabin}) drop(*bands);
+    for (auto* group : {full,wideFull})
+        for (unsigned i=0;i<pillarCount;++i) drop(group[i]);
+}
+
+// Outside the safe area each edge continues the same slope.
+void band(const presentation::Ortho& o, bool top, double x, double y, double tilt) {
     // Clamp the exposed outer edges and move only the transparent inner
     // boundaries. Neither packed band can sample its neighbor.
     constexpr double seam=above/double(rows);
     constexpr double row=height/(480.*rows);
-    const double u=-x/640, left=y-tilt, right=y+tilt;
+    const double span=o.right-o.left, lean=tilt*(span/640);
+    const double u=-x/span, left=y-lean, right=y+lean;
     if (top) {
-        glTexCoord2d(u,-row*left); glVertex2d(0,0);
-        glTexCoord2d(u+1,-row*right); glVertex2d(640,0);
-        glTexCoord2d(u+1,seam); glVertex2d(640,48+right);
-        glTexCoord2d(u,seam); glVertex2d(0,48+left);
+        glTexCoord2d(u,-row*left); glVertex2d(o.left,0);
+        glTexCoord2d(u+1,-row*right); glVertex2d(o.right,0);
+        glTexCoord2d(u+1,seam); glVertex2d(o.right,48+right);
+        glTexCoord2d(u,seam); glVertex2d(o.left,48+left);
     } else {
-        glTexCoord2d(u,seam); glVertex2d(0,312+left);
-        glTexCoord2d(u+1,seam); glVertex2d(640,312+right);
-        glTexCoord2d(u+1,1-row*right); glVertex2d(640,480);
-        glTexCoord2d(u,1-row*left); glVertex2d(0,480);
+        glTexCoord2d(u,seam); glVertex2d(o.left,312+left);
+        glTexCoord2d(u+1,seam); glVertex2d(o.right,312+right);
+        glTexCoord2d(u+1,1-row*right); glVertex2d(o.right,480);
+        glTexCoord2d(u,1-row*left); glVertex2d(o.left,480);
     }
 }
 
 // Interpolate between the upper and lower motion across the opening.
 // Extend the outer texels with CLAMP_TO_EDGE so a bank cannot uncover a gap.
-void composite(Drift upper,Drift lower) {
+void composite(const presentation::Ortho& o,Drift upper,Drift lower) {
+    const double span=o.right-o.left;
     for (int i=0;i<16;++i) {
         for (int j : {0,1,2,3}) {
             const double t=(i+(j>=2))/16.;
-            const double x=(j==1 || j==2) ? 640 : 0, y=480*t;
+            const double x=(j==1 || j==2) ? o.right : o.left, y=480*t;
             const double bank=(1-t)*upper.roll+t*lower.roll;
             const double u=x-(1-t)*upper.x-t*lower.x+bank*(y-240);
             const double v=y-(1-t)*upper.y-t*lower.y-bank*(x-320);
-            glTexCoord2d(u/640,v/480);
+            glTexCoord2d((u-o.left)/span,v/480);
             glVertex2d(x,y);
         }
     }
 }
 
-void display(const Bands& bands) {
+enum Hull { Kite, Sable, Pillared };
+struct Plate {
+    const Bands* image=nullptr;
+    bool wide=false;
+    explicit operator bool() const { return image!=nullptr; }
+};
+
+// Launch masks and insets keep their logical bounds. The game may stop its
+// ordinary clip at 639 by 479, up to two logical units inside the safe area.
+bool fullView() {
+    if (glIsEnabled(GL_SCISSOR_TEST)) return false;
+    GLint view[4]={};
+    glGetIntegerv(GL_VIEWPORT,view);
+    const auto safe=presentation::active.safe();
+    constexpr int inset=9;
+    return view[0]>=safe.x && view[0]<=safe.x+inset && view[1]>=0 && view[1]<=inset &&
+           view[0]+view[2]>=safe.x+safe.width-inset && view[1]+view[3]>=safe.height-inset;
+}
+
+Plate choose(Bands& centered,Bands& wide,bool whole=false) {
+    if (presentation::active.wide && fullView() && available(wide,whole,true)) return {&wide,true};
+    if (available(centered,whole)) return {&centered,false};
+    return {};
+}
+Plate forward() { return choose(front,wideFront); }
+Plate courierPlate() { return choose(cabin,wideCabin); }
+Plate pillared(const Pillar& p) {
+    const auto i=&p-pillars;
+    full[i].path=p.path;
+    wideFull[i].path=p.wide;
+    return choose(full[i],wideFull[i],true);
+}
+
+// Only cockpit art may leave the safe viewport. Restore it for the instruments.
+struct WideView {
+    explicit WideView(const presentation::Clip& pass) {
+        const auto& v=pass.viewport;
+        const auto& o=pass.ortho;
+        glPushAttrib(GL_SCISSOR_BIT|GL_TRANSFORM_BIT|GL_VIEWPORT_BIT);
+        glViewport(v.x,v.y,v.width,v.height);
+        glDisable(GL_SCISSOR_TEST);
+        glMatrixMode(GL_PROJECTION);
+        glPushMatrix();
+        glLoadIdentity();
+        glOrtho(o.left,o.right,o.bottom,o.top,-1,1);
+        glMatrixMode(GL_MODELVIEW);
+    }
+    ~WideView() {
+        glMatrixMode(GL_PROJECTION);
+        glPopMatrix();
+        glPopAttrib();
+    }
+};
+
+// The world still ends at the safe area. Without this a transparent side window
+// shows the last room, and soft cabin edges build up over successive frames.
+void clearWings() {
+    const auto safe=presentation::active.safe();
+    glPushAttrib(GL_SCISSOR_BIT|GL_COLOR_BUFFER_BIT);
+    glEnable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+    glClearColor(0,0,0,1);
+    for (int x : {0,safe.x+safe.width}) {
+        glScissor(x,0,safe.x,safe.height);
+        glClear(GL_COLOR_BUFFER_BIT);
+    }
+    glPopAttrib();
+}
+
+void paint(const Plate& plate,Hull hull,const presentation::Ortho& o) {
     glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT |
                  GL_FOG_BIT | GL_TEXTURE_BIT);
     glDisable(GL_FOG);
@@ -146,24 +246,67 @@ void display(const Bands& bands) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
     glEnable(GL_TEXTURE_2D);
-    glBindTexture(GL_TEXTURE_2D,bands.texture);
+    glBindTexture(GL_TEXTURE_2D,plate.image->texture);
     glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
     glColor4f(.5f,.5f,.5f,1);
     glBegin(GL_QUADS);
-    if (&bands==&cabin) {
+    if (hull==Sable) {
         // The upper lip moves further under pitch than the lower tray.
-        band(true,1.37*courier.x,1.44*courier.y,.085*courier.x);
-        band(false,.93*courier.x,.97*courier.y,.034*courier.x);
-    } else if (&bands!=&front) {
-        if (staging->frameAboveGlass()) composite(frame,glass);
-        else composite(glass,frame);
+        band(o,true,1.37*courier.x,1.44*courier.y,.085*courier.x);
+        band(o,false,.93*courier.x,.97*courier.y,.034*courier.x);
+    } else if (hull==Pillared) {
+        if (staging->frameAboveGlass()) composite(o,frame,glass);
+        else composite(o,glass,frame);
     } else {
         const Motion shift=motion.moving() ? motion : Motion{};
-        band(true,shift.x,shift.y,.2*shift.roll);
-        band(false,shift.consoleX(),shift.consoleY(),.157*shift.roll);
+        band(o,true,shift.x,shift.y,.2*shift.roll);
+        band(o,false,shift.consoleX(),shift.consoleY(),.157*shift.roll);
     }
     glEnd();
     glPopAttrib();
+}
+
+void display(const Plate& plate,Hull hull) {
+    using namespace presentation;
+    if (active.wide) discard(plate.image);
+    const auto pass=active.full(plate.wide ? Pass::Wide : Pass::Safe);
+    if (!plate.wide) {
+        paint(plate,hull,pass.ortho);
+        return;
+    }
+    clearWings();
+    WideView view(pass);
+    paint(plate,hull,pass.ortho);
+    wideShown=widePlate=true;
+}
+
+// The game ends a flight frame with one flat 639 by 479 quad which brightens the
+// picture, and fades it the same way. Cover the whole cabin, or the wings stay at
+// half the brightness of the center. The blend function is already set.
+bool tint(const TVertexStruct* v,long count) {
+    instruments::Rect box;
+    if (!wideShown || OpenGL.Texture || !OpenGL.Blend || Glide.State.DepthBufferWritting ||
+        count!=2 || !OGLRender.TColor || !instruments::rectangle(v,box) ||
+        box.left>1 || box.top>1 || box.right()<639 || box.bottom()<479 || !fullView()) return false;
+    const auto& c=OGLRender.TColor[0];
+    const float tone[]={c.ar,c.ag,c.ab,c.aa};
+    for (int i=0;i<2;++i)
+        for (const float* corner : {&OGLRender.TColor[i].ar,&OGLRender.TColor[i].br,&OGLRender.TColor[i].cr})
+            if (std::memcmp(corner,tone,sizeof(tone))) return false;
+    placement::flush();
+    const auto pass=presentation::active.full(presentation::Pass::Wide);
+    const auto& o=pass.ortho;
+    WideView view(pass);
+    glPushAttrib(GL_ENABLE_BIT|GL_CURRENT_BIT);
+    glDisable(GL_TEXTURE_2D);
+    glDisable(GL_FOG);
+    glDisable(GL_COLOR_SUM);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_DEPTH_TEST);
+    glColor4fv(tone);
+    glRectd(o.left,o.top,o.right,o.bottom);
+    glPopAttrib();
+    return true;
 }
 } // namespace
 
@@ -171,6 +314,7 @@ bool courierView() { return showingCourier; }
 bool kiteView() { return showingKite; }
 
 Result submit(const materials::Key& key, const TVertexStruct* v, long count, bool textured) {
+    if (tint(v,count)) return Displayed;
     if (!pending && !courier.phase && (staging || displayed || (textured && key.format==5))) {
         const bool mesh=textured && key.format==5 && plates::enabled() &&
             Glide.WindowWidth==640 && Glide.WindowHeight==480 &&
@@ -188,10 +332,11 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
             displayed=nullptr;
         }
         if (staging) {
+            Plate plate;
             if (pane && key.width==staging->gw && key.height==staging->gh &&
                 glass.fit(staging->glass,v,count) && std::fabs(frame.x-glass.x)<14 &&
-                std::fabs(frame.y-glass.y)<9 && available(full[staging-pillars],true)) {
-                display(full[staging-pillars]);
+                std::fabs(frame.y-glass.y)<9 && (plate=pillared(*staging))) {
+                display(plate,Pillared);
                 displayed=staging;
                 extra=0;
                 staging=nullptr;
@@ -206,8 +351,7 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
         if (opaque) for (unsigned i=0;i<pillarCount;++i) {
             const auto& p=pillars[i];
             if (key.width!=p.w || key.height!=p.h || !frame.fit(p.frame,v,count)) continue;
-            full[i].path=p.path;
-            if (!available(full[i],true)) continue;
+            if (!pillared(p)) continue;
             placement::flush();
             if (!scene::begin(true)) return Original;
             staging=&p;
@@ -249,15 +393,16 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
         if (first) {
             placement::flush();
             ++matched;
-            if (!available(cabin)) return Original;
+            if (!courierPlate()) return Original;
         }
         if (next.phase==Courier::Glass) {
-            if (!available(cabin)) {
+            const Plate plate=courierPlate();
+            if (!plate) {
                 flush();
                 return Original;
             }
             courier=next;
-            display(cabin);
+            display(plate,Sable);
             showingCourier=true;
             if (courier.moving()) ++moving;
             ++completed;
@@ -293,15 +438,16 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
     if (section == Overhead) {
         placement::flush();
         ++matched;
-        if (!available(front)) return Original;
+        if (!forward()) return Original;
     }
     if (section == Window) {
-        if (!available(front)) {
+        const Plate plate=forward();
+        if (!plate) {
             flush();
             return Original;
         }
         pending = NoLayer;
-        display(front);
+        display(plate,Kite);
         showingKite=true;
         if (motion.moving()) ++moving;
         motion={};
@@ -336,7 +482,7 @@ void flush() {
 void present() {
     displayed=nullptr;
     if (staging) flush();
-    showingCourier=showingKite=false;
+    showingCourier=showingKite=wideShown=false;
     courier={};
     if (matched != reported && (matched == 1 || matched % 240 == 0)) {
         GlideMsg("Cabin: matched=%u displayed=%u restored=%u unsupported=%u moving=%u\n",
@@ -349,17 +495,13 @@ void present() {
 void release() {
     staging=nullptr;
     displayed=nullptr;
-    for (auto& image : full) {
-        if (image.texture) glDeleteTextures(1,&image.texture);
-        image={};
-    }
-    for (auto* band : {&front,&cabin}) {
-        if (band->texture) glDeleteTextures(1,&band->texture);
-        band->texture=0;
-        band->tried=false;
-    }
+    discard(nullptr);
+    // Try rejected files again in the next context.
+    for (auto* bands : {&front,&cabin,&wideFront,&wideCabin}) bands->tried=false;
+    for (auto& image : full) image={};
+    for (auto& image : wideFull) image={};
     postGlass=0;
-    showingCourier=showingKite=false;
+    showingCourier=showingKite=wideShown=false;
     courier={};
     motion={};
     moving=0;

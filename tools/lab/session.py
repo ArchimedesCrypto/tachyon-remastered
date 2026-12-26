@@ -366,6 +366,8 @@ class Desktop:
                                 print(f"Keeping the game's cockpit for {name} ({exc})")
                                 continue
                             self.run("sh", "-ec", f"set -C; cat > {name}", input_data=full)
+                        if widescreen:
+                            self.stage_wide_cabins()
                         for index, material in briefings.available():
                             self.run(
                                 "sh", "-ec", f"set -C; cat > LabBrief{index}.pack", input_data=material
@@ -402,6 +404,15 @@ class Desktop:
                 self.run("sh", "-ec", f"set -C; cat > {prefix}{index}.pack", input_data=material)
         if widescreen:
             self.run("sh", "-ec", "set -C; : > LabWidescreen.enabled")
+
+    def stage_wide_cabins(self):
+        for name in cabin.wide_names():
+            try:
+                material = cabin.pack_named(name)
+            except (OSError, ValueError) as exc:
+                print(f"Keeping the centered cockpit for {name} ({exc})")
+                continue
+            self.run("sh", "-ec", f"set -C; cat > {name}", input_data=material)
 
     def start_audio(self):
         """Render only the virtual desktop's audio to its own output monitor."""

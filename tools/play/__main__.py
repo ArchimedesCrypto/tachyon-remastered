@@ -106,7 +106,7 @@ def main(argv=None):
     )
     parser.add_argument("--game", type=Path, help="Installed game folder on first start")
     parser.add_argument("--gpu", action="store_true", help="Use the optional Wine 11 WSL D3D12 image")
-    parser.add_argument("--widescreen", action="store_true", help="Enable wide rooms with --uhd on a new desktop")
+    parser.add_argument("--widescreen", action="store_true", help="Enable wide rooms and cockpits with --uhd on a new desktop")
     parser.add_argument(
         "--uhd", action="store_true", help="Use a 2880 × 2160 view on a 3840 × 2160 desktop"
     )

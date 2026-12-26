@@ -28,6 +28,18 @@ FULL_PACKS = {
 }
 HEADER = Struct("<4s5I")
 WIDTH, HEIGHT, ABOVE, BELOW = 2880, 2160, 216, 1404
+WIDE_WIDTH = 3840
+
+
+def wide(path):
+    """The 16:9 render kept beside a centered one."""
+    return path.parent / "wide" / path.name
+
+
+# Optional 3840 by 2160 cockpits. Every ship is already listed, here and in
+# pillars.h, so a new wide/forward.png needs no further registration.
+WIDE_PACKS = {"LabCabinWide.pack": wide(SOURCE), "LabSableCabinWide.pack": wide(SABLE)}
+WIDE_FULL_PACKS = {name.replace(".pack", "Wide.pack"): wide(path) for name, path in FULL_PACKS.items()}
 
 # Pillars and hoops cross the middle of these cockpits, so two bands cannot hold
 # them. Each opening is traced from the original layout in its 640 by 480 frame.
@@ -120,18 +132,29 @@ WINDOWS = {
 MARGIN = 4
 
 
-def inspect(path, layout=None):
-    """Check a pillared cockpit against its traced openings and return its image."""
-    from PIL import Image, ImageChops, ImageDraw
+def read(path, width=WIDTH):
+    from PIL import Image
 
     with Image.open(path, formats=["PNG"]) as source:
-        if source.mode != "RGBA" or source.size != (WIDTH, HEIGHT) or source.is_animated:
-            raise ValueError("The cabin requires a static 2880 by 2160 RGBA render")
-        image = source.copy()
+        if source.mode != "RGBA" or source.size != (width, HEIGHT) or source.is_animated:
+            raise ValueError(f"The cabin requires a static {width} by 2160 RGBA render")
+        return source.copy()
+
+
+def inspect(path, layout=None):
+    """Check a pillared cockpit against its traced openings and return its image."""
+    image = read(path)
+    check_openings(image, layout or path)
+    return image
+
+
+def check_openings(image, layout):
+    from PIL import Image, ImageChops, ImageDraw
+
     scale = WIDTH / 640
     glass = Image.new("L", image.size)
     edge = Image.new("L", image.size)
-    for opening in WINDOWS[layout or path]:
+    for opening in WINDOWS[layout]:
         points = [(x * scale, y * scale) for x, y in opening]
         ImageDraw.Draw(glass).polygon(points, fill=255)
         # A line over each edge covers the margin on both sides of it.
@@ -146,29 +169,58 @@ def inspect(path, layout=None):
     solid = ImageChops.invert(ImageChops.lighter(glass, edge))
     if ImageChops.multiply(ImageChops.invert(alpha), solid).getbbox() is not None:
         raise ValueError("The cabin has a gap in its frame")
-    return image
+
+
+def bands(path, magic, width):
+    image = read(path, width)
+    # Reject a nontransparent flight window, including stray lighting or denoise data.
+    alpha = image.getchannel("A")
+    if alpha.crop((0, ABOVE, width, BELOW)).getbbox() is not None:
+        raise ValueError("The cabin intrudes on the flight window")
+    roof = image.crop((0, 0, width, ABOVE))
+    deck = image.crop((0, BELOW, width, HEIGHT))
+    for band in [roof, deck]:
+        if band.getchannel("A").getextrema() != (0, 255):
+            raise ValueError("The cabin band needs opaque and transparent areas")
+    pixels = roof.tobytes() + deck.tobytes()
+    return HEADER.pack(magic, width, HEIGHT, ABOVE, BELOW, crc32(pixels)) + pixels
 
 
 def pack(path=SOURCE):
-    from PIL import Image
+    return bands(path, b"CAB1", WIDTH)
 
-    with Image.open(path, formats=["PNG"]) as image:
-        if image.mode != "RGBA" or image.size != (WIDTH, HEIGHT) or image.is_animated:
-            raise ValueError("The cabin requires a static 2880 by 2160 RGBA render")
-        # Reject a nontransparent flight window, including stray lighting or denoise data.
-        alpha = image.getchannel("A")
-        if alpha.crop((0, ABOVE, WIDTH, BELOW)).getbbox() is not None:
-            raise ValueError("The cabin intrudes on the flight window")
-        roof = image.crop((0, 0, WIDTH, ABOVE))
-        deck = image.crop((0, BELOW, WIDTH, HEIGHT))
-        for band in [roof, deck]:
-            if band.getchannel("A").getextrema() != (0, 255):
-                raise ValueError("The cabin band needs opaque and transparent areas")
-        pixels = roof.tobytes() + deck.tobytes()
-    return HEADER.pack(b"CAB1", WIDTH, HEIGHT, ABOVE, BELOW, crc32(pixels)) + pixels
+
+def pack_wide(path=WIDE_PACKS["LabCabinWide.pack"]):
+    """CAB3 keeps the rows of CAB1 across all 3840 columns."""
+    return bands(path, b"CAB3", WIDE_WIDTH)
 
 
 def pack_full(path, layout=None):
     """CAB2 stores a single top-down RGBA image, with no omitted rows."""
     pixels = inspect(Path(path), layout).tobytes()
     return HEADER.pack(b"CAB2", WIDTH, HEIGHT, 0, HEIGHT, crc32(pixels)) + pixels
+
+
+def pack_wide_full(path, layout=None):
+    """CAB4 is the 3840 by 2160 counterpart of CAB2.
+
+    The original layout only traces the centered 2880 columns. Check those against
+    it, so both images keep their pillars at the same place on screen.
+    """
+    path = Path(path)
+    image = read(path, WIDE_WIDTH)
+    left = (WIDE_WIDTH - WIDTH) // 2
+    check_openings(image.crop((left, 0, left + WIDTH, HEIGHT)), layout or path.parents[1] / path.name)
+    pixels = image.tobytes()
+    return HEADER.pack(b"CAB4", WIDE_WIDTH, HEIGHT, 0, HEIGHT, crc32(pixels)) + pixels
+
+
+def wide_names():
+    """Packets whose render exists. Ships without one keep the centered cockpit."""
+    return tuple(name for name, path in {**WIDE_PACKS, **WIDE_FULL_PACKS}.items() if path.is_file())
+
+
+def pack_named(name):
+    if name in WIDE_PACKS:
+        return pack_wide(WIDE_PACKS[name])
+    return pack_wide_full(WIDE_FULL_PACKS[name])

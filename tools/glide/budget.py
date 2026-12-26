@@ -3,7 +3,7 @@
 from struct import unpack_from
 
 from tools.lab import revisions
-from . import build, rooms
+from . import build, cabin, rooms
 
 LIMIT = 2**31
 RESERVE = LIMIT // 2
@@ -13,6 +13,11 @@ UHD = 2160
 def wide_rooms():
     for slot in rooms.WIDE_ROOMS:
         yield f"LabWideRoom{slot}.pack", rooms.pack(slot, wide=True)
+
+
+def wide_cabins():
+    for name in cabin.wide_names():
+        yield name, cabin.pack_named(name)
 
 
 def image_size(driver):
@@ -27,18 +32,29 @@ def image_size(driver):
 
 
 def budget(sizes, mapped, width):
-    """Charge every packet once, including headers. Replace the DLL with SizeOfImage."""
+    """Charge every packet once, including headers. Replace the DLL with SizeOfImage.
+
+    With wide cockpits staged, the driver frees every other cabin once a ship appears.
+    Charge the two largest: the current one and its successor while that loads.
+    """
     expected = set(revisions.FILES)
+    wide = set()
     if width == 3840:
         expected.update(f"LabWideRoom{i}.pack" for i in rooms.WIDE_ROOMS)
+        wide = sizes.keys() & {*cabin.WIDE_PACKS, *cabin.WIDE_FULL_PACKS}
     if (
         width not in (2880, 3840)
-        or sizes.keys() != expected
+        or sizes.keys() != expected | wide
         or min(sizes.values()) <= 0
     ):
         raise ValueError("Expected a complete UHD staging inventory")
     attachments = 2 * width * UHD * (4 + 4)
     total = sum(sizes.values()) - sizes["Glide2x.dll"] + mapped + attachments
+    if wide:
+        cockpits = sorted(
+            sizes[name] for name in {"LabCabin.pack", "LabSableCabin.pack", *cabin.FULL_PACKS, *wide}
+        )
+        total -= sum(cockpits[:-2])
     if mapped <= 0 or total > LIMIT - RESERVE:
         raise ValueError("Insufficient x86 address space reserve")
     return attachments, total, LIMIT - total
@@ -55,7 +71,7 @@ def main():
         print(name, len(data))
     for width in (2880, 3840):
         if width == 3840:
-            for name, data in wide_rooms():
+            for name, data in (*wide_rooms(), *wide_cabins()):
                 sizes[name] = len(data)
                 print(name, len(data))
         print(

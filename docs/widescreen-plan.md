@@ -6,7 +6,24 @@ Refs #6. This is a proposed implementation, following [art direction](art-direct
 
 Run `python -m tools.glide build` and rebuild the [viewer image](play.md) and, if used, its [GPU derivative](gpu.md). Start a fresh desktop with `python -m tools.play --session wide --uhd --widescreen`. Reconnect with `python -m tools.play --session wide`. For a lab-only run use `python -m tools.lab --session wide start --glide --uhd --widescreen` followed by `python -m tools.lab --session wide launch`.
 
-Wide sessions use the current verified build. The flag leaves the ordinary viewer's promoted build selection alone. The physical child can expand to 3840 while Glide retains its 2880-wide safe raster and LFB stride. Only the eight rooms and chart can draw in the side strips. Missing or invalid wide plates fall back independently to the corresponding centered plates. Start a new desktop without the flag to return to the default.
+Wide sessions use the current verified build. The flag leaves the ordinary viewer's promoted build selection alone. The physical child can expand to 3840 while Glide retains its 2880-wide safe raster and LFB stride. Only the eight rooms, the chart and the cockpits below can draw in the side strips. Missing or invalid wide plates fall back independently to the corresponding centered plates. Start a new desktop without the flag to return to the default.
+
+### Phase 3 cockpits
+
+The same flag stages a 3840 × 2160 packet for each ship with a `wide/forward.png`. [cabin.py](../tools/glide/cabin.py) and [pillars.h](../tools/glide/pillars.h) already list all eleven, so a new render needs no registration.
+
+| Packet | Ships | Rows |
+| --- | --- | --- |
+| CAB3 | Orion, Mako (`LabCabinWide.pack`, `LabSableCabinWide.pack`) | 0–216 and 1404–2160, like CAB1 |
+| CAB4 | The nine CAB2 ships (`Lab<Ship>CabinWide.pack`) | The full frame, like CAB2 |
+
+[canopy.cpp](../tools/glide/canopy.cpp) opens a wide packet only in the wide child under a full clip. A missing, damaged or rejected one leaves that ship on CAB1 or CAB2. A launch mask also keeps the centered image. The wide draw restores the viewport, scissor and projection before the instruments.
+
+- **The world still ends at x=480 and 3360.** Side windows are black until the world gate in section 1 passes. The driver clears both strips before each wide cabin.
+- **Closing brightness pass.** The game ends a flight frame with one untextured, blended quad over logical 0–639 by 0–479. Cabins are drawn at half intensity to allow for it. The driver widens that quad after a wide cabin, or the wings would stay dark. Its bounds come from one survey (`kite-b`). Check it in a live wide session.
+- **Memory.** Once a cabin appears in wide mode the driver frees every other cabin image. [budget.py](../tools/glide/budget.py) charges the two largest.
+
+Run `python -m tests.test_wide_cockpit_runtime --preview` on Windows for private composites with synthetic instruments in `.local/wide-cockpit-preview`. They do not replace a flight check.
 
 ## 1. Prove the scene can be widened
 
@@ -72,7 +89,7 @@ Make aspect an explicit argument independent of preview width. Keep existing def
   ```
 
 - **Cockpits.** Update [cabin.py](../tools/studio/cabin.py) and both aircraft builders, including reopening a saved scene. Use `36 * FOCAL / W` for the same horizontal sensor, preserve camera pose, extend roof and console geometry, set resolution before saving and render static RGBA. Keep rows [216,1404) transparent across the full width. Preserve opaque and transparent coverage in each occupied band. Extend [canopy.cpp](../tools/glide/canopy.cpp) quads to L and R, with `u = (x - L - motionX)/W` and edge displacement `motionY + tilt * (x - 320)/320` so old positions and roll slope agree at x=0 and 640. Keep seam 216/972, logical y=48 and 312, clamped edges and independent aircraft motion. Retain original sequence recognition and partial-layer recovery.
-- **Transport.** Keep BAY1 RGB and CAB1 RGBA byte contracts intact. Add explicit BAY2 and CAB2 files with the same respective header fields and fixed 3840 × 2160 dimensions. [RGB loader](../tools/glide/rgb.h) must require the expected slot, magic, dimensions, exact EOF and CRC before use. [Cabin packer](../tools/glide/cabin.py) and loader must agree on 216 roof rows plus 756 deck rows, 24-byte header and 14,929,920 payload bytes. Validate dimensions before allocation. Reject wrong aspect, corrupt, truncated or trailing data and failed uploads. Keep independent texture lifetimes and release on reset.
+- **Transport.** Keep BAY1 RGB and CAB1 RGBA byte contracts intact. Wide files are BAY2, CAB3 and CAB4, with the same respective header fields and fixed 3840 × 2160 dimensions. [RGB loader](../tools/glide/rgb.h) must require the expected slot, magic, dimensions, exact EOF and CRC before use. [Cabin packer](../tools/glide/cabin.py) and loader must agree on a 24-byte header, then 216 roof rows plus 756 deck rows and 14,929,920 payload bytes for CAB3, or 33,177,600 for CAB4. Validate dimensions before allocation. Reject wrong aspect, corrupt, truncated or trailing data and failed uploads. Keep independent texture lifetimes and release on reset.
 
 ## 5. Rollout and exit criteria
 

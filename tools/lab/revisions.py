@@ -57,7 +57,8 @@ WIDE_FILES = {slot: f"LabRoomWide{slot}.pack" for slot in rooms.WIDE_ROOMS}
 
 
 def files(widescreen):
-    return (*FILES, *WIDE_FILES.values()) if widescreen else FILES
+    """Wide cockpits join as their renders arrive. The driver centers the others."""
+    return (*FILES, *WIDE_FILES.values(), *cabin.wide_names()) if widescreen else FILES
 
 
 def bundle(records, *, widescreen=False):
@@ -67,8 +68,13 @@ def bundle(records, *, widescreen=False):
     if widescreen:
         from itertools import chain
 
-        records = chain(records, ((name, rooms.pack(slot, wide=True)) for slot, name in WIDE_FILES.items()))
-        limit += len(WIDE_FILES) * MAX_COMPONENT
+        cockpits = allowed[len(FILES) + len(WIDE_FILES) :]
+        records = chain(
+            records,
+            ((name, rooms.pack(slot, wide=True)) for slot, name in WIDE_FILES.items()),
+            ((name, cabin.pack_named(name)) for name in cockpits),
+        )
+        limit += (len(WIDE_FILES) + len(cockpits)) * MAX_COMPONENT
     output = BytesIO()
     names = []
     with TarFile(mode="w", fileobj=output) as archive:
