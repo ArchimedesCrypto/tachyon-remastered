@@ -11,8 +11,8 @@
 namespace navigation {
 namespace {
 using namespace station;
-// The frame, corners and keys share one tube. See terminal.h for the other.
-constexpr terminal::Tube frameTube=terminal::violetTube;
+// The station map matches the original green GGAL_MAP.PCX surround.
+constexpr terminal::Tube frameTube=terminal::greenTube;
 constexpr Paint green{.1,1,.16}, yellow{1,.93,.1}, lilac{.72,.42,1}, azure{.12,.52,.9};
 constexpr Paint clamp{.87,.6,.34}, silver{.8,.8,.86};
 constexpr double full=240./255;

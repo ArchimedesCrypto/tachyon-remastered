@@ -4,6 +4,7 @@ This document records the approved visual and technical direction for *Tachyon: 
 
 ## 1. Core Aesthetic: Faithful Like-for-Like Modern 4K Remake
 - **Exact copy, upgraded to modern 4K** (the *Super Mario Party Superstars* / *Diablo II Resurrected* philosophy): preserve the original 2000 silhouettes, asymmetry, proportions, structural layout, surface markings, lighting mood, and faction color identities as closely as possible.
+- **Default tie-breaker — always match the original:** Whenever a design detail, frame color, layout choice, or lighting tone is ambiguous, match the original 2000 game 1:1.
 - **No bright reimaginings:** avoid clean white/cyan sci-fi lounge lighting or redesigned silhouettes. Keep the dark, moody, gritty industrial atmosphere of the original game.
 - **Faction visual language:**
   - **Sol / GalSpan:** Cool weathered gunmetal & brushed steel plating, rich deep Orion teal-blue markings (`Lagoon`), dark recessed grilles, fiery amber-orange thrusters. Reference benchmark: [Orion](../assets/studies/kite/r01/review.png) (`4828912`).

@@ -155,10 +155,10 @@ void letter(const Glyph& glyph, Style style, bool shadow, Context context) {
         else if (style==Readout && box.top<413) p={1,.82,.44};
         else if (style==Readout) {
             const int split=box.top==420 ? 128 : box.top==432 ? 143 : box.top==444 ? 136 : 127;
-            p=box.left<split ? Paint{.531,.774,.871} : Paint{.971,.993,1};
+            p=box.left<split ? Paint{.46,.92,.52} : Paint{.95,.995,.96};
         }
         else if (tone.r>.85 && tone.g>.55 && tone.b<.1) p={1,.79,.296};
-        else p=glyph.code=='_' ? Paint{.216,.938,1} : Paint{.93,.968,1};
+        else p=glyph.code=='_' ? Paint{.22,.96,.30} : Paint{.92,.99,.94};
     }
     if (bindings) {
         switch (keychart::role(box,false)) {
