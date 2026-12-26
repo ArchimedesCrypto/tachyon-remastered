@@ -35,6 +35,7 @@ class StaticProfileTests(unittest.TestCase):
         for name, batches in (
             ("nav_buoy", 5), ("cargo_crate", 5), ("asteroid_green", 1), ("asteroid_brown", 1),
             ("asteroid_ice", 5), ("asteroid_grey", 3), ("space_junk", 5),
+            ("star_patrol_enforcer", 11), ("shuttle_medium", 9), ("luxury_liner", 9), ("merc_dart", 9),
             ("kite", 9), ("relay", 9), ("sable", 8), ("tern", 10), ("ibis", 10), ("haven", 11),
             ("poseidon", 8), ("pegasus", 8), ("phoenix", 8), ("archangel", 8),
             ("cutlass", 11), ("mace", 10), ("battleaxe", 9), ("claymore", 10),
@@ -69,6 +70,7 @@ class StaticProfileTests(unittest.TestCase):
     def test_armour_and_scenery_maps(self):
         for name in (
             "nav_buoy", "cargo_crate", "asteroid_green", "asteroid_brown",
+            "star_patrol_enforcer", "shuttle_medium", "luxury_liner", "merc_dart",
             "bora_frigate", "bora_destroyer", "galspan_destroyer",
             "bora_carrier", "galspan_carrier",
             "bora_miner", "galspan_miner", "science_vessel",

@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "merc_dart",
+  "revision": "r01",
+  "label": "Independent Mercenary Dart",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [13, 5, 15],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Ochre", "Titanium", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "bow": [0, -7.3, 0],
+    "pilot": [0, -1, 1.1],
+    "exhaust": [0, 7, 0],
+    "marker": [0, 4, 2]
+  }
+}
