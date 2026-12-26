@@ -9,7 +9,7 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from tools.studio import bora_room, concourse, europa, galspan_room
+from tools.studio import bora_room, concourse, europa, galspan_room, vegas_room
 from tools.studio.author import item, normals, part_mesh
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -30,6 +30,13 @@ SURFACES = {
     "Gold": ((0.895, 0.56, 0.068), 0.57, 0.28),
 }
 LAMPS = {
+    "Jackpot": ((0.28, 1, 0.43), 0.94),
+    "Arcade": ((0.07, 0.23, 1), 0.95),
+    "Winner": ((1, 0.88, 0.1), 1.2),
+    "Guide": ((1, 0.81, 0.07), 1.75),
+    "Ruby": ((1, 0.012, 0.003), 0.56),
+    "Chart well": ((0.005, 0.027, 0.013), 0.7),
+    "Chart wire": ((0.07, 0.59, 0.14), 0.19),
     "White": ((1.0, 0.862, 0.68), 5.7),
     "Ice": ((0.23, 0.846, 1.0), 4.7),
     "Azure": ((0.056, 0.4, 1.0), 3.7),
@@ -402,6 +409,8 @@ def veil(mat, tint, strength, opacity):
 def surface(name):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
+    if name == "Chart veil":
+        return veil(mat, (0.03, 0.47, 0.1), 0.18, 0.12)
     if name == "Holo veil":
         return veil(mat, (1.0, 0.58, 0.03), 0.075, 0.2)
     nodes, link = mat.node_tree.nodes, mat.node_tree.links.new
@@ -773,11 +782,82 @@ def frontier(scene):
         haze(scene, name, u, v, d, w, h, tint, strength, 0.7)
 
 
+def casino(scene):
+    ambient(scene, (0.73, 0.74, 0.85), 0.105)
+    white, warm = (0.89, 0.93, 1), (1, 0.86, 0.73)
+    haze(scene, "Marquee glow", 93, 52, 5.4, 126, 52, (0.35, 1, 0.47), 0.24, 0.52)
+    haze(scene, "Prize glow", 438, 56, 5.4, 90, 58, (1, 0.92, 0.32), 0.32, 0.55)
+    haze(scene, "Bay glow", 564, 161, 9.5, 85, 50, (0.4, 1, 0.43), 0.31, 0.42)
+    haze(scene, "Slots spill", 218, 254, 6.3, 167, 106, (1, 0.85, 0.74), 0.135, 0.5)
+    for name, position, focus, power, tint, size, depth in (
+        ("Reel spots", (-2.55, 7.3, 4.25), (-1.52, 8.1, 2.5), 68, warm, 1.8, 0.39),
+        ("Port spots", (-3.38, 5.1, 4.2), (-4.0, 6.6, 1.9), 84, warm, 1.6, 0.45),
+        ("Apron wash", (0.44, 7.7, 4.7), (0.2, 9.9, 1.8), 96, white, 1.45, None),
+        ("Ship bay", (5.55, 9.2, 4.4), (5.73, 10.6, 3.2), 18, warm, 0.65, None),
+        (
+            "Port bounce",
+            (-2.3, 5.6, 1.3),
+            (-3.4, 5.4, 0.3),
+            9,
+            (1, 0.21, 0.05),
+            0.8,
+            0.12,
+        ),
+        ("Screen fill", (0.15, 1.3, 2.1), (-0.2, 4.45, 1.28), 23, warm, 3.1, 1.15),
+        ("Bay spill", (5.42, 9.75, 3.7), (5.62, 10.55, 3.15), 18, (0.56, 1, 0.63), 0.52, None),
+        ("Riser", (-2.82, 4.78, 0.99), (-3.21, 5.45, 0.41), 4, (1, 0.22, 0.06), 0.48, 0.08),
+        ("Rim", (-1, 6.1, 4.8), (-2.2, 8.12, 3.1), 33, white, 2.3, 0.1),
+        ("Vault", (-1.4, 3.4, 3.8), (0, 6, 4.6), 42, white, 2.4, 0.64),
+        ("Console key", (-1.25, 3.76, 3.6), (-0.8, 4.25, 1.6), 75, white, 2.8, 0.42),
+        ("Hood reflection", (0.25, 2.6, 3.05), (0.25, 4.3, 1.75), 31, warm, 3.6, 0.21),
+        ("Navigator", (3, 4.4, 3.7), (2, 4.6, 1.7), 47, white, 1.5, 0.28),
+        ("Step glint", (-2.5, 4.75, 0.81), (-3.2, 5.4, 0.45), 3, (1, 0.26, 0.07), 0.32, 0.09),
+        ("Footlights", (-0.8, 2.4, 0.95), (0.2, 4.1, 0.25), 3, white, 2.0, 0.3),
+        ("Deck light", (-1.4, 4.85, 3.3), (-1, 5.6, 0), 35, white, 0.8, None),
+    ):
+        light(scene, name, position, focus, power, tint, size, depth)
+
+
+def casino_signs(scene, face):
+    """Fit the lettering directly to the four sloping sign panels."""
+    from tools.studio.sightline import facing, inside, patch
+
+    for index, message, finish, bounds in (
+        (0, "JACKPOT", "Jackpot", (0.08, 0.29, 0.92, 0.71)),
+        (1, "STAR", "Arcade", (0.22, 0.14, 0.78, 0.42)),
+        (1, "ACES", "Arcade", (0.08, 0.54, 0.92, 0.88)),
+        (2, "WIN BIG", "Winner", (0.16, 0.4, 0.84, 0.63)),
+        (3, "SHIP BAY", "Pale stencil", (0.21, 0.145, 0.70, 0.224)),
+    ):
+        bay = index == 3
+        plane = facing(10.7) if bay else vegas_room.display_plane(index)
+        quad = patch(vegas_room.BAY if bay else vegas_room.MARQUEES[index], *bounds)
+        txt = bpy.data.curves.new(message, "FONT")
+        txt.font = face
+        txt.body = message
+        txt.space_character = 1.13
+        sign = item(message, txt, scene.collection)
+        bpy.context.view_layer.update()
+        mesh = bpy.data.meshes.new_from_object(
+            sign.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        )
+        xs, ys, _ = zip(*(v.co for v in mesh.vertices))
+        x, y, w, h = min(xs), max(ys), max(xs) - min(xs), max(ys) - min(ys)
+        for v in mesh.vertices:
+            uv = inside(quad, (v.co.x - x) / w, (y - v.co.y) / h)
+            v.co = plane.at(*uv, 0.045 if bay else 0.093)
+        mesh.materials.append(surface(finish))
+        item(message, mesh, scene.collection)
+        bpy.data.objects.remove(sign, do_unlink=True)
+
+
 def markings(scene, room="alpha"):
     path = ROOT / ".local/glide/sources/type/BarlowSemiCondensed-SemiBold.ttf"
     if not path.is_file():
         raise FileNotFoundError("Prepare the Barlow face with the local renderer build first")
     face = bpy.data.fonts.load(str(path))
+    if room == "vegas":
+        return casino_signs(scene, face)
     pigment = surface("Pale stencil")
     signs = (
         [(msg, concourse.point(x, y, d), size) for msg, x, y, d, size in SIGNS[room]]
@@ -858,6 +938,7 @@ ROOMS = {
     "alpha": (concourse.alpha, studio, -0.62),
     "europa": (europa.departures, orbital, -0.62),
     "galspan": (galspan_room.headquarters, corporate, -0.62),
+    "vegas": (vegas_room.casino, casino, -0.62),
     "bora": (bora_room.headquarters, frontier, -0.62),
 }
 

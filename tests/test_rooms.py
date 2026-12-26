@@ -13,7 +13,7 @@ from zlib import crc32
 
 from tools.glide import rgb, rooms
 from tools.lab import revisions
-from tools.studio import bora_room, concourse, europa, galspan_room, sightline
+from tools.studio import bora_room, concourse, europa, galspan_room, sightline, vegas_room
 
 GLIDE = Path(rooms.__file__).parent
 
@@ -173,6 +173,74 @@ class HeadquartersTests(TestCase):
                 a, b = project(wall.at(u, v))
                 self.assertAlmostEqual(a, u)
                 self.assertAlmostEqual(b, v)
+
+
+class VegasTests(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.kit = vegas_room.casino()
+
+    def test_reserved_glass_matches_the_casino_trace(self):
+        centers = {
+            "Network": (239, 316),
+            "Pilot": (321, 336),
+            "Contracts": (394, 356),
+            "Settings": (610, 52),
+        }
+        panes = [
+            [project(p) for p in body.points[:4]]
+            for (_, finish, _), body in self.kit.bodies.items()
+            if finish == "Screen"
+        ]
+        self.assertEqual(set(centers), set(vegas_room.SCREENS))
+        self.assertEqual(len(panes), len(centers))
+        for name, (u, v) in centers.items():
+            with self.subTest(display=name):
+                quad = vegas_room.SCREENS[name]
+                x, y = (sum(axis) / 4 for axis in zip(*quad))
+                self.assertLess(hypot(x - u, y - v), 1)
+                self.assertTrue(
+                    any(
+                        all(
+                            hypot(a - c, b - d) < 0.01
+                            for (a, b), (c, d) in zip(face, quad, strict=True)
+                        )
+                        for face in panes
+                    )
+                )
+
+    def test_landing_and_ceiling_extend_to_widescreen(self):
+        spans = {}
+        for (group, _, _), body in self.kit.bodies.items():
+            self.assertTrue(all(isfinite(a) for point in body.points for a in point))
+            spans.setdefault(group, []).extend(project(p)[0] for p in body.points if p[1] > 0.5)
+        half = 240 * 16 / 9
+        for group in ("Crown", "Observation ports", "Gallery", "Lower landing"):
+            with self.subTest(group=group):
+                self.assertLess(min(spans[group]), 320 - half)
+                self.assertGreater(max(spans[group]), 320 + half)
+        self.assertLess(min(spans["Reel cabinet 1"]), 320 - half)
+        self.assertGreater(max(spans["Suspended display 4"]), 640)
+
+    def test_reel_bank_and_chart_stay_on_their_landings(self):
+        for group, x, y in (
+            ("Reel cabinet 4", 211, 198),
+            ("Reel cabinet 5", 237, 187),
+            ("Reel cabinet 6", 261, 181),
+            ("Reel cabinet 7", 283, 173),
+            ("Navigator", 538, 258),
+        ):
+            finish = "Chart wire" if group == "Navigator" else "Frosted"
+            points = [
+                project(p)
+                for (section, material, _), body in self.kit.bodies.items()
+                if section == group and material == finish
+                for p in body.points
+            ]
+            with self.subTest(group=group):
+                self.assertTrue(points)
+                u, v = (sum(axis) / len(points) for axis in zip(*points))
+                self.assertLess(hypot(u - x, v - y), 6)
 
 
 def project(point):
