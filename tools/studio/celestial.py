@@ -94,11 +94,11 @@ def space(scene, seed, mid, high):
     glow = g.ramp(
         core,
         [
-            (0.136, (0.0011, 0.0022, 0.009)),
-            (0.225, (0.0037, 0.008, 0.025)),
-            (0.29, tuple(v * 0.18 for v in mid)),
-            (0.371, mid),
-            (0.532, high),
+            (0.228, (0.0002, 0.0003, 0.001)),
+            (0.272, (0.0007, 0.001, 0.003)),
+            (0.32, tuple(v * 0.075 for v in mid)),
+            (0.414, mid),
+            (0.56, high),
         ],
     )
     # Vary the scale, temperature and density of two independent star populations.
@@ -155,7 +155,7 @@ def globe(scene, seed, x, y, diameter, depth, sea, land, ice, rim, bands=False):
                           (0.386, tuple(v * 0.142 for v in rim)), (0.86, (0, 0, 0))])
     signal = g.blend("ADD", color, sky, g.op("ADD", 0.055, day, True))
     rays = g.node("LightPath")
-    shader = g.mix(rays.outputs["Is Camera Ray"], g.node("BsdfTransparent").outputs[0], g.glow(signal, 0.79))
+    shader = g.mix(rays.outputs["Is Camera Ray"], g.node("BsdfTransparent").outputs[0], g.glow(signal, 0.185))
     g.wire(g.node("OutputMaterial").inputs[0], shader)
     return body, radius
 
@@ -189,7 +189,7 @@ def belt(world, radius, seed, hue):
         size.operation = "LENGTH"
         g.wire(size.inputs[0], normal)
         d = g.noise(size.outputs["Value"], 2.6, 5, 0.76)
-        value = g.op("MULTIPLY", d, rng.uniform(0.6, 1.67))
+        value = g.op("MULTIPLY", d, rng.uniform(0.17, 0.58))
         plane_color = g.glow((*hue, 1), value)
         inverse = g.node("BsdfTransparent").outputs[0]
         f = g.node("LightPath").outputs["Is Camera Ray"]

@@ -20,6 +20,8 @@ class CourseTests(TestCase):
             ("Ice", course.checkpoint("Ice")),
             ("Amber", course.checkpoint("Amber", True)),
             ("Amber", course.mine()),
+            ("White", course.checkpoint("White")),
+            ("Ember", course.pod()),
         ):
             self.assertTrue(any(m == lamp and body.points for (_, m, _), body in kit.bodies.items()))
 

@@ -67,3 +67,21 @@ def mine():
             k.box("Rubber", axis(1.956, 0.012), (0.21, 0.61, 0.463), 0.053, a)
             k.box("Amber", axis(2.066, 0.012), (0.059, 0.384, 0.118), 0.018, a)
     return k
+
+
+def pod():
+    """Armoured medical capsule with a rescue beacon and red identification bands."""
+    k = Kit(True)
+    k.group = "Medical pod"
+    k.box("Iron", (0, 0, 0), (2.54, 5.2, 1.84), 0.39)
+    for i in range(-2, 3):
+        k.box("Red stencil" if abs(i) == 1 else "Ivory", (0, i, 0), (2.76, 0.97, 2.04), 0.16)
+    for s in (-1, 1):
+        k.box("Steel", (s * 1.36, 0, -0.41), (0.27, 5.28, 0.44), 0.09)
+        k.box("Glass", (0, s * 2.6, 0.16), (1.89, 0.23, 0.54), 0.08)
+        k.box("Ember", (0, s * 2.73, -0.41), (1.34, 0.09, 0.1), 0.02)
+        k.drum("Pip red", (s * 0.94, 2, 1.02), 0.13, 0.21)
+    k.box("Ivory", (0, 0, 1.02), (1.87, 1.87, 0.16), 0.05)
+    k.box("Red stencil", (0, 0, 1.11), (1.52, 0.5, 0.04))
+    k.box("Red stencil", (0, 0, 1.12), (0.5, 1.52, 0.04))
+    return k

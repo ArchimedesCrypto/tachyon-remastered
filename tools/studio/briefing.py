@@ -15,9 +15,9 @@ PELAGIC = ((0.009, 0.047, 0.158), (0.077, 0.354, 0.41), (0.789, 0.899, 0.948), (
 OCHRE = ((0.327, 0.145, 0.084), (0.663, 0.396, 0.207), (0.88, 0.711, 0.485), (0.814, 0.536, 0.317))
 
 
-def model(key, level):
+def model(key):
     old = set(bpy.data.objects)
-    source = STUDIES / key / "r01" / (level + ".glb")
+    source = STUDIES / key / "r01" / "near.glb"
     result = bpy.ops.import_scene.gltf(filepath=str(source))
     if "FINISHED" not in result:
         raise RuntimeError("Cannot read " + key)
@@ -62,50 +62,77 @@ def place(scene, root, meshes, angle, roll, xy, fraction, depth):
     return root
 
 
-def ship(scene, key, angle, roll, xy, fraction, depth=0, level="near"):
-    return place(scene, *model(key, level), angle, roll, xy, fraction, depth)
+def plume(anchor, length, radius):
+    """Fade from a hot throat to transparent amber along the ship's local +Y axis."""
+    bpy.ops.mesh.primitive_cone_add(vertices=48, radius1=radius, radius2=radius * 0.4, depth=length)
+    jet = bpy.context.object
+    jet.name = "Afterburner"
+    jet.parent = anchor
+    jet.rotation_euler.x = radians(-90)
+    jet.location.y = length / 2 - 0.05
+    jet.visible_shadow = False
+    bpy.ops.object.shade_smooth()
+    material = bpy.data.materials.new("Ion plume")
+    jet.data.materials.append(material)
+    g = celestial.Shader(material)
+    coords = g.node("SeparateXYZ")
+    g.wire(coords.inputs[0], g.node("TexCoord").outputs["Generated"])
+    t = coords.outputs["Z"]
+    color = g.ramp(t, [(0, (1, 0.51, 0.09)), (0.24, (1, 0.16, 0.009)), (1, (1, 0.025, 0))])
+    fade = g.op("POWER", g.op("SUBTRACT", 1, t), 3)
+    geo = g.node("NewGeometry")
+    facing = g.vector("DOT_PRODUCT", geo.outputs["Normal"], geo.outputs["Incoming"])
+    intensity = g.op("MULTIPLY", fade, g.op("POWER", facing, 5))
+    jet_light = g.mix(intensity, g.node("BsdfTransparent").outputs[0], g.glow(color, 24))
+    g.wire(g.node("OutputMaterial").inputs[0], jet_light)
 
 
-def light(scene, warm=(1, 0.85, 0.68), cold=(0.41, 0.787, 1)):
-    picture.light(scene, "Main sequence", 40100, (-19, -17, 26), 8, warm)
-    picture.light(scene, "Blue limb", 45700, (11, 19, 14), 7, cold)
-    picture.light(scene, "Sky bounce", 18600, (32, -15, 9), 22, (0.649, 0.816, 1))
-    picture.light(scene, "Lower edge", 19000, (-12, 2, -19), 15, (0.244, 0.538, 1))
+def ship(scene, key, angle, roll, xy, fraction, depth=0, burn=0):
+    root = place(scene, *model(key), angle, roll, xy, fraction, depth)
+    if burn:
+        for anchor in root.children:
+            if anchor.name.startswith("anchor.exhaust."):
+                plume(anchor, burn, 0.68 if "center" in anchor.name else 0.39)
+    return root
+
+
+def light(scene, warm=(1, 0.85, 0.68), cold=(0.41, 0.69, 1)):
+    # Parallel rays keep the same key across widely separated flights.
+    sun = bpy.data.lights.new("Main sequence", "SUN")
+    sun.energy = 8.4
+    sun.angle = radians(3)
+    sun.color = warm
+    obj = stage.item(sun.name, sun, scene.collection)
+    obj.location = (-19, -9, 24)
+    picture.look(obj, Vector())
+    picture.light(scene, "Blue limb", 47000, (14, 24, 12), 11, cold)
+    picture.light(scene, "Sky bounce", 4800, (32, -15, 9), 22, (0.649, 0.816, 1))
+    picture.light(scene, "Lower edge", 9000, (-12, 2, -19), 15, (0.244, 0.538, 1))
 
 
 def hub(scene):
     celestial.space(scene, 17, (0.088, 0.101, 0.251), (0.77, 0.297, 0.144))
     celestial.globe(scene, 317, 1.087, 0.056, 1.142, 128, *PELAGIC)
-    ship(scene, "tern", (14, -13, 7.2), 2, (0.49, 0.486), 0.876)
-    ship(scene, "sable", (16, -14, 6), -6, (0.244, 0.789), 0.271, -7)
+    ship(scene, "sable", (13, -15, 10), 3, (0.544, 0.486), 0.666, burn=3)
+    ship(scene, "cutlass", (14, -13, 7), -5, (0.2, 0.8), 0.28, 14, burn=3)
     light(scene)
 
 
 def security(scene):
     celestial.space(scene, 6, (0.081, 0.144, 0.196), (0.269, 0.517, 0.792))
-    celestial.globe(scene, 66, 0.14, 0.041, 0.65, 144, *PELAGIC)
-    ship(scene, "relay", (8, -6, 13), -39, (0.478, 0.482), 0.56)
-    ship(scene, "relay", (11, -8, 6), -15, (0.865, 0.786), 0.164, 10)
-    ship(scene, "relay", (13, -5, 5), -58, (0.108, 0.584), 0.112, 21)
-    light(scene, (0.735, 0.81, 1), (1, 0.545, 0.217))
+    celestial.globe(scene, 66, 0.095, 0.025, 0.55, 144, *PELAGIC)
+    ship(scene, "kite", (10, -16, 12), 12, (0.465, 0.411), 0.71, burn=3)
+    ship(scene, "phoenix", (10, -14, 9), 6, (0.792, 0.837), 0.278, 14, burn=4)
+    light(scene, (0.84, 0.91, 1), (1, 0.545, 0.217))
 
 
 def span(scene):
     celestial.space(scene, 89, (0.264, 0.083, 0.038), (0.94, 0.644, 0.234))
     planet, radius = celestial.globe(scene, 14, 0.738, 0.504, 0.559, 132, *OCHRE, bands=True)
     celestial.belt(planet, radius, 451, (0.914, 0.677, 0.423))
-    ship(scene, "tern", (-19, 16, 5.8), -10, (0.477, 0.49), 0.82)
-    ship(scene, "tern", (-18, 16, 4), -11, (0.757, 0.194), 0.25, 33)
+    ship(scene, "poseidon", (-16, 16, 10), -7, (0.5, 0.565), 0.738, burn=3)
+    ship(scene, "pegasus", (-13, 16, 7), -9, (0.767, 0.196), 0.288, 23, burn=4)
     light(scene, (1, 0.765, 0.507), (0.986, 0.613, 0.27))
-    scene.objects["Blue limb"].location.x = -4
-    picture.look(scene.objects["Blue limb"], Vector())
-    for material in bpy.data.materials:
-        if material.name.startswith("Copper"):
-            bs = next(n for n in material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-            bs.inputs["Base Color"].default_value = (0.042, 0.145, 0.184, 1)
-        if material.name.startswith("Ceramic"):
-            bs = next(n for n in material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-            bs.inputs["Base Color"].default_value = (0.931, 0.648, 0.228, 1)
 
 
 def prop(scene, kit, angle, roll, xy, fraction, depth):
@@ -121,14 +148,14 @@ def prop(scene, kit, angle, roll, xy, fraction, depth):
 def mines(scene):
     celestial.space(scene, 145, (0.184, 0.059, 0.299), (0.735, 0.309, 0.928))
     celestial.globe(scene, 606, 0.931, 0.075, 0.746, 121, *PELAGIC)
+    ship(scene, "kite", (11, 14, 10), 16, (0.601, 0.644), 0.552, burn=3)
     for i, (x, y, w) in enumerate(
         (
-            (0.339, 0.496, 0.544),
-            (0.728, 0.688, 0.228),
-            (0.814, 0.332, 0.139),
-            (0.579, 0.897, 0.068),
-            (0.517, 0.082, 0.08),
-            (0.899, 0.763, 0.066),
+            (0.226, 0.31, 0.346),
+            (0.69, 0.175, 0.212),
+            (0.134, 0.781, 0.139),
+            (0.69, 0.898, 0.068),
+            (0.465, 0.177, 0.08),
         )
     ):
         prop(scene, course.mine(), (8 - 3 * i, -6, 8 + i % 3), -17 + 21 * i, (x, y), w, i * 6)
@@ -138,8 +165,9 @@ def mines(scene):
 def training(scene, sol):
     if sol:
         celestial.space(scene, 801, (0.073, 0.097, 0.321), (0.44, 0.49, 1))
-        planet, radius = celestial.globe(scene, 106, 0.869, 0.791, 0.419, 144, *OCHRE, bands=True)
+        planet, radius = celestial.globe(scene, 106, 0.923, 0.934, 0.318, 144, *OCHRE, bands=True)
         celestial.belt(planet, radius, 231, (0.747, 0.575, 0.401))
+        ship(scene, "kite", (16, 13, 9), 9, (0.683, 0.693), 0.423, -12, burn=3)
         series = [
             (0.301, 0.536, 0.456),
             (0.563, 0.383, 0.257),
@@ -150,6 +178,7 @@ def training(scene, sol):
     else:
         celestial.space(scene, 99, (0.512, 0.149, 0.051), (1.3, 0.62, 0.134))
         celestial.globe(scene, 26, 0.028, 0.006, 0.961, 144, *PELAGIC)
+        ship(scene, "mace", (-14, 14, 8), -5, (0.252, 0.785), 0.361, -12, burn=3.4)
         series = [
             (0.674, 0.536, 0.532),
             (0.348, 0.471, 0.25),
@@ -160,7 +189,7 @@ def training(scene, sol):
     for i, (x, y, w) in enumerate(series):
         prop(
             scene,
-            course.checkpoint("Ice" if sol else "Amber", not sol),
+            course.checkpoint("White" if sol else "Amber", not sol),
             ((18 if sol else -11) + 0.31 * i, 6 - i * 1.1, 16),
             (22 if sol else -12) + 5 * i,
             (x, y),
@@ -178,65 +207,52 @@ def europa(scene):
     training(scene, True)
 
 
-def pulse(source, target, color, radius, start, end):
+def pulse(source, target, radius, start, end):
     vector = target - source
-    center = source + vector * ((start + end) / 2)
-    for scale, power, fraction in ((1.0, 22, 1), (0.5, 54, 0.95)):
-        bpy.ops.mesh.primitive_cylinder_add(
-            vertices=12,
-            radius=radius * scale,
-            depth=(end - start) * fraction * vector.length,
-            location=center,
-        )
-        beam = bpy.context.object
-        beam.name = "Practice bolt"
-        beam.rotation_mode = "QUATERNION"
-        beam.rotation_quaternion = vector.to_track_quat("Z", "Y")
-        material = bpy.data.materials.new("Phosphor")
-        shader = celestial.Shader(material)
-        shader.wire(shader.node("OutputMaterial").inputs[0], shader.glow((*color, 1), power))
-        beam.data.materials.append(material)
+    bpy.ops.mesh.primitive_cylinder_add(
+        vertices=12,
+        radius=radius,
+        depth=(end - start) * vector.length,
+        location=source + vector * ((start + end) / 2),
+    )
+    beam = bpy.context.object
+    beam.name = "Practice bolt"
+    beam.rotation_mode = "QUATERNION"
+    beam.rotation_quaternion = vector.to_track_quat("Z", "Y")
+    material = bpy.data.materials.new("Phosphor")
+    shader = celestial.Shader(material)
+    shader.wire(shader.node("OutputMaterial").inputs[0], shader.glow((1, 0.285, 0.018, 1), 22))
+    beam.data.materials.append(material)
 
 
 def combat(scene):
     celestial.space(scene, 26, (0.109, 0.054, 0.176), (0.512, 0.19, 0.063))
-    celestial.globe(scene, 113, 0.881, -0.117, 0.864, 122, *PELAGIC)
-    fighter = ship(scene, "kite", (-11, 16, 11), 7, (0.327, 0.334), 0.577)
-    opponent = ship(scene, "sable", (14, -13, 7), -12, (0.793, 0.775), 0.278, 13)
-    for s in (-1, 1):
-        a = fighter.matrix_world @ Vector((s * 3.36, -4.72, -0.20))
-        b = opponent.matrix_world @ Vector((s * 1.08, 0, 0.18))
-        pulse(a, b, (0.048, 0.74, 1), 0.095, 0.18, 0.401)
-        pulse(a, b, (0.088, 0.774, 1), 0.077, 0.55, 0.684)
-        lamp = bpy.data.lights.new("Muzzle spill", "POINT")
-        lamp.energy = 87
-        lamp.color = (0.045, 0.764, 1)
-        lamp.shadow_soft_size = 0.65
-        light_obj = stage.item(lamp.name, lamp, scene.collection)
-        light_obj.location = a + (b - a) * 0.045
+    celestial.globe(scene, 113, 0.923, -0.192, 0.864, 122, *PELAGIC)
+    fighter = ship(scene, "kite", (-11, 16, 11), 4, (0.37, 0.394), 0.55, burn=2.5)
+    opponent = ship(scene, "sable", (14, -13, 7), -12, (0.803, 0.806), 0.263, 13, burn=3)
+    for anchor in fighter.children:
+        if anchor.name.startswith("anchor.muzzle."):
+            a = anchor.matrix_world.translation
+            b = opponent.matrix_world.translation
+            pulse(a, b, 0.076, 0.22, 0.393)
+            pulse(a, b, 0.064, 0.55, 0.675)
     light(scene)
 
 
 def blockade(scene):
     celestial.space(scene, 334, (0.011, 0.248, 0.271), (0.403, 0.89, 0.842))
     celestial.globe(scene, 315, -0.05, 0.183, 0.895, 152, *OCHRE)
-    ship(scene, "ibis", (-16, -14, 8), 5, (0.489, 0.475), 0.788)
-    ship(scene, "sable", (-16, -14, 7), -2, (0.817, 0.791), 0.196, 11)
+    ship(scene, "cutlass", (-11, -14, 10), -14, (0.461, 0.42), 0.674, burn=4)
+    ship(scene, "battleaxe", (-16, -14, 7), 4, (0.798, 0.8), 0.294, 11, burn=4)
     light(scene, (0.994, 0.825, 0.708), (0.431, 0.947, 0.968))
 
 
 def convoy(scene):
     celestial.space(scene, 997, (0.069, 0.105, 0.284), (0.837, 0.372, 0.561))
     celestial.globe(scene, 97, 0.094, 1.027, 0.625, 144, *OCHRE)
-    cargo = ship(scene, "tern", (-16, 15, 5), -6, (0.692, 0.551), 0.552, 15)
-    escort = ship(scene, "sable", (-6, 14, 7), -12, (0.207, 0.299), 0.364, -13)
-    ship(scene, "sable", (-4, 17, 4), -19, (0.593, 0.842), 0.137, 28)
-    for s in (-1, 1):
-        muzzle = escort.matrix_world @ Vector((s * 2.46, -4.39, -0.39))
-        goal = escort.matrix_world @ Vector((s * 2.46, -26, -0.39))
-        pulse(muzzle, goal, (0.067, 0.746, 1), 0.057, 0.097, 0.346)
-    horizon = celestial.plane(scene, 1.083, 1.169, 40)[0]
-    pulse(horizon, cargo.location + Vector((0, 0, 3)), (1, 0.078, 0.029), 0.054, 0.367, 0.681)
+    ship(scene, "warhammer", (-16, 15, 9), 2, (0.664, 0.58), 0.548, 10, burn=3.2)
+    ship(scene, "claymore", (-12, 14, 8), -8, (0.221, 0.255), 0.292, -13, burn=3)
+    ship(scene, "sable", (-9, 17, 5), -14, (0.344, 0.816), 0.214, 28, burn=6)
     light(scene, (1, 0.789, 0.625), (0.312, 0.568, 1))
 
 
@@ -247,15 +263,16 @@ def hospital(scene):
         73,
         [
             (0.074, 0.902, 0.279, 17),
-            (0.862, 0.107, 0.289, -16),
+            (0.898, 0.079, 0.26, -16),
             (0.941, 0.839, 0.123, 19),
             (0.278, 0.081, 0.056, 9),
             (0.425, 0.898, 0.094, 29),
             (0.027, 0.341, 0.121, 5),
         ],
     )
-    ship(scene, "haven", (14, -15, 11.6), -3, (0.486, 0.498), 0.756)
-    prop(scene, debris.panel(), (13, -3, 15), 42, (0.777, 0.314), 0.106, 17)
+    ship(scene, "archangel", (12, -15, 13), -6, (0.452, 0.527), 0.714, burn=3)
+    prop(scene, course.pod(), (11, -16, 14), 21, (0.681, 0.204), 0.204, -8)
+    prop(scene, debris.panel(), (13, -3, 15), 42, (0.875, 0.566), 0.106, 17)
     light(scene, (1, 0.878, 0.776), (0.482, 1, 0.733))
 
 
@@ -265,7 +282,7 @@ def rescue(scene):
         scene,
         148,
         [
-            (0.024, 0.099, 0.137, 26),
+            (0.009, 0.067, 0.128, 26),
             (-0.014, 0.911, 0.295, -11),
             (0.593, 0.892, 0.074, 23),
             (0.977, 0.113, 0.236, -14),
@@ -273,10 +290,10 @@ def rescue(scene):
             (0.894, 0.929, 0.123, 21),
         ],
     )
-    ship(scene, "haven", (-11, 16, 7), 5, (0.669, 0.581), 0.552, 8)
-    ship(scene, "sable", (-10.8, 13, 10), -11, (0.212, 0.328), 0.318, -12)
+    ship(scene, "pegasus", (-11, 16, 10), 5, (0.65, 0.563), 0.544, 8, burn=3.7)
+    ship(scene, "mace", (-10.8, 13, 10), -11, (0.204, 0.32), 0.285, -12, burn=3)
+    prop(scene, course.pod(), (-11, -15, 16), -26, (0.325, 0.771), 0.185, 16)
     prop(scene, debris.panel(), (7, -8, 15), 24, (0.662, 0.151), 0.096, -13)
-    prop(scene, debris.panel(), (-2, 3, 7), -25, (0.282, 0.815), 0.087, 18)
     light(scene, (1, 0.73, 0.497), (0.829, 0.689, 1))
 
 
@@ -308,7 +325,7 @@ def render(key, destination, width, height, samples, device):
     scene = bpy.context.scene
     stage.settings(scene, width, samples, device)
     scene.render.resolution_y = height
-    scene.view_settings.exposure = -0.47
+    scene.view_settings.exposure = -0.89
     camera = scene.camera
     camera.location = (0, -74, 0)
     camera.data.lens = 67.0
