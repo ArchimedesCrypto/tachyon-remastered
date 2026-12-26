@@ -18,14 +18,17 @@ from tools.studio import (
     bora_destroyer,
     bora_frigate,
     bora_miner,
+    bora_station,
     cargo_crate,
     claymore,
+    colony_station,
     comms_satellite,
     cutlass,
     galspan_carrier,
     galspan_cruiser,
     galspan_destroyer,
     galspan_miner,
+    galspan_station,
     gun_platform,
     haven,
     ibis,
@@ -72,14 +75,17 @@ STUDIES = {
     "bora_destroyer": bora_destroyer,
     "bora_frigate": bora_frigate,
     "bora_miner": bora_miner,
+    "bora_station": bora_station,
     "cargo_crate": cargo_crate,
     "claymore": claymore,
+    "colony_station": colony_station,
     "comms_satellite": comms_satellite,
     "cutlass": cutlass,
     "galspan_carrier": galspan_carrier,
     "galspan_cruiser": galspan_cruiser,
     "galspan_destroyer": galspan_destroyer,
     "galspan_miner": galspan_miner,
+    "galspan_station": galspan_station,
     "gun_platform": gun_platform,
     "haven": haven,
     "ibis": ibis,
@@ -128,7 +134,7 @@ class ConstructionTests(unittest.TestCase):
                             for axis in zip(*body.points):
                                 self.assertTrue(min(axis) < 0 < max(axis), name)
                     points = [p for body in kit.bodies.values() for p in body.points]
-                    if meta["type"] in {"beacon", "cargo", "asteroid"}:
+                    if meta["type"] in {"beacon", "cargo", "asteroid", "station"}:
                         for name, body in kit.bodies.items():
                             for axis in zip(*body.points):
                                 self.assertTrue(min(axis) < 0 < max(axis), name)
