@@ -9,7 +9,7 @@ import bmesh
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tools.studio import haven, ibis, kite, relay, sable, tern
+from tools.studio import haven, ibis, kite, pegasus, poseidon, relay, sable, tern
 from tools.studio.finishes import finishes
 from tools.studio.parts import finish_set
 
@@ -176,7 +176,16 @@ def main(design_path, directory, mode="create", tiling="{}"):
         if (folder / target).exists():
             raise FileExistsError(folder / target)
     if mode == "create":
-        recipes = {"kite": kite, "relay": relay, "sable": sable, "tern": tern, "ibis": ibis, "haven": haven}
+        recipes = {
+            "kite": kite,
+            "relay": relay,
+            "sable": sable,
+            "tern": tern,
+            "ibis": ibis,
+            "haven": haven,
+            "poseidon": poseidon,
+            "pegasus": pegasus,
+        }
         recipe = recipes[design["id"]]
         defaults = getattr(recipe, "TILING", {})
         make_source(

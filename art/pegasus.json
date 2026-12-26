@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "id": "pegasus",
+  "revision": "r01",
+  "label": "Pegasus",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [13.0, 4.2, 18.8],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "bow": [0, -2.77, -0.17],
+    "pilot": [0, -1.65, 0.28],
+    "muzzle.port": [4.13, -8.96, -0.80],
+    "muzzle.starboard": [-4.13, -8.96, -0.80],
+    "exhaust.port": [0.48, 6.88, -0.19],
+    "exhaust.starboard": [-0.48, 6.88, -0.19],
+    "exhaust.port.pod": [4.32, 7.13, -1.15],
+    "exhaust.starboard.pod": [-4.32, 7.13, -1.15],
+    "marker": [0, 0, 1.75]
+  }
+}

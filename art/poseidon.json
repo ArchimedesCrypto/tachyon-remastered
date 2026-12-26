@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "id": "poseidon",
+  "revision": "r01",
+  "label": "Poseidon",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 170, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [12.6, 4.4, 18.8],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "bow": [0, -8.89, -0.40],
+    "pilot": [0, -6.83, 0.30],
+    "muzzle.port": [5.19, -7.24, -1.32],
+    "muzzle.starboard": [-5.19, -7.24, -1.32],
+    "exhaust.port": [0.58, 8.96, -0.10],
+    "exhaust.starboard": [-0.58, 8.96, -0.10],
+    "exhaust.port.outer": [1.74, 8.89, -0.10],
+    "exhaust.starboard.outer": [-1.74, 8.89, -0.10],
+    "marker": [0, 0, 2.35]
+  }
+}
