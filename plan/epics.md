@@ -162,7 +162,7 @@ Use the [Orion review sheet](orion.md) to record artist decisions and live resul
 ## E12. Weapons, engines, damage and other effects
 
 - [ ] E12.1 Prove one Orion muzzle flash, projectile and shield hit align with original timing. Use the original event and audio cues.
-- [ ] E12.2 Catalogue all weapon families, targeting effects, missiles, trails, countermeasures, scanner feedback, engines and afterburners.
+- [x] E12.2 [Catalogue all weapon families, targeting effects, missiles, trails, countermeasures, scanner feedback, engines and afterburners](../docs/effects-inventory.md).
 - [ ] E12.3 Rebuild explosions, destruction stages, debris, shield state, repair feedback, gate effects and fog interaction. Preserve original hit events.
 - [ ] E12.4 Check overlapping transparent effects, motion, flash intensity, brightness and visibility against a busy battle. Include lower-cost settings.
 

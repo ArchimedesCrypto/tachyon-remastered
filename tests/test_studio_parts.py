@@ -43,12 +43,15 @@ from tools.studio import (
     pirate_manta,
     pirate_shrike,
     poseidon,
+    powerup_core,
     relay,
     repair_platform,
     sable,
     science_vessel,
     shuttle_medium,
     space_junk,
+    space_mine,
+    space_torpedo,
     star_patrol_enforcer,
     tern,
     warhammer,
@@ -94,12 +97,15 @@ STUDIES = {
     "pirate_manta": pirate_manta,
     "pirate_shrike": pirate_shrike,
     "poseidon": poseidon,
+    "powerup_core": powerup_core,
     "relay": relay,
     "repair_platform": repair_platform,
     "sable": sable,
     "science_vessel": science_vessel,
     "shuttle_medium": shuttle_medium,
     "space_junk": space_junk,
+    "space_mine": space_mine,
+    "space_torpedo": space_torpedo,
     "star_patrol_enforcer": star_patrol_enforcer,
     "tern": tern,
     "warhammer": warhammer,
@@ -153,6 +159,7 @@ class ConstructionTests(unittest.TestCase):
                         edges[tuple(sorted((a, b)))] += 1
                 self.assertEqual(set(edges.values()), {2})
 
+<<<<<<< HEAD
     def test_mega_gate_transit_clearance(self):
         # Keep a 90 m diameter flight corridor clear along Y. Project each face
         # onto its radial direction so even a plate spanning the bore will fail.
@@ -167,6 +174,16 @@ class ConstructionTests(unittest.TestCase):
                         self.assertGreaterEqual(
                             min(x * u + z * v for x, _, z in points), 45 * radius
                         )
+=======
+    def test_combat_store_bodies_straddle_origin(self):
+        for key in ("space_torpedo", "space_mine", "powerup_core"):
+            for fine in (True, False):
+                for name, body in STUDIES[key].build(fine).bodies.items():
+                    with self.subTest(key=key, fine=fine, body=name):
+                        for axis in zip(*body.points):
+                            self.assertLess(min(axis), 0)
+                            self.assertGreater(max(axis), 0)
+>>>>>>> 35b4a507e20ab7c630a1376992b96eb177965676
 
     def test_damaged_loft_is_refused(self):
         with self.assertRaisesRegex(ValueError, "loft"):
