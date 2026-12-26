@@ -19,7 +19,7 @@ MAX_PAYLOAD = 32 * 1024 * 1024
 MAX_MAPS = 16
 
 
-def pixels(doc, blob, image):
+def pixels(doc, blob, image, *, half_size=False):
     try:
         from PIL import Image
     except ImportError as exc:
@@ -30,7 +30,11 @@ def pixels(doc, blob, image):
     size = png_size(data, 1024)
     with Image.open(BytesIO(data), formats=["PNG"]) as source:
         check(source.size == size and source.mode in {"RGB", "RGBA"}, "Unexpected color map")
-        return IMAGE.pack(*size) + source.convert("RGBA").tobytes()
+        rgba = source.convert("RGBA")
+        if half_size:
+            check(size == (1024, 1024), "Expected a 1024 px fleet map")
+            rgba = rgba.resize((512, 512), Image.Resampling.BOX)
+        return IMAGE.pack(*rgba.size) + rgba.tobytes()
 
 
 def material(doc, mat, slots):
@@ -80,7 +84,7 @@ def geometry(doc, blob, mesh, slots):
     return data
 
 
-def encode(spec, directory, stats):
+def encode(spec, directory, stats, *, half_size_maps=()):
     """Read bytes checked by the studio. Spot a change between audit and packing."""
     near = spec["levels"][0]["min_height_px"]
     check(type(near) is int and 1 <= near <= 4096, "Invalid distance threshold")
@@ -103,7 +107,7 @@ def encode(spec, directory, stats):
             out.extend(META.pack(len(doc["images"]), near))
             for i, image in enumerate(doc["images"], start=1):
                 slots[image["name"]] = i
-                out.extend(pixels(doc, blob, image))
+                out.extend(pixels(doc, blob, image, half_size=image["name"] in half_size_maps))
                 check(len(out) <= MAX_PAYLOAD, "Model pack exceeds 32 MiB")
         out.extend(COUNT.pack(len(doc["meshes"])))
         for mesh in doc["meshes"]:

@@ -113,7 +113,7 @@ def strokes(field):
     return z, silhouette, edges, rim
 
 
-def sheet(doc, blob, width=SIZE):
+def sheet(doc, blob, width=SIZE, *, galspan=False):
     triangles, roles, pins = orthographic(doc, blob)
     z, inside, edge, rim = strokes(rasterize(triangles, roles, width))
     y, x = (np.indices((width, width), dtype=np.float32) + 0.5) * (256 / width)
@@ -127,15 +127,19 @@ def sheet(doc, blob, width=SIZE):
     plot = (x > 4) & (x < 154) & (y > 28) & (y < 234)
     dx = np.abs((x - CENTER[0] + 6) % 12 - 6)
     dy = np.abs((y - CENTER[1] + 6) % 12 - 6)
-    pen(plot, (4, 16, 24, 192))
-    pen(plot & ((dx < 0.12) | (dy < 0.12)), (16, 48, 56, 227))
+    # Keep Sable's blue-green glass for Bora. GalSpan uses a violet grid
+    # behind the green phosphor, with the same reserved space for labels.
+    pen(plot, (16, 8, 28, 192) if galspan else (4, 16, 24, 192))
+    grid = (54, 35, 78, 227) if galspan else (16, 48, 56, 227)
+    pen(plot & ((dx < 0.12) | (dy < 0.12)), grid)
     pen(plot & (dx < 0.47) & (dy < 0.47), (38, 90, 99, 245))
     pen(plot & (dy < 0.22) & (np.abs(x - 79) > 71), (72, 148, 158, 255))
     pen(plot & (dx < 0.22) & (np.abs(y - 131) > 99), (72, 148, 158, 255))
-    rgb[inside] = (5, 26, 40, 255)
-    pen(inside * (0.28 + z / max(z.max(), 1) * 0.7), (27, 105, 118, 255))
-    pen(edge, (57, 212, 218, 255))
-    pen(rim, (154, 251, 241, 255))
+    rgb[inside] = (5, 32, 22, 255) if galspan else (5, 26, 40, 255)
+    fill = (27, 108, 74, 255) if galspan else (27, 105, 118, 255)
+    pen(inside * (0.28 + z / max(z.max(), 1) * 0.7), fill)
+    pen(edge, (57, 221, 137, 255) if galspan else (57, 212, 218, 255))
+    pen(rim, (164, 255, 202, 255) if galspan else (154, 251, 241, 255))
 
     def line(start, end, radius, colour):
         a, b = start
@@ -170,14 +174,14 @@ def sheet(doc, blob, width=SIZE):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("study", choices=["sable"])
+    parser.add_argument("study", choices=library.FLYABLE)
     parser.add_argument("output", type=Path)
     parser.add_argument("--token", default=library.BUNDLED)
     args = parser.parse_args()
     directory, report = library.audited(library.specification(args.study), args.token)
     data = (directory / "near.glb").read_bytes()
     check(sha256(data).hexdigest() == report["near"]["sha256"], "Study changed after validation")
-    plate = sheet(*unpack_glb(data))
+    plate = sheet(*unpack_glb(data), galspan=args.study in library.GALSPAN)
     with args.output.open("xb") as stream:
         plate.save(stream, "PNG")
 

@@ -17,6 +17,9 @@ TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parents[1]
 CACHE = ROOT / ".local" / "studio" / "revisions"
 BUNDLED = "bundled"
+GALSPAN = ("kite", "poseidon", "pegasus", "phoenix", "archangel")
+BORA = ("sable", "cutlass", "battleaxe", "mace", "claymore", "warhammer")
+FLYABLE = GALSPAN + BORA
 
 
 def stamp():

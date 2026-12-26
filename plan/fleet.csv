@@ -1,12 +1,12 @@
 id,name,checkpoint,epic,exterior,cockpit,flight,revision,evidence
 ship.orion,Orion,Sol opening and later GalSpan variant,E06,review,review,building,kite-r01,plan/orion.md
 ship.mako,Mako,After exile to the Fringe,E07,review,review,building,sable-r01,plan/mako.md
-ship.poseidon,Poseidon,GalSpan,E08,pending,pending,pending,,
-ship.pegasus,Pegasus,GalSpan,E08,pending,pending,pending,,
-ship.phoenix,Phoenix,GalSpan,E08,pending,pending,pending,,
-ship.archangel,Archangel,GalSpan,E08,pending,pending,pending,,
-ship.cutlass,Cutlass,Bora,E08,pending,pending,pending,,
-ship.battleaxe,Battleaxe,Bora,E08,pending,pending,pending,,
-ship.mace,Mace,Bora,E08,pending,pending,pending,,
-ship.claymore,Claymore,Bora,E08,pending,pending,pending,,
-ship.warhammer,Warhammer,Bora,E08,pending,pending,pending,,
+ship.poseidon,Poseidon,GalSpan,E08,review,pending,pending,poseidon-r01,plan/studies.md
+ship.pegasus,Pegasus,GalSpan,E08,review,pending,pending,pegasus-r01,plan/studies.md
+ship.phoenix,Phoenix,GalSpan,E08,review,pending,pending,phoenix-r01,plan/studies.md
+ship.archangel,Archangel,GalSpan,E08,review,pending,pending,archangel-r01,plan/studies.md
+ship.cutlass,Cutlass,Bora,E08,review,pending,pending,cutlass-r01,plan/studies.md
+ship.battleaxe,Battleaxe,Bora,E08,review,pending,pending,battleaxe-r01,plan/studies.md
+ship.mace,Mace,Bora,E08,review,pending,pending,mace-r01,plan/studies.md
+ship.claymore,Claymore,Bora,E08,review,pending,pending,claymore-r01,plan/studies.md
+ship.warhammer,Warhammer,Bora,E08,review,pending,pending,warhammer-r01,plan/studies.md
