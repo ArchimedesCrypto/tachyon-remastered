@@ -58,15 +58,16 @@ def check_pack(name, data):
         magic, length, checksum = struct.unpack_from("<4sII", data)
         payload = data[12:]
         require(magic == b"SHP1" and length > 0, "Bad shape header")
-    elif name in ("LabCabin.pack", "LabSableCabin.pack"):
+    elif name in cabin.FULL_PACKS or name in ("LabCabin.pack", "LabSableCabin.pack"):
         magic, w, h, top, bottom, checksum = cabin.HEADER.unpack_from(data)
+        full = name in cabin.FULL_PACKS
+        layout = (b"CAB2", 0, cabin.HEIGHT) if full else (b"CAB1", cabin.ABOVE, cabin.BELOW)
         require(
-            (magic, w, h, top, bottom)
-            == (b"CAB1", cabin.WIDTH, cabin.HEIGHT, cabin.ABOVE, cabin.BELOW),
+            (w, h) == (cabin.WIDTH, cabin.HEIGHT) and (magic, top, bottom) == layout,
             "Bad cabin header",
         )
         payload = data[cabin.HEADER.size :]
-        length = 4 * w * (top + h - bottom)
+        length = 4 * w * (h if full else top + h - bottom)
     else:
         magic, index, w, h, checksum = struct.unpack_from("<4s4I", data)
         tables = {

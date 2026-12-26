@@ -44,7 +44,9 @@ FILES = (
 # room, world and illustration has a known uncompressed RGB size. A fixed 160 MiB transfer limit
 # stopped a clean refresh once the Earth, Moon and cobalt sky were added.
 MAX_COMPONENT = 32 * 1024 * 1024
-FULL_CABINS = len(cabin.FULL_PACKS) * (cabin.HEADER.size + 4 * cabin.WIDTH * cabin.HEIGHT)
+# Budget every CAB2 separately from the two banded CAB1 images above.
+FULL_CABIN_SIZE = cabin.HEADER.size + 4 * cabin.WIDTH * cabin.HEIGHT
+FULL_CABINS = len(cabin.FULL_PACKS) * FULL_CABIN_SIZE
 MAX_ARCHIVE = 4 * MAX_COMPONENT + FULL_CABINS + sum(
     worlds.HEADER.size + 3 * w * h
     for _, w, h in (*worlds.MAPS.values(), *rooms.ROOMS.values(), *briefings.PICTURES.values())

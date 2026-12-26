@@ -19,6 +19,12 @@ FULL_PACKS = {
     "LabPhoenixCabin.pack": PHOENIX,
     "LabMaceCabin.pack": MACE,
     "LabWarhammerCabin.pack": WARHAMMER,
+    "LabPoseidonCabin.pack": POSEIDON,
+    "LabPegasusCabin.pack": PEGASUS,
+    "LabArchangelCabin.pack": ARCHANGEL,
+    "LabCutlassCabin.pack": CUTLASS,
+    "LabBattleaxeCabin.pack": BATTLEAXE,
+    "LabClaymoreCabin.pack": CLAYMORE,
 }
 HEADER = Struct("<4s5I")
 WIDTH, HEIGHT, ABOVE, BELOW = 2880, 2160, 216, 1404

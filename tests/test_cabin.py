@@ -1,7 +1,9 @@
 """Read the authored cabin and check pilot visibility on synthetic images."""
 
 import importlib.util
+from hashlib import sha256
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 from unittest import TestCase, skipUnless
 from zlib import crc32
@@ -11,6 +13,25 @@ from tools.glide import cabin
 
 @skipUnless(importlib.util.find_spec("PIL"), "Install Pillow to check the cabin render")
 class CabinTests(TestCase):
+    def test_flight_packs_match_driver_and_keep_cab1_bytes(self):
+        from tools.lab import revisions
+
+        legacy = {
+            "LabCabin.pack": (cabin.SOURCE, "2f01b1ea220696b7ce2755e43d419198b3a81b9bbf62a6a47b82d593b5a894af"),
+            "LabSableCabin.pack": (cabin.SABLE, "bb149ef33bf8c8d2c29fb371e08f5614ae561a6fe83823effb4c5003f7571a27"),
+        }
+        for path, digest in legacy.values():
+            self.assertEqual(sha256(cabin.pack(path)).hexdigest(), digest)
+        expected = {f"Lab{path.parts[-4].title()}Cabin.pack": path for path in cabin.WINDOWS}
+        self.assertEqual(cabin.FULL_PACKS, expected)
+        header = Path(cabin.__file__).with_name("pillars.h").read_text("utf8")
+        self.assertCountEqual(re.findall(r'"(Lab\w+Cabin\.pack)"', header), expected)
+        packs = [name for name in revisions.FILES if name.endswith("Cabin.pack")]
+        self.assertCountEqual(packs, [*legacy, *expected])
+        self.assertEqual(len(packs), 11)
+        self.assertEqual(revisions.FULL_CABINS, 9 * (24 + 4 * 2880 * 2160))
+        self.assertGreaterEqual(revisions.MAX_ARCHIVE, revisions.FULL_CABINS + 4 * revisions.MAX_COMPONENT)
+
     def test_forward_render_has_two_clear_bands_and_correct_length(self):
         packet = cabin.pack()
         magic, w, h, above, below, check = cabin.HEADER.unpack_from(packet)
@@ -81,15 +102,21 @@ class CabinTests(TestCase):
 
     def test_full_frame_packets_preserve_pillars_and_fit_revision_limit(self):
         from tools.lab.revisions import MAX_COMPONENT
+        from tools.release.installer import check_pack
 
-        for path in cabin.WINDOWS:
+        for name, path in cabin.FULL_PACKS.items():
             with self.subTest(path=path):
                 packet = cabin.pack_full(path)
+                check_pack(name, memoryview(packet))
+                with self.assertRaisesRegex(ValueError, "cabin header"):
+                    check_pack("LabCabin.pack", memoryview(packet))
                 self.assertLess(len(packet), MAX_COMPONENT)
                 pixels = memoryview(packet)[cabin.HEADER.size:]
                 self.assertEqual(cabin.HEADER.unpack_from(packet),
                                  (b"CAB2", 2880, 2160, 0, 2160, crc32(pixels)))
                 self.assertEqual(pixels, cabin.inspect(path).tobytes())
+        with self.assertRaisesRegex(ValueError, "cabin header"):
+            check_pack("LabPoseidonCabin.pack", cabin.pack(cabin.POSEIDON))
 
     def test_two_band_packet_refuses_pillared_cockpits(self):
         # Nothing crosses the middle of the Poseidon, so its art fits the packet.

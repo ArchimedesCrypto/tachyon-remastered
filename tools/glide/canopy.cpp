@@ -155,7 +155,7 @@ void display(const Bands& bands) {
         band(true,1.37*courier.x,1.44*courier.y,.085*courier.x);
         band(false,.93*courier.x,.97*courier.y,.034*courier.x);
     } else if (&bands!=&front) {
-        if (staging->frame.top<240) composite(frame,glass);
+        if (staging->frameAboveGlass()) composite(frame,glass);
         else composite(glass,frame);
     } else {
         const Motion shift=motion.moving() ? motion : Motion{};
@@ -181,8 +181,7 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
         const bool pane=mesh && OpenGL.Blend && !Glide.State.DepthBufferWritting &&
                         lighting==key.palette;
         if (displayed) {
-            if (pane && extra<2 && displayed->extra[extra][0]==key.width &&
-                displayed->extra[extra][1]==key.height) {
+            if (pane && displayed->nextPane(extra,key.width,key.height)) {
                 ++extra;
                 return Displayed;
             }

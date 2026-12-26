@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include <cassert>
+#include <cstring>
 #include <initializer_list>
 #include "bora_dials.h"
 #include "courier_dials.h"
 #include "pillars.h"
+#include "courier.h"
 
 struct Triangle { double ax,ay,az,bx,by,bz,cx,cy,cz; };
 
@@ -11,12 +13,37 @@ int main() {
     using namespace instruments;
     using namespace canopy;
     static_assert(pillarCount==9,"Full-frame cabins");
+    Motion orion;
+    assert(orion.next(NoLayer)==Overhead && orion.next(Console)==Window);
+    Courier mako;
+    assert(mako.accept({Courier::first,Courier::palette,64,64,5},27,true,false,
+                       {65.9,371.2,577.9,479}));
+    assert(mako.phase==Courier::Shelf && !mako.moving());
     for (const auto& p:pillars) {
+        const bool upper=!std::strcmp(p.path,"LabPhoenixCabin.pack") ||
+                         !std::strcmp(p.path,"LabWarhammerCabin.pack") ||
+                         !std::strcmp(p.path,"LabPoseidonCabin.pack");
+        assert(p.frameAboveGlass()==upper);
+        assert(!p.nextPane(0,0,0) && !p.nextPane(2,128,128));
+        if (!std::strcmp(p.path,"LabBattleaxeCabin.pack")) {
+            assert(p.nextPane(0,128,128) && p.nextPane(1,128,32));
+            assert(!p.nextPane(0,128,32));
+        }
+        if (!std::strcmp(p.path,"LabCutlassCabin.pack")) {
+            assert(p.nextPane(0,64,128) && p.nextPane(1,64,64));
+            assert(!p.nextPane(1,64,128));
+        }
         for (Pair a:{p.frame,p.glass}) {
             Triangle t{a.left+3,a.top-1,1,a.right+3,a.bottom+3,1,320,240,1};
             Drift d;
             assert(cockpitMesh(&t,1) && d.fit(a,&t,1));
             assert(std::fabs(d.x-3)<.001 && std::fabs(d.y-1)<.001 && d.roll>0);
+            for (const auto& other:pillars) {
+                if (&other==&p) continue;
+                Drift wrong;
+                assert(!wrong.fit(other.frame,&t,1));
+                assert(!wrong.fit(other.glass,&t,1));
+            }
             t.bx-=9;
             assert(!d.fit(a,&t,1));
             t.cz=0;
