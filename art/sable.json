@@ -16,11 +16,11 @@
   "loadout_px": [610, 1200],
   "required_materials": ["Ochre", "Ink", "Pearl", "Brass", "Titanium", "Glass", "Drive", "Signal"],
   "anchors": {
-    "bow": [0, -6.92, -0.14],
-    "pilot": [0, -2.61, 1.28],
-    "muzzle.port": [2.46, -4.39, -0.39],
-    "muzzle.starboard": [-2.46, -4.39, -0.39],
-    "exhaust.center": [0, 6.32, 0.11],
+    "bow": [0, -6.92, -2.12],
+    "pilot": [0, -4.02, 0.43],
+    "muzzle.port": [2.892, -0.93, -2.115],
+    "muzzle.starboard": [-2.892, -0.93, -2.115],
+    "exhaust.center": [0, 6.32, 0.165],
     "marker": [0, 0, 2.23]
   }
 }

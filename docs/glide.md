@@ -137,7 +137,7 @@ The model may return to its original appearance during the flight. The [placemen
 
 ### Twin exhaust
 
-The Kite study also draws two independent engine effects at the exits defined in [the outboard drive model](../tools/studio/wings.py). Rebuild the driver and start the same study as above. In a steady F2 view press `0`, wait for the ship to stop, then try `Backspace` and hold `Tab`. During the first tutorial, engaging boost can start a scripted camera move. The study can only draw when the game shows a complete, identifiable ship.
+The Kite study also draws two independent engine effects at the primary exits defined in [the drive model](../tools/studio/wings.py). Sable draws three at the [thrusters](../tools/studio/sable.py) under its tail. Both burn white-gold at the core, then amber and orange-red, as the original ships do. Rebuild the driver and start the same study as above. In a steady F2 view press `0`, wait for the ship to stop, then try `Backspace` and hold `Tab`. During the first tutorial, engaging boost can start a scripted camera move. The study can only draw when the game shows a complete, identifiable ship.
 
 Each pass requires a successful Kite draw in the same frame, the same palette, a specific blend and depth state, a recognized material and size, a matching count and a small spatial envelope at the drive location. The [checks](../tools/glide/drive.h) reject an incompatible intensity, projection or distance. The glow, rear ring and jet may each draw once. Zero intensity leaves the dormant game effect in place. Unsupported cases take the original drawing path and can still show a central plume.
 

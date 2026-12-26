@@ -30,6 +30,92 @@ STERN = [
 ]
 
 
+# Metres across one Signal tile. Each of the four burners has its own hot spot in the tile.
+# At this period the mirrored discs and their neighbors never overlap.
+BURN = 1.6
+BURNERS = ((0.375, 0.02, 0.2275), (0.675, -0.385, 0.119))
+TILING = {"Titanium": 0.4, "Lagoon": 0.4, "Signal": 1 / BURN}
+
+
+def dress(paints):
+    """Weather the shared finishes for this hull only. Runs inside Blender."""
+    import bpy
+    import numpy as np
+
+    from .finishes import brushed, linear, rgb, texture
+
+    size = 1024
+    rng = np.random.default_rng(7019)
+    fy, fx = np.meshgrid(np.fft.fftfreq(size) * size, np.fft.rfftfreq(size) * size, indexing="ij")
+
+    def cloud(scale, power=1.6, stretch=1.0):
+        """Seamless noise. A stretch above one draws it out along the length of the ship."""
+        reach = np.hypot(fx, fy * stretch)
+        gain = np.where(reach < scale, 0, 1 / np.maximum(reach, 1) ** power)
+        field = np.fft.irfft2(np.fft.rfft2(rng.normal(size=(size, size))) * gain, s=(size, size))
+        return ((field - field.mean()) / field.std())[:, :, None]
+
+    def step(field, low, high):
+        t = np.clip((field - low) / (high - low), 0, 1)
+        return t * t * (3 - 2 * t)
+
+    def blend(under, code, amount):
+        return under * (1 - amount) + np.array(rgb(code)) * amount
+
+    def shader(name):
+        return paints[name].node_tree.nodes["Principled BSDF"]
+
+    def swap(name, socket, values, color=True):
+        node = shader(name).inputs[socket].links[0].from_node
+        while node.type != "TEX_IMAGE":
+            node = node.inputs[0].links[0].from_node
+        label, old = node.image.name, node.image
+        old.name = label + " superseded"
+        node.image = texture(label, values, color=color)
+        bpy.data.images.remove(old)
+
+    grit = brushed(size)
+    mottle, drift = cloud(2, 1.5), cloud(3, 1.9)
+    streak = cloud(5, 1.3, 8.0)
+    soot = step(0.55 * drift + 0.5 * mottle + 0.7 * streak, 0.2, 2.8)
+    scuff = step(cloud(24, 1.05, 3.0) + 0.3 * grit, 1.8, 2.6)
+
+    # Blue-gray plate under smoke, with small rubbed marks. This hull has no rust.
+    steel = np.array(rgb("707b86")) * (1 + 0.06 * mottle + 0.06 * streak + 0.055 * grit)
+    steel = blend(blend(steel, "20262d", 0.38 * soot), "a9b4bd", 0.5 * scuff)
+    swap("Titanium", "Base Color", steel)
+    rough = 0.46 + 0.05 * grit + 0.03 * mottle + 0.15 * soot - 0.09 * scuff
+    metal = 0.7 - 0.2 * soot + 0.1 * scuff
+    swap("Titanium", "Roughness", np.concatenate([grit * 0 + 1, rough, metal], axis=2), False)
+
+    # Deep teal enamel. A satin, tinted highlight keeps its color under the blue rim light.
+    enamel = np.array(rgb("08485d")) * (1 + 0.06 * mottle + 0.05 * streak + 0.035 * grit)
+    enamel = blend(blend(enamel, "0b1d26", 0.35 * soot), "71828c", 0.4 * scuff)
+    swap("Lagoon", "Base Color", enamel)
+    for name, code, metallic, roughness in (
+        ("Lagoon", None, 0.5, 0.7),
+        ("Ceramic", None, 0.25, 0.48),
+        ("Pearl", "cfd3d3", 0.15, 0.48),
+        ("Ink", "1d242c", 0.7, 0.42),
+    ):
+        if code:
+            shader(name).inputs["Base Color"].default_value = (*linear(rgb(code)), 1)
+        shader(name).inputs["Metallic"].default_value = metallic
+        shader(name).inputs["Roughness"].default_value = roughness
+
+    # A white-gold core and amber rim, centered on each burner by TILING.
+    v, u = (np.mgrid[:256, :256] + 0.5) / 256 * BURN
+    radius = np.ones_like(u)
+    for x, z, reach in BURNERS:
+        for side in (-1, 1):
+            a, b = ((d + BURN / 2) % BURN - BURN / 2 for d in (u - side * x, v - z))
+            radius = np.minimum(radius, np.hypot(a, b) / reach)
+    stops = [rgb(code) for code in ("fff0bd", "ffc250", "ff8a1a", "f05a0a")]
+    fire = np.stack([np.interp(radius, (0.1, 0.42, 0.75, 1), c) for c in zip(*stops)], axis=2)
+    swap("Signal", "Emission", fire)
+    shader("Signal").inputs["Emission Strength"].default_value = 4.2
+
+
 class Assembly(Kit):
     """Skip edge radii below 5 mm. They are smaller than a pixel in the 4K review."""
 

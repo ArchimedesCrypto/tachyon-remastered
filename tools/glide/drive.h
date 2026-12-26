@@ -13,11 +13,32 @@ using registration::Frame;
 
 enum Pass { None = 0, Halo = 1, Diffuser = 2, Jet = 4 };
 
-// The two engine mouths in the authored Kite model, in tools/studio/wings.py.
+// The two primary nozzles in the authored Kite model, in tools/studio/wings.py.
+// Side zero is the reference point for the original game's own drive lights.
 constexpr double modelScale = .94;
+constexpr double kiteSpacing = .375;
 inline Vec socket(const Frame& at, double side) {
     if (at.hull==registration::Hull::Sable) return at.world(0,sable::height,-sable::nozzle);
-    return at.world(0,0,-6.75) + at.across * (side * 2.12 * modelScale);
+    return at.world(0,0,-6.75) + at.across * (side * kiteSpacing * modelScale);
+}
+
+// Every mouth that emits, with the clear radius inside its lip in game units.
+// Sable has three thrusters abreast, in tools/studio/sable.py. Their axes lie
+// slightly above the fitted reference socket, and the middle one is larger.
+constexpr double sablePitch = .62928, sableAxis = .1652;
+struct Nozzle { Vec mouth{}; double bore=0; };
+struct Cluster { Nozzle nozzles[3]; unsigned count=0; };
+inline Cluster cluster(const Frame& at) {
+    Cluster out;
+    if (at.hull==registration::Hull::Sable) {
+        for (int i=-1; i<=1; ++i)
+            out.nozzles[out.count++]={at.world(i*sablePitch,sableAxis,-sable::nozzle),
+                                      (i ? .195 : .233)*at.scale};
+    } else {
+        for (int side=-1; side<=1; side+=2)
+            out.nozzles[out.count++]={socket(at,side),.286*modelScale};
+    }
+    return out;
 }
 
 inline Pass openingPass(const materials::Key& k, unsigned palette, long count) {

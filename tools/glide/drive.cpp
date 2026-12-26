@@ -8,9 +8,9 @@ namespace drive {
 namespace {
 using scene::api;
 GLuint program = 0;
-GLint source, axis, lens, settings;
+GLint source, axis, lens, settings, bore;
 bool tried = false;
-unsigned drawn[5] = {}, centered[5] = {};
+unsigned drawn[5] = {}, tripled[5] = {};
 
 bool prepare() {
     if (tried) return program != 0;
@@ -21,7 +21,8 @@ bool prepare() {
     axis = api.uniform(program, "axis");
     lens = api.uniform(program, "lens");
     settings = api.uniform(program, "settings");
-    if (source < 0 || axis < 0 || lens < 0 || settings < 0) {
+    bore = api.uniform(program, "bore");
+    if (source < 0 || axis < 0 || lens < 0 || settings < 0 || bore < 0) {
         api.deleteProgram(program);
         program = 0;
         return false;
@@ -65,22 +66,26 @@ bool draw(const Frame& at, Pass pass, double power) {
     if (!(power > .001 && power <= 1.001) ||
         (pass != Halo && pass != Diffuser && pass != Jet)) return false;
     const bool single=at.hull==registration::Hull::Sable;
-    const unsigned emitters=single ? 1 : 2;
-    const Vec mouths[] = {socket(at, -1), socket(at, 1)};
+    const Cluster engines = cluster(at);
     const Vec aft = at.forward*(-1);
-    double length = single ? 1.23+2.22*power : 1.75 + 6.1*power;
-    const double gain = (single ? .56 : ((at.support & registration::Chase) ? .79 : 1.78))*std::sqrt(power);
+    double length = single ? 1.2+1.7*power : 1.6 + 3.5*power;
+    const double gain = (single ? .82 : ((at.support & registration::Chase) ? .82 : 1.15))*std::sqrt(power);
     const bool closeBell=single && (at.support&registration::RearZoom);
-    const double radius = pass == Jet ? .91 : (pass == Halo ? (closeBell ? 1.5 : 2.0) : .76);
+    // Extent of each pass in nozzle radii. Match the limits in the shader.
+    const double reach = pass == Jet ? plasma::jetReach :
+                         pass == Halo ? plasma::haloReach : plasma::ringReach;
     if (pass==Jet && (at.support & registration::Chase) && aft.z>.9) {
-        for (const Vec p : mouths)
-            length=std::fmin(length,(-p.z-radius-1.05)/aft.z);
-        if (!(length>(closeBell ? .84 : 1.5))) return false;
+        for (unsigned i = 0; i < engines.count; ++i) {
+            const Nozzle& n = engines.nozzles[i];
+            length=std::fmin(length,(-n.mouth.z-reach*n.bore-1.05)/aft.z);
+        }
+        if (!(length>(closeBell ? .84 : single ? 1. : 1.5))) return false;
     }
-    Bounds bounds[2];
-    for (unsigned i = 0; i < emitters; ++i) {
-        if (!bounds[i].include(mouths[i], radius) ||
-            (pass == Jet && !bounds[i].include(mouths[i] + aft*length, radius))) return false;
+    Bounds bounds[3];
+    for (unsigned i = 0; i < engines.count; ++i) {
+        const Nozzle& n = engines.nozzles[i];
+        if (!bounds[i].include(n.mouth, reach*n.bore) ||
+            (pass == Jet && !bounds[i].include(n.mouth + aft*length, reach*n.bore))) return false;
     }
     GLint current = 0, framebuffer = 0, buffer = 0;
     glGetIntegerv(GL_CURRENT_PROGRAM, &current);
@@ -108,15 +113,16 @@ bool draw(const Frame& at, Pass pass, double power) {
     api.use(program);
     set(axis, aft);
     set(lens, {registration::centerX,registration::centerY,registration::focal});
-    set(settings, {length, gain, single ? -double(pass) : double(pass)});
-    for (unsigned i = 0; i < emitters; ++i) {
-        set(source, mouths[i]);
+    set(settings, {length, gain, double(pass)});
+    for (unsigned i = 0; i < engines.count; ++i) {
+        set(source, engines.nozzles[i].mouth);
+        api.setFloat(bore, GLfloat(engines.nozzles[i].bore));
         bounds[i].emit();
     }
     api.use(0);
     glPopAttrib();
-    if (single && !centered[pass]++)
-        GlideMsg("Drive: central emitter active pass=%u power=%.3f\n", unsigned(pass), power);
+    if (single && !tripled[pass]++)
+        GlideMsg("Drive: triple emitters active pass=%u power=%.3f\n", unsigned(pass), power);
     if (!single && !drawn[pass]++)
         GlideMsg("Drive: twin emitters active pass=%u power=%.3f\n", unsigned(pass), power);
     return true;
@@ -125,9 +131,9 @@ bool draw(const Frame& at, Pass pass, double power) {
 void release() {
     if (program) api.deleteProgram(program);
     if (tried) GlideMsg("Drive: submitted halo=%u diffuser=%u jet=%u\n", drawn[Halo], drawn[Diffuser], drawn[Jet]);
-    if (centered[Halo] || centered[Jet])
-        GlideMsg("Drive: central halo=%u jet=%u\n", centered[Halo], centered[Jet]);
-    for (auto& count : centered) count = 0;
+    if (tripled[Halo] || tripled[Jet])
+        GlideMsg("Drive: triple halo=%u jet=%u\n", tripled[Halo], tripled[Jet]);
+    for (auto& count : tripled) count = 0;
     for (auto& count : drawn) count = 0;
     tried = false;
     program = 0;

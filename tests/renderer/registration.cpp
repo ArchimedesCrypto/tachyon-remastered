@@ -285,7 +285,12 @@ void exhaust(const Frame& pose) {
     const Vec base = pose.world(0, 0, -6.75);
     const Vec port = drive::socket(pose, -1), starboard = drive::socket(pose, 1);
     assert(((port+starboard)*.5-base).length() < 1e-9);
-    assert(std::fabs((port-starboard).length()-4.24*drive::modelScale) < 1e-9);
+    assert(std::fabs((port-starboard).length()-.75*drive::modelScale) < 1e-9);
+    const auto engines = drive::cluster(pose);
+    assert(engines.count==2 && (engines.nozzles[0].mouth-port).length()<1e-9 &&
+           (engines.nozzles[1].mouth-starboard).length()<1e-9);
+    // Two separate mouths, each clear of its neighbor.
+    assert(engines.nozzles[0].bore+engines.nozzles[1].bore < (port-starboard).length());
     materials::Key tag{0x8d91e5450354201cULL, 1, 64, 64, 5};
     assert(drive::identify(tag, 1, 32) == drive::Jet);
     assert(!drive::identify(tag, 1, 64));
@@ -3045,6 +3050,16 @@ void singleDriveStudy() {
     assert(sable::fit(view,mask,false,pose));
     assert(pose.hull==Hull::Sable && (pose.support&Chase));
     assert((drive::socket(pose,-1)-drive::socket(pose,1)).length()==0);
+    const auto engines=drive::cluster(pose);
+    assert(engines.count==3);
+    for (int i=0;i<3;++i) {
+        const auto& n=engines.nozzles[i];
+        const Vec expected=pose.world((i-1)*.62928,.1652,-6.32);
+        assert((n.mouth-expected).length()<1e-9);
+        assert(n.bore>0 && n.bore<.5*.62928*pose.scale);
+        // The fitted reference stays inside the middle mouth.
+        if (i==1) assert((n.mouth-drive::socket(pose,0)).length()<.25*n.bore);
+    }
     materials::Key flare{0x54a4f32953fa5df2ULL,sable::flight,32,32,5};
     assert(drive::identify(flare,sable::flight,12,true)==drive::Halo);
     assert(!drive::identify(flare,sable::flight,4,true));

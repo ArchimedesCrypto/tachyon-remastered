@@ -4,7 +4,7 @@ These designs exercise the [art workflow](../docs/art-workflow.md) for [E04](epi
 
 | Study and revision | Review observations | Artist decision | Flight result | Human artist hours |
 | --- | --- | --- | --- | ---: |
-| [Kite 07 r01](../assets/studies/kite/r01/review.png) · [source](../assets/studies/kite/r01/source.blend) | Front, orbit, side, aft and underside checks. Revised the underside with a battery bay, service hatches and two sensors. Reduced key exposure and removed a doubled seam. The near and far exports have 95,951 and 4,808 triangles. | Pending | [Orion trial](placement.md) | 0 |
+| [Kite 07 r01](../assets/studies/kite/r01/review.png) · [source](../assets/studies/kite/r01/source.blend) | Front, orbit, side, aft and underside checks. Revised the underside with a battery bay, service hatches and two sensors. Reduced key exposure and removed a doubled seam. The near and far exports have 99,807 and 8,788 triangles. | Pending | [Orion trial](placement.md) | 0 |
 | [Sable 18 r01](../assets/studies/sable/r01/review.png) · [source](../assets/studies/sable/r01/source.blend) | Rebuilt on the original Mako silhouette. Front, rear, side, overhead and belly checks against the retail craft. Near and far have 83,870 and 6,882 triangles. | Pending | [Mako trial](mako.md) | 0 |
 | [Haven 05 r01](../assets/studies/haven/r01/review.png) · [source](../assets/studies/haven/r01/source.blend) | Examined bow, stern, broadside and keel. Fitted paired recovery arms and marked the ward roofs. Kept the lights and painted panels on the distant model. Near and far have 116,154 and 7,084 triangles. | Pending | Unassigned | 0 |
 | [Ibis 22 r01](../assets/studies/ibis/r01/review.png) · [source](../assets/studies/ibis/r01/source.blend) | Two sealed vessels, three drives and a raised bridge. Preserved the lateral stripes on the distant hull. Added valves and rear radiators. Near and far have 92,704 and 6,044 triangles. | Pending | Unassigned | 0 |
@@ -76,9 +76,9 @@ All versions in this table remain open for review. “None” means the artist h
 
 | Design and variant | Near and far | Additional dependencies | Evidence and next change | Approved version | Human hours |
 | --- | --- | --- | --- | --- | ---: |
-| Kite 07 r01 | `306488d5107bbe87` · `77e2d921a16d6a8a` | `kite`, `wings`, `maintenance`, seven mounts in [kite.json](../art/kite.json) | [Orion](orion.md). Review the nose and canopy before choosing a silhouette. | None | 0 |
+| Kite 07 r01 | `6838f224b0416e18` · `26a8ee76c63b7c3f` | `kite`, `wings`, `maintenance`, seven mounts in [kite.json](../art/kite.json) | [Orion](orion.md). Review the nose and canopy before choosing a silhouette. | None | 0 |
 | Kite 07 fine | `bd78b29d47b3f010` · `91e8fe5431a7c78a` | Same geometry, three UV changes | [Two live poses](placement.md#two-independent-replacements-in-kuiper). Assess fine lines in a moving profile. Check the clipped jet. | None | 0 |
-| Sable 18 r01 | `218bbf5ad17ac60e` · `2d3a58d460842381` | `sable`, [original silhouette and triple thrusters](../art/sable.json) | [Handoff and first exterior](mako.md). Repeat the live exterior and drive-glow checks with the new hull. | None | 0 |
+| Sable 18 r01 | `3660a7d9f0ceee76` · `984fd0c23fd5725f` | `sable`, [original silhouette and triple thrusters](../art/sable.json) | [Handoff and first exterior](mako.md). Repeat the live exterior and drive-glow checks with the new hull. | None | 0 |
 | Sable 18 fine | `dc740a4acf65f152` · `50903decd95b2902` | Earlier single-bell geometry, two UV changes | `rtx-review` private `sable-aft` comparison. Check the brass finish at close range and the first exterior switch. | None | 0 |
 | Haven 05 r01 | `420598e1ab1945b9` · `5a8c2a137f0fe312` | `fleet`, `haven` and [eight references](../art/haven.json) | Rescue illustration study. Check the arm spacing and clearance around the lateral airlocks. | None | 0 |
 | Ibis 22 r01 | `677df21de89aaeea` · `eec44e1d37428259` | `fleet`, `ibis` and [eight references](../art/ibis.json) | Offline review. Inspect the exposed service lines and thermal vanes. | None | 0 |

@@ -2,6 +2,9 @@
 // A compact emitting volume for each nozzle. No sampled pictures or game art.
 #pragma once
 namespace plasma {
+// Outer limits in nozzle radii. The fragment shader fades to zero at each one.
+constexpr double haloReach=5.2, ringReach=2.4, jetReach=2.1;
+
 const char* const vertex = R"glsl(#version 120
 uniform vec3 source;
 varying vec2 pixel;
@@ -16,7 +19,8 @@ const char* const fragment = R"glsl(#version 120
 uniform vec3 source;
 uniform vec3 axis;
 uniform vec3 lens;
-uniform vec3 settings; // length, intensity, signed pass (negative for the central bell)
+uniform vec3 settings; // length, intensity, pass
+uniform float bore;    // clear radius of this nozzle
 varying vec2 pixel;
 
 void main() {
@@ -24,25 +28,24 @@ void main() {
     float gain = settings.y;
     float w = -source.z;
     vec3 radiance;
-    bool central = settings.z < 0.0;
-    float pass = abs(settings.z);
-    if (pass < 3.0) {
-        // Bloom at the two exits and a tight hot ring viewed from the rear.
+    if (settings.z < 3.0) {
+        // Bloom at each exit and a tight hot ring viewed from the rear.
         vec3 offset = ray*dot(ray,source)-source;
-        float r2 = dot(offset,offset);
-        if (central) {
-            if (r2 > 2.25) discard;
-            float corona=(sqrt(r2)-.483)*12.;
-            radiance=vec3(.067,.64,.84)*(.48*exp(-2.55*r2)+.22*exp(-corona*corona));
-            w-=.158;
-        } else if (pass < 1.5) {
-            if (r2 > 4.0) discard;
-            radiance = vec3(.035,.40,.88) * (.37*exp(-2.4*r2)+.14*exp(-1.2*r2));
-            w -= .18;
+        float r = length(offset)/bore;
+        float r2 = r*r;
+        if (settings.z < 1.5) {
+            if (r > 5.2) discard;
+            radiance = vec3(1.0,.83,.46)*(1.05*exp(-1.45*r2)) +
+                       vec3(1.0,.43,.055)*(.36*exp(-.46*r2)) +
+                       vec3(.86,.17,.015)*(.13*exp(-.13*r2));
+            radiance *= 1.0-smoothstep(3.6,5.2,r);
+            w -= .17;
         } else {
-            if (r2 > .56) discard;
-            float ring = (sqrt(r2)-.41)*10.0;
-            radiance = vec3(.50,.93,1.0) * (.67*exp(-6.8*r2)+.43*exp(-ring*ring));
+            if (r > 2.4) discard;
+            float ring = (r-.88)*5.0;
+            radiance = vec3(1.0,.80,.40)*(.55*exp(-2.2*r2)) +
+                       vec3(1.0,.50,.09)*(.42*exp(-ring*ring));
+            radiance *= 1.0-smoothstep(1.7,2.4,r);
             w -= .08;
         }
     } else {
@@ -55,7 +58,7 @@ void main() {
         vec3 b = source - axis*axial;
         float aa = dot(a,a);
         float ab = dot(a,b);
-        float bb = dot(b,b)-.7744;
+        float bb = dot(b,b)-4.41*bore*bore;
         float lo = 0.0, hi = 100000.0;
         if (aa > .0000001) {
             float det = ab*ab-aa*bb;
@@ -78,25 +81,20 @@ void main() {
             float z = max(0.0,t*cosine-axial);
             float u = clamp(z/len,0.0,1.0);
             vec3 radial = t*a-b;
-            float r2 = dot(radial,radial);
-            float wave = sin(z*7.9 - u*u*5.9 - gain*.7);
-            float radius = (.42 + .042*wave)*(1.0-.69*u);
+            float r2 = dot(radial,radial)/(bore*bore);
+            float wave = sin(z*2.2/bore - u*u*5.9 - gain*.7);
+            float radius = (.98 + .06*wave)*(1.0-.50*u);
             float f = r2/(radius*radius);
             float falloff = (1.0-u)*(1.0-u);
-            vec3 outer = mix(vec3(.014,.65,.96),vec3(.045,.085,.82),smoothstep(.04,.78,u));
-            if (central) {
-                // A warm exhaust sheath and a blue core under the two concentric rings.
-                outer=mix(vec3(.085,.61,.74),vec3(.93,.24,.037),smoothstep(.16,.89,u));
-                float sheath=(sqrt(r2)-.52*(1.0-.8*u))*10.;
-                energy+=vec3(.57,.31,.082)*exp(-sheath*sheath)*(.38+.23*wave)*(1.-u);
-            }
+            // White-gold inside, amber around it, then orange-red toward the tail.
+            vec3 sheath = mix(vec3(1.0,.41,.040),vec3(.78,.105,.008),smoothstep(.10,.85,u));
+            vec3 core = mix(vec3(1.55,1.18,.60),vec3(1.30,.42,.035),smoothstep(.02,.55,u));
             float knot = .81+.19*wave;
-            energy += (outer*(.75*exp(-.95*f)+.17*exp(-.46*f)) +
-                       vec3(.92,1.4,1.24)*knot*exp(-3.8*f)) *
-                       (falloff+.31*sin(3.14159*u)) * (1.0-smoothstep(.43,.77,r2));
+            energy += (sheath*(.80*exp(-1.05*f)+.14*exp(-.50*f)) + core*knot*exp(-3.6*f)) *
+                      (falloff+.31*sin(3.14159*u)) * (1.0-smoothstep(1.9,4.41,r2));
             t += stepSize;
         }
-        radiance = vec3(1.0)-exp(-energy*(stepSize*2.12));
+        radiance = vec3(1.0)-exp(-energy*(stepSize*1.05/bore));
         w = -ray.z*(lo+.20*(hi-lo));
     }
     // Project directly into the same depth range as the visible ship. Never write depth.
