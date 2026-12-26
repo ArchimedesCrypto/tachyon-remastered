@@ -149,10 +149,10 @@ class ResilienceTests(unittest.TestCase):
             sizes[name] = len(data)
         centered = {k: v for k, v in sizes.items() if k in revisions.FILES}
         self.assertEqual(
-            budget.budget(centered, mapped, 2880), (99532800, 655897900, 1491585748)
+            budget.budget(centered, mapped, 2880), (99532800, 805197244, 1342286404)
         )
         self.assertEqual(
-            budget.budget(sizes, mapped, 3840), (132710400, 913024480, 1234459168)
+            budget.budget(sizes, mapped, 3840), (132710400, 1062323824, 1085159824)
         )
         with self.assertRaises(ValueError):
             budget.budget(centered, mapped, 3840)

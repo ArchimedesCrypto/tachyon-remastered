@@ -6,7 +6,7 @@ Refs #18, [E17.2 and E17.4](../plan/epics.md#e17). The [RTX lab](gpu.md) verifie
 
 Run `python -m tools.glide.budget` with a selected [x86 build](../tools/glide/build.py). The [auditor](../tools/glide/budget.py) validates the build through the [refresh generator](../tools/lab/revisions.py), prints every file length and reads the PE32 SizeOfImage field. The snapshot uses revision `17bc6b6` and build `5144759a2fa92713d8dc50d08064c155e0a539079777e68886e34b35756297f3`. The offline [tests](../tests/test_resilience.py) regenerate the packets and use the recorded DLL sizes so a private build is optional.
 
-All figures are bytes. The wide projection keeps every centered fallback and adds seven [BAY2 rooms](../tools/glide/rooms.py). The current refresh ships BAY1 only. CAB2 here means three full 2880 × 2160 overlays, as defined by the [cabin packer](../tools/glide/cabin.py).
+All figures are bytes. The wide projection keeps every centered fallback and adds nine [BAY2 rooms](../tools/glide/rooms.py). The current refresh ships BAY1 only. CAB2 here means all nine full 2880 × 2160 overlays, as defined by the [cabin packer](../tools/glide/cabin.py).
 
 | Component | 4:3 UHD | 16:9 UHD projection |
 | --- | ---: | ---: |
@@ -15,17 +15,17 @@ All figures are bytes. The wide projection keeps every centered fallback and add
 | SHP1 Kite | 19,573,608 | 19,573,608 |
 | SHP1 Sable | 26,915,732 | 26,915,732 |
 | CAB1 × 2 | 22,394,928 | 22,394,928 |
-| CAB2 × 3 | 74,649,672 | 74,649,672 |
+| CAB2 × 9 | 223,949,016 | 223,949,016 |
 | BAY1 × 9 | 167,961,780 | 167,961,780 |
-| BAY2 × 7 | 0 | 174,182,540 |
+| BAY2 × 9 | 0 | 223,949,040 |
 | ART1 briefings × 11 | 18,126,556 | 18,126,556 |
 | SKY1 worlds × 17 | 200,147,284 | 200,147,284 |
-| **Staged files** | **555,698,476** | **729,881,016** |
+| **Staged files** | **704,997,820** | **928,946,860** |
 | DLL mapped in place of disk bytes | 2,162,688 | 2,162,688 |
 | Two RGBA8 color attachments | 49,766,400 | 66,355,200 |
 | Two depth attachments at four bytes per sample | 49,766,400 | 66,355,200 |
-| **Budget charge** | **655,897,900** | **863,258,040** |
-| **Remaining from 2,147,483,648** | **1,491,585,748** | **1,284,225,608** |
+| **Budget charge** | **805,197,244** | **1,062,323,824** |
+| **Remaining from 2,147,483,648** | **1,342,286,404** | **1,085,159,824** |
 
 The test requires at least 1 GiB free under the 2 GiB x86 WoW64 assumption. It charges every packet once including headers plus both [scene layers](../tools/glide/scene.cpp) at eight bytes per pixel each, allowing padded D24 or D32. File lengths and image size are exact. Actual process address use depends on lazy loading, driver mappings, mipmaps, alignment and temporary copies. The reserve covers Space.exe, stock resources, OpenGL, upload scratch and fragmentation as a planning allowance. Measure peak virtual use and largest free block during live streaming before accepting this margin. GPU residency is a separate measurement.
 
