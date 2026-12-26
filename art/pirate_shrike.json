@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "pirate_shrike",
+  "revision": "r01",
+  "label": "Red Pirate Shrike",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [15.1, 5.2, 16.3],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Ochre", "Vermilion", "Brass", "Titanium", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "bow": [0, -7.11, -0.31],
+    "pilot": [0, -1.98, 1.11],
+    "muzzle": [0, -8.15, -1.13],
+    "exhaust": [0, 7.92, 0.14],
+    "marker": [0, 0, 3.6399999999999997]
+  }
+}

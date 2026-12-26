@@ -45,6 +45,7 @@ class StaticProfileTests(unittest.TestCase):
             ("bora_miner", 9), ("galspan_miner", 8), ("science_vessel", 9),
             ("mega_gate", 8), ("worker_drone", 9), ("comms_satellite", 8),
             ("gun_platform", 9), ("repair_platform", 9), ("laser_mine", 10),
+            ("pirate_manta", 10), ("pirate_shrike", 10), ("pirate_demon", 10), ("merc_piranha", 10),
         ):
             spec = read_design(ROOT / f"art/{name}.json")
             folder = ROOT / "assets/studies" / name / spec["revision"]
@@ -71,6 +72,7 @@ class StaticProfileTests(unittest.TestCase):
         for name in (
             "nav_buoy", "cargo_crate", "asteroid_green", "asteroid_brown",
             "star_patrol_enforcer", "shuttle_medium", "luxury_liner", "merc_dart",
+            "pirate_manta", "pirate_shrike", "pirate_demon", "merc_piranha",
             "bora_frigate", "bora_destroyer", "galspan_destroyer",
             "bora_carrier", "galspan_carrier",
             "bora_miner", "galspan_miner", "science_vessel",

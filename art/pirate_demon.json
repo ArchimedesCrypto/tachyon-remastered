@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "id": "pirate_demon",
+  "revision": "r01",
+  "label": "Demon Pirate Fighter",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [14.6, 5.6, 17.3],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Ochre", "Vermilion", "Brass", "Titanium", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "bow": [0, -4.81, -0.22],
+    "pilot": [0, -1.12, 1.28],
+    "muzzle.port": [2.58, -6.33, -0.98],
+    "muzzle.starboard": [-2.58, -6.33, -0.98],
+    "exhaust.port": [1.68, 8.34, 0.01],
+    "exhaust.starboard": [-1.68, 8.34, 0.01],
+    "marker": [0, 0, 3.9199999999999995]
+  }
+}

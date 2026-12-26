@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "id": "merc_piranha",
+  "revision": "r01",
+  "label": "Independent Merc Piranha",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [18.4, 4.9, 16.8],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Ochre", "Vermilion", "Brass", "Titanium", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "bow": [0, -7.26, -0.51],
+    "pilot": [0, -4.01, 1.46],
+    "muzzle.port": [1.74, -8.18, -0.97],
+    "muzzle.starboard": [-1.74, -8.18, -0.97],
+    "exhaust.port": [4.35, 8.32, 0.44],
+    "exhaust.starboard": [-4.35, 8.32, 0.44],
+    "marker": [0, 0, 3.43]
+  }
+}

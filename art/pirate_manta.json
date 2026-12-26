@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "id": "pirate_manta",
+  "revision": "r01",
+  "label": "Skav Pirate Manta",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [18.2, 3.6, 11.3],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Ochre", "Vermilion", "Brass", "Titanium", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "bow": [0, -5.44, -0.08],
+    "pilot": [0, -2.49, 1.32],
+    "muzzle.port": [7.68, -0.94, -0.74],
+    "muzzle.starboard": [-7.68, -0.94, -0.74],
+    "exhaust.port": [1.41, 5.54, 0.02],
+    "exhaust.starboard": [-1.41, 5.54, 0.02],
+    "marker": [0, 0, 2.52]
+  }
+}
