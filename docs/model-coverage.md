@@ -4,7 +4,7 @@ The [registry](../tools/glide/registry.py) covers **71 r01 studies** with paired
 
 Run `python -m tools.glide.registry audit` from the repository root with Pillow and a C++17 compiler. On Windows the [fixture builder](../tests/test_renderer.py) uses MSVC x86 and the Windows SDK. The audit uses bundled exports only. The [fixture](../tests/renderer/shape.cpp) loads each packet through [shape.h](../tools/glide/shape.h), reports map count, threshold and both triangle counts, then tests rejection of a damaged copy. A pass establishes offline transport compatibility. Live placement, material appearance and gameplay still need their own evidence.
 
-All 71 packets passed. They total **1,878,778,380 bytes**, ranging from 8,106,060 to 33,367,364 bytes including the 12-byte header. Each packet is smaller than 32 MiB.
+All 71 packets passed. They total **1,847,458,628 bytes**, ranging from 8,106,060 to 33,367,364 bytes including the 12-byte header. Each packet is smaller than 32 MiB.
 
 ## Reading the tables
 
@@ -78,9 +78,9 @@ There are 67 structure and gate candidates. Relay is an offline jump-gate study.
 | Study | Candidate types | Near | Far | Batches | SHP1 bytes | m/unit | Half |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [accelerator_ring](../art/accelerator_ring.json) | `ACCELERATOR_RING` | 85,888 | 5,128 | 9 | 26,172,388 | 1 | 0 |
-| [bora_station](../art/bora_station.json) | `BORA_STARBASE`, `MP_BORA_BASE`, `BORA_INDEP_MINING_FACILITY` | 81,556 | 6,552 | 9 | 27,033,268 | 8 | 0 |
+| [bora_station](../art/bora_station.json) | `BORA_STARBASE`, `MP_BORA_BASE`, `BORA_INDEP_MINING_FACILITY` | 111,580 | 4,876 | 9 | 16,347,076 | 128 | 0 |
 | [colony_station](../art/colony_station.json) | `GENERIC_COLONY_STATION`, `GANYMEDE_STATION`, `FRONTIER_STARBASE` | 81,464 | 8,292 | 8 | 31,682,156 | 8 | 0 |
-| [galspan_station](../art/galspan_station.json) | `GALSPAN_STARBASE`, `MP_GALSPAN_BASE`, `GALSPAN_SPACE_STATION`, `GALSPAN_OUTPOST` | 75,684 | 8,636 | 8 | 31,364,252 | 8 | 0 |
+| [galspan_station](../art/galspan_station.json) | `GALSPAN_STARBASE`, `MP_GALSPAN_BASE`, `GALSPAN_SPACE_STATION`, `GALSPAN_OUTPOST` | 52,288 | 2,704 | 8 | 10,730,692 | 32 | 0 |
 | [gun_platform](../art/gun_platform.json) | `MAD_PIRATE_PLATFORM`, `MP_GUN_PLATFORM` | 72,656 | 4,924 | 9 | 25,217,332 | 1 | 0 |
 | [medical_facility](../art/medical_facility.json) | `MEDICAL_FACILITY` | 60,380 | 4,320 | 9 | 24,871,220 | 4 | 0 |
 | [mega_gate](../art/mega_gate.json) | `MEGA_GATE` | 79,188 | 4,224 | 8 | 19,913,196 | 4 | 0 |

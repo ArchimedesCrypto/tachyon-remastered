@@ -2,22 +2,29 @@
   "schema": 1,
   "id": "galspan_station",
   "revision": "r01",
-  "label": "GalSpan Orbital Starbase",
+  "label": "GalSpan Starbase",
   "type": "station",
-  "source": "Original Blender geometry and materials for this project",
+  "source": "Original modular CAD and PBR finishes fitted to measured assembly sockets",
   "units": "m",
   "axes": {"up": "+Y", "forward": "+Z"},
   "levels": [
     {"id": "near", "min_height_px": 165, "triangles": 120000},
     {"id": "far", "min_height_px": 0, "triangles": 9000}
   ],
-  "bounds_m": [350, 219, 350],
+  "bounds_m": [1080, 1580, 1250],
   "max_texture": 1024,
-  "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Glass", "Drive", "Signal"],
+  "required_materials": ["Ceramic", "Titanium", "Ink", "Pearl", "Glass", "Drive", "Signal", "Lagoon"],
   "anchors": {
-    "dock.1": [0, 158, 0],
-    "dock.2": [-158, 0, 0],
-    "dock.3": [0, -158, 0],
-    "dock.4": [158, 0, 0]
-  }
+    "dock.1": [1.5e-05, 481.598465, 283.299973],
+    "approach.1": [1.5e-05, 481.598465, 283.299973]
+  },
+  "retail": {
+    "object": "GALSPAN_STARBASE",
+    "assembly": "SBASE_G.OCF",
+    "parts": 62,
+    "dock": [23, 28.0],
+    "fixed_point_divisor": 65536,
+    "assumed_m_per_unit": 1
+  },
+  "packet_m_per_unit": 32
 }

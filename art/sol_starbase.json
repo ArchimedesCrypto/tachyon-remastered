@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "id": "sol_starbase",
+  "revision": "r01",
+  "label": "Sol Starbase",
+  "type": "station",
+  "source": "Original modular CAD and PBR finishes fitted to measured assembly sockets",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [1920, 1920, 700],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Titanium", "Ink", "Brass", "Glass", "Drive", "Signal", "Lagoon"],
+  "anchors": {
+    "dock.1": [-1.406509, -173.529129, 0.93457],
+    "approach.1": [0.0, -199.231125, -1.5e-05]
+  },
+  "retail": {
+    "object": "EARTH_STARBASE",
+    "assembly": "SBASE_E.OCF",
+    "parts": 28,
+    "dock": [8, 28.0],
+    "fixed_point_divisor": 65536,
+    "assumed_m_per_unit": 1
+  },
+  "packet_m_per_unit": 32
+}
