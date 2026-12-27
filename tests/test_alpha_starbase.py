@@ -105,7 +105,7 @@ class AlphaStarbase(unittest.TestCase):
             self.assertEqual(set(result), {"hero", "front", "side", "top"})
             for view, value in result.items():
                 with self.subTest(level=level, view=view):
-                    self.assertGreaterEqual(value, 0.90)
+                    self.assertGreaterEqual(value, 0.96)
 
     @unittest.skipUnless(HAS_PIL, "Embedded maps need Pillow")
     def test_shp1_packet_loads_in_the_cpp_reader(self):

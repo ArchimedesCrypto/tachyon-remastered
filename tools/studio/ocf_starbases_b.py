@@ -20,6 +20,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
 from tools.studio import ocf_probe as probe  # noqa: E402
+from tools.studio.launch_bay import bulkheads, deck_finish, runway  # noqa: E402
 from tools.studio.parts import Kit  # noqa: E402
 
 STATIONS = {
@@ -348,7 +349,7 @@ class Station(Kit):
         # Four open throats between the sill and canopy. Taper the jambs
         # from the outer apron to the narrower internal guide channel.
         self.origin = self.origin + self.matrix @ np.array([1.8, 0, 1.33])
-        self.square(STEEL, [(-1, 472), (159, 630), (233.05, 637.65)])
+        self.square(STEEL, [(-1, 472), (159, 630), (232.77, 637.65)])
         self.square(
             FACIA,
             [
@@ -365,11 +366,11 @@ class Station(Kit):
             FACIA,
             [
                 [(x * r, h, z * r) for x, z in [(-1, -1), (-1, 1), (1, 1), (1, -1)]]
-                for h, r in [(304.84, 645.27), (397, 660), (397, 564), (394, 567)]
+                for h, r in [(305.1, 645.27), (397, 660), (397, 564), (394.3, 567)]
             ],
             loop=True,
         )
-        self.square(STEEL, [(276.1646, 587.23), (330, 567), (397, 567)])
+        self.square(STEEL, [(276.5, 587.23), (330, 567), (397, 567)])
         for i in (-1, 1):
             for j in (-1, 1):
 
@@ -391,12 +392,15 @@ class Station(Kit):
                 self.loft(
                     DARK,
                     [
-                        corner(233.05, 637.65, 87.64, 602.96, 120.96, 129.1),
-                        corner(276.1646, 642, 57.25, 587.23, 102.76, 115.8),
+                        corner(232.77, 637.65, 88.02, 602.96, 121.23, 129.37),
+                        corner(276.5, 642, 57.37, 587.23, 102.96, 116.0),
                         corner(304.84, 645.27, 57.25, 577, 90.72, 107),
                         corner(397, 660, 57.25, 567, 91, 96),
                     ],
                 )
+        # The +Z approach shares this plenum on Frontier and Outworlds.
+        runway(self, self.faction, 399, 637, 232.87, 86, 8)
+        bulkheads(self, self.faction, 401, 585, 233, 276.23, 87.84, 57.45, 6)
         if self.fine:
             for h, r in [
                 (154, 632),
@@ -448,7 +452,9 @@ class Station(Kit):
             self.box("Drive", (0, 254 - self.origin[1], 7), (170, 6, 5))
             self.box(TRIM, (0, 272 - self.origin[1], 7), (210, 6, 5))
         elif key == "IBDOCK":
-            self.box(STEEL, (0, -2.2, 0), (350, 75, 421))
+            self.box(STEEL, (0, -2.48, 0), (350, 75, 421))
+            runway(self, "mystery", -205, 210, 35.14, 119, 10)
+            bulkheads(self, "mystery", -125, 202, 35.32, 150.08, 175.36, 114.6, 7)
             for s in (-1, 1):
                 self.loft(
                     FACIA,
@@ -465,9 +471,9 @@ class Station(Kit):
                         for z, base, top, ceiling in [
                             (-203, 121, 90.72, 107),
                             (-170, 144.24, 95.82, 122.75),
-                            (-142, 164.06, 109.05, 140.19),
-                            (-126.22, 175.24, 114.5, 150),
-                            (210, 175.24, 114.5, 150),
+                            (-142, 164.18, 109.05, 140.19),
+                            (-126.22, 175.66, 114.86, 150.36),
+                            (210, 175.66, 114.86, 150.36),
                         ]
                     ],
                 )
@@ -478,12 +484,12 @@ class Station(Kit):
                     [(-w, y, z), (w, y, z), (w, y + 5, z), (-w, y + 5, z)]
                     for z, w, y in [
                         (-195.28, 92, 107),
-                        (-126.22, 116, 150),
-                        (210, 116, 150),
+                        (-126.22, 116, 150.36),
+                        (210, 116, 150.36),
                     ]
                 ],
             )
-            self.box(TRIM, (0, 148, 207), (211, 7, 6))
+            self.box("Amber", (0, 153.6, 207), (211, 7, 6))
             if self.fine:
                 for z in (-95, -12, 71, 154):
                     for side in (-1, 1):
@@ -567,10 +573,10 @@ class Station(Kit):
             self.beam(PAINT, (0, 55, 80), (0, -56, -80), 126, 16)
         elif key == "IVGBIL":
             # Inclined guide lights on both sides of the approach.
-            for z, offset in [(726, 0), (882, 14.2), (977, 14.2), (1072, 14.2)]:
+            for z, offset in [(726, 0.19), (882, 14.2), (977, 14.2), (1072, 14.2)]:
                 for sign in (-1, 1):
                     self.loft(
-                        "Signal",
+                        STEEL,
                         [
                             [
                                 (13 + sign * (offset + x + inset), y, z + dz)
@@ -584,6 +590,24 @@ class Station(Kit):
                             for dz, inset in [(-33, 4), (-23, 0), (23, 0), (33, 4)]
                         ],
                     )
+                    if self.fine:
+                        # Recess the large guide casings behind twin sodium slits.
+                        for dz in (-16, 16):
+                            self.loft(
+                                "Signal",
+                                [
+                                    [
+                                        (13 + sign * (offset + x + dx), y, z + dz + d)
+                                        for dx, d in [
+                                            (0, -1.5),
+                                            (2, -1.5),
+                                            (2, 1.5),
+                                            (0, 1.5),
+                                        ]
+                                    ]
+                                    for x, y in [(73.42, -9.5), (55.88, 15.5)]
+                                ],
+                            )
         elif key == "VBLDG":
             self.turn(
                 FACIA,
@@ -691,6 +715,7 @@ class Station(Kit):
 
 def build(parts, fine):
     kit = Station(fine)
+    kit.faction = "mystery" if any("IBDOCK" in key for key in parts) else "frontier"
     kit.colony = any("COL-" in name for name in parts)
     kit.polished = kit.colony
     kit.array = any("CRY-" in name for name in parts)
@@ -802,6 +827,8 @@ def dress(materials, name, palette=None):
     from tools.studio.finishes import brushed, rgb, texture
     import bpy
 
+    if "Deck" in materials:
+        deck_finish(materials["Deck"], name.split("_")[0])
     if name == "colony_station":
         palette = ("605b52", "827662", "736049", "ada086")
     if palette:
@@ -878,6 +905,12 @@ def dress(materials, name, palette=None):
             links.new(lights.outputs[0], shader.inputs["Emission"])
             shader.inputs["Emission Strength"].default_value = 1.6
     if name == "mystery_starbase":
+        guide = materials["Amber"].node_tree
+        diode = guide.nodes.new("ShaderNodeTexImage")
+        diode.image = texture("Threshold lights", np.full((32, 32, 3), rgb("ff9c26")))
+        shader = guide.nodes["Principled BSDF"]
+        guide.links.new(diode.outputs[0], shader.inputs["Emission"])
+        shader.inputs["Emission Strength"].default_value = 2.8
         lamp = materials["Signal"].node_tree.nodes["Principled BSDF"]
         lamp.inputs["Emission"].links[0].from_node.image = texture(
             "Approach beacons", np.full((32, 32, 3), rgb("ff1610"))
@@ -994,10 +1027,14 @@ def worker(name, action):
                 scene = stage(geometry, direction, 1280, 12)
                 render(scene, PRIVATE / f"{name}_{side}_{key}.png")
         return
+    from tools.studio.finishes import FINISHES
+
+    FINISHES["Amber"] = ("ff9c26", 0.15, 0.24)
+    FINISHES["Deck"] = ("788796", 0.49, 0.63)
     author.make_source(
         spec,
         lambda fine: build(parts, fine),
-        {m: 0.63 for m in spec["required_materials"]},
+        {m: SCALE / 32 if m == "Deck" else 0.63 for m in spec["required_materials"]},
         lambda mats: dress(mats, name),
     )
     view = {

@@ -246,16 +246,39 @@ def throat(s):
         across = (b - a)[:2]
         width = float(np.linalg.norm(across))
         with s.at((*((a + b)[:2] / 2), 588 - DOCK_LENGTH / 2), (*(-across), 0), (0, 0, 1)):
-            count = max(2, round(width / 25))
-            for i in range(5):
-                y = DOCK_LENGTH * ((i + 0.5) / 5 - 0.5)
-                for j in range(count):
-                    x = width * ((j + 0.5) / count - 0.5)
-                    s.glow("dock", quad4(x - width / count * 0.41, y - 5, x + width / count * 0.41, y + 5), 1.2)
-                if i:
-                    s.block("Works", 0, y - DOCK_LENGTH / 10, width - 4, 6, 1.0, 0, 0.3)
-            for y in (4 - DOCK_LENGTH / 2, DOCK_LENGTH / 2 - 4):
-                s.strip("hazard", (-width / 2, y - 4, 0.8), (width / 2, y - 4, 0.8), (width / 2, y + 4, 0.8), (-width / 2, y + 4, 0.8))
+            # Local Y runs outwards. Reuse the truss sheet for both the
+            # perforated deck and ochre paint, leaving the flight prism clear.
+            half = width / 2 - 2
+            for i in range(6):
+                y = (i - 2.5) * 30
+                if ya == yb == low:
+                    for dy in (-15, 0):
+                        s.strip("steel", *((x, y + dy + v, 0.1) for x, v in quad4(-half, 0, half, 14.8)))
+                    for sign in (-1, 1):
+                        x = sign * 66
+                        s.strip("hazard", (x - 3, y + 15, 0.2), (x - 3, y - 15, 0.2),
+                                (x + 3, y - 15, 0.2), (x + 3, y + 15, 0.2))
+                        s.glow("amber", quad4(x - 1, y - 6, x + 1, y + 6), 0.3)
+                        for dx in (0, 48):
+                            # Sample just the gold portion of the striped band.
+                            q = [(sign * (dx + u), y + v, 0.25)
+                                 for u, v in ((0, 7), (0, 3), (9, -5), (9, -1))]
+                            s.put("Truss", q[::sign], [(u / 1024, 1 - v / 1024)
+                                  for u, v in ((4, 849), (5, 854), (26, 854), (27, 849))])
+                        s.put("Truss", [(sign * 57 + u, y + v, 0.2)
+                               for u, v in quad4(-0.6, -15, 0.6, 15)],
+                              [(0.01, 0.17), (0.02, 0.17), (0.02, 0.166), (0.01, 0.166)])
+                else:
+                    s.block("Steel", 0, y - 14, width - 4, 2, 0.65, 0, 0.2)
+                    if ya == yb:
+                        for x in (-27, 27):
+                            s.glow("dock", quad4(x - 2, y - 11, x + 2, y + 11), 0.4)
+                    else:
+                        s.strip("ribs", *((x, y + v, 0.1) for x, v in quad4(-18, -10, 18, 10)))
+                        for d in (-1, 1):
+                            s.glow("amber", quad4(-12, y + d * 9 - 1, 12, y + d * 9 + 1), 0.3)
+                            s.put("Steel", [(x, y + d * v, 0.45) for x, v in
+                                  [(-21, 12), (-21, 10), (21, 5), (21, 7)][::d]])
 
 
 def bay(s):

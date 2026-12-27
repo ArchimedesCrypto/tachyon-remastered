@@ -16,6 +16,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from tools.studio import ocf_probe as probe, library  # noqa: E402
+from tools.studio.launch_bay import bulkheads, deck_finish, runway  # noqa: E402
 from tools.studio.parts import Kit  # noqa: E402
 
 PRIVATE = ROOT / ".local/starbase-review"
@@ -115,38 +116,6 @@ def flight_deck(k):
                     0.08,
                     0.85,
                 )
-
-
-def deck_finish(mat):
-    """Sixteen metres of staggered armour, grip slots and exhaust streaks."""
-    from tools.studio.finishes import texture
-
-    y, x = np.mgrid[:512, :512]
-    rng = np.random.default_rng(2202)
-    col = (x + 64 * (y // 256)) % 512
-    u, v = col % 128, y % 256
-    edge = np.minimum.reduce([u, 127 - u, v, 255 - v])
-    tone = (
-        rng.normal(1, 0.045, x.shape)
-        + rng.normal(0, 0.08, (2, 4))[y // 256, col // 128]
-    )
-    tone -= 0.24 * np.exp(-(((x % 128 - 64) / 18) ** 2)) * rng.random((1, 512))
-    tone[edge < 2] *= 0.25
-    tone[edge == 3] *= 1.35
-    tone[(np.minimum(u, 127 - u) - 9) ** 2 + (np.minimum(v, 255 - v) - 9) ** 2 < 8] *= (
-        0.24
-    )
-    grate = (u > 19) & (u < 109) & (v > 24) & (v < 232)
-    tone[grate & ((v + u // 12 * 4) % 8 < 3) & (u % 12 < 10)] *= 0.52
-    nodes = mat.node_tree.nodes
-    paint = nodes.new("ShaderNodeTexImage")
-    paint.location = (-560, 300)
-    paint.image = texture(
-        "Grip plates", tone[:, :, None] * np.array([0.49, 0.54, 0.59])
-    )
-    mat.node_tree.links.new(
-        paint.outputs["Color"], nodes["Principled BSDF"].inputs["Base Color"]
-    )
 
 
 def sol(k, key):
@@ -415,7 +384,7 @@ def bora(k, key):
     elif key == "BAYOPEN":
         # Aperture at the 45 degree sill. Keep the two cheek plates separate.
         slab(k, "Titanium", [(0, 100, -390, 200), (20, 100, -390, 180)])
-        slab(k, "Ink", [(80, 100, -390, 120), (100, 100, -390, 100)])
+        slab(k, "Ink", [(80.6, 100, -390, 119.4), (100, 100, -390, 100)])
         for s in (-1, 1):
             k.loft(
                 "Ceramic",
@@ -423,26 +392,17 @@ def bora(k, key):
                     [
                         (s * x, y, z)
                         for x, z in [
-                            (70, -390),
+                            (70.5, -390),
                             (100, -390),
                             (100, 200 - y),
-                            (70, 200 - y),
+                            (70.5, 200 - y),
                         ]
                     ]
                     for y in (20, 80)
                 ],
             )
-            k.box("Drive", (s * 66, 20.5, 22), (3, 0.8, 310))
             k.box("Signal", (s * 75, 21, 180), (6, 2, 4))
             if k.fine:
-                for j in range(14):
-                    k.box("Brass", (s * 56, 20.4, 173 - 16 * j), (7, 0.7, 7))
-                    k.box("Drive", (s * 44, 79.5, 113 - 16 * j), (9, 0.9, 5))
-                # Paired telescoping tracks and recessed bay strip lighting.
-                for j in range(8):
-                    depth = 92 - 36 * j
-                    k.box("Titanium", (s * 67, 50, depth), (6, 57, 11), 1)
-                    k.box("Drive", (s * 63, 48, depth), (2, 19, 4))
                 for x in (81, 93):
                     k.loft(
                         "Brass",
@@ -454,7 +414,15 @@ def bora(k, key):
                             for y in (17, 83)
                         ],
                     )
+        runway(k, "bora", -206, 179, 20.16, 69, 12)
+        bulkheads(k, "bora", -206, 119, 20.3, 80.2, 70.1, 70.1, 9)
         k.box("Ink", (0, 50, -210), (180, 60, 7))
+        if k.fine:
+            for s in (-1, 1):
+                for j in range(8):
+                    k.box("Deck", (s * 32, 24 + j * 7, -206), (62, 6.6, 1))
+                k.box("Brass", (s * 3, 49, -205), (2, 55, 1))
+                k.box("Drive", (s * 36, 72, -205), (35, 1, 1))
     elif key == "BAYCLSD":
         slab(k, "Titanium", [(0, 100, -390, 200), (100, 100, -390, 100)])
     elif key == "HATCH":
@@ -625,10 +593,10 @@ def galspan(k, key):
         )
         if port:
             # Continuous splayed jambs from the lip past the docking locator.
-            slab(k, "Titanium", [(y, 58.85, z, z + 76), (-9.66, 58.7, z, z + 76)])
-            k.box("Titanium", (0, y + 7.39, z + 134), (74, 14.78, 120))
-            k.box("Ceramic", (0, y + 76, z + 65), (110, 18.7, 130))
-            k.box("Titanium", (0, y + 76, z + 160), (76, 18.7, 62))
+            slab(k, "Titanium", [(y, 58.85, z, z + 76), (-9.95, 58.7, z, z + 76)])
+            k.box("Titanium", (0, y + 7.1, z + 134), (74, 14.78, 120))
+            k.box("Ceramic", (0, y + 77, z + 65), (110, 18.7, 130))
+            k.box("Titanium", (0, y + 77, z + 160), (76, 18.7, 62))
             for s in (-1, 1):
                 k.loft(
                     "Ceramic",
@@ -637,15 +605,20 @@ def galspan(k, key):
                             (s * x, h, z + d)
                             for x, d in [(w, 0), (56, 0), (37, 195), (w, 195)]
                         ]
-                        for h, w in [(-9.66, 36.24), (10.61, 29), (42.66, 29)]
+                        for h, w in [(-9.95, 36.9), (10.61, 29.6), (42.66, 29.6)]
                     ],
                 )
                 k.box("Drive", (s * 38, 18, z - 0.4), (2, 36, 1))
                 k.box("Signal", (s * 40, -5, z - 0.4), (5, 2, 1))
-                if k.fine:
-                    for j in range(15):
-                        k.box("Drive", (s * 24, -9.52, z + 5 + j * 12), (1.2, 0.24, 6))
+            runway(k, "galspan", z + 184, z, -9.82, 36, 10)
+            bulkheads(k, "galspan", z + 184, z + 4, -9.65, 42.74, 36.4, 29.1, 10)
+            k.box("Deck", (0, 43.6, z + 94), (58.8, 1, 180))
             k.box("Ink", (0, 18, z + 188), (80, 58, 6))
+            if k.fine:
+                for s in (-1, 1):
+                    k.box("Deck", (s * 14, 16, z + 185), (27, 51, 1))
+                    k.box("Drive", (s * 16, 8, z + 184), (18, 0.5, 1))
+                    k.box("Brass", (s * 2, 10, z + 184), (0.8, 39, 1))
         else:
             slab(k, "Ceramic", [(y, 58.88, z, z + 94), (y + 83, 55, z, z + 131)], 1)
             for s in (-1, 1):
@@ -702,9 +675,7 @@ def galspan(k, key):
                 ],
             )
             k.box("Brass", (0, level + sign * 8, -218.6), (22, 1.6, 1))
-        if k.fine:
-            for i in range(8):
-                k.box("Drive", (0, 42.18, -205 + i * 20), (36, 0.6, 2))
+
     elif key == "GALSTA4":
         # Sweep a curved radial vane, narrowing at its root and keel.
         def sector(material, profile, bevel=0):
@@ -824,10 +795,10 @@ PALETTE = {
 }
 
 
-def weather(materials):
+def weather(materials, faction="sol"):
     """Staggered armour cassettes with scored edges, heat vents and runoff."""
     if "Deck" in materials:
-        deck_finish(materials["Deck"])
+        deck_finish(materials["Deck"], faction)
     for key in ("Ceramic", "Titanium", "Lagoon", "Brass"):
         if key not in materials:
             continue
@@ -956,9 +927,10 @@ def create(name, parts):
             m: 1 / 16 if m == "Deck" else scale
             for m in FINISHES
             if m in ("Ceramic", "Titanium", "Brass")
-            or (name == "sol_starbase" and m in ("Lagoon", "Deck"))
+            or m == "Deck"
+            or (name == "sol_starbase" and m == "Lagoon")
         },
-        weather,
+        lambda mats: weather(mats, name.split("_")[0]),
     )
     station_finishes(name)
     bpy.context.preferences.filepaths.save_version = 0

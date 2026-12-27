@@ -159,7 +159,8 @@ class Starbases(unittest.TestCase):
                         )
                         scores = ocf_probe.scores(ref, candidate)
                         self.assertEqual(set(scores), {"hero", "front", "side", "top"})
-                        self.assertGreaterEqual(min(scores.values()), 0.90, scores)
+                        minimum = {"SBASE_F": 0.94, "SBASE_M": 0.93}.get(stem, 0.90)
+                        self.assertGreaterEqual(min(scores.values()), minimum, scores)
                         if docks:
                             # Check the guide lights, flared entrance, then the
                             # enclosed extension on the Outworlds station.
@@ -169,8 +170,9 @@ class Starbases(unittest.TestCase):
                             for z in depths:
                                 for y, axis in ((234, 0), (254, 0), (275, 0), (254, 1)):
                                     point = [1.84, y, z]
-                                    np.testing.assert_allclose(
-                                        clearance(candidate, point, axis),
-                                        clearance(ref, point, axis),
-                                        atol=0.5,
-                                    )
+                                    actual = clearance(candidate, point, axis)
+                                    retail = clearance(ref, point, axis)
+                                    np.testing.assert_allclose(actual, retail, atol=0.5)
+                                    # A small outward allowance is fine on either wall.
+                                    self.assertLessEqual(actual[0], retail[0])
+                                    self.assertGreaterEqual(actual[1], retail[1])

@@ -13,7 +13,7 @@
   ],
   "bounds_m": [18, 21, 47],
   "max_texture": 1024,
-  "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Glass", "Drive", "Signal"],
+  "required_materials": ["Deck", "Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Glass", "Drive", "Signal"],
   "anchors": {
     "origin": [0, 0, 0],
     "dock.sill": [0.01139412, -3.99401102, 1.45526371],

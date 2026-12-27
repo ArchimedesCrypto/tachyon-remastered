@@ -252,6 +252,11 @@ def truss():
     for i in range(8):
         s.box(i * 128, y, 2, h, -4, tint=0.4)
         s.rivets(i * 128 + 8, y + 8, 2, h - 18, "y", size=4)
+        # Staggered grip perforations in the existing riveted steel band.
+        for j in range(5):
+            for k in range(8):
+                s.box(i * 128 + 16 + k * 13 + j % 2 * 5, y + 12 + j * 12,
+                      8, 5, -3, color=DARK, rough=0.76)
     y, h = row["hazard"]
     yy, xx = np.mgrid[0:h, 0:n]
     stripe = ((xx + yy * 3) // 64) % 2 == 0

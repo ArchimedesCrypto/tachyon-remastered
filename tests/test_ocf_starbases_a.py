@@ -195,5 +195,7 @@ class Starbases(unittest.TestCase):
                         )
                         self.assertEqual(set(scores), {"hero", "front", "side", "top"})
                         self.assertGreaterEqual(
-                            min(scores.values()), 0.97 if name == "sol_starbase" else 0.90, (level, scores)
+                            min(scores.values()),
+                            {"sol_starbase": 0.97, "bora_station": 0.96, "galspan_station": 0.91}[name],
+                            (level, scores),
                         )
