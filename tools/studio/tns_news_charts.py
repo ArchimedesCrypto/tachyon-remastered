@@ -105,7 +105,8 @@ def render(name):
     """Light the foreground separately so the broadcast overlays stay sharp."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
-    stage.settings(scene, 1024, 32, "OPTIX")
+    stage.settings(scene, 1024, 64, "OPTIX")
+    scene.cycles.use_adaptive_sampling = False
     scene.camera.location = (128, -500, -80.5)
     scene.camera.data.type = "ORTHO"
     scene.camera.data.ortho_scale = 256
@@ -264,70 +265,19 @@ def render(name):
                     u >= 103,
                 )
     elif name == "CHMP":
-        for x, y, w, h, a in [
-            (83, 45, 163, 5, -7),
-            (90, 104, 146, 5, -6),
-            (55, 107, 56, 4, 9),
-            (23, 86, 5, 36, -8),
-            (74, 49, 6, 48, -27),
-            (25, 87, 5, 42, -11),
-            (77, 56, 13, 33, -34),
-            (86, 42, 56, 4, -29),
-        ]:
-            module(x, y, 20, w, h, 6, a, 0, 8, 1, 2)
-        module(79, 54, 10, 8, 38, 9, -20, 12, 10, 2, 2)
-        module(141, 63, 9, 42, 5, 7, 17, 15, 0, 2, 2)
-        module(103, 109, 14, 79, 4, 6, -11, 0, 0, 2, 2)
-        for x, y in [(28, 104), (80, 113), (69, 49), (85, 66)]:
-            sphere(x, y, 13, 8, 3)
-            module(x, y, 8, 11, 9, 9, 17, -24, 10, 2, 2)
-        for x, y, a in [(23, 70, -9), (58, 32, -25), (83, 156, -31), (151, 71, 18)]:
-            module(x, y, 5, 26, 19, 17, a, 17, 22, 1, 3)
-            for s in (-1, 1):
-                module(x + 13 * s, y - 4, 3, 3, 24, 21, a, 17, 19, 2, 3)
+        from tools.studio.tns_news_stations_refresh import installation
+
+        # Reverse view of the double accelerator in 021, looking down the
+        # shipyard's docking arms towards its backplate.
+        installation(scene, "orbital_shipyard", 98, 84, 8.8, (-0.45, -1, 0.51), -14, 48)
         module(188, 62, 0, 62, 93, 20, -2, 14, -6, 1, 4)
-        for i in range(4):
-            x, y = 204 + 25 * i, 80 + 8 * i
-            module(x, y, -31 - i * 15, 29, 74 + i * 13, 45, 19, -24, -21, 1, 4)
-            for s in (-1, 1):
-                module(
-                    x + 10 * s, y, -67 - i * 15, 5, 83 + i * 12, 8, 19, 24, -21, 4, 4
-                )
-                module(
-                    x + 10 * s + 11, y - 34, -65 - i * 15, 6, 24, 15, 39, 21, 33, 4, 4
-                )
-                module(
-                    x + 10 * s - 13, y + 34, -65 - i * 15, 6, 24, 15, -17, 21, 33, 4, 4
-                )
+        for i in range(2):
+            installation(scene, "accelerator_ring", 221 + i * 33, 92 + i * 9,
+                         2.69, (-2.1, -1, 0.18), 19, -42 - i * 66)
     elif gate:
-        for x, y, a in [(103, 25, 15), (159, 101, 135), (96, 130, 222)]:
+        from tools.studio.tns_news_stations_refresh import installation
 
-            def arm(u, v, t, w, h, d, slot, tiles=0, angle=0):
-                b = radians(a)
-                module(
-                    x + cos(b) * u - sin(b) * v,
-                    y + sin(b) * u + cos(b) * v,
-                    t,
-                    w,
-                    h,
-                    d,
-                    a + angle,
-                    -17,
-                    21,
-                    slot,
-                    tiles,
-                )
-
-            arm(0, 0, 0, 40, 22, 23, 2, 4)
-            arm(0, -7, -11, 34, 12, 6, 4, 4)
-            for s in (-1, 1):
-                arm(s * 17, 4, -2, 10, 24, 16, 3, 3, 18 * s)
-                arm(s * 21, 11, -11, 4, 1, 2, 7)
-                arm(s * 10, 0, -14, 16, 7, 6, 3, 0, -12 * s)
-                for j in range(4):
-                    arm(s * (5 + j * 3), 3, -19, 2, 0.6, 2, 7)
-            for j in range(8):
-                arm(0, 9 + j * 2, -5, 15 - j * 1.5, 1.7, 11 - j, 3)
+        installation(scene, "mega_gate", 121, 81, 0.74, (0.55, 1, 0.43), 20, opened=True)
     elif ship:
         module(56, 76, 1, 9, 88, 13, 32, 24, 15, 3, 3)
         module(75, 47, 0, 4, 15, 4, -8, 21, 10, 5, 2)

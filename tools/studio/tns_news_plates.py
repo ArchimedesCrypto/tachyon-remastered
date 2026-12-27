@@ -6,7 +6,7 @@ No installation data is used for rendering. Layout coordinates are in the 256-un
 
 import argparse
 from io import BytesIO
-from math import cos, pi, sin
+from math import cos, sin
 from pathlib import Path
 import sys
 
@@ -18,6 +18,7 @@ if "bpy" in sys.modules:
     import bpy
     from mathutils import Vector
     from tools.studio import briefing, celestial, stage
+    from tools.studio.tns_news_stations_refresh import installation, vegas
     from tools.studio.briefings_faithful_b import beam, paint
     from tools.studio.scrub import strip_png_text
 
@@ -303,14 +304,14 @@ def panels(scene, corners, materials, nx=1, ny=1, lights=False):
     stage.item(mesh.name, mesh, scene.collection)
 
 
-def dome(scene, x, y, r):
+def dome(scene, x, y, r, color=(0.085, 0.19, 0.69)):
     bpy.ops.mesh.primitive_ico_sphere_add(
         subdivisions=2, radius=r, location=point(x, y, -114)
     )
     glass = bpy.context.object
     glass.scale = (0.8, 0.8, 0.43)
     glass.rotation_euler = (0.36, -0.23, 0.31)
-    glass.data.materials.append(paint("Cobalt glass", (0.085, 0.19, 0.69), 0.35, 0.54))
+    glass.data.materials.append(paint("Cobalt glass", color, 0.35, 0.54))
     frame = glass.copy()
     frame.data = glass.data.copy()
     scene.collection.objects.link(frame)
@@ -358,56 +359,13 @@ def architecture(scene, name):
         beam(scene.collection, point(*a), point(*b), width, width, mat)
 
     if name == "BORA":
-        briefing.ship(
-            scene, "bora_station", (0.32, -1, 0.81), -24, (0.69, 0.72), 0.98, 70
-        )
-        briefing.ship(
-            scene, "gun_platform", (0.5, -1, 0.44), -17, (0.164, 0.81), 0.364, 170
-        )
-        briefing.ship(
-            scene, "orbital_shipyard", (0.53, -1, 0.46), -26, (0.609, 0.501), 0.604, 166
-        )
+        briefing.ship(scene, "bora_station", (0.32, -1, 0.81), -24, (0.56, 0.67), 1.23, 70)
         dome(scene, 142, 72, 60)
         dome(scene, 39, 30, 37)
     elif name == "HAL":
         planet(scene, 160, 62, 51)
-        for x in (9, 18, 30):
-            line((x, 36, -4), (x, 80, -4), 4, dark)
-            for y in range(42, 78, 9):
-                line((x - 2, y, -7), (x + 3, y, -7), 1.4, steel)
-        briefing.ship(
-            scene, "orbital_shipyard", (0.82, -1, 0.05), 8, (0.135, 0.762), 0.246, 130
-        )
-        line((23, 60, 20), (85, 78, 20), 6, dark)
-        briefing.ship(
-            scene, "bora_station", (-0.75, -1, 0.33), 12, (0.49, 0.61), 0.78, 40
-        )
-        blue = paint("Glazed roof", (0.045, 0.082, 0.29), 0.42, 0.48)
-        for a, b in [((36, 96), (153, 137)), ((153, 137), (218, 121))]:
-            panels(
-                scene,
-                [(*a, -86), (*b, -86), (b[0] - 9, 197, -75), (a[0] - 9, 197, -75)],
-                mats,
-                12,
-                10,
-                True,
-            )
-            panels(
-                scene,
-                [
-                    (*a, -87),
-                    (*b, -87),
-                    (b[0] - 4, b[1] - 26, -60),
-                    (a[0] - 4, a[1] - 26, -60),
-                ],
-                [black, blue],
-                10,
-                4,
-            )
-        dome(scene, 106, 90, 24)
-        line((80, 78, -63), (80, 19, -63), 1.6, steel)
-        for y in (28, 39, 58):
-            line((72, y, -64), (88, y, -64), 2.2, pewter)
+        briefing.ship(scene, "halley_research", (-1, 0.5, 0.54), 6, (0.39, 0.608), 1.01)
+        dome(scene, 105, 86, 24)
     elif name == "LUX":
         # Broad stepped prow, tapering passenger galleries and blade keel.
         rose = paint("Copper trim", (0.34, 0.16, 0.14))
@@ -510,44 +468,7 @@ def architecture(scene, name):
             for j in range(0, h, 18):
                 line((x - w / 2, y + j + 8, -3), (x + w / 2, y + j, -3), 1.7, neon[3])
             line((x + w / 2, y, -4), (x + w / 2, y + h, -4), 1.4, neon[1])
-        profile = [
-            (0, 26),
-            (18, 47),
-            (30, 36),
-            (42, 22),
-            (62, 22),
-            (70, 49),
-            (85, 32),
-            (95, 17),
-            (108, 18),
-            (125, 45),
-            (141, 54),
-            (156, 42),
-        ]
-
-        def arc(k, h, radius):
-            a = pi * k / 12
-            return (
-                106 - radius * cos(a),
-                h + radius * 0.21 * sin(a),
-                -radius * sin(a),
-            )
-
-        for i, ((prev, old), (y, r)) in enumerate(zip(profile, profile[1:]), 1):
-            for j in range(12):
-                face = [
-                    arc(j, prev, old),
-                    arc(j + 1, prev, old),
-                    arc(j + 1, y, r),
-                    arc(j, y, r),
-                ]
-                panels(scene, face, mats, 1, 2, True)
-                if i in (1, 2, 5, 6, 9, 10):
-                    line(face[2], face[3], 1.35, neon[(i + j) % 3])
-                if j % 3 == 0:
-                    line(face[0], face[3], 1.2, neon[i % 3])
-        for x in (87, 136):
-            line((x, 20, -48), (x, -4, -48), 1.2, neon[1])
+        vegas(scene, 106, 165, 11.2)
 
 
 def compose(scene, name):
@@ -555,13 +476,7 @@ def compose(scene, name):
         planet(scene, 87, 66, 108)
         planet(scene, 152, 122, 26, True)
     elif name == "SHUT":
-        briefing.ship(scene, "mega_gate", (-0.18, -1, 1.35), 16, (0.52, 0.69), 0.72)
-        briefing.ship(
-            scene, "gun_platform", (-0.32, -1, -0.62), 9, (0.50, 0.68), 0.147, -100
-        )
-        metal = paint("Struts", (0.116, 0.109, 0.165))
-        for x, y in ((94, 46), (184, 90), (86, 124)):
-            beam(scene.collection, point(129, 82, -85), point(x, y, -85), 4, 4, metal)
+        installation(scene, "mega_gate", 130, 81, 0.9, (0.05, 1, -1.07), 12)
     elif name == "TRAD":
         briefing.ship(
             scene, "star_patrol_capital", (-0.93, -1, 1.04), 3, (0.525, 0.69), 0.81
@@ -579,16 +494,7 @@ def compose(scene, name):
         for i, (x, y) in enumerate(((0.28, 0.53), (0.61, 0.51), (0.74, 0.61))):
             briefing.ship(scene, "kite", (0.62, 1, 0.23), i * 23, (x, y), 0.072, 100)
     elif name == "JUMP":
-        for i in (-1, 1):
-            briefing.ship(
-                scene,
-                "gun_platform",
-                (0.3, -1, 0.23),
-                -42,
-                (0.46 + i * 0.19, 0.68 + i * 0.157),
-                0.214,
-                90,
-            )
+        installation(scene, "relay", 123, 88, 2.03, (-0.86, 1, -0.86), -177, opened=True)
     elif name in ("BORA", "HAL", "PR", "VEG2", "LUX"):
         architecture(scene, name)
     if name in ("BURK", "TRAD", "SHUT"):

@@ -454,9 +454,9 @@ class Yard:
             self.bar(c - p, c + v + p, 0.42, self.dark)
 
 
-def gate(yard):
+def gate(yard, color=(0.44, 0.5, 0.84)):
     # Four separated shoulders carry translucent-looking triangular cells.
-    pale = paint("Insulator", (0.44, 0.5, 0.84), 0.18, 0.54)
+    pale = paint("Insulator", color, 0.18, 0.54)
     y = yard
     for sx in (-1, 1):
         for sy in (-1, 1):
@@ -691,6 +691,8 @@ def station(y, close):
         "Emission Strength"
     ].default_value = 0.37
     if not close:
+        # The long parallel slips in the bulletin extend from the yard's hub.
+        hull(y.scene, "orbital_shipyard", 89, 63, 106, 94, (0.5, -1, 0.6), 6, 55)
         y.truss((130, 7, 5), (126, 121, 5), 4, 20)
         for x, b in [(130, 24), (130, 41), (129, 85), (126, 121)]:
             y.rect(x - 4, b - 3, 8, 6, -3, y.dark, True)
@@ -726,48 +728,8 @@ def station(y, close):
                 y.bar((a, c - 6, 0), (a + 5, c - 4, 0), 1.5, y.light)
         y.truss((129, 86, 0), (64, 93, 0), 5, 12)
         y.truss((129, 42, 5), (63, 42, 5), 5, 10)
-        for i, (x, b, w, h) in enumerate(
-            [
-                (60, 26, 45, 27),
-                (82, 38, 28, 37),
-                (60, 86, 28, 21),
-                (90, 60, 24, 20),
-                (111, 54, 31, 17),
-            ]
-        ):
-            d = -12 - i * 6
-            y.face(
-                [(x, b), (x + w, b - 7), (x + w + 3, b + h - 7), (x + 3, b + h)],
-                d,
-                w // 3,
-                h // 3,
-                y.dark,
-                True,
-            )
-            for u in (0, w * 0.5, w):
-                y.bar(
-                    (x + u, b - u * 7 / w, d - 2),
-                    (x + u + 3, b + h - u * 7 / w, d - 2),
-                    1.6,
-                    y.steel,
-                )
-            y.truss((x, b, d - 2), (x + 3, b + h, d - 2), 5, 5)
-            y.face(
-                [(x, b), (x - 12, b + 4), (x - 9, b + h + 4), (x + 3, b + h)], d, 4, 6
-            )
-        hull(
-            y.scene,
-            "comms_satellite",
-            128,
-            20,
-            27,
-            37,
-            (0.7, -1, 0.24),
-            0,
-            65,
-            (0.67, 0.53, 0.49),
-        )
     else:
+        hull(y.scene, "orbital_shipyard", 159, 193, 510, 271, (0.72, -1, 0.46), -14, 116)
         y.face([(-46, 141), (143, 71), (220, 94), (73, 187)], 4, 17, 12, y.dark)
         for j in range(6):
             y.bar((-57 + j * 31, 166, 0), (136 + j * 13, 74 + j * 4, 0), 1.7, y.steel)
@@ -1179,7 +1141,7 @@ def main():
     for name in args.names or NAMES:
         if name not in NAMES:
             parser.error("Unknown plate " + name)
-        render(name, folder, 512 if args.proof else 1024, 4 if args.proof else 48)
+        render(name, folder, 512 if args.proof else 1024, 4 if args.proof else 64)
 
 
 if __name__ == "__main__":

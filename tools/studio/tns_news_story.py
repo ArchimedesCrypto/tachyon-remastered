@@ -2051,16 +2051,10 @@ def s000(rig):
     s.color += 0.3 * (ramp(n, 0.55, 0.9) * bump(x, y, 380, 590, 150, 60))[..., None] * linear("a070d0")
     stars(s, 45, 170, 0.6, ("ffe9cc", "ffffff", "ffcf90"), grain=0.8)
     backdrop(rig, s)
-    # Station structure behind the blast.
-    girder = linear("6a6866")
-    for n, (shape, z) in enumerate((([(520, -10), (1040, -10), (1040, 20), (905, 32), (700, 40), (520, 20)], -640),
-                                    ([(690, 28), (905, 30), (892, 70), (840, 108), (760, 100), (700, 62)], -650),
-                                    ([(700, 40), (780, 44), (770, 140), (712, 120)], -665))):
-        def ribs(s, n=n):
-            s.h += 7 * (np.sin(s.x * 0.42) > 0.2) + 5 * (np.sin(s.y * 0.5 + 1) > 0.3)
-            s.h += 16 * (s.noise(60 + n, 26, 2) > 0.55)
-            s.color *= (0.35 + 0.9 * s.noise(63 + n, 18, 4))[..., None]
-        plate(rig, shape, z, girder * (0.9, 0.7, 0.55)[n], 4, 0.5, 0.5, 50 + n, 0.6, edit=ribs, name="Girder")
+    # A colony habitat crosses the upper edge behind the blast. The damaged
+    # dome and exposed rock below remain separate from the intact structure.
+    ship(rig, "colony_station", ((1, 0, 0), (0, -0.2, 0.98), (0, -0.98, -0.2)),
+         (878, -62), 39, -719, tint=(0.62, 0.57, 0.53), glow=0.5)
     # Fireball behind the dome.
     f = canvas(-560)
     x, y = f.x, f.y

@@ -1224,7 +1224,7 @@ def draw_crowd(target):
     import bpy
     from mathutils import Euler, Vector
 
-    scene = renderer(256, True, 160)
+    scene = renderer(256, True, 64)
     scene.cycles.use_denoising = True
     scene.cycles.denoiser = "OPTIX"
 
@@ -1411,7 +1411,24 @@ def draw_raider(target):
     bpy.ops.render.render(write_still=True)
 
 
+def draw_transit(target):
+    import bpy
+    from math import pi
+    from tools.studio import briefing
+    from tools.studio.tns_news_stations_refresh import installation
+
+    scene = renderer(256, True, 64)
+    scene.cycles.use_denoising = True
+    scene.camera.location = (128, -500, -80.5)
+    scene.camera.rotation_euler = (pi / 2, 0, 0)
+    briefing.light(scene)
+    installation(scene, "relay", 107.6, 31.6, 0.41, (0, -1, 0), opened=True)
+    scene.render.filepath = str(target)
+    bpy.ops.render.render(write_still=True)
+
+
 SCENES = {
+    "transit": draw_transit,
     "station": lambda path: draw_station("main", path),
     "elevation": lambda path: draw_station("side", path),
     "crowd": draw_crowd,
@@ -1530,15 +1547,8 @@ def stage(image):
 
     # Gate: a violet throat held by three clamps.
     cx, cy = 107.6, 31.6
-    for a in np.radians((178, 57, -58)):
-        out, side = np.array((np.cos(a), np.sin(a))), np.array((-np.sin(a), np.cos(a)))
-
-        def at(r, s):
-            return tuple(np.array((cx, cy)) + out * r + side * s)
-
-        image = over(image, (10, 10, 18), shape([at(7, -4.4), at(12.6, -4.6), at(13, 4.6), at(7, 4.4)]))
-        image = over(image, (92, 64, 160), shape([at(8.6, -3.4), at(10, -3.4), at(10, 3.4), at(8.6, 3.4)], [at(11, -2.6), at(12, -2.6), at(12, -0.4), at(11, -0.4)]))
-        image = plank(image, np.array([at(12.6, -3.6), at(14.6, -4.8), at(16.4, -3.4), at(16.4, 3.4), at(14.6, 4.8), at(12.6, 3.6)]), (176, 204, 214), 115, 1, 2.2, a)
+    gate = rendered("transit")
+    image = over(image, gate[..., :3] * 255, gate[..., 3])
     r = np.hypot(x - cx, y - cy)
     image = light(image, (150, 70, 255), smooth(14, 6, r) * 0.55)
     image = over(image, (250, 246, 255), smooth(9, 8.3, r))

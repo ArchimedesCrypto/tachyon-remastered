@@ -23,8 +23,9 @@ if "bpy" in sys.modules:
     import bpy
     from mathutils import Quaternion, Vector
     from tools.studio import briefing, celestial, stage
+    from tools.studio.tns_news_stations_refresh import vegas
     from tools.studio.briefings_faithful_b import beam, paint
-    from tools.studio.tns_news_plates import point, panels, weather
+    from tools.studio.tns_news_plates import dome, point, panels, weather
     from tools.studio.scrub import strip_png_text
 
 NAMES = "001 003 004 005 006 007 008 010 011B 013A 014 015B 016 017 019B 020 021 022 023 024".split()
@@ -303,36 +304,22 @@ def compose(scene, n):
     dark = paint("Shadowed alloy", (0.069, 0.09, 0.12))
     weather(steel)
 
-    def brace(a, b, w=2):
-        beam(scene.collection, point(*a), point(*b), w, w, steel)
-
     if n == "003":
-        for x, y in [(143, 45), (197, 41), (200, 122), (133, 108)]:
-            brace((168, 86, -61), (x, y, -61), 1.8)
-        brace((168, 86, -63), (219, 78, -63), 3)
+        # This is the same four solar quadrants as 022B, seen obliquely.
+        from tools.studio.tns_news_extra_a import Yard, gate
 
         world(scene, 97, 34, 119, "wine")
-        ship("relay", 173, 86, 119, 134, (0.72, -1, 0.13), -9, 0, (0.41, 0.64, 0.81))
-        ship(
-            "galspan_cruiser",
-            139,
-            88,
-            95,
-            25,
-            (1, -0.23, 0.14),
-            -2,
-            -131,
-            (0.42, 0.53, 0.56),
-        )
+        before = set(scene.objects)
+        gate(Yard(scene, n), (0.06, 0.14, 0.22))
+        assembly = stage.item("Collector", None, scene.collection)
+        for obj in set(scene.objects) - before - {assembly}:
+            if obj.parent is None:
+                obj.parent = assembly
+                obj.location -= point(126, 78)
+        assembly.location = point(170, 84)
+        assembly.rotation_euler = (0.18, -0.1, 0.61)
     elif n == "004":
-        ship("galspan_destroyer", 125, 105, 27, 96, (0, -1, 2), 0, -45)
-        for x in (79, 168):
-            brace((124, 85, -74), (x, 66, -74), 4)
-            brace((124, 77, -74), (x, 92, -74), 2)
-
-        ship("archangel", 123, 57, 102, 115, (0, -1, 3.1), 180, 0, (0.89, 1.12, 1.45))
-        ship("relay", 126, 132, 65, 43, (0, -1, 0.8), 0, 44, (0.66, 0.92, 1.15))
-        ship("galspan_cruiser", 136, 47, 13, 99, (0.1, -1, 2.5), 178, -102)
+        briefing.ship(scene, "galspan_station", (0.56, -1, -0.22), 0, (0.485, 0.69), 0.408)
     elif n == "005":
         for x, y in [(53, 11), (43, 40), (69, 99)]:
             panels(
@@ -704,49 +691,16 @@ def installations(scene, n, ship):
                     -97 + i * 10,
                 )
         else:
-            for i, (y, w, h) in enumerate([(37, 82, 45), (70, 73, 37), (111, 91, 39)]):
-                ship(
-                    "bora_station",
-                    157,
-                    y,
-                    w,
-                    h,
-                    (0, -1, -0.4 if i < 2 else 0.5),
-                    0,
-                    10 + i * 57,
-                    (0.52, 0.78, 0.39),
-                )
-            mast(159, 104, 111, -56)
-            for x in (120, 197):
-                bar((x, 124, -39), (159, 73, -39), 4, dark)
+            vegas(scene, 158, 140, 8.4)
     elif n == "010":
-        # Three arms of the encounter, with the near segment foreshortened.
+        # Habitat decks above the suspended yard and service conduits.
         for i, (x, y, w, h, r) in enumerate(
             [(79, 57, 151, 31, 1), (190, 55, 128, 39, 2), (94, 86, 91, 66, -26)]
         ):
-            ship(
-                "galspan_carrier",
-                x,
-                y,
-                w,
-                h,
-                (1, -0.41, 0.16),
-                r,
-                140 - i * 110,
-                (0.81, 0.59, 0.72),
-            )
-        ship(
-            "bora_station",
-            131,
-            131,
-            107,
-            57,
-            (0.84, -1, 0.5),
-            -13,
-            0,
-            (0.61, 0.6, 0.81),
-        )
-        ship("spy_probe", 159, 163, 97, 65, (0.6, -1, 0.2), -20, -124)
+            ship("starbase_tower", x, y, w, h, (0.1, -1, -0.14), r,
+                 140 - i * 110, (0.81, 0.59, 0.72))
+        ship("orbital_shipyard", 132, 140, 151, 90, (0.84, -1, 0.5),
+             -13, 0, (0.61, 0.6, 0.81))
         ship("light_freighter", 130, 21, 41, 12, (1, -0.1, 0.27), 2, 175)
         panels(
             scene,
@@ -777,11 +731,11 @@ def installations(scene, n, ship):
         )
         ship(
             "orbital_shipyard",
-            34,
-            112,
-            112,
-            160,
-            (0.2, -1, 0.25),
+            36,
+            108,
+            166,
+            156,
+            (-0.61, -1, 0.44),
             0,
             192,
             (0.58, 0.57, 0.61),
@@ -844,7 +798,7 @@ def installations(scene, n, ship):
         )
         ship("pirate_manta", 119, 93, 30, 26, (0.7, 1, 0.6), 12, 41)
         ship(
-            "galspan_station",
+            "starbase_tower",
             75,
             146,
             194,
@@ -901,57 +855,13 @@ def installations(scene, n, ship):
     elif n == "020":
         world(scene, 39, 28, 43, "wine")
         world(scene, 13, 16, 13, "stone", 55, 454)
-        ship(
-            "bora_station",
-            147,
-            94,
-            222,
-            74,
-            (0.7, -1, 0.31),
-            -3,
-            99,
-            (1.66, 1.23, 0.71),
-        )
-        for i, (x, y, w, h) in enumerate(
-            [
-                (27, 73, 31, 30),
-                (78, 34, 42, 113),
-                (135, 88, 44, 34),
-                (187, 92, 29, 38),
-                (216, 69, 35, 47),
-            ]
-        ):
-            block(x, y, w, h, -132 if i == 1 else -55, brass)
-            # Sloped roof trusses over the reflectors.
-            d = -132 if i == 1 else -55
-            panels(
-                scene,
-                [
-                    (x - w * 0.5, y, d),
-                    (x - w * 0.18, y - 6, d + 10),
-                    (x + w * 0.82, y, d + 10),
-                    (x + w * 0.5, y + w * 0.126, d),
-                ],
-                [black, white, brass],
-                5,
-                2,
-            )
-            for j in range(0, h - 12, 12):
-                bar(
-                    (x - w * 0.48, y + j + 3, d - 5),
-                    (x + w * 0.48, y + j + 14, d - 5),
-                    0.95,
-                    brass,
-                )
-                bar(
-                    (x + w * 0.48, y + j + 14, d - 5),
-                    (x - w * 0.48, y + j + 15, d - 5),
-                    0.85,
-                    brass,
-                )
-        mast(178, 70, 40, -15)
+        briefing.ship(scene, "colony_station", (0.36, -1, 0.38), 1, (0.49, 0.65), 0.926)
+        dome(scene, 124, 88, 16, (0.38, 0.5, 0.66))
     elif n == "021":
-        ship("mega_gate", 125, 83, 110, 127, (2, -1, 0.39), -7, 6, (1.35, 0.82, 0.51))
+        # The damaged accelerator has two coaxial rings, no transit pylons.
+        for i in range(2):
+            ship("accelerator_ring", 112 + 30 * i, 83, 72, 126, (2, -1, 0.12),
+                 -7, 40 - 64 * i, (1.35, 0.82, 0.51))
         ship("bora_station", 214, 70, 71, 55, (0.61, -1, -0.3), -9, 151)
         ship(
             "cargo_crate", 72, 72, 48, 106, (0.43, -1, 0.52), 86, -85, (1.33, 0.83, 0.5)
@@ -1023,6 +933,9 @@ def installations(scene, n, ship):
             -54,
             (1.12, 0.91, 0.66),
         )
+        for y in (111, 118):
+            bar((87, y, 12), (272, y - 11, 12), 4, brass)
+        block(232, 110, 47, 58, 38, brass)
         for a, b in [
             ((85, 99), (148, 125)),
             ((147, 125), (217, 112)),
@@ -1144,6 +1057,13 @@ def render(name, folder, size, samples):
         sun.color = color
         obj = stage.item("Sun", sun, scene.collection)
         obj.rotation_euler = Vector(direction).to_track_quat("Z", "Y").to_euler()
+    if name in ("004", "020"):
+        fill = bpy.data.lights.new("Reflected light", "SUN")
+        fill.energy = 3.8
+        fill.color = (0.68, 0.85, 1) if name == "004" else (1, 0.72, 0.45)
+        stage.item(fill.name, fill, scene.collection).rotation_euler = Vector(
+            (-2, -5, 1)
+        ).to_track_quat("Z", "Y").to_euler()
     compose(scene, name)
     output = folder / f"NWS_{name}.png"
     scene.render.filepath = str(output)
@@ -1178,7 +1098,7 @@ def main():
     for name in args.names or NAMES:
         if name not in NAMES:
             parser.error("Unknown plate " + name)
-        render(name, folder, 512 if args.proof else 1024, 4 if args.proof else 48)
+        render(name, folder, 512 if args.proof else 1024, 4 if args.proof else 64)
 
 
 if __name__ == "__main__":

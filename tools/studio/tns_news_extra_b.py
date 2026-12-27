@@ -491,7 +491,7 @@ def main():
     for name in args.names or NAMES:
         if name not in NAMES:
             parser.error("Unknown plate " + name)
-        render(name, folder, 512 if args.proof else 1024, 4 if args.proof else 48)
+        render(name, folder, 512 if args.proof else 1024, 4 if args.proof else 64)
 
 
 def installation(scene, n):
@@ -509,7 +509,7 @@ def installation(scene, n):
     if n == "TYCO":
         world(scene, 239, 29, 119, "ice")
         world(scene, 251, 24, 14, "dust", seed=98, depth=470)
-        hull(scene, "galspan_station", 207, 34, 65, 96, (0.5, -1, 0.1), 4, 245)
+        hull(scene, "galspan_station", 207, 34, 55, 87, (0.24, -1, -0.13), 4, 245)
         # Armoured transfer pods suspended below a stepped central spine.
         for i in range(3):
             x = 21 + i * 54
