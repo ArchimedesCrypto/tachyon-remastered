@@ -35,7 +35,7 @@ class StaticProfileTests(unittest.TestCase):
         for name, batches in (
             ("bora_dagger", 10),
             ("hajod_fighter", 9),
-            ("cassitor_drone", 8),
+            ("cassitor_drone", 9),
             ("star_patrol_capital", 10),
             ("nav_buoy", 5), ("cargo_crate", 5), ("asteroid_green", 1), ("asteroid_brown", 1),
             ("asteroid_ice", 5), ("asteroid_grey", 3), ("space_junk", 5),
@@ -45,7 +45,7 @@ class StaticProfileTests(unittest.TestCase):
             ("cutlass", 11), ("mace", 10), ("battleaxe", 9), ("claymore", 10),
             ("warhammer", 10), ("bora_frigate", 9), ("bora_destroyer", 9), ("galspan_destroyer", 8),
             ("bora_cruiser", 9), ("galspan_cruiser", 8),
-            ("bora_station", 9), ("galspan_station", 8), ("colony_station", 8),
+            ("bora_station", 10), ("galspan_station", 9), ("colony_station", 9),
             ("bora_carrier", 9), ("galspan_carrier", 8),
             ("bora_miner", 9), ("galspan_miner", 8), ("science_vessel", 9),
             ("light_freighter", 9), ("void_pirate", 8), ("merc_corvus", 8), ("baronial_shuttle", 9),
@@ -53,12 +53,12 @@ class StaticProfileTests(unittest.TestCase):
             ("cargo_medical", 9),
             ("credit_dropoff", 9),
             ("tunnel_asteroid", 10),
-            ("mega_gate", 8), ("worker_drone", 9), ("comms_satellite", 8),
+            ("mega_gate", 8), ("worker_drone", 9), ("comms_satellite", 9),
             ("gun_platform", 9), ("repair_platform", 9), ("laser_mine", 10),
             ("pirate_manta", 8), ("pirate_shrike", 8), ("pirate_demon", 8), ("merc_piranha", 9),
             ("space_torpedo", 8), ("space_mine", 8), ("powerup_core", 8),
             ("medical_facility", 9), ("orbital_shipyard", 9), ("singularity_array", 8),
-            ("spy_probe", 6), ("tns_inquirer", 8), ("training_beacon", 5), ("credit_crystal", 5),
+            ("spy_probe", 9), ("tns_inquirer", 9), ("training_beacon", 5), ("credit_crystal", 5),
         ):
             spec = read_design(ROOT / f"art/{name}.json")
             folder = ROOT / "assets/studies" / name / spec["revision"]
@@ -111,6 +111,12 @@ class StaticProfileTests(unittest.TestCase):
                 doc, _ = unpack_glb((folder / f"{level}.glb").read_bytes())
                 for mat in doc["materials"]:
                     pbr = mat["pbrMetallicRoughness"]
+                    if name == "colony_station" and mat["name"] == "Asteroid Rock":
+                        self.assertIn("baseColorTexture", pbr)
+                        self.assertNotIn("metallicRoughnessTexture", pbr)
+                        self.assertEqual(pbr["metallicFactor"], 0)
+                        self.assertAlmostEqual(pbr["roughnessFactor"], 0.93)
+                        continue
                     if "baseColorTexture" in pbr:
                         with self.subTest(asset=name, level=level, material=mat["name"]):
                             self.assertIn("metallicRoughnessTexture", pbr)

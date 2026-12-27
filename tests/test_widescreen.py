@@ -16,7 +16,7 @@ from tools.lab import __main__ as lab, revisions, session
 from tools.play import transport
 from tools.play.controls import Input, Viewport
 from tools.play.viewer import Window
-from .test_renderer import compile_fixture
+from tests.test_renderer import compile_fixture
 
 
 class WideRooms(TestCase):

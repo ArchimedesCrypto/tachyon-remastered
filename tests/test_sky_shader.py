@@ -10,12 +10,10 @@ import tempfile
 import unittest
 
 from tachyon.archive import Region, directory
+from tachyon.inventory import locate
 from tests.test_renderer import INCLUDE, compile_fixture
 
 ROOT = INCLUDE.parents[1]
-PFF = Path(
-    r"C:\Program Files (x86)", "Steam", "steamapps", "common", "Tachyon The Fringe", "TACHYON.PFF"
-)
 PREVIEW = ROOT / ".local/sky-shaders/preview.png"
 ROWS = re.findall(r"0x([0-9a-f]{16})ULL, (\w+)}, // (\w+)", (INCLUDE / "sky_keys.h").read_text())
 
@@ -251,10 +249,13 @@ class SkyTests(unittest.TestCase):
         self.assertEqual(hashlib.sha256(manifest.encode()).hexdigest(),
                          "bc8a2fc5d043f573ae9294fa1d802c9c6afdf910039bba5d8fc41692ef0e1aa2")
 
-    @unittest.skipUnless(PFF.is_file(), "local Steam archive required")
     def test_retail(self):
-        with PFF.open("rb") as stream:
-            _, entries = directory(Region(stream, PFF.name, 0, PFF.stat().st_size))
+        try:
+            archive = locate() / "Tachyon.pff"
+        except FileNotFoundError:
+            self.skipTest("local Steam archive required")
+        with archive.open("rb") as stream:
+            _, entries = directory(Region(stream, archive.name, 0, archive.stat().st_size))
             for tag, kind, name in ROWS:
                 with self.subTest(name=name):
                     image = retail(entries, name)
@@ -267,8 +268,9 @@ class SkyTests(unittest.TestCase):
         data = b""
         if preview:
             self.assertEqual(os.name, "nt")
-            with PFF.open("rb") as stream:
-                _, entries = directory(Region(stream, PFF.name, 0, PFF.stat().st_size))
+            archive = locate() / "Tachyon.pff"
+            with archive.open("rb") as stream:
+                _, entries = directory(Region(stream, archive.name, 0, archive.stat().st_size))
                 data = b"".join(upload(retail(entries, name)) for name in ("NEB_5", "FOG1_16"))
         with tempfile.TemporaryDirectory() as work:
             source = Path(work) / "sky.cpp"

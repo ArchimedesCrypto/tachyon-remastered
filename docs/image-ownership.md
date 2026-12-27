@@ -47,6 +47,18 @@
 
 These are committed studies and renderer entry points. Live verification still requires draw keys, crop, state transitions and timing. Full-frame 4:3 plates use 2880×2160 inside 4K. Smaller images below are for inset or texture use.
 
+### Waves 16–22
+
+The [release manifest](../tools/release/manifest.py) lists 957 PNGs, including 100 [model reviews](model-coverage.md). The additional 179 standalone images complete the Job Board set and expand equipment, interface and cinematic coverage.
+
+| Set | Added PNGs | Study folders |
+| --- | ---: | --- |
+| Large briefings | 52 | [A](../assets/studies/briefings_large_a/r01) (18), [B](../assets/studies/briefings_large_b/r01) (17), [C](../assets/studies/briefings_large_c/r01) (17) |
+| Small briefings | 32 | [A](../assets/studies/briefings_small_a/r01) (16), [B](../assets/studies/briefings_small_b/r01) (16) |
+| Equipment | 50 | [Additional icons](../assets/studies/equip_extra/r01) |
+| Other stills | 16 | [Portrait, previews and scene plates](../assets/studies/misc_2d/r01) |
+| Cinematic frames | 29 | [Intro](../assets/studies/cinematics_intro/r01) (8), [pilot](../assets/studies/cinematics_pilot/r01) (13), [regions](../assets/studies/cinematics_regions/r01) (8) |
+
 ### Wave 12–14 coverage
 
 | Set | Committed PNGs | Scope |
@@ -75,11 +87,11 @@ The [original renderer](../tools/studio/stills.py) contributes three themed 4K p
 
 ### Briefings, reference and inventory
 
-- **Core briefings** have nine 768×576 studies ([blockade](../assets/studies/briefings/r01/blockade.png), [combat](../assets/studies/briefings/r01/combat.png), [europa](../assets/studies/briefings/r01/europa.png), [hospital](../assets/studies/briefings/r01/hospital.png), [hub](../assets/studies/briefings/r01/hub.png), [letzer](../assets/studies/briefings/r01/letzer.png), [mines](../assets/studies/briefings/r01/mines.png), [security](../assets/studies/briefings/r01/security.png), [span](../assets/studies/briefings/r01/span.png)) and two 1280×805 studies ([convoy](../assets/studies/briefings/r01/convoy.png), [rescue](../assets/studies/briefings/r01/rescue.png)). Confirm hulls in slots 1/10 and 4/11. The [campaign renderer](../tools/studio/campaign_stills.py) contributes 16 more 768×576 candidates across briefs and news. The 88 faithful Job Board briefings exclude these candidates. Of the 161 names outside the core, 77 now have matching studies and 84 remain open.
+- **Core briefings** have nine 768×576 studies ([blockade](../assets/studies/briefings/r01/blockade.png), [combat](../assets/studies/briefings/r01/combat.png), [europa](../assets/studies/briefings/r01/europa.png), [hospital](../assets/studies/briefings/r01/hospital.png), [hub](../assets/studies/briefings/r01/hub.png), [letzer](../assets/studies/briefings/r01/letzer.png), [mines](../assets/studies/briefings/r01/mines.png), [security](../assets/studies/briefings/r01/security.png), [span](../assets/studies/briefings/r01/span.png)) and two 1280×805 studies ([convoy](../assets/studies/briefings/r01/convoy.png), [rescue](../assets/studies/briefings/r01/rescue.png)). Confirm hulls in slots 1/10 and 4/11. The [campaign renderer](../tools/studio/campaign_stills.py) contributes 16 more 768×576 candidates across briefs and news. All 172 Job Board studies exclude these candidates. The 161 names beyond the core include 77 earlier studies and 84 additions. Check shared draw keys separately from image counts.
 - **Campaign candidates** include [arena_boost](../assets/studies/campaign_stills/r01/arena_boost.png), [baronial_convoy](../assets/studies/campaign_stills/r01/baronial_convoy.png), [cassitor_swarm](../assets/studies/campaign_stills/r01/cassitor_swarm.png), [colony_orbital](../assets/studies/campaign_stills/r01/colony_orbital.png), [defense_perimeter](../assets/studies/campaign_stills/r01/defense_perimeter.png), [luxury_escort](../assets/studies/campaign_stills/r01/luxury_escort.png), [medical_orbit](../assets/studies/campaign_stills/r01/medical_orbit.png), [pirate_ambush](../assets/studies/campaign_stills/r01/pirate_ambush.png), [shipyard_drydock](../assets/studies/campaign_stills/r01/shipyard_drydock.png), [singularity_ripstar](../assets/studies/campaign_stills/r01/singularity_ripstar.png), [spy_sat_ops](../assets/studies/campaign_stills/r01/spy_sat_ops.png), [star_patrol_raid](../assets/studies/campaign_stills/r01/star_patrol_raid.png), [starbase_bora](../assets/studies/campaign_stills/r01/starbase_bora.png), [starbase_galspan](../assets/studies/campaign_stills/r01/starbase_galspan.png), [tns_broadcast](../assets/studies/campaign_stills/r01/tns_broadcast.png), [tunnel_run](../assets/studies/campaign_stills/r01/tunnel_run.png).
 - **Encyclopedia** has all 64 study images at 512×512. Compare silhouettes and lit perspectives before approval, including the science vessel and Vegas interior. The eight location pairs reuse E13 sets where appropriate. Compare fleet framing with NWS_013A, 023 and 075B.
 - **Hull views** have 11 sets of catalog, loadout and plan studies at 490×375, variable portrait dimensions and 1280×1280. Verify the 16 source lookups independently, especially BLADE, CLAW, CUTLASS, MOHAWK and WARHAMMR.
-- **Equipment** has 47 exact-stem icons, 19 at 128×128 and 28 at 256×128. The 50 additional equipment names still need review separately from the cargo set.
+- **Equipment** has 47 exact-stem icons, 19 at 128×128 and 28 at 256×128. The 50 additional equipment studies bring the total to 97. Review them separately from the cargo set.
 - **E14.2 live review remains open.** Verify speaker identity, scan order and dialogue cues. Approve likeness rights, treatment and expression timing before reuse in news or briefs. Preserve original audio and text.
 
 ### HUD, environment, effects and interface

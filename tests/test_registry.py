@@ -14,7 +14,7 @@ class RegistryTests(unittest.TestCase):
 
     def test_registry_covers_every_spec_and_both_exports(self):
         names = list(registry.REGISTRY)
-        self.assertEqual(len(names), 71)
+        self.assertEqual(len(names), 100)
         self.assertCountEqual(names, [n for group in registry.GROUPS.values() for n in group])
         self.assertCountEqual(names, [p.stem for p in (library.ROOT / "art").glob("*.json")])
         self.assertCountEqual(registry.GROUPS["flyable"], library.FLYABLE)
@@ -49,7 +49,7 @@ class RegistryTests(unittest.TestCase):
                 values = [row.near, row.far, row.batches, row.size, row.metres_per_unit, len(row.reduced)]
                 self.assertTrue(line.endswith(" | ".join(f"{n:,}" for n in values) + " |"), line)
         carrier = rows[1]
-        self.assertEqual(carrier.metres_per_unit, 4)
-        self.assertEqual(len(carrier.reduced), 1)
+        self.assertEqual(carrier.metres_per_unit, 32)
+        self.assertFalse(carrier.reduced)
         self.assertEqual(rows[0].metres_per_unit, 1)
         self.assertFalse(rows[0].reduced)

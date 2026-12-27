@@ -1,6 +1,7 @@
 """Pure Python construction checks. Only the optional PAK survey needs retail media."""
 
 from collections import Counter
+from functools import partial
 import json
 import math
 from pathlib import Path
@@ -18,14 +19,9 @@ from tools.studio import (
     bora_cruiser,
     bora_destroyer,
     bora_frigate,
-    bora_miner,
-    bora_station,
     cargo_crate,
     cargo_medical,
-    cassitor_drone,
     claymore,
-    colony_station,
-    comms_satellite,
     credit_crystal,
     credit_dropoff,
     cutlass,
@@ -33,7 +29,6 @@ from tools.studio import (
     galspan_cruiser,
     galspan_destroyer,
     galspan_miner,
-    galspan_station,
     gun_platform,
     haven,
     ibis,
@@ -43,14 +38,12 @@ from tools.studio import (
     luxury_liner,
     mace,
     medical_facility,
-    mega_gate,
     nav_buoy,
     orbital_shipyard,
     pegasus,
     phoenix,
     poseidon,
     powerup_core,
-    relay,
     repair_platform,
     sable,
     science_vessel,
@@ -58,17 +51,17 @@ from tools.studio import (
     space_junk,
     space_mine,
     space_torpedo,
-    spy_probe,
+    tcg_gates_faithful,
     tern,
-    tns_inquirer,
     training_beacon,
     tunnel_asteroid,
     warhammer,
-    worker_drone,
 )
 from tools.studio.parts import Kit
 
 ART = Path(__file__).resolve().parents[1] / "art"
+# Static recipes only. The OCF starbase, TCG gate and PAK utility suites
+# check the rebuilt assemblies against their own specifications.
 STUDIES = {
     "accelerator_ring": accelerator_ring,
     "archangel": archangel,
@@ -81,14 +74,9 @@ STUDIES = {
     "bora_cruiser": bora_cruiser,
     "bora_destroyer": bora_destroyer,
     "bora_frigate": bora_frigate,
-    "bora_miner": bora_miner,
-    "bora_station": bora_station,
     "cargo_crate": cargo_crate,
     "cargo_medical": cargo_medical,
-    "cassitor_drone": cassitor_drone,
     "claymore": claymore,
-    "colony_station": colony_station,
-    "comms_satellite": comms_satellite,
     "credit_crystal": credit_crystal,
     "credit_dropoff": credit_dropoff,
     "cutlass": cutlass,
@@ -96,7 +84,6 @@ STUDIES = {
     "galspan_cruiser": galspan_cruiser,
     "galspan_destroyer": galspan_destroyer,
     "galspan_miner": galspan_miner,
-    "galspan_station": galspan_station,
     "gun_platform": gun_platform,
     "haven": haven,
     "ibis": ibis,
@@ -106,14 +93,12 @@ STUDIES = {
     "luxury_liner": luxury_liner,
     "mace": mace,
     "medical_facility": medical_facility,
-    "mega_gate": mega_gate,
     "nav_buoy": nav_buoy,
     "orbital_shipyard": orbital_shipyard,
     "pegasus": pegasus,
     "phoenix": phoenix,
     "poseidon": poseidon,
     "powerup_core": powerup_core,
-    "relay": relay,
     "repair_platform": repair_platform,
     "sable": sable,
     "science_vessel": science_vessel,
@@ -121,13 +106,10 @@ STUDIES = {
     "space_junk": space_junk,
     "space_mine": space_mine,
     "space_torpedo": space_torpedo,
-    "spy_probe": spy_probe,
     "tern": tern,
-    "tns_inquirer": tns_inquirer,
     "training_beacon": training_beacon,
     "tunnel_asteroid": tunnel_asteroid,
     "warhammer": warhammer,
-    "worker_drone": worker_drone,
 }
 
 
@@ -147,8 +129,6 @@ class ConstructionTests(unittest.TestCase):
                                 self.assertTrue(min(axis) < 0 < max(axis), name)
                     points = [p for body in kit.bodies.values() for p in body.points]
                     if meta["type"] in {"beacon", "cargo", "asteroid", "station", "structure"} or key in {
-                        "cassitor_drone",
-                        "spy_probe", "tns_inquirer",
                         "light_freighter",
                         "accelerator_ring",
                     }:
@@ -254,13 +234,16 @@ class ConstructionTests(unittest.TestCase):
     def test_transit_clearance(self):
         # Project whole faces along the radial direction. A plate across a
         # flight path can obstruct it even with all its vertices outside.
-        for model, radius in ((mega_gate, 45), (accelerator_ring, 13.5), (tunnel_asteroid, 18.5)):
+        for model, radius in ((accelerator_ring, 13.5), (tunnel_asteroid, 18.5)):
             with self.subTest(model=model.__name__):
-                self.check_corridor(model, radius)
+                self.check_corridor(model.build, radius)
+        for key, radius in (("mega_gate", 45), ("relay", 25)):
+            with self.subTest(model=key):
+                self.check_corridor(partial(tcg_gates_faithful.build, key, opened=True), radius)
 
-    def check_corridor(self, model, clearance):
+    def check_corridor(self, build, clearance):
         for fine in (True, False):
-            for name, body in model.build(fine).bodies.items():
+            for name, body in build(fine).bodies.items():
                 with self.subTest(fine=fine, assembly=name):
                     for face in body.faces:
                         points = [body.points[i] for i in face]

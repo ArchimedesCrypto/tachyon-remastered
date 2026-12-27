@@ -1,4 +1,4 @@
-"""E09 studies must load directly without a registry entry or a local selection."""
+"""Exercise the standalone E09 recipe without a local selection."""
 
 from pathlib import Path
 import subprocess

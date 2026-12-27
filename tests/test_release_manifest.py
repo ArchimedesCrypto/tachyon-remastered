@@ -234,8 +234,8 @@ class Reconciliation(unittest.TestCase):
             re.findall(r"`([A-Z0-9_]+)`", models.split("## Remaining retail work")[1])
         )
         labels = {r["type"] for r in self.rows("objects")}
-        self.assertEqual(len(unmatched), 124)
-        self.assertEqual(len(labels - unmatched), 115)
+        self.assertEqual(len(unmatched), 97)
+        self.assertEqual(len(labels - unmatched), 142)
 
     def test_resource_families_and_open_rows(self):
         report = (ROOT / "docs/register-reconciliation.md").read_text(encoding="utf-8")
@@ -272,14 +272,14 @@ class Reconciliation(unittest.TestCase):
         self.assertCountEqual(documented, pending)
 
     def test_study_inventory_and_fleet(self):
-        self.assertEqual(len(manifest.REGISTRY), 71)
+        self.assertEqual(len(manifest.REGISTRY), 100)
         names = subprocess.check_output(
             ["git", "ls-files", "assets/studies", "art/*.json"], cwd=ROOT, text=True
         ).splitlines()
         self.assertCountEqual(names, manifest.STUDIES)
-        self.assertEqual(sum(n.endswith(".glb") for n in names), 142)
-        self.assertEqual(sum(n.endswith(".png") for n in names), 749)
-        self.assertEqual(sum(n.endswith(".blend") for n in names), 85)
+        self.assertEqual(sum(n.endswith(".glb") for n in names), 200)
+        self.assertEqual(sum(n.endswith(".png") for n in names), 966)
+        self.assertEqual(sum(n.endswith(".blend") for n in names), 114)
         for row in self.rows("fleet"):
             name = row["revision"].removesuffix("-r01")
             self.assertIn(name, manifest.GROUPS["flyable"])

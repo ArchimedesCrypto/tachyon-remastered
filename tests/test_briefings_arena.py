@@ -66,9 +66,9 @@ class ArenaBriefings(unittest.TestCase):
             with self.subTest(header=path.name):
                 values = re.findall(r"0x[0-9a-fA-F]+", path.read_text(encoding="utf-8"))
                 self.assertTrue(values)
-                self.assertFalse(
-                    set(tags).intersection(int(value, 16) for value in values)
-                )
+                # JOBFR26T is byte-identical to JOBDI09T in the archive.
+                aliases = {EXPECTED["JOBDI09T"]} if path.name == "briefing_small_a_keys.h" else set()
+                self.assertEqual(set(tags).intersection(int(value, 16) for value in values), aliases)
 
     def test_clean_files(self):
         for path in [

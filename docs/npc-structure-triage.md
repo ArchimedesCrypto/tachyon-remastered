@@ -6,13 +6,13 @@ All 239 labels have at least one indexed entity in the base archive. Of 1,186 fi
 
 | Scope | Labels | Entities | Design | Compare | Retain | BW/DM only |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| E09.1 small | 50 | 1,029 | 15 | 17 | 18 | 0 |
-| E09.1 large | 28 | 225 | 13 | 7 | 8 | 0 |
-| E10.2 | 67 | 836 | 5 | 57 | 5 | 4 |
+| E09.1 small | 50 | 1,029 | 15 | 19 | 16 | 0 |
+| E09.1 large | 28 | 225 | 13 | 13 | 2 | 0 |
+| E10.2 | 67 | 836 | 5 | 58 | 4 | 4 |
 | E11.3 scenery | 29 | 10,007 | 0 | 22 | 7 | 6 |
-| E11.3 props | 52 | 1,106 | 6 | 41 | 5 | 20 |
+| E11.3 props | 52 | 1,106 | 6 | 44 | 2 | 20 |
 | E06–08 | 13 | 638 | 13 | 0 | 0 | 0 |
-| Total | 239 | 13,841 | 52 | 144 | 43 | 30 |
+| Total | 239 | 13,841 | 52 | 156 | 31 | 30 |
 
 ## How to read the tables
 
@@ -20,7 +20,7 @@ All 239 labels have at least one indexed entity in the base archive. Of 1,186 fi
 - **SPX** gives a sample sector. **Reach** is BW/DM only (MP), both (mixed) or outside those prefixes (other). **Entities** counts indexed records across all sectors. An MP-only row can still require a distinct mesh. The register has 13 pilot labels for 11 flyables, accounting for the two extra labels beyond 237.
 - **DES, OCF and PAK are search leads** in separate namespaces. Each listed stem exists. Commas can indicate alternatives or components. A dash means no specific lead. PAK parentheses count level-zero part records, with ? for the legacy layout. Roid pool denotes ROIDA–F and ROIDH–J. Cargo pool denotes SPCARGO1–8. Numbering alone cannot assign colors, sizes or contents.
 - The only DEF entries are FACE and SHIP. SHIP supplies multiplayer hull definitions. All 254 DES and 91 OCF entries have CBIN headers. The two sizes sum to the entry length. Their bodies remain opaque in this survey. **No parent-child OCF links or DES-to-PAK bindings are certified.** A matching name, shared role or common study cannot establish a shared retail model. The [baseline](baseline.md) also records possible loose overrides.
-- The [registry](../tools/glide/registry.py) contains 71 studies. The tables use 68. The two ore harvesters `bora_miner` and `galspan_miner` have no explicit faction miner labels. Keep `space_torpedo` with [E12 projectiles](effects-inventory.md). Tern is a cargo comparison without a proven retail class.
+- The [registry](../tools/glide/registry.py) contains 100 studies. The tables use 96. The standalone starbase tower has no separate register label. The two ore harvesters `bora_miner` and `galspan_miner` have no explicit faction miner labels. Keep `space_torpedo` with [E12 projectiles](effects-inventory.md). Tern is a cargo comparison without a proven retail class.
 
 Run `python -m tools.studio.triage` for register, fleet, resource, study and review-frame checks. Add `--archive "<installed TACHYON.PFF>"` to check the [reference digest](../data/baseline.json), counts and package evidence in memory. The [reader](../tachyon/archive.py) supplies the type table. From SPX offset 20 read count and start, then walk records by their second 16-bit field (byte size). The next 32-bit field indexes the zero-based type table. Skip the eight kind-zero records with index 0xffffffff. The referenced label set equals the type set in every file.
 
@@ -48,7 +48,7 @@ HAJOD1 and HAJOD2 have 510 and 922 level-zero triangles. SHUTTLE, BORASHUT and G
 | `INDEPENDENT_MERC_DART` | EARTH03G | other | 27 | Design | merc_dart | DARTF | - | DART(4) | exterior |
 | `CASSITOR_ASSAULT_DRONE` | MYST03A | other | 69 | Design | cassitor_drone | BOTB | - | BOTB(5) | exterior |
 | `RED_PIRATE_FIGHTER_2` | FRON11L | other | 52 | Compare | pirate_shrike | PIRATE2 | - | PIRATE2(4), PIR2(4) | second pirate design |
-| `SHUTTLE_SMALL` | FRON01B | other | 16 | Compare | shuttle_medium | GENSHUTF | - | SHUTTLE(5) | check dimensions |
+| `SHUTTLE_SMALL` | FRON01B | other | 16 | Compare | shuttle_small | GENSHUTF | - | SHUTTLE(5) | check dimensions |
 | `SUSAN_BRADLEY_WARAXE` | DISP01A | other | 6 | Retain | - | SUSAN | - | SUSANB(9) | named hull |
 | `BORA_DAGGER` | DISP03D | other | 36 | Design | bora_dagger | - | - | - | confirm Dagger exterior |
 | `BARONIAL_SHUTTLE` | FRON07B | other | 5 | Design | baronial_shuttle | BARSHUT | - | BARSHUT(5) | exterior |
@@ -61,7 +61,7 @@ HAJOD1 and HAJOD2 have 510 and 922 level-zero triangles. SHUTTLE, BORASHUT and G
 | `WINGMAN_RAMOS` | GALS01F | other | 3 | Retain | - | LAKITA | - | - | confirm hired hull |
 | `CMI_DART` | EARTH02A | other | 12 | Compare | merc_dart | DARTCMI | - | DART(4) | contract markings |
 | `DRONE_ATTACK` | FRON07A | other | 6 | Retain | - | BOTD, ATK | - | ATK(4) | weapon mounts |
-| `SOL_SHUTTLE_EXILE_CINEMATIC` | EARTH05A | other | 2 | Compare | shuttle_medium | SOLSHUT | - | SOLSHUT(5) | prisoner transport |
+| `SOL_SHUTTLE_EXILE_CINEMATIC` | EARTH05A | other | 2 | Compare | sol_shuttle_exile | SOLSHUT | - | SOLSHUT(5) | prisoner transport |
 | `SPY_PROBE` | DISP04C | other | 5 | Design | spy_probe | GENSPYF | - | PROBE(1) | exterior |
 | `WINGMAN_MISHKA` | NEUT01F | other | 2 | Retain | - | MISKA | - | - | confirm hired hull |
 | `BARONESS_ONRALD_CHAMPION` | FRON11E | other | 2 | Retain | - | CHAMP_BO | - | - | champion identity |
@@ -69,7 +69,7 @@ HAJOD1 and HAJOD2 have 510 and 922 level-zero triangles. SHUTTLE, BORASHUT and G
 | `BIOLITH_DART` | EARTH05A | other | 3 | Compare | merc_dart | DARTBIO | - | DART(4) | Biolith markings |
 | `BORA_PIRATE_FIGHTER` | FRON09A | other | 1 | Retain | - | PRTBSF | - | PIRATE(4) | faction silhouette |
 | `CASSITOR_ADVANCED_DRONE_CARGO` | MYST04A | other | 15 | Compare | cassitor_drone | DRONCARG | - | BOTC(2) | cargo attachment |
-| `CLAW` | EARTH07A | other | 9 | Retain | - | CLAWF, CLAWX | - | CLAW(14) | check Poseidon association |
+| `CLAW` | EARTH07A | other | 9 | Compare | claw_fighter | CLAWF, CLAWX | - | CLAW(14) | check Poseidon association |
 | `DART` | EARTH07A | other | 12 | Compare | merc_dart | DARTF | - | DART(4) | Earth encounter |
 | `DRONE_CONTEST` | GALS06B | other | 14 | Retain | - | CONTEST | - | DRONE(7) | contest equipment |
 | `DRONE_MULTIPURPOSE` | NEUT04C | other | 8 | Compare | worker_drone | BOTA | - | BOTA(3) | multipurpose body |
@@ -77,13 +77,13 @@ HAJOD1 and HAJOD2 have 510 and 922 level-zero triangles. SHUTTLE, BORASHUT and G
 | `EXILE_STAR_PATROL_ENFORCER` | EARTH05A | other | 7 | Compare | star_patrol_enforcer | SOLPATRL, SOLPTRLF | - | SOLPATRL(16) | exile escort |
 | `LEOFF_COWARD_INDESTRUCTABLE` | NEUT04B | other | 1 | Retain | - | LEOFF1, LEOFF2 | - | - | protected story state |
 | `MALKAR_TREG` | FRON10A | other | 8 | Retain | - | TREG | - | TREG(5) | baronial hull |
-| `MANTA` | EARTH07A | other | 8 | Compare | pirate_manta | MANTAF | - | MANTA(3) | Earth encounter |
+| `MANTA` | EARTH07A | other | 8 | Compare | manta_fighter | MANTAF | - | MANTA(3) | Earth encounter |
 | `ONRALD_FLARE` | FRON07B | other | 11 | Retain | - | NPCFLARE | - | NPCFLARE(4) | baronial hull |
 | `REDSHIP_RORY` | NEUT06E | other | 1 | Retain | - | RORY | - | - | named pilot |
-| `RIPPER` | EARTH07A | other | 6 | Compare | pirate_shrike | RIPPERF | - | RIPPER(5) | check Shrike identity |
+| `RIPPER` | EARTH07A | other | 6 | Compare | ripper_fighter | RIPPERF | - | RIPPER(5) | check Shrike identity |
 | `SOL_PATROL` | EARTH07A | other | 8 | Compare | star_patrol_enforcer | SOLPATRL | - | SOLPATRL(16) | patrol encounter |
 | `TRAINING_FIGHTER` | EARTH08A | other | 2 | Retain | - | TRNGFITR | - | TSHIP(?) | training target |
-| `VALIANT` | FRON06A | other | 1 | Retain | - | VALIANT | VALIANT | - | inspect composite |
+| `VALIANT` | FRON06A | other | 1 | Compare | valiant_fighter | VALIANT | VALIANT | - | inspect composite |
 
 ### Large hulls and transports
 
@@ -96,7 +96,7 @@ HAJOD1 and HAJOD2 have 510 and 922 level-zero triangles. SHUTTLE, BORASHUT and G
 | `BORA_CARRIER` | BORA05B | other | 8 | Design | bora_carrier | BORCARRF | BORCARRI | BCARHED(1), BCARMIDA(1), BCARTNKA(1) | exterior |
 | `GALSPAN_DESTROYER` | BORA02D | other | 14 | Design | galspan_destroyer | GALDESTF | GALDEST | GDMAIN(1), GDRNWY(1), GDTWR(1) | exterior |
 | `GALSPAN_LT_FREIGHTER` | GALS05A | other | 7 | Compare | light_freighter | GALFRT | LTEFRGHT | LTFRTHED(1), LTFRTFIN(1) | faction silhouette |
-| `GENERIC_MINELAYER` | DISP01D | other | 7 | Retain | - | GENMINLF | GENMINEL | MNLAYHD(1), MNLAYMDA(1), MNLAYENG(1) | check load and deployment |
+| `GENERIC_MINELAYER` | DISP01D | other | 7 | Compare | minelayer_vessel | GENMINLF | GENMINEL | MNLAYHD(1), MNLAYMDA(1), MNLAYENG(1) | check load and deployment |
 | `BORA_CRUISER` | BORA02B | other | 7 | Design | bora_cruiser | BORCRUSF | BORCRUIS | BCBDYFT(1), BCBDYRE(1), BCTHRST(1) | exterior |
 | `BORA_LIGHT_FREIGHTER` | MYST01A | other | 8 | Compare | light_freighter | BORAFRT | LTEFRGHT | LTFRTHED(1), LTFRTFIN(1) | faction silhouette |
 | `GALSPAN_CARRIER` | BORA04A | other | 6 | Design | galspan_carrier | GALCARRI | GALCARRI | GCARHED(1), GCARMIDA(1), GCARENG(1) | exterior |
@@ -106,17 +106,17 @@ HAJOD1 and HAJOD2 have 510 and 922 level-zero triangles. SHUTTLE, BORASHUT and G
 | `STAR_PATROL_CAPITAL_SHIP` | EARTH02C | other | 7 | Design | star_patrol_capital | GENCAP | - | GENCAP(1) | exterior |
 | `BORA_DESTROYER` | BORA01B | other | 5 | Design | bora_destroyer | BORADEST | BORADEST | BDESHED(1), BDESMIDA(1), BDESTWR(1) | exterior |
 | `SCIENCE_VESSEL` | DISP03B | other | 7 | Design | science_vessel | SCIVESS | SCIVESS | SCIHED(1), SCIMID(1), SCIDOM(1) | exterior |
-| `DELIVERANCE_BC10_ONLY` | DISP01A | other | 4 | Retain | - | DELIVER | DELIVER | - | unique mission assembly |
+| `DELIVERANCE_BC10_ONLY` | DISP01A | other | 4 | Compare | deliverance | DELIVER | DELIVER | - | unique mission assembly |
 | `GENERIC_MINETENDER` | EARTH02A | other | 3 | Retain | - | GENMINTF | GENMINET | MNT2HD(1), MNT2MDA(1) | check mining role |
-| `ARMON_PATROLI_BLACK_MARKET_SHIP` | FRON02 | other | 2 | Retain | - | - | - | - | identify trader hull |
-| `BORA_MINELAYER` | DISP02B | other | 4 | Retain | - | BORMINEL | BORMINEL | BMNLAYHD(1), BMNLAYMDA(1) | verify payload |
-| `ZEUS_GALSPAN_CARRIER` | DISP03F | other | 2 | Compare | galspan_carrier | ZEUS | GALCARRI | GCARHED(1), GCARTRS(1) | flagship layout |
+| `ARMON_PATROLI_BLACK_MARKET_SHIP` | FRON02 | other | 2 | Compare | armon_patroli | - | - | - | identify trader hull |
+| `BORA_MINELAYER` | DISP02B | other | 4 | Compare | bora_minelayer | BORMINEL | BORMINEL | BMNLAYHD(1), BMNLAYMDA(1) | verify payload |
+| `ZEUS_GALSPAN_CARRIER` | DISP03F | other | 2 | Compare | zeus_carrier | ZEUS | GALCARRI | GCARHED(1), GCARTRS(1) | flagship layout |
 | `BORA_FRIGATE` | DISP07A | other | 1 | Design | bora_frigate | BORAFRIG | BORAFRIG | BORAFRIG(1), FRGTRT(3) | exterior |
-| `BORA_LEVIATHAN` | BORA05B | other | 2 | Retain | - | - | - | - | identify heavy hull |
+| `BORA_LEVIATHAN` | BORA05B | other | 2 | Compare | bora_leviathan | - | - | - | identify heavy hull |
 | `EXILE_STAR_PATROL_CAPSHIP` | EARTH05A | other | 1 | Compare | star_patrol_capital | GENCAP | - | GENCAP(1) | scripted capital |
 | `GALSPAN_MINELAYER` | GALS01E | other | 1 | Retain | - | GALMINE | GALMINE | GMNLAYHD(1), GMNLAYMDA(1) | verify payload |
-| `GENERIC_HEAVY_FREIGHTER` | NEUT04A | other | 1 | Compare | tern | HVYFRTR | HVYFRTR | HVYFRGHD(1), HVYFRGMD(1), HVYFRGENG(1) | cargo scale |
-| `TYCHO_BRAHE` | NEUT06B | other | 1 | Retain | - | TYCHO | TYCHO | TYHED(1), TYMID(1), TYENG(1) | unique assembly |
+| `GENERIC_HEAVY_FREIGHTER` | NEUT04A | other | 1 | Compare | heavy_freighter | HVYFRTR | HVYFRTR | HVYFRGHD(1), HVYFRGMD(1), HVYFRGENG(1) | cargo scale |
+| `TYCHO_BRAHE` | NEUT06B | other | 1 | Compare | tycho_brahe | TYCHO | TYCHO | TYHED(1), TYMID(1), TYENG(1) | unique assembly |
 
 ## E10.2 · Composite review
 
@@ -139,7 +139,7 @@ Separate these verified package facts from the parent candidates in the table.
 | `MAD_PIRATE_PLATFORM` | BORA04 | other | 15 | Compare | gun_platform | PLTFRM1 | PLTFRM1 | ILPLTFRM(1) | verify landing pad |
 | `MP_GUN_PLATFORM` | BW1A3_01 | MP | 54 | Compare | gun_platform | BWGNPLAT | BWGNPLAT | BTURRET(3), ITURRET(3) | faction guns |
 | `PLAYER_REPAIR_PLATFORM` | BW1A3_01 | MP | 64 | Design | repair_platform | IPLTFR3, ILPLTFRM | ILPLTFR3, ILPLTFRM | IPLTFR3(1), ILPLTFRM(1) | service pad |
-| `MALKAR_SISTINE_CHAPEL` | FRON01G | other | 4 | Retain | - | - | MALKAR | SISTINE(1), SISCHPL(1), SISBRG(3) | chapel and bridge |
+| `MALKAR_SISTINE_CHAPEL` | FRON01G | other | 4 | Compare | malkar_sistine_chapel | - | MALKAR | SISTINE(1), SISCHPL(1), SISBRG(3) | chapel and bridge |
 | `MP_BORA_BASE` | BW3A3_01 | MP | 4 | Compare | bora_station | BBASE01 | BBASE01 | BLANDBAY(1), BTURRET(3) | base defenses |
 | `MP_GALSPAN_BASE` | BW1A3_01 | MP | 4 | Compare | galspan_station | GBASE01 | GBASE01 | GALSTBAY(1), GTLAZH(2) | base defenses |
 | `BORA_INDEP_MINING_FACILITY` | BORA08 | mixed | 4 | Compare | bora_station | MINING1 | MINING1 | BREFINE(1), BREFANT(1) | refinery |
@@ -153,18 +153,18 @@ Separate these verified package facts from the parent candidates in the table.
 | `RIPSTAR` | DISP02 | other | 151 | Compare | singularity_array | RIPSTAR | - | RIPSTAR(5), RIPSTAR2(7) | check gravity companion |
 | `ACCELERATOR_RING` | BW01_01 | mixed | 26 | Design | accelerator_ring | ACLRNG | - | ACLRNG(1) | exterior |
 | `ARENA_STATION` | DM1B1_03 | mixed | 14 | Compare | colony_station | ARENA | ARENA | ARENA(1), ARENAANT(1), ARENAPNL(1) | arena appendages |
-| `BARON_HAJOD_STATION` | DM1A2_01 | mixed | 3 | Compare | colony_station | HAJOD | HAJOD | HABMAIN(1) | baronial silhouette |
+| `BARON_HAJOD_STATION` | DM1A2_01 | mixed | 3 | Compare | baron_hajod_station | HAJOD | HAJOD | HABMAIN(1) | baronial silhouette |
 | `BORA_INDEP_CONSTRUC_FACILITY` | DM1B1_03 | mixed | 3 | Compare | orbital_shipyard | CONSTRC1 | CONSTRC1 | GIRDER(1), CRANE1(1) | independent yard |
 | `BORA_INDEP_RESEARCH_FACILITY` | BORA05 | mixed | 3 | Compare | bora_station | BRSRCH1 | BRSRCH1 | IRESRCH(1), IRSRECH(1) | research modules |
 | `CASSITOR_CONTROL_ARRAY` | DM1A1_01 | mixed | 3 | Compare | singularity_array | CASARRAY | CASARRAY | XCOMARAY(1) | control modules |
-| `FRONTIER_STARBASE` | FRON01 | other | 2 | Compare | colony_station | SBASE_F | SBASE_F | FRNTHANG(1) | hangar |
+| `FRONTIER_STARBASE` | FRON01 | other | 2 | Compare | frontier_starbase | SBASE_F | SBASE_F | FRNTHANG(1) | hangar |
 | `GALSPAN_OUTPOST` | GALS02 | other | 2 | Compare | galspan_station | GSTATN1, GSTATN2 | GSTATN1, GSTATN2 | GALSTA00(1) | distinguish station layouts |
 | `GALSPAN_SINGULARITY_PLATFORM` | DISP07A | other | 2 | Compare | singularity_array | - | - | SINHED(1), SINMID(1), SINENG(1) | intact array |
 | `GALSPAN_SPACE_STATION` | FRON06 | other | 2 | Compare | galspan_station | GSTATN1, GSTATN2 | GSTATN1, GSTATN2 | GALSTA01(1), GALSTBAY(1) | bay layout |
 | `GANYMEDE_STATION` | EARTH01 | other | 2 | Compare | colony_station | GANYMEDF | GANYMEDE | GANYMEDE(1), IHABMAIN(1) | separate moon and habitat |
 | `INDEPENDENT_SHIPYARD` | EARTH01 | other | 2 | Compare | orbital_shipyard | SHIPYRD1, SHIPYRD2, SHIPYRD3 | SHIPYRD1, SHIPYRD2, SHIPYRD3 | IUMBIL(1), CRANE1(1) | resolve yard number |
 | `AI_LANDING_PLATFORM` | MYST05 | other | 1 | Compare | repair_platform | ILPLTFRM, IPLTFR3 | ILPLTFRM, ILPLTFR3 | ILPLTFRM(1), IPLTFR3(1) | AI approach |
-| `ATLANTIC_CASINO_STATION` | FRON01 | other | 1 | Compare | colony_station | ATLCITY | ATLCITY | ASTRIP(1), ARING(1) | casino signage |
+| `ATLANTIC_CASINO_STATION` | FRON01 | other | 1 | Compare | atlantic_casino | ATLCITY | ATLCITY | ASTRIP(1), ARING(1) | casino signage |
 | `BARON_HAJOD_SLAVE` | FRON08 | other | 1 | Compare | colony_station | HSLAVE | HSLAVE | HSMAIN(1), HSROID(1), HSBLD1(1) | rock and buildings |
 | `BARON_ONRALD_STATION` | FRON07 | other | 1 | Compare | colony_station | ONRALD | ONRALD | HABMAIN(1) | baronial silhouette |
 | `BFLAT01_BC06_ONLY` | BORA04A | other | 1 | Retain | - | BFLAT01 | BFLAT01 | BFLAT01(1) | mission surface |
@@ -176,27 +176,27 @@ Separate these verified package facts from the parent candidates in the table.
 | `BORA_FRONTIER_STATION_PLTFORM` | FRON05 | other | 1 | Compare | repair_platform | BPLAT1 | BPLAT1, BPLTFRM | BPLAT(1), BPLTFRM1(1) | detached platform |
 | `BORA_SPACE_STATION` | BORA03 | other | 1 | Compare | bora_station | BSTATN1, BSTATN2 | BSTATN1, BSTATN2 | BHABMAIN(1), BLANDBAY(1) | bay layout |
 | `BORA_STARBASE` | BORA01 | other | 1 | Compare | bora_station | SBASE_B | SBASE_B | SBASECB(1), BHANGA(1) | base approach |
-| `CASSITOR_MAIN_STATION` | MYST05 | other | 1 | Compare | colony_station | CASSTAT | CASSTAT | XHABMAIN(1), XTURRET(3) | habitat and defenses |
+| `CASSITOR_MAIN_STATION` | MYST05 | other | 1 | Compare | cassitor_station | CASSTAT | CASSTAT | XHABMAIN(1), XTURRET(3) | habitat and defenses |
 | `CASSITOR_SHIPYARD` | MYST04A | other | 1 | Compare | orbital_shipyard | CASSHPYD | CASSHPYD | XUMBIL(1), XUMBILCH(1) | arm and coupler |
 | `CHAMPION_SHIPYARD` | BORA02 | other | 1 | Compare | orbital_shipyard | SHIPYRD1, SHIPYRD2, SHIPYRD3 | SHIPYRD1, SHIPYRD2, SHIPYRD3 | CRANE1(1) | resolve yard number |
 | `DISPUTB_STARBASE` | DISP01 | other | 1 | Compare | bora_station | SBASE_DB | SBASE_DB | SBASECDB(1) | contested base |
 | `DISPUTED_BORA_BASE_MINE` | DISP01 | other | 1 | Compare | bora_station | DBMINE | DBMINE | BDISB(1), BDISM(1) | contested mine |
 | `DISPUTG_STARBASE` | DISP08 | other | 1 | Compare | galspan_station | SBASE_DG | SBASE_DG | SBASECDG(1) | contested base |
-| `EARTH_STARBASE` | EARTH03 | other | 1 | Compare | colony_station | SBASE_E | SBASE_E | SBASECE(1), AGTHANG(1) | Earth approach |
+| `EARTH_STARBASE` | EARTH03 | other | 1 | Compare | sol_starbase | SBASE_E | SBASE_E | SBASECE(1), AGTHANG(1) | Earth approach |
 | `GALSPAN_RESEARCH_FACILITY_2` | DISP04 | other | 1 | Compare | galspan_station | GRSRCH2 | GRSRCH2 | GRESCORE(1), GRESPIN2(1) | second spinner |
 | `GALSPAN_SING_PLATFORM_PIECE` | GALS03A | other | 2 | Compare | singularity_array | - | - | SINMID(1), SINTRS(1) | detached section |
 | `GALSPAN_SING_PLTFRM_PIECE_HUSK` | DISP09A | other | 1 | Compare | singularity_array | - | - | SINHED2(1), SINENG2(1) | wreck state |
 | `GALSPAN_STARBASE` | GALS01 | other | 1 | Compare | galspan_station | SBASE_G | SBASE_G | SBASECG(1), GALHNGA(1) | base approach |
 | `GEN_PIRATE_MERCENARY_STATION` | DISP06 | other | 1 | Compare | colony_station | PIRATE1 | PIRATE1 | PNODE1(1), PTURRET(3) | mercenary defenses |
 | `GUN_PLATFORM2` | FRON06 | other | 6 | Compare | gun_platform | GUNPLAT2 | GUNPLAT2 | ITURRET(3) | second layout |
-| `HALLEY_RESEARCH_BASE` | EARTH05 | other | 1 | Compare | colony_station | HALIRESF | HALIRES | HROIDA(1), HROIDB(1) | research rock |
-| `HUB_STARBASE` | NEUT01 | other | 1 | Compare | colony_station | SBASE_M, SBASE_N | SBASE_M, SBASE_N | HUBHANG(6), IHUBBAY(11) | hub approaches |
+| `HALLEY_RESEARCH_BASE` | EARTH05 | other | 1 | Compare | halley_research | HALIRESF | HALIRES | HROIDA(1), HROIDB(1) | research rock |
+| `HUB_STARBASE` | NEUT01 | other | 1 | Compare | alpha_starbase | SBASE_M, SBASE_N | SBASE_M, SBASE_N | HUBHANG(6), IHUBBAY(11) | hub approaches |
 | `INDEPENDENCE_BASE` | NEUT07 | other | 1 | Compare | colony_station | INDPNDCE | INDPNDCE | IBDMAIN(1), IBDBAY(1), IBDOCK(1) | docks |
-| `MAD_PIRATE_STATION` | MYST07 | other | 1 | Compare | colony_station | MPIRATES | MPIRATES | PNODE1(1), PTURRET(3) | pirate defenses |
+| `MAD_PIRATE_STATION` | MYST07 | other | 1 | Compare | mad_pirate_station | MPIRATES | MPIRATES | PNODE1(1), PTURRET(3) | pirate defenses |
 | `MALKAR_STATION` | FRON10 | other | 1 | Compare | colony_station | MALKAR | MALKAR | MALKAR5(1), SISBRG(3) | bridge interface |
 | `MIRA_VISTA_SHIPYARD` | EARTH02 | other | 1 | Compare | orbital_shipyard | MIRVISTF | MIRVISTA | MIRAVIST(1), CRANE1(1) | yard silhouette |
-| `OUTWORLDS_STARBASE` | MYST01 | other | 1 | Compare | colony_station | SBASE_N, SBASE_M | SBASE_N, SBASE_M | MYSTHANG(1) | check region |
-| `REDSHIP_CASINO_STATION` | FRON12 | other | 1 | Compare | colony_station | RCASINO | RCASINO | RCFRNT(1), RCTHRS(1) | casino front |
+| `OUTWORLDS_STARBASE` | MYST01 | other | 1 | Compare | mystery_starbase | SBASE_N, SBASE_M | SBASE_N, SBASE_M | MYSTHANG(1) | check region |
+| `REDSHIP_CASINO_STATION` | FRON12 | other | 1 | Compare | redship_casino | RCASINO | RCASINO | RCFRNT(1), RCTHRS(1) | casino front |
 | `RETRIBUTION_SHIPYARD` | BORA06 | other | 1 | Compare | orbital_shipyard | SHIPYRD1, SHIPYRD2, SHIPYRD3 | SHIPYRD1, SHIPYRD2, SHIPYRD3 | IUMBIL(1) | resolve yard number |
 | `SOL_TRAINING_COURSE` | EARTH10G | other | 1 | Compare | accelerator_ring | SOLCORSE | - | TRING(1), TRAROWS(11) | Sol markers |
 | `STAR_PATROL_STATION` | NEUT05 | other | 1 | Compare | colony_station | SPSTATN | SPSTATN | SPLOGO(1), SPLOGO2S(1) | insignia |
@@ -280,8 +280,8 @@ Keep tunnel passages and gravity volumes separate from rock skins. ROCK01 and RO
 | `SPCARGO_GOODS` | EARTH04 | other | 2 | Compare | cargo_crate | Cargo pool | - | - | cargo pod |
 | `ARENA_BOUY1` | DISP03 | other | 25 | Compare | training_beacon | ARNBOUY1 | - | BOUY(2) | arena marker |
 | `ARENA_BOUY2` | FRON11 | other | 72 | Compare | training_beacon | ARNBOUY2 | - | BOUY(2) | arena marker |
-| `BOO_SPECIAL_OBJECT` | MYST08 | other | 1 | Retain | - | BOO | - | SBOO(1) | special scenery |
-| `COMPUTER_CORE` | DISP03B | other | 1 | Retain | - | CPCORE | - | CPCORE(1) | mission core |
+| `BOO_SPECIAL_OBJECT` | MYST08 | other | 1 | Compare | boo_special_object | BOO | - | SBOO(1) | special scenery |
+| `COMPUTER_CORE` | DISP03B | other | 1 | Compare | mission_core_crystal | CPCORE | - | CPCORE(1) | mission core |
 | `CRYSTAL_BLUE` | MYST08 | other | 20 | Compare | credit_crystal | BCRYSTAL | - | BCRYSTAL(2) | story crystal |
 | `CRYSTAL_GREEN` | MYST08 | other | 20 | Compare | credit_crystal | GCRYSTAL | - | GCRYSTAL(2) | story crystal |
 | `CRYSTAL_ORANGE` | MYST08 | other | 16 | Compare | credit_crystal | OCRYSTAL | - | OCRYSTAL(2) | story crystal |
@@ -289,7 +289,7 @@ Keep tunnel passages and gravity volumes separate from rock skins. ROCK01 and RO
 | `CRYSTAL_VIOLET` | MYST08 | other | 17 | Compare | credit_crystal | VCRYSTAL | - | VCRYSTAL(2) | story crystal |
 | `CRYSTAL_WHITE_UNIQUE` | MYST08 | other | 1 | Compare | credit_crystal | WCRYSTAL | - | WCRYSTAL(3) | story crystal |
 | `KC2_CRYSTAL` | DISP03A | other | 6 | Compare | credit_crystal | CROID7, CROID8 | - | CROID7(1), CROID8(2) | mission crystal |
-| `MARS_BILLBOARD_GC10_CINEMATIC` | DISP03F | other | 1 | Retain | - | MARSBB | MARSBB | MARSBB(1), MARSBK(1) | cinematic sign |
+| `MARS_BILLBOARD_GC10_CINEMATIC` | DISP03F | other | 1 | Compare | mars_billboard | MARSBB | MARSBB | MARSBB(1), MARSBK(1) | cinematic sign |
 | `POWERUP_BURNER` | BW01_01 | MP | 5 | Compare | powerup_core | PUP_BRN | - | PWRUPBRN(1) | pickup |
 | `POWERUP_HULL` | BW01_01 | MP | 3 | Compare | powerup_core | PUP_HUL | - | PWRUPHUL(1) | pickup |
 | `POWERUP_LASERS` | BW01_01 | MP | 3 | Compare | powerup_core | PUP_LSR | - | PWRUPLSR(1) | pickup |

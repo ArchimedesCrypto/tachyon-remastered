@@ -310,6 +310,96 @@ def study_files():
         WIRE_PSD WIRE_WHM
     """,
     )
+    pictures(
+        "briefings_large_a/r01",
+        "stills",
+        """
+        jobb09 jobbc03b jobbc03c jobbc03d jobbc07 jobbor07 jobbor08 jobbor09 jobcass
+        jobcassb jobcngrt jobdis08 jobdis09 jobdis10 jobfog jobfrn24 jobfrn25 jobfrn26
+    """,
+    )
+    pictures(
+        "briefings_large_b/r01",
+        "stills",
+        """
+        jobfrn27 jobg16 jobgal07 jobgal08 jobgal09 jobgc01b jobgc06 jobgc51 jobi11 jobi34a
+        jobi34b jobi35a jobi35b jobi36 jobi37 jobi38 jobi39
+    """,
+    )
+    pictures(
+        "briefings_large_c/r01",
+        "stills",
+        """
+        job_gaia job_void jobi40a jobi40b jobi41 jobmys08 jobmys09 jobneu24 jobneu25
+        jobneu26 jobsing jobsing2 jobsing3 jobwing jpc_i06 jpc_lak1 jpichal2
+    """,
+    )
+    pictures(
+        "briefings_small_a/r01",
+        "stills",
+        """
+        jobb10t jobb13t jobb18t jobb24t jobb31t jobfr26t jobg16t jobg22t jobg23t jobg26t
+        jobg32t jobgc51b jobi20t jobi21t jobmys8t jobmys9t
+    """,
+    )
+    pictures(
+        "briefings_small_b/r01",
+        "stills",
+        """
+        jobne24t jobne25t jobne26t jpc_g17 jpc_i11 jpc_malt jpc_rory jpic_haj jpic_lak
+        jpic_lor jpic_mal jpic_onr jpicbase jpicbora jpictring jpictrng
+    """,
+    )
+    pictures(
+        "cinematics_intro/r01",
+        "cinematics",
+        """
+        cut_01 cut_02 cut_03 cut_04 cut_05 cut_06 cut_07 cut_08
+    """,
+    )
+    pictures(
+        "cinematics_pilot/r01",
+        "cinematics",
+        """
+        departure_1 departure_2 departure_3 departure_4 intro_hero_16x9 intro_shot1
+        intro_shot2 intro_shot3 intro_shot4 tcg_gate_1 tcg_gate_2 tcg_gate_3 tcg_gate_4
+    """,
+    )
+    pictures(
+        "cinematics_regions/r01",
+        "cinematics",
+        """
+        bora_intro exile_megagate_1 exile_megagate_2 frontier_intro galspan_intro hub_intro
+        mystery_intro sol_intro
+    """,
+    )
+    pictures(
+        "cinematics_stations/r01",
+        "cinematics",
+        """
+        alpha_dock alpha_leave bora_dock bora_leave frontier_leave galspan_dock galspan_leave
+        mystery_leave sol_dock
+    """,
+    )
+    pictures(
+        "equip_extra/r01",
+        "icons",
+        """
+        AFTRBRN BLAST BLOSSM BURSTL CLOAK CLOAKB CLUSTERR CORONA CORONAM EMP EMPMENU EMPPOD
+        EXAFTERB GABLAST GAT GBLAST GFORTIS GHEAVYL GHELIOS GLIGHTL GMEDL GSECO GSHIELD
+        HEAVYL HELIOS HELOSMSL KEYSIG KYSIGSC LIGHTL LIMPM LPIP LPIPB MEDL PLASMA RADDEC
+        RAIL REMMINE SARGGEN SCRAM SCRAMB SECO SGPOD SMARTG SMRTDF SMRTSLD SMRTSLDB STING
+        TARG TARGB TRACWV
+    """,
+    )
+    pictures(
+        "misc_2d/r01",
+        "stills",
+        """
+        cl1b dispstn dispute marsrena megagate mp_prv1a mp_prv1b mp_prv2a mp_prv2b mp_prv3a
+        mp_prv3b mp_prv4a mp_prv4b mp_prv5a mp_prv6a venuster
+    """,
+    )
     files["assets/studies/cinematics/r01/intro_shot.blend"] = "cinematics"
     return files
 

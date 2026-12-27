@@ -1,4 +1,4 @@
-"""End-to-end checks for the five unregistered E09 flight studies."""
+"""End-to-end checks for the five additional E09 flight studies."""
 
 from importlib.util import find_spec
 import os

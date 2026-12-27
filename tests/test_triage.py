@@ -21,9 +21,9 @@ class TriageTests(unittest.TestCase):
         self.assertEqual(len(set(labels)), 239)
         self.assertCountEqual(labels, [r["type"] for r in triage.register("objects.csv")])
         studies = {r.study for r in self.rows if r.study != "-"}
-        self.assertEqual(len(studies), 68)
+        self.assertEqual(len(studies), 96)
         self.assertEqual(studies | triage.UNASSIGNED, set(REGISTRY))
-        self.assertEqual(len(REGISTRY), 71)
+        self.assertEqual(len(REGISTRY), 100)
         pilots = [r.study for r in self.rows if r.group == triage.PILOTS]
         self.assertCountEqual(pilots, [s["revision"].removesuffix("-r01")
                                        for s in triage.register("fleet.csv")] + ["kite", "sable"])
@@ -36,11 +36,11 @@ class TriageTests(unittest.TestCase):
             line, = [line for line in plan.splitlines() if f"] {task} " in line]
             self.assertEqual([word for word in line.split() if word.isdigit()], numbers)
         for group, totals in {
-            "Small ships and drones": (50, 1029, 15, 17, 18, 0),
-            "Large hulls and transports": (28, 225, 13, 7, 8, 0),
-            "Structures and gates": (67, 836, 5, 57, 5, 4),
+            "Small ships and drones": (50, 1029, 15, 19, 16, 0),
+            "Large hulls and transports": (28, 225, 13, 13, 2, 0),
+            "Structures and gates": (67, 836, 5, 58, 4, 4),
             "Space scenery and debris": (29, 10007, 0, 22, 7, 6),
-            "Props, pickups and other": (52, 1106, 6, 41, 5, 20),
+            "Props, pickups and other": (52, 1106, 6, 44, 2, 20),
             "Pilot hull or variant": (13, 638, 13, 0, 0, 0),
         }.items():
             with self.subTest(group=group):
