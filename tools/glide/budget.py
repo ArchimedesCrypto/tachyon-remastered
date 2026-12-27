@@ -1,4 +1,4 @@
-"""Count staged bytes and budget two RGBA8 + padded depth scene layers."""
+"""Count staged bytes and budget scene layers and optional scaled presentation."""
 
 from struct import unpack_from
 
@@ -31,7 +31,7 @@ def image_size(driver):
     return size
 
 
-def budget(sizes, mapped, width):
+def budget(sizes, mapped, width, *, scaled=False):
     """Charge staged images and one on-demand SHP1 payload at a time. Replace the DLL with SizeOfImage.
 
     With wide cockpits staged, the driver frees every other cabin once a ship appears.
@@ -51,7 +51,7 @@ def budget(sizes, mapped, width):
         or min(sizes.values()) <= 0
     ):
         raise ValueError("Expected a complete UHD staging inventory")
-    attachments = 2 * width * UHD * (4 + 4)
+    attachments = (2 + int(scaled)) * width * UHD * (4 + 4)
     total = sum(sizes.values()) - sizes["Glide2x.dll"] + mapped + attachments
     # Keep the original two-study allowance as a floor. Only one file is
     # read at a time and no CPU mesh survives upload. As before, transient
@@ -91,7 +91,7 @@ def steam(directory, width):
         max(4*s.width*s.height*ui_widgets.SCALE**2 for s in ui_widgets.SLOTS),
     )
     mapped = scratch + image_size((directory/"Glide2x.dll").read_bytes())
-    return budget(sizes, mapped, width)
+    return budget(sizes, mapped, width, scaled=True)
 
 
 def main():

@@ -223,14 +223,16 @@ def integrate(directory):
         SetWindowLong(hwnd, GWL_STYLE, WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
         MoveWindow(hwnd, 0, 0, 640, 480, false);
         if (presentation::tryWide(hwnd,hWND,hDC,hRC)) goto contextReady;
-        hwnd = presentation::open(hwnd, width, height);
-        if (!hwnd) return false;
-        GlideMsg("Presentation: 2880x2160+480+0\\n");
+        if (!presentation::tryContext(hwnd,width,hWND,hDC,hRC)) return false;
+        goto contextReady;
     }
     else if ( UserConfig.InitFullScreen )""",
     )
     anchor = "    wglMakeCurrent( hDC, hRC );"
     source = substitute(source, anchor, anchor + "\ncontextReady:")
+    source = substitute(source, "    SwapBuffers(hDC);", "    presentation::swap(hDC);")
+    anchor = "    wglMakeCurrent( NULL, NULL );"
+    source = substitute(source, anchor, "    presentation::target.release();\n" + anchor)
     anchor = "ReleaseDC( hWND, hDC );"
     source = substitute(source, anchor, anchor + "\n    presentation::close();")
     path.write_text(source, encoding="latin1", newline="\n")
@@ -254,6 +256,19 @@ def integrate(directory):
         source = '#include "layout.h"\n' + source
         for call in ("glViewport", "glScissor", "glReadPixels"):
             source = source.replace(f"{call}( ", f"{call}( presentation::offset() + ")
+        if name in ("grguBuffer.cpp", "grguLfb.cpp"):
+            # FRONT/BACK are invalid selectors on an FBO. Keep the original
+            # Glide state and redirect only the GL read/draw operations.
+            source = '#include "scene.h"\n' + source
+            source = substitute(
+                source, "glDrawBuffer( OpenGL.RenderBuffer );",
+                "glDrawBuffer( presentation::defaultFbo() ? GL_COLOR_ATTACHMENT0 : OpenGL.RenderBuffer );",
+            )
+            if name == "grguLfb.cpp":
+                for call, arg in (("glReadBuffer", "dwBuffer"), ("glDrawBuffer", "Glide.DstBuffer.Buffer")):
+                    anchor = f"{call}( {arg} == GR_BUFFER_BACKBUFFER"
+                    source = substitute(source, anchor,
+                        f"{call}( presentation::defaultFbo() ? GL_COLOR_ATTACHMENT0 : {arg} == GR_BUFFER_BACKBUFFER")
         if name == "PGTexture.cpp":
             anchor = "glBindTexture( GL_TEXTURE_2D, texNum );\n        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S,"
             head, sep, body = source.partition("bool PGTexture::MakeReady( void )")

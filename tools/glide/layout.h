@@ -22,7 +22,8 @@ struct Layout {
     static constexpr double L = -320.0 / 3;
     static constexpr double R = 2240.0 / 3;
 
-    bool wide = false;  // Physical child, independent of the current pass.
+    bool wide = false;  // Internal raster, independent of the display size.
+    unsigned framebuffer = 0;
 
     Rect drawable() const { return {0, 0, wide ? 3840 : 2880, 2160}; }
     Rect safe() const { return {wide ? 480 : 0, 0, 2880, 2160}; }
@@ -83,6 +84,7 @@ struct Layout {
 // Glide keeps its safe buffer width and LFB stride in both UHD modes.
 extern Layout active;
 extern bool widePlate;
+inline unsigned defaultFbo() { return active.framebuffer; }
 inline int offset() { return active.safe().x; }
 inline int physicalWidth(int safeWidth) { return active.wide ? active.drawable().width : safeWidth; }
 } // namespace presentation

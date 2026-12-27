@@ -128,7 +128,7 @@ bool setup(Layer& layer) {
     layer.width = presentation::physicalWidth(OpenGL.WindowWidth);
     layer.height = GLsizei(OpenGL.WindowHeight);
     GlideMsg("Scene: client %dx%d depth=%d samples=%d\n", layer.width, layer.height, depth, samples);
-    if (target || active || samples > 1 || (depth != 16 && depth != 24 && depth != 32) ||
+    if (GLuint(target) != presentation::defaultFbo() || active || samples > 1 || (depth != 16 && depth != 24 && depth != 32) ||
         layer.width <= 0 || layer.height <= 0 || layer.width > maxSize || layer.height > maxSize ||
         layer.width > presentation::active.drawable().width || layer.height > 2160) return false;
     layer.transfer = api.program(passVertex, passFragment);
@@ -153,7 +153,7 @@ bool setup(Layer& layer) {
                depth == 24 ? GL_DEPTH_COMPONENT24 : GL_DEPTH_COMPONENT32, GL_DEPTH_COMPONENT);
     glBindTexture(GL_TEXTURE_2D, before);
     const GLenum status = api.check(GL_DRAW_FRAMEBUFFER);
-    api.bindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    api.bindFramebuffer(GL_DRAW_FRAMEBUFFER, presentation::defaultFbo());
     return status == GL_FRAMEBUFFER_COMPLETE;
 }
 } // namespace
@@ -174,6 +174,11 @@ bool moveDistant() {
     return true;
 }
 
+static bool mainBuffer(GLint target, GLint buffer) {
+    const GLuint fbo = presentation::defaultFbo();
+    return GLuint(target) == fbo && buffer == (fbo ? GL_COLOR_ATTACHMENT0 : GL_BACK);
+}
+
 bool begin(bool first, bool distant) {
     Layer& layer=layers[distant ? 1 : 0];
     if (!available(layer)) return false;
@@ -184,7 +189,7 @@ bool begin(bool first, bool distant) {
     glGetIntegerv(GL_DEPTH_FUNC, &func);
     glGetBooleanv(GL_COLOR_WRITEMASK, write);
     glGetBooleanv(GL_DEPTH_WRITEMASK, &depth);
-    if (target || buffer != GL_BACK || !depth || !glIsEnabled(GL_DEPTH_TEST) ||
+    if (!mainBuffer(target, buffer) || !depth || !glIsEnabled(GL_DEPTH_TEST) ||
         !write[0] || !write[1] || !write[2] || (func != GL_LESS && func != GL_LEQUAL) ||
         glIsEnabled(GL_STENCIL_TEST)) return false;
     if (first) {
@@ -207,7 +212,7 @@ bool begin(bool first, bool distant) {
 
 void end() {
     if (!bound) return;
-    api.bindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    api.bindFramebuffer(GL_DRAW_FRAMEBUFFER, presentation::defaultFbo());
     bound = false;
 }
 
@@ -215,9 +220,8 @@ bool backBuffer() {
     if (bound) return false;
     GLint target = 0, buffer = 0, program = 0;
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &target);
-    if (target) return false;
     glGetIntegerv(GL_DRAW_BUFFER, &buffer);
-    if (buffer != GL_BACK) return false;
+    if (!mainBuffer(target, buffer)) return false;
     glGetIntegerv(GL_CURRENT_PROGRAM, &program);
     return !program;
 }
@@ -239,7 +243,7 @@ bool opaqueDepth() {
     glGetIntegerv(GL_CURRENT_PROGRAM,&current);
     glGetBooleanv(GL_COLOR_WRITEMASK,write);
     glGetBooleanv(GL_DEPTH_WRITEMASK,&depth);
-    return !target && buffer==GL_BACK && !current && compare==GLint(layer.compare) &&
+    return mainBuffer(target, buffer) && !current && compare==GLint(layer.compare) &&
            depth && write[0] && write[1] && write[2] && write[3]==layer.write[3];
 }
 
