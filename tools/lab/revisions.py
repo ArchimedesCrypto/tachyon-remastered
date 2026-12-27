@@ -14,10 +14,14 @@ STREAMS = (portraits, ui_icons, encyclopedia_pack, media_pack)
 ROOM_FILES = {slot: f"LabRoom{slot}.pack" for slot in rooms.ROOMS}
 
 
-def artwork(viewer, *, kite_revision=None, sable_revision=None):
+def artwork(viewer, *, kite_revision=None, sable_revision=None, streamed_views=False):
     """Require every new input for an update. Never silently discard an existing map."""
     yield "Glide2x.dll", build.load_build(playback=viewer)[build.DRIVER]
-    yield "LabArt.pack", plates.pack(plates.study("enamel"))
+    art = plates.study("enamel")
+    if streamed_views:
+        # SYV1 owns these tags in Steam. A failed stream must reach stock.
+        art = tuple(p for p in art if p not in (plates.KITE, plates.SABLE))
+    yield "LabArt.pack", plates.pack(art)
     yield "LabShape.pack", model.pack("kite", kite_revision)[1]
     yield "LabSable.pack", model.pack("sable", sable_revision)[1]
     for study, name in fleet_packs.HULL_FILES.items():

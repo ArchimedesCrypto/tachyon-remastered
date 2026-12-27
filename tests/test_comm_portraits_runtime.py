@@ -44,9 +44,15 @@ class PortraitTests(unittest.TestCase):
         for _, slot, name in rows:
             target = name[1:] + "1" if name.startswith("F") else name
             self.assertEqual(portraits.SLOTS[int(slot) - 1], target)
+        # The still study header documents aliases of existing PRT1 slots.
+        stills = (INCLUDE / "comm_stills_keys.h").read_text("ascii")
+        aliases = {int(tag, 16) for tag in re.findall(r"0x([0-9a-f]+)ULL", stills)}
+        expected = {int(tag, 16) for tag, _, name in rows if name.startswith("F") or name == "JAKEFACE"}
+        self.assertEqual(aliases, expected)
+        self.assertEqual(len(aliases), 26)
         existing = set()
         for path in INCLUDE.iterdir():
-            if path.suffix in (".h", ".cpp") and path.name != "portrait_keys.h":
+            if path.suffix in (".h", ".cpp") and path.name not in ("portrait_keys.h", "comm_stills_keys.h"):
                 existing.update(int(tag, 16) for tag in re.findall(
                     r"0x([0-9a-f]+)ULL\b", path.read_text("utf8"), re.I))
         self.assertGreaterEqual(len(existing), 1044)

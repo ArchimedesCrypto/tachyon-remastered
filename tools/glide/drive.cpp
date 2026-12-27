@@ -74,10 +74,13 @@ bool boostCard(const light::Bounds& b,float& phase) {
 bool draw(const Frame& at, Pass pass, double power) {
     if (!(power > .001 && power <= 1.001) ||
         (pass != Halo && pass != Diffuser && pass != Jet)) return false;
+    const auto* hull=enginesFor(at.hull);
+    if (!hull || at.view.units!=1) return false;
     const bool single=at.hull==registration::Hull::Sable;
     const Cluster engines = cluster(at);
     const Vec aft = at.forward*(-1);
-    double length = single ? 1.2+1.7*power : 1.6 + 3.5*power;
+    const bool fleet=!single && at.hull!=registration::Hull::Kite;
+    double length = (hull->idle+hull->travel*power)*(fleet ? at.scale : 1.);
     const double gain = (single ? .82 : ((at.support & registration::Chase) ? .82 : 1.15))*std::sqrt(power);
     const bool closeBell=single && (at.support&registration::RearZoom);
     // Extent of each pass in nozzle radii. Match the limits in the shader.
@@ -90,7 +93,7 @@ bool draw(const Frame& at, Pass pass, double power) {
         }
         if (!(length>(closeBell ? .84 : single ? 1. : 1.5))) return false;
     }
-    Bounds bounds[3];
+    Bounds bounds[4];
     for (unsigned i = 0; i < engines.count; ++i) {
         const Nozzle& n = engines.nozzles[i];
         if (!bounds[i].include(n.mouth, reach*n.bore) ||
@@ -128,7 +131,7 @@ bool draw(const Frame& at, Pass pass, double power) {
     glPopAttrib();
     if (single && !tripled[pass]++)
         GlideMsg("Drive: triple emitters active pass=%u power=%.3f\n", unsigned(pass), power);
-    if (!single && !drawn[pass]++)
+    if (!single && !fleet && !drawn[pass]++)
         GlideMsg("Drive: twin emitters active pass=%u power=%.3f\n", unsigned(pass), power);
     return true;
 }

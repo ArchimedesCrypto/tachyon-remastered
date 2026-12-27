@@ -213,7 +213,7 @@ class FleetRuntime(unittest.TestCase):
             shutil.which("cl.exe", path=env["PATH"]), "/nologo", "/EHsc", "/O2", "/W2",
             "/DCPPDLL", "/DWIN32", "/D_WINDOWS", "/D_CRT_SECURE_NO_WARNINGS", "/I.",
             "/Iplatform/windows", f"/I{INCLUDE}", str(HERE/"renderer/fleet_runtime.cpp"),
-            str(INCLUDE/"scene.cpp"), f"/Fe:{exe}", "/link", *build.LIBRARIES,
+            str(INCLUDE/"drive.cpp"), str(INCLUDE/"scene.cpp"), f"/Fe:{exe}", "/link", *build.LIBRARIES,
         ], cwd=work, env=env, check=True, timeout=120)
         (work/"LabShape.kite").touch()
         path = archive_path()

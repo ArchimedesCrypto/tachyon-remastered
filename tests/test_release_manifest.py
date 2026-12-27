@@ -64,7 +64,9 @@ class ReleaseManifest(unittest.TestCase):
         self.assertNotIn("private-name", err.getvalue())
 
     def test_world_runtime_sources(self):
-        for filename in ("world_packs.py", "world_hulls.h", "world_keys.h", "effect_keys.h"):
+        for filename in ("world_packs.py", "world_hulls.h", "world_keys.h", "effect_keys.h",
+                         "combat_vfx.h", "combat_vfx_keys.h", "fleet_drives.h",
+                         "shipyard_views.py", "shipyard_views_keys.h", "comm_stills_keys.h"):
             self.assertEqual(manifest.category("tools/glide/" + filename), "code")
         self.assertEqual(manifest.category("docs/steam-world-runtime.md"), "docs")
 
@@ -283,7 +285,7 @@ class Reconciliation(unittest.TestCase):
         ).splitlines()
         self.assertCountEqual(names, manifest.STUDIES)
         self.assertEqual(sum(n.endswith(".glb") for n in names), 200)
-        self.assertEqual(sum(n.endswith(".png") for n in names), 966)
+        self.assertEqual(sum(n.endswith(".png") for n in names), 1008)
         self.assertEqual(sum(n.endswith(".blend") for n in names), 114)
         for row in self.rows("fleet"):
             name = row["revision"].removesuffix("-r01")

@@ -83,7 +83,11 @@ def steam(directory, width):
             sizes[f"LabWideRoom{slot}.pack"] = (directory/name).stat().st_size
         for name in cabin.wide_names():
             sizes[name] = (directory/name).stat().st_size
-    mapped = image_size((directory/"Glide2x.dll").read_bytes())
+    # All streamed caches upload synchronously. Charge the largest incoming
+    # RGBA plate (a tall Shipyard canvas), not the GPU-resident LRU textures.
+    from . import shipyard_views
+    scratch = max(4*w*h for _, _, (w, h) in shipyard_views.SLOTS)
+    mapped = scratch + image_size((directory/"Glide2x.dll").read_bytes())
     return budget(sizes, mapped, width)
 
 

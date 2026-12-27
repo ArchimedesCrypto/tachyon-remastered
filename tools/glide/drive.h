@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #pragma once
 #include "registration.h"
+#include "fleet_drives.h"
 #include "plates.h"
 #include "sable.h"
 #include "light.h"
@@ -27,13 +28,38 @@ inline Vec socket(const Frame& at, double side) {
 // slightly above the fitted reference socket, and the middle one is larger.
 constexpr double sablePitch = .62928, sableAxis = .1652;
 struct Nozzle { Vec mouth{}; double bore=0; };
-struct Cluster { Nozzle nozzles[3]; unsigned count=0; };
+inline const fleet_drives::Hull* enginesFor(registration::Hull hull) {
+    using registration::Hull;
+    using fleet_drives::hulls;
+    switch (hull) {
+    case Hull::Kite: return &hulls[0];
+    case Hull::Sable: return &hulls[1];
+    case Hull::Archangel: return &hulls[2];
+    case Hull::Battleaxe: return &hulls[3];
+    case Hull::Claymore: return &hulls[4];
+    case Hull::Cutlass: return &hulls[5];
+    case Hull::Mace: return &hulls[6];
+    case Hull::Pegasus: return &hulls[7];
+    case Hull::Phoenix: return &hulls[8];
+    case Hull::Poseidon: return &hulls[9];
+    case Hull::Warhammer: return &hulls[10];
+    default: return nullptr;
+    }
+}
+struct Cluster { Nozzle nozzles[4]; unsigned count=0; };
 inline Cluster cluster(const Frame& at) {
     Cluster out;
     if (at.hull==registration::Hull::Sable) {
         for (int i=-1; i<=1; ++i)
             out.nozzles[out.count++]={at.world(i*sablePitch,sableAxis,-sable::nozzle),
                                       (i ? .195 : .233)*at.scale};
+    } else if (at.hull!=registration::Hull::Kite) {
+        if (const auto* hull=enginesFor(at.hull)) {
+            for (unsigned i=0;i<hull->count;++i) {
+                const auto& s=hull->sockets[i];
+                out.nozzles[out.count++]={at.world(s.x,s.up,-s.aft),s.bore*at.scale};
+            }
+        }
     } else {
         for (int side=-1; side<=1; side+=2)
             out.nozzles[out.count++]={socket(at,side),.286*modelScale};

@@ -95,7 +95,8 @@ struct Cache {
         return name;
     }
 
-    bool draw(unsigned slot, const instruments::Rect& box, const char* path, const char* magic) {
+    bool draw(unsigned slot, const instruments::Rect& box, const char* path, const char* magic,
+              float bottomUV=1.f) {
         if (!tried) {
             tried = true;
             FILE* input = fopen(path,"rb");
@@ -114,8 +115,8 @@ struct Cache {
         glBegin(GL_QUADS);
         glTexCoord2f(0,0); glVertex2i(box.left,box.top);
         glTexCoord2f(1,0); glVertex2i(box.right(),box.top);
-        glTexCoord2f(1,1); glVertex2i(box.right(),box.bottom());
-        glTexCoord2f(0,1); glVertex2i(box.left,box.bottom());
+        glTexCoord2f(1,bottomUV); glVertex2i(box.right(),box.bottom());
+        glTexCoord2f(0,bottomUV); glVertex2i(box.left,box.bottom());
         glEnd();
         return true;
     }

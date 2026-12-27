@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "streamed_plates.h"
 #include "ui_icons.h"
+#include "shipyard_views_keys.h"
 #include "icon_keys.h"
 #include "wire_keys.h"
 #include "wingmen_keys.h"
@@ -53,8 +54,40 @@ static_assert(sizeof(Record)==16, "ICN1 layout");
 streamed_plates::Cache<Record,slots,15> cache = {};
 }
 
+namespace shipyard {
+using shipyard_views_keys::entries;
+struct ViewRecord {
+    uint64_t tag;
+    uint32_t slot, crc;
+    bool dimensions(unsigned& width, unsigned& height) const {
+        const auto& tile=entries[slot-1];
+        width=tile.width*4;
+        height=tile.height*(slot>11 ? 8 : 4);
+        return tag==tile.tag;
+    }
+};
+static_assert(sizeof(ViewRecord)==16 && length(entries)==16, "SYV1 inventory");
+streamed_plates::Cache<ViewRecord,16,4> views{};
+}
+
 bool draw(const materials::Key& key, const TVertexStruct* vertices, long count) {
     if (count!=2 || key.format!=11 || key.palette || !plates::enabled()) return false;
+    if (key.height==256 && (key.width==128 || key.width==256)) {
+        unsigned slot=0;
+        for (const auto& tile:shipyard::entries) {
+            ++slot;
+            if (key.tag!=tile.tag || key.width!=tile.width) continue;
+            instruments::Rect box;
+            if (!instruments::rectangle(vertices,box,Glide.WindowWidth)) return false;
+            // Loadout submits only the occupied rectangle (e.g. Orion
+            // 156x239). Restore the clear padding at native logical scale.
+            if (box.width>int(tile.width) || box.height>int(tile.height)) return false;
+            box.width=tile.width;
+            box.height=tile.height;
+            // The last five canvases include the clear lower Glide tile.
+            return shipyard::views.draw(slot,box,"LabShipyard.pack","SYV1",slot>11 ? .5f : 1.f);
+        }
+    }
     unsigned first, last;
     if (key.height==32 && (key.width==32 || key.width==64)) {
         first = 1;
@@ -76,5 +109,5 @@ bool draw(const materials::Key& key, const TVertexStruct* vertices, long count) 
     return false;
 }
 
-void release() { cache.release(); }
+void release() { cache.release(); shipyard::views.release(); }
 }

@@ -7,6 +7,8 @@
 #include "aperture.h"
 #include "sky_shader.h"
 #include "gate_effects.h"
+#include "combat_vfx.h"
+#include "combat_vfx_keys.h"
 
 namespace frontend_screens {
 namespace { frontend::Sequence frame; }
@@ -57,6 +59,31 @@ struct Context {
     sky::Locations skyUniforms;
     gate_effects::Locations gateUniforms{};
     Binding gate;
+    bool combatTried=false;
+    GLuint combatProgram=0;
+    int effect=-1, layer=-1, phase=-1;
+
+    bool combat(const combat_vfx::Key& s) {
+        if (!combatTried) {
+            combatTried=true;
+            if (!api.load()) return false;
+            combatProgram=api.program(combat_vfx::vertex,combat_vfx::fragment);
+            if (!combatProgram) return false;
+            effect=api.uniform(combatProgram,"effect");
+            layer=api.uniform(combatProgram,"layer");
+            phase=api.uniform(combatProgram,"u");
+            if (effect<0 || layer<0 || phase<0) {
+                api.deleteProgram(combatProgram);
+                combatProgram=0;
+            }
+        }
+        if (!combatProgram) return false;
+        api.use(combatProgram);
+        api.setInt(effect,s.effect);
+        api.setInt(layer,s.layer);
+        api.setFloat(phase,s.u);
+        return true;
+    }
 
     void init() {
         initialized=true;
@@ -78,6 +105,19 @@ constexpr Signature signatures[]={
 };
 unsigned frameNumber=0;
 
+const combat_vfx::Key* combatKey(const materials::Key& key) {
+    if (key.format!=5 || !key.palette) return nullptr;
+    unsigned lo=0, hi=sizeof(combat_vfx::keys)/sizeof(combat_vfx::Key);
+    while (lo<hi) {
+        const unsigned mid=(lo+hi)/2;
+        const auto& s=combat_vfx::keys[mid];
+        if (s.tag<key.tag) lo=mid+1;
+        else if (s.tag>key.tag) hi=mid;
+        else return unsigned(s.width)==key.width && unsigned(s.height)==key.height ? &s : nullptr;
+    }
+    return nullptr;
+}
+
 bool automatic(const materials::Key& key,Binding& binding) {
     if (key.format!=5 || !key.palette) return false;
     for (const auto& s:signatures) {
@@ -94,6 +134,14 @@ bool begin(const materials::Key& key,const TVertexStruct* v,const TColorStruct* 
     if (count<1 || count>2048 || Glide.WindowWidth!=640 ||
         Glide.WindowHeight!=480 || Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return false;
     if (!ctx.initialized) ctx.init();
+    if (!ctx.disabled && count==2) {
+        if (const auto* s=combatKey(key)) {
+            light::Bounds box;
+            if (!box.collect(v,c,uv,count) || !aperture::billboard(box,v,uv,true) ||
+                box.a.hi<=0 || glIsEnabled(GL_FOG) || !scene::backBuffer()) return false;
+            return ctx.combat(*s);
+        }
+    }
     Binding g=ctx.gate;
     const bool live=automatic(key,g);
     if (!live && (count!=2 || key.format!=11 || key.palette)) return false;
@@ -147,6 +195,7 @@ void end() { ctx.api.use(0); }
 void advance() { ++frameNumber; }
 
 void release() {
+    if (ctx.combatProgram) ctx.api.deleteProgram(ctx.combatProgram);
     if (ctx.skyProgram) ctx.api.deleteProgram(ctx.skyProgram);
     if (ctx.gateProgram) ctx.api.deleteProgram(ctx.gateProgram);
     ctx={};

@@ -61,6 +61,23 @@ def study_files():
             files[f"assets/studies/{folder}/{name}.png"] = category
 
     pictures(
+        "shipyard_views/r01",
+        "stills",
+        """
+        archangl btlax claymr cutlas mace mako orion pegasus phoenx poseid warhmr blade claw
+        cutlass mohawk warhammr
+    """,
+    )
+    pictures(
+        "comm_stills/r01",
+        "stills",
+        """
+        fagtspk fbernspk fborafsp fboramsp fbosdspk fcathspk fcelspek fdemnspk fdorspk fgalgen
+        fixu3spk fixu4spk fixuspek fjakefac fkcspek fmadspk fmercspk fmishspk fnoltspk fpiraspk
+        fpixispk frandspk fryanspk fsuspk ftaraspk ftoraspk
+    """,
+    )
+    pictures(
         "briefings/r01",
         "stills",
         """

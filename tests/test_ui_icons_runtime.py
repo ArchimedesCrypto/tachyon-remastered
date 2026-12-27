@@ -13,7 +13,7 @@ from zlib import crc32
 from PIL import Image, ImageChops
 
 from tests.test_renderer import INCLUDE, compile_fixture
-from tools.glide import extension, sources, ui_icons
+from tools.glide import extension, shipyard_views, sources, ui_icons
 from tools.glide.ui_icons import HEADER, ENTRY, ROOT, SLOTS
 
 
@@ -111,7 +111,23 @@ class IconRuntimeTests(unittest.TestCase):
                 width, height = SLOTS[slot - 1][2]
                 pos += width * height * 4
             (root / "pixel.pack").write_bytes(bad)
-            print(subprocess.check_output([exe], cwd=root, timeout=45).decode().strip())
+            views = bytearray(shipyard_views.pack())
+            (root / "views.pack").write_bytes(views)
+            offset = HEADER.size + ENTRY.size * len(shipyard_views.SLOTS)
+            views[offset] ^= 1
+            (root / "broken.pack").write_bytes(views)
+            views[offset] ^= 1
+            print(subprocess.check_output([exe], cwd=root, timeout=60).decode().strip())
+            for slot, (path, _, (w, h)) in enumerate(shipyard_views.SLOTS, 1):
+                size = w, 1024
+                image = Image.frombytes("RGBA", size, bytes(views[offset:offset+w*1024*4]))
+                offset += w*h*4
+                bg = Image.new("RGBA", size, (0, 0, 255, 255))
+                expected = Image.alpha_composite(bg, image).convert("RGB")
+                actual = Image.frombytes("RGB", size, (root / f"view{slot}.rgb").read_bytes(),
+                                         "raw", "RGB", 0, -1)
+                for _, error in ImageChops.difference(expected, actual).getextrema():
+                    self.assertLessEqual(error, 1, path)
             for slot, (path, _, size) in enumerate(SLOTS, 1):
                 with Image.open(ROOT / path) as image:
                     bg = Image.new("RGBA", size, (0, 0, 255, 255))

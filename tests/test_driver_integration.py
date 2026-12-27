@@ -19,6 +19,7 @@ class DriverIntegrationTests(unittest.TestCase):
         revision = extension.revision()
         for name in (
             "frontend_keys.h", "frontend_screens.h", "frontend_screens.cpp",
+            "combat_vfx.h", "combat_vfx_keys.h", "fleet_drives.h", "shipyard_views_keys.h",
             "sky_keys.h", "sky_shader.h", "gate_effects.h", "driver_effects.h", "driver_effects.cpp",
         ):
             self.assertEqual(extension.SOURCES.count(name), 1)
@@ -41,6 +42,12 @@ class DriverIntegrationTests(unittest.TestCase):
         self.assertEqual(len(tables["icons"]), 171)
         self.assertEqual(len(tables["media"]), 291)
         self.assertEqual(len(set.union(*tables.values())), 1666)
+        for name in ("shipyard_views_keys", "combat_vfx_keys"):
+            tags = re.findall(r"0x([0-9a-f]+)ULL", (extension.HERE / (name + ".h")).read_text())
+            self.assertEqual(len(set(tags)), 566 if name.startswith("combat") else 16)
+            for path in extension.HERE.glob("*.h"):
+                if path.stem != name:
+                    self.assertFalse(set(tags) & set(re.findall(r"0x([0-9a-f]+)ULL", path.read_text())), path)
         for a, b in combinations(tables, 2):
             self.assertFalse(tables[a] & tables[b], (a, b, tables[a] & tables[b]))
 
@@ -171,5 +178,11 @@ int main() {
     release();
     release();
     assert(!bound && deleted==2);
+    enabled=false;
+    fail=true;
+    const auto& s=combat_vfx::keys[0];
+    materials::Key combat{s.tag,123,unsigned(s.width),unsigned(s.height),5};
+    assert(!begin(combat,v,colors,uv,2) && !bound && compiled==5);
+    release();
 }
 """

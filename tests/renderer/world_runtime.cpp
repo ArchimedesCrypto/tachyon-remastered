@@ -39,6 +39,42 @@ static void effects() {
         driver_effects::release();
     }
     assert(seen==15);
+    seen=0;
+    unsigned dispatched=0;
+    for (const auto& s:combat_vfx::keys) {
+        materials::Key key{s.tag,123,unsigned(s.width),unsigned(s.height),5};
+        assert(driver_effects::begin(key,v,c,uv,2));
+        ++dispatched;
+        if (!(seen&(1u<<s.effect)) && !s.layer && s.u>.2f && s.u<.8f) {
+            glClear(GL_COLOR_BUFFER_BIT);
+            glBegin(GL_QUADS);
+            glTexCoord2f(0,0); glVertex2f(200,120);
+            glTexCoord2f(1,0); glVertex2f(440,120);
+            glTexCoord2f(1,1); glVertex2f(440,360);
+            glTexCoord2f(0,1); glVertex2f(200,360);
+            glEnd();
+            std::vector<unsigned char> rgb(1080*1080*3);
+            glReadPixels(900,540,1080,1080,GL_RGB,GL_UNSIGNED_BYTE,rgb.data());
+            unsigned lit=0;
+            for (auto value:rgb) if (value) ++lit;
+            printf("Combat %d lit channels=%u\n",s.effect,lit);
+            assert(lit);
+            seen|=1u<<s.effect;
+        }
+        driver_effects::end();
+        assert(glGetError()==GL_NO_ERROR);
+        v[0].ax=1;
+        assert(!driver_effects::begin(key,v,c,uv,2));
+        v[0].ax=200;
+        assert(!driver_effects::begin(key,v,c,uv,1));
+    }
+    assert(seen==255 && dispatched==566);
+    driver_effects::release();
+    assert(SetEnvironmentVariableA("TACHYON_VFX","0"));
+    const auto& s=combat_vfx::keys[0];
+    assert(!driver_effects::begin({s.tag,123,unsigned(s.width),unsigned(s.height),5},v,c,uv,2));
+    assert(SetEnvironmentVariableA("TACHYON_VFX",nullptr));
+    driver_effects::release();
     glDisable(GL_BLEND);
     glEnable(GL_DEPTH_TEST);
 }
@@ -132,6 +168,27 @@ int main() {
     glOrtho(0,640,480,0,-1,1);
     glMatrixMode(GL_MODELVIEW);
     effects();
+    unsigned sockets=0;
+    for (unsigned i=0;i<unsigned(Hull::World);++i) {
+        Frame pose{{0,0,-44},{1,0,0},{0,1,0},{0,0,-1},1,0,0};
+        pose.hull=Hull(i);
+        const auto engines=drive::cluster(pose);
+        assert(engines.count==drive::enginesFor(pose.hull)->count);
+        sockets+=engines.count;
+        for (auto pass:{drive::Halo,drive::Jet}) {
+            glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+            assert(drive::draw(pose,pass,.55));
+            for (unsigned j=0;j<engines.count;++j) {
+                const auto p=engines.nozzles[j].mouth;
+                unsigned char rgb[4];
+                glReadPixels(int(4.5*(centerX-focal*p.x/p.z)),int(4.5*(centerY-focal*p.y/p.z)),
+                             1,1,GL_RGBA,GL_UNSIGNED_BYTE,rgb);
+                assert((rgb[0] || rgb[1] || rgb[2]) && glGetError()==GL_NO_ERROR);
+            }
+        }
+        printf("Drive %s sockets=%u\n",drive::enginesFor(pose.hull)->name,engines.count);
+    }
+    assert(sockets==35);
     unsigned index,n,total=0,first=0;
     while (fread(&index,4,1,stdin)==1) {
         assert(fread(&n,4,1,stdin)==1 && n && index<world_hulls::count);

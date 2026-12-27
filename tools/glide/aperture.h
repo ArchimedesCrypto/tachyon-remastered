@@ -15,9 +15,9 @@ inline bool radialLight(Pass pass) { return pass==Blast || pass==Shock; }
 // Complete, camera-facing sheets only. The two layers have independent
 // positions and sizes, so never infer one draw from the other.
 template<class Position,class UV>
-bool billboard(const light::Bounds& b,const Position* v,const UV* uv) {
+bool billboard(const light::Bounds& b,const Position* v,const UV* uv,bool ribbon=false) {
     const double w=b.x.width(), h=b.y.width();
-    if (!v || !uv || b.points!=6 || b.edges || !(w>0 && h>0 && w<=1.01*h && h<=1.01*w &&
+    if (!v || !uv || b.points!=6 || b.edges || !(w>0 && h>0 && (ribbon || (w<=1.01*h && h<=1.01*w)) &&
         b.q.lo>0 && b.q.hi<=b.q.lo*1.0001)) return false;
     // A bounding box alone also admits two unrelated or duplicate triangles.
     // Index corners by their UV bits and require a shared diagonal.
@@ -47,7 +47,7 @@ bool billboard(const light::Bounds& b,const Position* v,const UV* uv) {
     const auto x=corners[1]-corners[0], y=corners[2]-corners[0];
     return (shared==9 || shared==6) && (corners[3]-corners[0]-x-y).length()<.01*w &&
            x.cross(y).length()>.99*x.length()*y.length() &&
-           std::fabs(x.length()-y.length())<.01*w;
+           (ribbon || std::fabs(x.length()-y.length())<.01*w);
 }
 
 struct Effect {

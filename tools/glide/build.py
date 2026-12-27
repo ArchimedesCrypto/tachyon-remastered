@@ -198,13 +198,17 @@ def steam():
 
     def components():
         template = load_build()[SETTINGS]
-        yield from revisions.artwork(False)
+        yield from revisions.artwork(False, streamed_views=True)
         for slot, name in revisions.WIDE_FILES.items():
             yield name, rooms.pack(slot, wide=True)
         for name in cabin.wide_names():
             yield name, cabin.pack_named(name)
-        for module in revisions.STREAMS:
-            yield module.FILENAME, module.pack()
+        for name, (module, _) in installer.STREAMS.items():
+            packet = module.pack()
+            if module.HEADER.unpack_from(packet)[1] != len(module.SLOTS):
+                raise ValueError(f"Incomplete Steam stream {name}")
+            yield name, packet
+            del packet
         for study, name in world_packs.HULL_FILES.items():
             yield name, registry.pack_study(study)
         for name in installer.FLAGS:

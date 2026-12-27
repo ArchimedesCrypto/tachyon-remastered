@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "hull_context.h"
 namespace bolts { void release() {} }
-namespace drive {
-void release() {}
-bool draw(const Frame&,Pass,double) { return false; }
-}
 
 static void checkDraw(unsigned i,double depth) {
     Frame pose{{0,0,-depth},{1,0,0},{0,1,0},{0,0,1},::fleet::profiles[i].scale,

@@ -6,7 +6,7 @@ from . import portraits, tagged_plates
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1] / "assets/studies"
-FILENAME = "LabShipyardViews.pack"
+FILENAME = "LabShipyard.pack"
 STILL_FILENAME = "LabCommStills.pack"
 
 # Visible index bounds in the original canvas, exclusive right and bottom.
@@ -136,10 +136,15 @@ def slots(folder, sizes):
              (int(w) * 4, sizes[name][1] * 4)) for name, tag, w, _ in rows]
 
 
+HEADER, ENTRY = tagged_plates.HEADER, tagged_plates.ENTRY
+SLOTS = slots("shipyard_views", SIZES)
+MAX_BYTES = HEADER.size + sum(ENTRY.size + 4*w*h for _, _, (w, h) in SLOTS)
+
+
 def pack(root=ROOT):
     # Keep the tall canvas at 4x. Only the upper 1024 rows map to the keyed tile.
     return tagged_plates.pack(
-        root, slots("shipyard_views", SIZES), b"SYV1",
+        root, SLOTS, b"SYV1",
         resize_from={(1024, 2048): (2048, 4096), (1024, 1024): (4096, 4096), (512, 1024): (4096, 4096)},
         crops={"mako": (0, 0, 2048, 4096)})
 

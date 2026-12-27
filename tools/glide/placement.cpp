@@ -690,6 +690,14 @@ void flush() {
                 pose.scale=world_hulls::profiles[variant].unit;
             }
             if (fittedHull && background.behind(exterior.envelope) && airframe::draw(pose,background)) {
+                // These exteriors have a verified pose but no measured throttle
+                // pass. Use a steady cruise setting only on flight cameras.
+                char flag[2];
+                if (pose.hull!=Hull::World && pose.view.units==1 &&
+                    !(GetEnvironmentVariableA("TACHYON_VFX",flag,sizeof(flag))==1 && flag[0]=='0')) {
+                    drive::draw(pose,drive::Halo,.55);
+                    drive::draw(pose,drive::Jet,.55);
+                }
                 ++fitted;
                 ++replaced;
             } else {
