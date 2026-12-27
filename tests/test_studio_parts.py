@@ -17,7 +17,6 @@ from tools.studio import (
     battleaxe,
     bora_carrier,
     bora_cruiser,
-    bora_dagger,
     bora_destroyer,
     bora_frigate,
     bora_miner,
@@ -37,7 +36,6 @@ from tools.studio import (
     galspan_miner,
     galspan_station,
     gun_platform,
-    hajod_fighter,
     haven,
     ibis,
     kite,
@@ -47,9 +45,6 @@ from tools.studio import (
     mace,
     medical_facility,
     mega_gate,
-    merc_corvus,
-    merc_dart,
-    merc_piranha,
     nav_buoy,
     orbital_shipyard,
     pegasus,
@@ -67,7 +62,6 @@ from tools.studio import (
     space_torpedo,
     spy_probe,
     star_patrol_capital,
-    star_patrol_enforcer,
     tern,
     tns_inquirer,
     training_beacon,
@@ -89,7 +83,6 @@ STUDIES = {
     "battleaxe": battleaxe,
     "bora_carrier": bora_carrier,
     "bora_cruiser": bora_cruiser,
-    "bora_dagger": bora_dagger,
     "bora_destroyer": bora_destroyer,
     "bora_frigate": bora_frigate,
     "bora_miner": bora_miner,
@@ -109,7 +102,6 @@ STUDIES = {
     "galspan_miner": galspan_miner,
     "galspan_station": galspan_station,
     "gun_platform": gun_platform,
-    "hajod_fighter": hajod_fighter,
     "haven": haven,
     "ibis": ibis,
     "kite": kite,
@@ -119,9 +111,6 @@ STUDIES = {
     "mace": mace,
     "medical_facility": medical_facility,
     "mega_gate": mega_gate,
-    "merc_corvus": merc_corvus,
-    "merc_dart": merc_dart,
-    "merc_piranha": merc_piranha,
     "nav_buoy": nav_buoy,
     "orbital_shipyard": orbital_shipyard,
     "pegasus": pegasus,
@@ -139,7 +128,6 @@ STUDIES = {
     "space_torpedo": space_torpedo,
     "spy_probe": spy_probe,
     "star_patrol_capital": star_patrol_capital,
-    "star_patrol_enforcer": star_patrol_enforcer,
     "tern": tern,
     "tns_inquirer": tns_inquirer,
     "training_beacon": training_beacon,
@@ -165,9 +153,9 @@ class ConstructionTests(unittest.TestCase):
                                 self.assertTrue(min(axis) < 0 < max(axis), name)
                     points = [p for body in kit.bodies.values() for p in body.points]
                     if meta["type"] in {"beacon", "cargo", "asteroid", "station", "structure"} or key in {
-                        "bora_dagger", "cassitor_drone", "hajod_fighter", "star_patrol_capital",
+                        "cassitor_drone", "star_patrol_capital",
                         "spy_probe", "tns_inquirer",
-                        "light_freighter", "merc_corvus", "baronial_shuttle",
+                        "light_freighter", "baronial_shuttle",
                         "accelerator_ring",
                     }:
                         for name, body in kit.bodies.items():
@@ -214,6 +202,28 @@ class ConstructionTests(unittest.TestCase):
                         self.check_shells(kit)
                 for a, b in zip(*sizes):
                     self.assertLess(abs(a - b) / a, 0.05)
+
+    def test_merc_patrol_construction(self):
+        from tools.studio import pak_merc_patrol_fighters as fighters
+
+        for name in fighters.FIGHTERS:
+            spec = json.loads((ART / (name + ".json")).read_text(encoding="utf-8"))
+            sizes = []
+            for level in spec["levels"]:
+                with self.subTest(key=name, level=level["id"]):
+                    kit = fighters.Craft(level["id"] == "near").build(name)
+                    self.assertEqual(set(spec["required_materials"]), {k[1] for k in kit.bodies})
+                    points = [p for body in kit.bodies.values() for p in body.points]
+                    self.assertTrue(all(math.isfinite(v) for p in points for v in p))
+                    x, y, z = (max(v) - min(v) for v in zip(*points))
+                    sizes.append((x, z, y))
+                    for width, limit in zip(sizes[-1], spec["bounds_m"]):
+                        self.assertLessEqual(width, limit)
+                    count = sum(len(f) - 2 for body in kit.bodies.values() for f in body.faces)
+                    self.assertLessEqual(count, level["triangles"])
+                    self.check_shells(kit)
+            for a, b in zip(*sizes):
+                self.assertLess(abs(a - b) / a, 0.05)
 
     def check_shells(self, kit):
         for name, body in kit.bodies.items():

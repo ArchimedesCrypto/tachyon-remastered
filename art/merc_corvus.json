@@ -5,19 +5,23 @@
   "label": "Elite Mercenary Corvus",
   "type": "flight-study",
   "source": "Original Blender geometry and materials for this project",
+  "reference": "CORVUS.PAK",
   "units": "m",
   "axes": {"up": "+Y", "forward": "+Z"},
   "levels": [
     {"id": "near", "min_height_px": 165, "triangles": 120000},
     {"id": "far", "min_height_px": 0, "triangles": 9000}
   ],
-  "bounds_m": [19, 8, 18],
+  "bounds_m": [16.1, 2.8, 15.5],
   "max_texture": 1024,
-  "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Ochre", "Titanium", "Glass", "Drive", "Signal"],
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Glass", "Drive", "Signal"],
   "anchors": {
-    "bow": [0, -8.5, 0],
-    "pilot": [0, -3.5, 1.2],
-    "exhaust": [1.65, 8, 0],
-    "marker": [0, 0, 2]
+    "bow": [0, -9.87, -1.13],
+    "pilot": [0, -7.2, -0.1],
+    "marker": [0, 0, 1.7],
+    "exhaust.port": [5.87, 4.98, 0.18],
+    "exhaust.starboard": [-5.87, 4.98, 0.18],
+    "muzzle.port": [2.14, -6.2, -0.56],
+    "muzzle.starboard": [-2.14, -6.2, -0.56]
   }
 }

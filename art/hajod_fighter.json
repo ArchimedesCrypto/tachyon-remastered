@@ -5,19 +5,21 @@
   "label": "Baronial Hajod Fighter",
   "type": "flight-study",
   "source": "Original Blender geometry and materials for this project",
+  "reference": "HAJOD1.PAK",
   "units": "m",
   "axes": {"up": "+Y", "forward": "+Z"},
   "levels": [
     {"id": "near", "min_height_px": 165, "triangles": 120000},
     {"id": "far", "min_height_px": 0, "triangles": 9000}
   ],
-  "bounds_m": [23, 6, 18],
+  "bounds_m": [11.5, 5.1, 12.7],
   "max_texture": 1024,
-  "required_materials": ["Drive", "Glass", "Ink", "Ochre", "Signal", "Titanium", "Vermilion"],
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Copper", "Glass", "Drive", "Signal"],
   "anchors": {
-    "bow": [0, -7, 0],
-    "pilot": [0, -2, 1],
-    "exhaust.port": [3.5, 8.5, 0],
-    "exhaust.starboard": [-3.5, 8.5, 0]
+    "bow": [0, -5.01, 0.77],
+    "pilot": [0, -4.4, 0.8],
+    "marker": [0, 0, 2.9],
+    "exhaust": [0, 4.9, 1.19],
+    "muzzle": [0, -5.02, -2.41]
   }
 }
