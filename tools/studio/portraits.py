@@ -1,4 +1,4 @@
-"""E14.2 comm portrait pilot: six pilots and one four-frame talk loop.
+"""E14.2 comm portraits: Jake and five speakers with four-frame talk loops.
 
 python -m tools.studio.portraits render all          512 pixel plates
 python -m tools.studio.portraits render jakeface --draft
@@ -7,12 +7,16 @@ python -m tools.studio.portraits compare --archive PATH
 Blender 3.3.1 draws the plates at twice their final size. The host adds bloom, the
 comm raster and the rounded window. Comparison sheets hold retail pixels, so they are
 written under .local and never belong in Git.
+
+Retail comm frames carry 30 fixed scanlines and white static. The plates keep both at
+about half strength. JAKEFACE is a clean cockpit view and stays clean.
 """
 
 import argparse
 from pathlib import Path
 import subprocess
 import sys
+import zlib
 
 import numpy as np
 
@@ -23,8 +27,17 @@ STUDIES = ROOT / "assets/studies/portraits/r01"
 LOCAL = ROOT / ".local/portrait-study"
 SIZE = 512
 RADIUS = 14.5 / 128
-TALK = ("agtspk1", "agtspk2", "agtspk3", "agtspk4")
-NAMES = ("jakeface", *TALK, "galgen1", "solcom1", "piraspk1", "cathspk1")
+# Scanline depth and static level of each speaker, after the retail quartets
+SPEAKERS = {
+    "agtspk": (0.075, 1.0),
+    "galgen": (0.04, 0.6),
+    "solcom": (0.085, 1.0),
+    "piraspk": (0.08, 1.0),
+    "cathspk": (0.065, 1.0),
+}
+TALK = {speaker: tuple(f"{speaker}{k}" for k in range(1, 5)) for speaker in SPEAKERS}
+NAMES = ("jakeface", *sum(TALK.values(), ()))
+LINES = 30
 
 
 def studio(name, draft):
@@ -80,16 +93,16 @@ def window(size=SIZE):
     return Image.fromarray((solid * 255).astype(np.uint8)).resize((size, size), Image.BOX)
 
 
-def raster(a, phase):
-    """Faint comm lines, grain, a drifting sync band and the inner bezel glow."""
+def raster(a, seed, depth=0.07, static=1.0):
+    """Retail scanlines over a fine raster, white static and the inner bezel glow."""
     y, x = np.mgrid[:SIZE, :SIZE] + 0.5
-    rng = np.random.default_rng(20 + phase)
-    lines = 1 + 0.05 * np.cos(np.pi * (y + phase) / 2)
-    band = 1 + 0.05 * np.exp(-(((y - (97 + 173 * phase) % SIZE) / 26) ** 2))
-    grain = rng.normal(0, 0.011, (SIZE, SIZE)) + rng.normal(0, 0.008, (SIZE, 1))
+    rng = np.random.default_rng(seed)
+    lines = 1 + depth * np.cos(2 * np.pi * LINES * (y - 2) / SIZE) + 0.025 * np.cos(np.pi * y / 2)
+    coarse = rng.normal(0, 0.017, (SIZE // 2, SIZE // 2)).repeat(2, 0).repeat(2, 1)
+    grain = coarse + rng.normal(0, 0.014, (SIZE, SIZE)) + rng.normal(0, 0.006, (SIZE, 1))
     far = np.maximum(np.abs(x - SIZE / 2), np.abs(y - SIZE / 2)) - SIZE / 2 + 26
     bezel = 0.03 * np.exp(-((far / 7) ** 2))
-    return a * (lines * band)[..., None] + (grain + bezel)[..., None] * (0.92, 1.0, 1.04)
+    return a * lines[..., None] + (static * grain + bezel)[..., None] * (0.92, 1.0, 1.04)
 
 
 def finish(name, target):
@@ -106,7 +119,7 @@ def finish(name, target):
         bloom = bloom + gain * np.asarray(soft, float) / 255
     a = 1 - (1 - a) * (1 - np.clip(bloom, 0, 1))
     if name != "jakeface":
-        a = raster(a, TALK.index(name) if name in TALK else NAMES.index(name))
+        a = raster(a, zlib.crc32(name.encode()), *SPEAKERS[name[:-1]])
     result = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))
     result.putalpha(window())
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -127,7 +140,7 @@ def render(names, draft):
 
 
 def compare(archive):
-    """Private sheets: retail frames beside or above their replacements."""
+    """Private sheet: retail frames beside their replacements."""
     import io
 
     from PIL import Image, ImageDraw, ImageFont
@@ -172,12 +185,9 @@ def compare(archive):
         print(path)
 
     old, new = "PREVIOUS  2000 retail, 128 x 128", "ENHANCED  512 x 512 Cycles"
-    people = [n for n in NAMES if n not in TALK[1:]]
-    pairs = [((n, f"{n.upper()}  {old}", False), (n, f"{n.upper()}  {new}", True)) for n in people]
-    sheet(LOCAL / "previous_vs_enhanced.png", "E14.2 comm portrait pilot. Each pair: previous left, enhanced right",
-          [sum(pairs[:3], ()), sum(pairs[3:], ())])
-    sheet(LOCAL / "agtspk_talk_compare.png", "E14.2 AGTSPK talk loop. Previous above, enhanced below",
-          [[(n, f"{n.upper()}  {label}", bright) for n in TALK] for label, bright in ((old, False), (new, True))])
+    rows = [[(n, f"{n.upper()}  {label}", bright) for bright, label in ((False, old), (True, new)) for n in loop]
+            for loop in (*TALK.values(), NAMES[:1])]
+    sheet(LOCAL / "wave12a_compare.png", "E14.2 comm portraits. Retail frames left, their enhanced frames right", rows)
 
 
 def main():

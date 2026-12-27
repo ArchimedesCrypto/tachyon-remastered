@@ -3,12 +3,34 @@
 import numpy as np
 
 from tools.studio.comm_kit import (
-    BLACK, RED, Eye, beam, eyebrow, flesh, louvres, pilot_lights, stripe, suit, void,
+    BLACK, RED, Eye, beam, eyebrow, flesh, louvres, nod, pilot_lights, stripe, suit, void,
 )
 from tools.studio.relief import Sheet, bump, curve, dome, ellipsoid, plane, ramp
 
 
-def galspan(rig):
+# Drift, roll, jaw and body offsets measured on frames two to four of each retail quartet
+TALK = {
+    "galgen": ({"x": 1.9, "y": -0.2, "roll": 0.0071, "jaw": (-1.5, -5.3)},
+               {"x": 2.8, "y": 0.6, "roll": 0.0108, "jaw": (-2, -2.6)},
+               {"x": 2.6, "y": 2.0, "roll": 0.0102, "jaw": (-1.7, 3.2)}),
+    "solcom": ({"x": 1.6, "y": -0.2, "roll": 0.0045, "jaw": (-0.8, -2.2)},
+               {"x": 1.4, "y": 11.4, "roll": 0.0035, "jaw": (-0.8, -8)},
+               {"x": 1.2, "y": 16.3, "roll": 0.0035, "jaw": (-1, -4.5)}),
+    "piraspk": ({"x": 2.2, "y": -0.8, "roll": -0.0151, "body": (1.3, 0)},
+                {"x": 2.0, "y": -4.7, "roll": -0.013, "body": (1.1, 1.6)},
+                {"x": -0.4, "y": 0.5, "roll": 0.0068, "body": (-0.8, -0.1)}),
+    "cathspk": ({"x": 0.9, "roll": 0.0062, "jaw": (-0.1, -1.2)},
+                {"x": 1.3, "y": 2.4, "roll": 0.0046, "jaw": (-1.1, 0.8)},
+                {"x": 0.4, "y": 8.4, "roll": -0.0055, "jaw": (-0.6, 5)}),
+}
+
+
+def talk(rig, name, frame):
+    if frame > 1:
+        nod(rig, **TALK[name][frame - 2])
+
+
+def galspan(rig, frame=1):
     """GalSpan officer: slate helmet, brown smoked visor, pale breather."""
     teal, rail = (0.115, 0.135, 0.13), (0.012, 0.014, 0.016)
     s = Sheet([(-60, -60), (956, -60), (956, 956), (-60, 956)], lambda x, y: -300 - 0.00035 * (x - 448) ** 2 - 0.1 * y, 0)
@@ -129,10 +151,10 @@ def galspan(rig):
     for p in ((372, 662), (372, 714), (548, 662), (548, 714), (396, 566), (544, 566)):
         s.bolt(*p, 4.5)
     s.age(164, bare=(0.6, 0.56, 0.5), wear=0.55)
-    rig.add(s, "Breather", 60)
+    rig.add(s, "Breather", 60, head="jaw")
     s = Sheet([(420, 736), (506, 736), (500, 756), (426, 756)], plane(290), 5)
     s.coat((0.4, 0.38, 0.35), 0.8, 0.3)
-    rig.add(s, "Valve", 40)
+    rig.add(s, "Valve", 40, head="jaw")
 
     cyan = (0.16, 0.66, 1.0)
     rig.glint(visor, 390, 440, (1.0, 0.76, 0.56), 420, (420, 420), 1100)
@@ -141,9 +163,10 @@ def galspan(rig):
     rig.lamp((1500, 700, 330), (640, 560, 150), cyan, 1800, 320)
     rig.lamp((300, -800, 700), (450, 150, 100), (0.95, 0.97, 0.95), 1100, 460, gloss=False)
     rig.lamp((-500, 200, 500), (100, 400, -300), (0.85, 0.95, 0.95), 900, 420, gloss=False)
+    talk(rig, "galgen", frame)
 
 
-def solcom(rig):
+def solcom(rig, frame=1):
     """Sol Command pilot under the violet canopy hoop."""
     void(rig)
     violet, slate = (0.18, 0.17, 0.4), (0.03, 0.033, 0.05)
@@ -188,8 +211,10 @@ def solcom(rig):
         rig.add(s, "Harness", 50, head=False)
     for i, (x, y) in enumerate(((190, 734), (216, 664), (772, 582), (792, 652), (812, 700), (806, 746), (842, 716))):
         s = Sheet([(x - 9, y - 5), (x + 9, y - 6), (x + 8, y + 5), (x - 8, y + 6)], plane(20), 3)
-        s.coat(RED if i < 3 else (1.0, 0.12, 0.03), 0, 0.3, glow=1)
-        rig.add(s, "Harness lamp", 24, head=False, glow=0.9)
+        # The red tell-tales blaze on the first frame and idle through the rest.
+        idle = i < 3 and frame > 1
+        s.coat((0.22, 0.012, 0.008) if idle else RED if i < 3 else (1.0, 0.12, 0.03), 0, 0.3, glow=1)
+        rig.add(s, "Harness lamp", 24, head=False, glow=0.35 if idle else 1.5 if i < 3 else 0.7)
     piping = rig.finish((0.13, 0.125, 0.36), 0.5, 0.36)
     for path in ([(330, 890, 60), (400, 820, 90), (440, 800, 100)], [(600, 880, 60), (560, 820, 90), (520, 800, 100)]):
         rig.tube(path, 6, piping, head=False)
@@ -272,7 +297,7 @@ def solcom(rig):
         s = Sheet(points, lambda x, y, k=lift: jaw(x, y) + k, 9)
         s.coat(color, 0.45, 0.38)
         s.age(seed, wear=0.6)
-        rig.add(s, "Chin guard", 40)
+        rig.add(s, "Chin guard", 40, head="jaw")
     s = Sheet([(432, 562), (450, 546), (504, 546), (522, 562), (546, 634), (554, 700), (540, 728), (416, 728), (400, 700), (404, 634)],
               ellipsoid(478, 640, 130, 170, 96, 200, 2.6), 12)
     s.coat((0.3, 0.29, 0.29), 0.6, 0.38)
@@ -286,7 +311,7 @@ def solcom(rig):
     for p in ((416, 668), (536, 706), (414, 706)):
         s.bolt(*p, 4)
     s.age(207, wear=0.65)
-    rig.add(s, "Breather", 60)
+    rig.add(s, "Breather", 60, head="jaw")
 
     rig.glint(visor, 570, 470, (0.42, 0.4, 1.0), 260, (420, 240), 1000)
     rig.glint(visor, 330, 440, (0.6, 0.6, 1.0), 40, (260, 90), 1000)
@@ -295,9 +320,13 @@ def solcom(rig):
     rig.lamp((-900, 520, 250), (260, 480, 80), (0.52, 0.52, 1.0), 1300, 360, gloss=False)
     rig.lamp((1500, 800, 100), (700, 640, 0), (0.55, 0.53, 1.0), 800, 320)
     rig.lamp((420, 100, 500), (450, 60, -300), (0.65, 0.72, 1.0), 420, 420)
+    if frame in (2, 4):
+        # A yellow panel flash crosses the starboard cheek on alternate frames.
+        rig.lamp((700, 560, 420), (590, 560, 150), (1.0, 0.6, 0.05), 32, 60, gloss=False)
+    talk(rig, "solcom", frame)
 
 
-def pirate(rig):
+def pirate(rig, frame=1):
     """Pirate raider: scavenged full-face helmet with hand-cut orange slashes."""
     void(rig)
     grey, rust, tan = (0.03, 0.031, 0.035), (0.075, 0.027, 0.022), (0.11, 0.1, 0.09)
@@ -431,9 +460,9 @@ def pirate(rig):
 
     # Radio can and whip antenna
     metal = rig.finish((0.27, 0.22, 0.18), 0.7, 0.36)
-    rig.tube([(616, 512, 90), (654, 512, 90), (690, 514, 90), (732, 514, 90)], (26, 26, 20, 17), metal, 5, 0.14)
-    rig.tube([(726, 512, 80), (800, 474, 40), (930, 418, 0)], (7, 5, 4), metal)
-    rig.tube([(740, 500, 60), (706, 452, 50), (670, 414, 40)], 7, rig.finish((0.3, 0.3, 0.31), 0.8, 0.34))
+    rig.tube([(616, 512, 90), (654, 512, 90), (690, 514, 90), (732, 514, 90)], (26, 26, 20, 17), metal, 5, 0.14, head=False)
+    rig.tube([(726, 512, 80), (800, 474, 40), (930, 418, 0)], (7, 5, 4), metal, head=False)
+    rig.tube([(740, 500, 60), (706, 452, 50), (670, 414, 40)], 7, rig.finish((0.3, 0.3, 0.31), 0.8, 0.34), head=False)
 
     rig.glint(visor, 350, 384, (0.72, 0.76, 1.0), 48, (120, 130), 1000)
     rig.glint(visor, 560, 360, (1.0, 0.7, 0.5), 28, (420, 60), 1000)
@@ -442,9 +471,10 @@ def pirate(rig):
     rig.lamp((1500, 0, 60), (640, 320, 60), (1.0, 0.5, 0.28), 1700, 300)
     rig.lamp((60, 1250, 900), (440, 840, 60), (1.0, 0.95, 0.87), 900, 300)
     rig.lamp((200, -700, -200), (440, 90, 60), (0.7, 0.8, 1.0), 700, 300)
+    talk(rig, "piraspk", frame)
 
 
-def bora(rig):
+def bora(rig, frame=1):
     """Bora pilot: ochre industrial helmet, ranging monocle and dust mask."""
     void(rig)
     grey, rust = (0.05, 0.045, 0.045), (0.11, 0.036, 0.028)
@@ -483,9 +513,9 @@ def bora(rig):
     s.h -= 13 * bump(x, y, 598, 540, 40, 36)
     s.h -= 1.4 * np.exp(-((s.path([(520, 402), (560, 413), (602, 404)], True) / 6) ** 2))
     flesh(s, 256, (0.56, 0.285, 0.175), 0, [(470, 450, 24, 24, 0.5), (606, 452, 40, 28, 0.7), (340, 490, 40, 28, 0.6)])
-    eye = Eye((511, 382), (607, 371), 16, 10, 41, (0.1, 0.115, 0.05), (-1, -4), 0.2, 1.25)
+    eye = Eye((511, 382), (607, 371), 16, 10, 41, (0.1, 0.115, 0.05), (-1, -4), 0.2, 1.25, blink=frame == 4)
     eye.sink(s)
-    eyebrow(rig, s, [(496, 354), (528, 342), (572, 336), (628, 348)], 12.5, (0.04, 0.02, 0.011), 8, 300)
+    eyebrow(rig, s, [(x, y + (5 if frame == 4 else 0)) for x, y in ((496, 354), (528, 342), (572, 336), (628, 348))], 12.5, (0.04, 0.02, 0.011), 8, 300)
     grime = ramp(s.noise(257, 60, 5), 0.42, 0.75) * ramp(s.y, 400, 470) * 0.6
     s.color *= 1 - grime[..., None] * np.array((0.5, 0.55, 0.6))
     rig.add(s, "Face", 10, skin=0.12)
@@ -614,7 +644,7 @@ def bora(rig):
     for p in ((390, 540), (380, 612), (538, 540), (548, 612), (412, 668), (518, 668)):
         s.bolt(*p, 4.5)
     s.age(280, wear=0.55)
-    rig.add(s, "Dust mask", 60)
+    rig.add(s, "Dust mask", 60, head="jaw")
     s = Sheet([(404, 510), (424, 494), (484, 494), (506, 510), (516, 590), (506, 640), (500, 734), (408, 734), (402, 640), (386, 590)],
               lambda x, y: mask(x, y) * 0.4 + 190, 10)
     s.coat((0.022, 0.023, 0.026), 0.2, 0.4)
@@ -624,10 +654,11 @@ def bora(rig):
     d = s.lift([(420, 602), (488, 602), (484, 622), (424, 622)], 10, 4)
     s.coat((0.16, 0.14, 0.1), 0.5, 0.4, d / 2)
     s.age(281, wear=0.3, bare=(0.15, 0.15, 0.15))
-    rig.add(s, "Filter", 60)
+    rig.add(s, "Filter", 60, head="jaw")
 
     rig.lamp((1250, -430, 1350), (560, 380, 130), (1.0, 0.84, 0.64), 2900, 260)
     rig.lamp((640, 640, 2200), (540, 460, 170), (1.0, 0.78, 0.6), 760, 300)
     rig.lamp((-800, 600, 400), (300, 540, 120), (1.0, 0.34, 0.12), 1500, 280)
     rig.lamp((300, -800, 200), (440, 60, 60), (0.75, 0.85, 1.0), 700, 360)
     rig.lamp((1500, 500, -80), (760, 500, 40), (1.0, 0.72, 0.42), 700, 260)
+    talk(rig, "cathspk", frame)

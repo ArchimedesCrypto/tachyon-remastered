@@ -267,6 +267,9 @@ class Rig:
         self.bpy, self.scene = bpy, scene
         self.head = bpy.data.objects.new("Head", None)
         scene.collection.objects.link(self.head)
+        self.jaw = bpy.data.objects.new("Jaw", None)
+        self.jaw.parent = self.head
+        scene.collection.objects.link(self.jaw)
         data = bpy.data.cameras.new("Comm camera")
         data.sensor_width = 36
         data.lens = 36 * DISTANCE / SIZE
@@ -332,11 +335,14 @@ class Rig:
         obj = bpy.data.objects.new(name, mesh)
         self.scene.collection.objects.link(obj)
         if head:
-            obj.parent = self.head
+            obj.parent = self.jaw if head == "jaw" else self.head
         return obj
 
     def add(self, sheet, name, skirt=30, head=True, gloss=0.0, skin=0.0, glow=6.0, matte=False):
-        """Mesh the visible cells and wrap their boundary back into the scene."""
+        """Mesh the visible cells and wrap their boundary back into the scene.
+
+        head parents the plate to the head, or to the breather when it is "jaw".
+        """
         bpy, s = self.bpy, sheet
         d, h = s.edge, s.h.copy()
         gy, gx = np.gradient(d, STEP)
@@ -495,13 +501,20 @@ class Rig:
         ray = 2 * n[2] * n - (0, 0, 1)
         return self.lamp(p + ray * away, p, color, energy, size, True)
 
-    def pose(self, dx, dy, yaw, nod):
-        """Shift the head in canvas units and turn it about the neck, in radians."""
+    def pose(self, dx, dy, yaw, nod, roll=0.0, jaw=(0, 0), body=(0, 0)):
+        """Shift the head in canvas units and turn it about the neck, in radians.
+
+        The jaw offset moves breather parts within the head. The body offset moves
+        the whole picture, as a small camera shake does.
+        """
         from mathutils import Euler, Matrix, Vector
 
         neck = Vector((0, 0, (448 - 700) * UNIT))
-        turn = Euler((nod, 0, yaw)).to_matrix().to_4x4()
+        turn = Euler((nod, roll, yaw)).to_matrix().to_4x4()
         shift = Vector((dx * UNIT, 0, -dy * UNIT))
         self.head.matrix_world = (
             Matrix.Translation(neck + shift) @ turn @ Matrix.Translation(-neck)
         )
+        self.jaw.location = (jaw[0] * UNIT, 0, -jaw[1] * UNIT)
+        self.camera.data.shift_x = -body[0] / SIZE
+        self.camera.data.shift_y = body[1] / SIZE

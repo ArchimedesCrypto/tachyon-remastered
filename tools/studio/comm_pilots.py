@@ -6,7 +6,7 @@ import numpy as np
 
 from tools.studio import comm_factions
 from tools.studio.comm_kit import (
-    AMBER, BLACK, GUNMETAL, RED, Eye, beam, eyebrow, flesh, louvres, pilot_lights, suit, void,
+    AMBER, BLACK, GUNMETAL, RED, Eye, beam, eyebrow, flesh, louvres, nod, pilot_lights, suit, void,
 )
 from tools.studio.relief import Sheet, bump, curve, dome, ellipsoid, plane, ramp
 
@@ -18,9 +18,9 @@ def jake(rig):
          lines=[[(20, 110), (110, 380)]], panels=[[(20, 190), (70, 190), (100, 330), (60, 330)]])
     beam(rig, [(8, 40), (40, 25), (178, 285), (158, 318)], tan, -235, (0.5, 0), 4)
     beam(rig, [(-30, 420), (70, 345), (100, 392), (60, 405), (-30, 500)], tan, -235, (0.1, 0.3), 5)
-    beam(rig, [(720, 212), (930, 40), (930, 235), (736, 372)], grey, -260, (-0.25, 0.1), 6,
+    beam(rig, [(720, 212), (930, 40), (930, 235), (736, 372)], (0.006, 0.0065, 0.009), -260, (0.3, 0.1), 6, 0.25, 0.62, wear=0.3, bare=(0.16, 0.16, 0.17),
          panels=[[(780, 190), (850, 135), (860, 185), (790, 240)]], lines=[[(745, 235), (930, 85)]])
-    beam(rig, [(730, 372), (762, 385), (885, 520), (850, 530), (728, 420)], tan, -235, (-0.4, 0), 7)
+    beam(rig, [(730, 372), (762, 385), (885, 520), (850, 530), (728, 420)], (0.085, 0.058, 0.04), -235, (-0.4, 0), 7)
     console = (0.09, 0.062, 0.042)
     beam(rig, [(-30, 560), (185, 668), (150, 720), (-30, 760)], console, -215, (0.1, -0.3), 8,
          lines=[[(-30, 625), (170, 700)]], panels=[[(10, 600), (45, 618), (40, 650), (8, 640)], [(70, 630), (115, 652), (105, 680), (66, 668)]])
@@ -32,14 +32,14 @@ def jake(rig):
 
     # Shoulders, breastplate and the rolled collar
     suit(rig, [(-40, 760), (60, 715), (180, 680), (300, 690), (330, 930), (-40, 930)],
-         ellipsoid(150, 900, 260, 230, 90, -90), (0.013, 0.015, 0.019), 20, 5, 0.12, 0.5,
+         ellipsoid(150, 900, 260, 230, 90, -90), (0.007, 0.008, 0.011), 20, 5, 0.1, 0.56, wear=0.12,
          lines=[[(120, 700), (140, 800), (120, 920)], [(-30, 820), (130, 790), (300, 860)]])
     plate = Sheet([(630, 690), (700, 690), (830, 728), (930, 800), (930, 930), (560, 930), (600, 760)],
                   ellipsoid(720, 930, 260, 250, 110, -90), 14)
-    plate.coat((0.3, 0.31, 0.33), 0.85, 0.34)
+    plate.coat((0.17, 0.176, 0.19), 0.8, 0.38)
     plate.groove([(745, 715), (770, 800), (760, 930)], 4, 7)
     plate.groove([(560, 850), (760, 830), (930, 850)], 4, 6)
-    plate.age(23, wear=0.7)
+    plate.age(23, wear=0.5, bare=(0.3, 0.3, 0.3))
     rig.add(plate, "Pauldron", 60, head=False)
     vest = Sheet([(190, 780), (330, 850), (450, 870), (600, 840), (690, 780), (720, 930), (150, 930)],
                  ellipsoid(450, 950, 360, 190, 90, -40), 8)
@@ -206,23 +206,25 @@ def jake(rig):
     rig.lamp((-1000, 600, 420), (380, 440, 150), (1.0, 0.3, 0.06), 2300, 300)
     rig.lamp((1500, 60, 420), (560, 350, 120), (1.0, 0.96, 0.9), 4600, 260)
     rig.lamp((-500, 560, 1300), (380, 470, 170), (1.0, 0.44, 0.15), 1150, 200)
+    rig.lamp((288, 480, 235), (308, 480, 120), (1.0, 0.25, 0.03), 12, (30, 170), gloss=False)
     rig.lamp((760, 300, 2200), face, (1.0, 0.9, 0.78), 1150, 240)
     rig.lamp((500, -900, -100), (450, 100, 100), (0.45, 0.62, 1.0), 330, 500)
     rig.lamp((980, 700, 900), (760, 800, 0), (0.95, 0.97, 1.0), 160, 220)
     rig.lamp((60, 900, 200), (60, 640, -240), (1.0, 0.4, 0.1), 90, 200)
 
 
-# Head offset, turn and nod for each talk frame, then the lit span of the brow lamp
+# Measured drift, roll and jaw offset for each talk frame, then the lit span and power
+# of the brow lamp
 AGT_TALK = {
-    1: ((0, 0, 0, 0), (385, 512), 0.85),
-    2: ((-2, 1.5, -0.012, 0.006), (386, 502), 0.7),
-    3: ((6, 7, 0.02, 0.022), (384, 516), 1.0),
-    4: ((5, 10.5, 0.014, 0.034), (384, 516), 0.6),
+    1: ({}, (385, 512), 0.85),
+    2: ({"x": -0.4, "y": 0.4, "roll": -0.007, "jaw": (0.4, -2.3)}, (386, 502), 0.7),
+    3: ({"x": 0.7, "y": 5.2, "roll": 0.0125, "jaw": (-1, 0.4)}, (384, 516), 1.0),
+    4: ({"x": 0.7, "y": 8.4, "roll": 0.0115, "jaw": (-0.8, 2.6)}, (384, 516), 0.6),
 }
 
 
 def agt(rig, frame=1):
-    """AGT station officer. The brow lamp and a small nod carry the talk loop."""
+    """AGT station officer. The brow lamp and a rolling nod carry the talk loop."""
     pose, span, power = AGT_TALK[frame]
     void(rig)
     grey, rust = (0.05, 0.052, 0.055), (0.105, 0.04, 0.03)
@@ -359,10 +361,10 @@ def agt(rig, frame=1):
     for p in ((382, 640), (382, 676), (496, 640), (500, 674), (420, 494), (482, 494)):
         s.bolt(*p, 4)
     s.age(136, wear=0.6)
-    rig.add(s, "Breather", 60)
+    rig.add(s, "Breather", 60, head="jaw")
     s = Sheet([(404, 690), (476, 690), (470, 706), (410, 706)], plane(300), 5)
     s.coat((0.55, 0.54, 0.5), 0.8, 0.3)
-    rig.add(s, "Valve", 40)
+    rig.add(s, "Valve", 40, head="jaw")
     rig.tube([(545, 640, 235), (580, 672, 180), (615, 712, 130), (650, 752, 110)], 4, rig.finish((0.35, 0.09, 0.06), 0.2, 0.4))
 
     rig.glint(visor, 450, 420, (0.72, 0.86, 1.0), 420, (200, 620), 1100)
@@ -370,14 +372,14 @@ def agt(rig, frame=1):
     rig.lamp((600, 260, 2300), (450, 560, 200), (1.0, 0.95, 0.88), 900, 420)
     rig.lamp((1600, 250, -60), (600, 380, 100), (0.55, 0.72, 1.0), 1500, 320)
     rig.lamp((-700, 500, -40), (200, 420, 80), (0.8, 0.86, 1.0), 700, 300, gloss=False)
-    rig.pose(*pose)
+    nod(rig, **pose)
 
 
 PEOPLE = {
     "jakeface": jake,
     **{f"agtspk{k}": partial(agt, frame=k) for k in AGT_TALK},
-    "galgen1": comm_factions.galspan,
-    "solcom1": comm_factions.solcom,
-    "piraspk1": comm_factions.pirate,
-    "cathspk1": comm_factions.bora,
+    **{f"galgen{k}": partial(comm_factions.galspan, frame=k) for k in range(1, 5)},
+    **{f"solcom{k}": partial(comm_factions.solcom, frame=k) for k in range(1, 5)},
+    **{f"piraspk{k}": partial(comm_factions.pirate, frame=k) for k in range(1, 5)},
+    **{f"cathspk{k}": partial(comm_factions.bora, frame=k) for k in range(1, 5)},
 }

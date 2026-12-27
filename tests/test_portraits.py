@@ -1,4 +1,4 @@
-"""Offline checks of the E14.2 comm portrait pilot."""
+"""Offline checks of the E14.2 comm portraits and their talk loops."""
 
 from itertools import combinations
 from pathlib import Path
@@ -11,8 +11,9 @@ from tools.studio import portraits, scrub
 
 ROOT = Path(__file__).resolve().parents[1]
 PLATES = ROOT / "assets/studies/portraits/r01"
-TALK = [f"agtspk{k}" for k in range(1, 5)]
-NAMES = ["jakeface", *TALK, "galgen1", "solcom1", "piraspk1", "cathspk1"]
+SPEAKERS = ("agtspk", "galgen", "solcom", "piraspk", "cathspk")
+TALK = {speaker: [f"{speaker}{k}" for k in range(1, 5)] for speaker in SPEAKERS}
+NAMES = ["jakeface", *sum(TALK.values(), [])]
 # Clear cells at each end of the first rows of a 128 pixel comm window
 INSETS = (11, 8, 6, 5, 4, 3, 2, 2, 1, 1, 1, 0)
 
@@ -22,9 +23,22 @@ def pixels(name):
         return np.asarray(image.convert("RGBA")).astype(int)
 
 
+def comb(name):
+    """Depth of the 30 retail scanlines, of the rows between them, and the static."""
+    grey = pixels(name)[24:488, 24:488, :3].mean(2)
+    # One scanline spans 17 rows. The median over columns rejects drawn edges.
+    total = np.cumsum(np.pad(grey, ((9, 8), (0, 0)), "edge"), 0)
+    row = np.median(grey / ((total[17:] - total[:-17]) / 17 + 1), 1) - 1
+    y = np.arange(24, 488) + 0.5
+    wave = [2 * (row * np.cos(2 * np.pi * n * (y - 2) / 512)).mean() for n in (24, 30, 36)]
+    return wave[1], max(abs(wave[0]), abs(wave[2])), np.median(np.abs(np.diff(grey, axis=1)))
+
+
 class PortraitTests(unittest.TestCase):
     def test_complete_rgba_set(self):
-        self.assertEqual({p.stem for p in PLATES.iterdir()}, set(NAMES))
+        # Other speakers share this folder.
+        self.assertEqual(len(NAMES), 21)
+        self.assertLessEqual(set(NAMES), {p.stem for p in PLATES.glob("*.png")})
         self.assertEqual(set(portraits.NAMES), set(NAMES))
         for name in NAMES:
             with self.subTest(name=name):
@@ -50,21 +64,52 @@ class PortraitTests(unittest.TestCase):
                 self.assertTrue((alpha[56:-56] == 255).all())
                 self.assertTrue((alpha[:, 56:-56] == 255).all())
 
-    def test_talk_loop(self):
-        frames = {name: pixels(name)[..., :3] for name in TALK}
-        for a, b in combinations(TALK, 2):
-            with self.subTest(pair=(a, b)):
-                change = np.abs(frames[a] - frames[b]).mean()
-                self.assertGreater(change, 0.5)
-                # The loop moves one officer. It never swaps the shot.
-                self.assertLess(change, 20)
+    def test_talk_loops(self):
+        for speaker, names in TALK.items():
+            frames = [pixels(name)[..., :3] for name in names]
+            # Averaging 8 pixel blocks removes the static and leaves real movement.
+            calm = [f.reshape(64, 8, 64, 8, 3).mean((1, 3)) for f in frames]
+            for a, b in combinations(range(4), 2):
+                with self.subTest(speaker=speaker, pair=(a + 1, b + 1)):
+                    self.assertGreater(np.abs(calm[a] - calm[b]).mean(), 0.5)
+                    # The loop moves one pilot. It never swaps the shot.
+                    self.assertLess(np.abs(frames[a] - frames[b]).mean(), 20)
+
+    def test_agt_brow_lamp(self):
         lit = []
-        for frame in frames.values():
-            lamp = frame[155:200, 205:310]
+        for name in TALK["agtspk"]:
+            lamp = pixels(name)[155:200, 205:310]
             lit.append(((lamp[..., 0] > 170) & (lamp[..., 1] < 120)).sum())
         # The last frame breaks the brow lamp into its two ends.
         self.assertGreater(min(lit[:3]), 1.5 * lit[3])
         self.assertGreater(lit[3], 0)
+
+    def test_bora_blink(self):
+        green = []
+        for name in TALK["cathspk"]:
+            eye = pixels(name)[205:235, 295:345]
+            green.append((eye[..., 1] > eye[..., 0] - 8).sum())
+        # Red leads green everywhere in the skin, but hardly at all in the olive iris.
+        self.assertGreater(min(green[:3]), 150)
+        self.assertLess(green[3], 10)
+
+    def test_solcom_harness_lamps(self):
+        red = []
+        for name in TALK["solcom"]:
+            lamp = pixels(name)[365:430, 95:140]
+            red.append(((lamp[..., 0] > 180) & (lamp[..., 1] < 130)).sum())
+        self.assertGreater(red[0], 2 * max(red[1:]))
+
+    def test_comm_scanlines_and_static(self):
+        clean = comb("jakeface")
+        for name in NAMES[1:]:
+            with self.subTest(name=name):
+                lines, beside, static = comb(name)
+                self.assertGreater(lines, 0.03)
+                self.assertLess(lines, 0.12)
+                self.assertGreater(lines, 2.5 * beside)
+                self.assertGreater(static, 2 * clean[2])
+        self.assertLess(clean[0], 0.02)
 
     def test_no_private_metadata(self):
         for name in NAMES:

@@ -89,10 +89,23 @@ def flesh(s, seed, tone, stubble=0.0, blush=()):
     s.h += 0.8 * (fine - 0.5) + 1.3 * (mid - 0.5)
 
 
-class Eye:
-    """An eye given by its corners, lid heights, iris and gaze."""
+def nod(rig, x=0.0, y=0.0, roll=0.0, jaw=(0, 0), body=(0, 0)):
+    """Pose one talk frame from its measured drift in canvas units and its roll.
 
-    def __init__(self, inner, outer, top, low, ball, iris, gaze=(0, 0), size=0.2, lashes=0.5):
+    Half of each drift comes from turning the head, so highlights slide over the
+    helmet instead of travelling with it.
+    """
+    front = 250
+    rig.pose(x / 2, y / 2, x / 2 / front, y / 2 / front, roll, jaw, body)
+
+
+class Eye:
+    """An eye given by its corners, lid heights, iris and gaze.
+
+    A blink drops the upper lid onto the lower one and leaves its crease in place.
+    """
+
+    def __init__(self, inner, outer, top, low, ball, iris, gaze=(0, 0), size=0.2, lashes=0.5, blink=False):
         self.inner, self.outer = np.array(inner, float), np.array(outer, float)
         self.width = np.hypot(*(self.outer - self.inner))
         self.center = (self.inner + self.outer) / 2
@@ -103,7 +116,11 @@ class Eye:
             p = self.inner + (self.outer - self.inner) * t
             return p[0], p[1] + lift
 
-        self.upper = [at(0, 0), at(0.2, -top * 0.66), at(0.45, -top), at(0.74, -top * 0.82), at(1, 0)]
+        self.blink = blink
+        self.crease = [at(0, 0), at(0.2, -top * 0.66), at(0.45, -top), at(0.74, -top * 0.82), at(1, 0)]
+        self.upper = self.crease
+        if blink:
+            self.upper = [at(0, 0), at(0.2, low * 0.3), at(0.5, low * 0.78), at(0.75, low * 0.55), at(1, 0)]
         self.lower = [at(1, 0), at(0.75, low * 0.8), at(0.5, low), at(0.2, low * 0.52), at(0, 0)]
         self.lid = np.vstack((curve(self.upper), curve(self.lower)[1:-1]))
 
@@ -125,7 +142,9 @@ class Eye:
         lid = self.ball_height(x, y) + np.where(above, w * 0.055, w * 0.035)
         near = 1 - ramp(d, w * 0.03, np.where(above, w * 0.3, w * 0.24))
         s.h += (lid - s.h) * near
-        up = curve([(p[0], p[1] - w * (0.115 + 0.03 * k)) for k, p in enumerate(self.upper)])
+        if self.blink:
+            s.h = np.where(np.hypot(x - cx, y - cy) < self.r * 1.2, np.maximum(s.h, lid), s.h)
+        up = curve([(p[0], p[1] - w * (0.115 + 0.03 * k)) for k, p in enumerate(self.crease)])
         fold = np.sqrt(np.min([(x - a) ** 2 + (y - b) ** 2 for a, b in up[::4]], 0))
         s.h -= w * 0.035 * np.exp(-((fold / (w * 0.032)) ** 2))
         s.h -= w * 0.03 * (1 - dome(d / (w * 0.035)))
@@ -142,6 +161,11 @@ class Eye:
         cx, cy = self.center
         w, k = self.width, self.r * 1.1
         s = Sheet([(cx - k, cy - k), (cx + k, cy - k), (cx + k, cy + k), (cx - k, cy + k)], self.ball_height, 0)
+        if self.blink:
+            # Only the shadowed lash line shows between closed lids.
+            s.coat((0.02, 0.01, 0.007), 0, 0.6)
+            rig.add(s, "Eye", 2)
+            return self.fringe(rig)
         ix, iy = cx + self.gaze[0], cy + self.gaze[1]
         r = np.hypot(s.x - ix, s.y - iy)
         turn = np.arctan2(s.y - iy, s.x - ix)
@@ -161,6 +185,10 @@ class Eye:
         top = ramp(cy - s.y, -w * 0.05, w * 0.18)
         s.color *= (1 - 0.6 * top * ramp(-lid, -w * 0.1, 0))[..., None]
         rig.add(s, "Eye", 2, gloss=1.0)
+        self.fringe(rig)
+
+    def fringe(self, rig):
+        cx, w = self.center[0], self.width
         if self.lashes:
             rng = np.random.default_rng(int(cx))
             strands = []
@@ -170,7 +198,8 @@ class Eye:
                 z = self.ball_height(x, y) + w * 0.05
                 out = np.sign(self.outer[0] - self.inner[0]) * (t - 0.35) * w * 0.1
                 size = w * (0.05 + 0.05 * t) * self.lashes * rng.uniform(0.8, 1.2)
-                strands.append([(x, y + 1, z), (x + out * 0.4, y - size * 0.35, z + size), (x + out, y - size, z + size * 1.5)])
+                rise = -0.8 * size if self.blink else size
+                strands.append([(x, y + 1, z), (x + out * 0.4, y - rise * 0.35, z + size), (x + out, y - rise, z + size * 1.5)])
             rig.hair(strands, 0.62, rig.finish((0.012, 0.008, 0.006), 0, 0.5))
 
 
