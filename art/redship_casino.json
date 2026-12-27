@@ -4,7 +4,7 @@
   "revision": "r01",
   "label": "Redship Casino",
   "type": "station",
-  "source": "Original Blender geometry and materials for this project",
+  "source": "Original procedural modules and PBR finishes, placed using local assembly measurements",
   "units": "m",
   "axes": {"up": "+Y", "forward": "+Z"},
   "levels": [
@@ -15,6 +15,9 @@
   "max_texture": 1024,
   "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Glass", "Drive", "Signal"],
   "anchors": {
-    "dock.main": [0, -18.125, -0.291667]
-  }
+    "origin": [0, 0, 0],
+    "dock.main": [-0.70420455, 3.77057045, -0.84360576]
+  },
+  "ocf_units_per_m": 160,
+  "reference": "RCASINO.OCF"
 }

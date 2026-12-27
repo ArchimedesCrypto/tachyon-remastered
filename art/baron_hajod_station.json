@@ -4,7 +4,7 @@
   "revision": "r01",
   "label": "Baron Hajod Station",
   "type": "station",
-  "source": "Original Blender geometry and materials for this project",
+  "source": "Original procedural modules and PBR finishes, placed using local assembly measurements",
   "units": "m",
   "axes": {"up": "+Y", "forward": "+Z"},
   "levels": [
@@ -15,6 +15,9 @@
   "max_texture": 1024,
   "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Glass", "Drive", "Signal"],
   "anchors": {
-    "dock.main": [0, -8.375, -3.0]
-  }
+    "origin": [0, 0, 0],
+    "dock.main": [1.47882663, 6.32135690, 3.30061904]
+  },
+  "ocf_units_per_m": 160,
+  "reference": "HAJOD.OCF"
 }
