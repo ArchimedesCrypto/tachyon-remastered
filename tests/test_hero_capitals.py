@@ -13,12 +13,14 @@ from tools.glide import model
 from tools.studio import hero_capitals, library, scrub
 
 
-NAMES = ("bora_leviathan", "tycho_brahe", "zeus_carrier", "deliverance", "armon_patroli")
+# tests.test_ocf_civilian_capitals covers the metre-scale rebuilds of these two.
+REBUILT = {"tycho_brahe", "deliverance"}
+NAMES = ("bora_leviathan", "zeus_carrier", "armon_patroli")
 
 
 class HeroCapitals(unittest.TestCase):
     def test_recipes_and_exports(self):
-        self.assertCountEqual(hero_capitals.STUDIES, NAMES)
+        self.assertEqual(set(hero_capitals.STUDIES), REBUILT.union(NAMES))
         for name in NAMES:
             with self.subTest(study=name):
                 spec = library.specification(name)

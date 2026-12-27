@@ -15,10 +15,11 @@ from tools.studio import library, remaining_3d_kit, scrub
 STUDIES = (
     "starbase_tower",
     "cassitor_station",
-    "heavy_freighter",
     "minelayer_vessel",
     "mission_core_crystal",
 )
+# tests.test_ocf_civilian_capitals covers the metre-scale rebuild of this one.
+REBUILT = {"heavy_freighter"}
 
 
 def folder(name):
@@ -27,7 +28,7 @@ def folder(name):
 
 class IndustrialStudies(unittest.TestCase):
     def test_designs_and_recipes(self):
-        self.assertEqual(set(remaining_3d_kit.RECIPES), set(STUDIES))
+        self.assertEqual(set(remaining_3d_kit.RECIPES), REBUILT.union(STUDIES))
         for name in STUDIES:
             with self.subTest(name=name):
                 spec = library.specification(name)

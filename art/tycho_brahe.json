@@ -4,20 +4,20 @@
   "revision": "r01",
   "label": "Tycho Brahe",
   "type": "flight-study",
-  "source": "Original Blender geometry and materials for this project",
+  "source": "Original procedural Kit geometry and PBR finishes using local envelope measurements",
   "units": "m",
   "axes": {"up": "+Y", "forward": "+Z"},
   "levels": [
     {"id": "near", "min_height_px": 165, "triangles": 120000},
     {"id": "far", "min_height_px": 0, "triangles": 9000}
   ],
-  "bounds_m": [25.125, 25.125, 61.125],
+  "bounds_m": [123.926, 142.281, 458.072],
   "max_texture": 1024,
   "required_materials": ["Ceramic", "Drive", "Glass", "Ink", "Lagoon", "Ochre", "Pearl", "Signal", "Titanium"],
   "anchors": {
-    "bow": [0.0, -30.0, 0.0],
-    "bridge": [0.0, -20.625, 3.0],
-    "exhaust.port": [5.25, 30.0, 0.0],
-    "exhaust.starboard": [-5.25, 30.0, 0.0]
+    "bow": [0, -224, -12],
+    "bridge": [0, -134, 42],
+    "exhaust.port": [18, 151, 0],
+    "exhaust.starboard": [-18, 151, 0]
   }
 }

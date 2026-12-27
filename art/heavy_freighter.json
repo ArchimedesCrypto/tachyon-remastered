@@ -4,7 +4,7 @@
   "revision": "r01",
   "label": "Heavy Container Freighter",
   "type": "flight-study",
-  "source": "Original Blender geometry and materials for this project",
+  "source": "Original procedural Kit geometry and PBR finishes using local envelope measurements",
   "units": "m",
   "axes": {
     "up": "+Y",
@@ -22,11 +22,7 @@
       "triangles": 9000
     }
   ],
-  "bounds_m": [
-    32,
-    21,
-    62
-  ],
+  "bounds_m": [50.163, 35.055, 216.792],
   "max_texture": 1024,
   "required_materials": [
     "Titanium",
@@ -40,15 +36,7 @@
     "Signal"
   ],
   "anchors": {
-    "bow": [
-      0,
-      -29,
-      0
-    ],
-    "exhaust": [
-      11,
-      30,
-      0
-    ]
+    "bow": [0, -108, 1.2],
+    "exhaust": [5.5, 75.6, -3.7]
   }
 }

@@ -4,24 +4,24 @@
   "revision": "r01",
   "label": "Haven 05",
   "type": "rescue-study",
-  "source": "Original Blender geometry and materials for this project",
+  "source": "Original procedural Kit geometry and PBR finishes using local envelope measurements",
   "units": "m",
   "axes": {"up": "+Y", "forward": "+Z"},
   "levels": [
     {"id": "near", "min_height_px": 184, "triangles": 149000},
     {"id": "far", "min_height_px": 0, "triangles": 10500}
   ],
-  "bounds_m": [32, 18, 54],
+  "bounds_m": [140.0, 155.047, 582.688],
   "max_texture": 1024,
   "required_materials": ["Ceramic", "Vermilion", "Lagoon", "Ink", "Pearl", "Titanium", "Brass", "Glass", "Drive", "Signal"],
   "anchors": {
-    "bridge": [0, -25.03, 1.93],
-    "intake": [0, -25.54, -0.5],
-    "rescue.port": [5.8, -12.94, -6.55],
-    "rescue.starboard": [-5.8, -12.94, -6.55],
-    "beacon": [0, -7.56, 7.06],
-    "coupler": [0, -7.39, -5.42],
-    "exhaust.port": [2.6, 26.12, -0.17],
-    "exhaust.starboard": [-2.6, 26.12, -0.17]
+    "bridge": [0, -215, 50],
+    "intake": [0, -274, -7],
+    "rescue.port": [45, -160, -72],
+    "rescue.starboard": [-45, -160, -72],
+    "beacon": [0, 118, 75],
+    "coupler": [0, -10, 45],
+    "exhaust.port": [0, 292, 13.6],
+    "exhaust.starboard": [0, 292, -8.2]
   }
 }

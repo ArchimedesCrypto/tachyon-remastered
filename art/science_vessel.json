@@ -4,20 +4,20 @@
   "revision": "r01",
   "label": "Science Vessel",
   "type": "flight-study",
-  "source": "Original Blender geometry and materials for this project",
+  "source": "Original procedural Kit geometry and PBR finishes using local envelope measurements",
   "units": "m",
   "axes": {"up": "+Y", "forward": "+Z"},
   "levels": [
     {"id": "near", "min_height_px": 165, "triangles": 120000},
     {"id": "far", "min_height_px": 0, "triangles": 9000}
   ],
-  "bounds_m": [38, 42, 104],
+  "bounds_m": [122.0, 206.581, 426.657],
   "max_texture": 1024,
   "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Ochre", "Titanium", "Glass", "Drive", "Signal"],
   "anchors": {
-    "bow": [0, -52, 2],
-    "pilot": [0, -52.05, 7],
-    "exhaust": [0, 51, 0],
-    "marker": [0, 0, 17]
+    "bow": [0, -211, -22],
+    "pilot": [23, -212, 17],
+    "exhaust": [0, 211, -6],
+    "marker": [0, 141, 88]
   }
 }
