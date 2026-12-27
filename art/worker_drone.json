@@ -4,19 +4,58 @@
   "revision": "r01",
   "label": "Worker Drone",
   "type": "flight-study",
-  "source": "Original Blender geometry and materials for this project",
+  "source": "Original procedural Kit geometry and PBR finishes using local envelope measurements",
   "units": "m",
-  "axes": {"up": "+Y", "forward": "+Z"},
+  "axes": {
+    "up": "+Y",
+    "forward": "+Z"
+  },
   "levels": [
-    {"id": "near", "min_height_px": 165, "triangles": 120000},
-    {"id": "far", "min_height_px": 0, "triangles": 9000}
+    {
+      "id": "near",
+      "min_height_px": 165,
+      "triangles": 120000
+    },
+    {
+      "id": "far",
+      "min_height_px": 0,
+      "triangles": 9000
+    }
   ],
-  "bounds_m": [4.6, 2.8, 6],
+  "bounds_m": [
+    1.8,
+    1.3,
+    3
+  ],
   "max_texture": 1024,
-  "required_materials": ["Ceramic", "Titanium", "Ink", "Pearl", "Glass", "Drive", "Signal", "Brass", "Ochre"],
+  "required_materials": [
+    "Titanium",
+    "Ceramic",
+    "Brass",
+    "Ochre",
+    "Ink",
+    "Pearl",
+    "Glass",
+    "Drive",
+    "Signal"
+  ],
   "anchors": {
-    "exhaust": [0, 2.35, 0.35],
-    "grip.port": [1.6, -2.6, -1],
-    "grip.starboard": [-1.6, -2.6, -1]
-  }
+    "exhaust": [
+      0,
+      0.83,
+      0.12
+    ],
+    "grip.port": [
+      0.68,
+      -1.86,
+      -0.46
+    ],
+    "grip.starboard": [
+      -0.68,
+      -1.86,
+      -0.46
+    ]
+  },
+  "reference": "BOTA.PAK",
+  "ocf_units_per_m": 1
 }

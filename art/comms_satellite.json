@@ -4,18 +4,53 @@
   "revision": "r01",
   "label": "Comms Satellite",
   "type": "navigation-study",
-  "source": "Original Blender geometry and materials for this project",
+  "source": "Original procedural Kit geometry and PBR finishes using local envelope measurements",
   "units": "m",
-  "axes": {"up": "+Y", "forward": "+Z"},
+  "axes": {
+    "up": "+Y",
+    "forward": "+Z"
+  },
   "levels": [
-    {"id": "near", "min_height_px": 165, "triangles": 120000},
-    {"id": "far", "min_height_px": 0, "triangles": 9000}
+    {
+      "id": "near",
+      "min_height_px": 165,
+      "triangles": 120000
+    },
+    {
+      "id": "far",
+      "min_height_px": 0,
+      "triangles": 9000
+    }
   ],
-  "bounds_m": [23, 7, 24],
+  "bounds_m": [
+    3.2,
+    3.2,
+    5.6
+  ],
   "max_texture": 1024,
-  "required_materials": ["Ceramic", "Titanium", "Ink", "Pearl", "Glass", "Drive", "Signal", "Brass"],
+  "required_materials": [
+    "Titanium",
+    "Ceramic",
+    "Brass",
+    "Ochre",
+    "Ink",
+    "Pearl",
+    "Glass",
+    "Drive",
+    "Signal"
+  ],
   "anchors": {
-    "uplink": [0, 0, 2.2],
-    "downlink": [0, 0, -2.2]
-  }
+    "uplink": [
+      0,
+      -2.41,
+      0
+    ],
+    "downlink": [
+      0,
+      2.75,
+      0
+    ]
+  },
+  "reference": "SENSORBX.PAK",
+  "ocf_units_per_m": 1
 }

@@ -4,15 +4,48 @@
   "revision": "r01",
   "label": "Stealth Spy Probe",
   "type": "drone",
-  "source": "Original Blender geometry and materials for this project",
+  "source": "Original procedural Kit geometry and PBR finishes using local envelope measurements",
   "units": "m",
-  "axes": {"up": "+Y", "forward": "+Z"},
+  "axes": {
+    "up": "+Y",
+    "forward": "+Z"
+  },
   "levels": [
-    {"id": "near", "min_height_px": 140, "triangles": 120000},
-    {"id": "far", "min_height_px": 0, "triangles": 9000}
+    {
+      "id": "near",
+      "min_height_px": 140,
+      "triangles": 120000
+    },
+    {
+      "id": "far",
+      "min_height_px": 0,
+      "triangles": 9000
+    }
   ],
-  "bounds_m": [6, 4, 5],
+  "bounds_m": [
+    6.2,
+    1.4,
+    6.2
+  ],
   "max_texture": 1024,
-  "required_materials": ["Ink", "Titanium", "Ceramic", "Glass", "Drive", "Signal"],
-  "anchors": {"optic": [0, -1.52, 0]}
+  "required_materials": [
+    "Titanium",
+    "Ceramic",
+    "Brass",
+    "Ochre",
+    "Ink",
+    "Pearl",
+    "Glass",
+    "Drive",
+    "Signal"
+  ],
+  "anchors": {
+    "optic": [
+      0,
+      -1.35,
+      0
+    ]
+  },
+  "reference": "SAT1.PAK",
+  "ocf_units_per_m": 1
 }

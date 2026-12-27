@@ -4,15 +4,53 @@
   "revision": "r01",
   "label": "TNS Inquirer",
   "type": "ship",
-  "source": "Original Blender geometry and materials for this project",
+  "source": "Original procedural Kit geometry and PBR finishes using local envelope measurements",
   "units": "m",
-  "axes": {"up": "+Y", "forward": "+Z"},
+  "axes": {
+    "up": "+Y",
+    "forward": "+Z"
+  },
   "levels": [
-    {"id": "near", "min_height_px": 140, "triangles": 120000},
-    {"id": "far", "min_height_px": 0, "triangles": 9000}
+    {
+      "id": "near",
+      "min_height_px": 140,
+      "triangles": 120000
+    },
+    {
+      "id": "far",
+      "min_height_px": 0,
+      "triangles": 9000
+    }
   ],
-  "bounds_m": [19, 10, 22],
+  "bounds_m": [
+    16,
+    27,
+    29
+  ],
   "max_texture": 1024,
-  "required_materials": ["Ink", "Titanium", "Ceramic", "Lagoon", "Ochre", "Glass", "Drive", "Signal"],
-  "anchors": {"camera": [0, -10, 0], "uplink": [0, 1, 3.55]}
+  "required_materials": [
+    "Titanium",
+    "Ceramic",
+    "Brass",
+    "Ochre",
+    "Ink",
+    "Pearl",
+    "Glass",
+    "Drive",
+    "Signal"
+  ],
+  "anchors": {
+    "camera": [
+      0,
+      -11.43,
+      1
+    ],
+    "uplink": [
+      0,
+      1,
+      11.63
+    ]
+  },
+  "reference": "INQUIRER.PAK",
+  "ocf_units_per_m": 1
 }
