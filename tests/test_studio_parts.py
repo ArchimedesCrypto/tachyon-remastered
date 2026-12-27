@@ -1,4 +1,4 @@
-"""Pure Python construction checks. No Blender install or media files required."""
+"""Pure Python construction checks. Only the optional PAK survey needs retail media."""
 
 from collections import Counter
 import json
@@ -54,9 +54,6 @@ from tools.studio import (
     orbital_shipyard,
     pegasus,
     phoenix,
-    pirate_demon,
-    pirate_manta,
-    pirate_shrike,
     poseidon,
     powerup_core,
     relay,
@@ -75,7 +72,6 @@ from tools.studio import (
     tns_inquirer,
     training_beacon,
     tunnel_asteroid,
-    void_pirate,
     warhammer,
     worker_drone,
 )
@@ -130,9 +126,6 @@ STUDIES = {
     "orbital_shipyard": orbital_shipyard,
     "pegasus": pegasus,
     "phoenix": phoenix,
-    "pirate_demon": pirate_demon,
-    "pirate_manta": pirate_manta,
-    "pirate_shrike": pirate_shrike,
     "poseidon": poseidon,
     "powerup_core": powerup_core,
     "relay": relay,
@@ -151,7 +144,6 @@ STUDIES = {
     "tns_inquirer": tns_inquirer,
     "training_beacon": training_beacon,
     "tunnel_asteroid": tunnel_asteroid,
-    "void_pirate": void_pirate,
     "warhammer": warhammer,
     "worker_drone": worker_drone,
 }
@@ -175,7 +167,7 @@ class ConstructionTests(unittest.TestCase):
                     if meta["type"] in {"beacon", "cargo", "asteroid", "station", "structure"} or key in {
                         "bora_dagger", "cassitor_drone", "hajod_fighter", "star_patrol_capital",
                         "spy_probe", "tns_inquirer",
-                        "light_freighter", "void_pirate", "merc_corvus", "baronial_shuttle",
+                        "light_freighter", "merc_corvus", "baronial_shuttle",
                         "accelerator_ring",
                     }:
                         for name, body in kit.bodies.items():
@@ -192,6 +184,36 @@ class ConstructionTests(unittest.TestCase):
                         self.check_shells(kit)
             for a, b in zip(*levels):
                 self.assertLess(abs(a - b) / a, 0.05)
+
+    def test_pak_fighter_construction(self):
+        from tachyon.inventory import locate
+        from tools.studio import ocf_probe, pak_pirate_fighters as fighters
+
+        try:
+            locate()
+        except FileNotFoundError as exc:
+            self.skipTest(str(exc))
+        with ocf_probe.retail() as entries:
+            for name, stem in fighters.FIGHTERS.items():
+                spec = json.loads((ART / (name + ".json")).read_text(encoding="utf-8"))
+                ref = ocf_probe.triangles(fighters.reference(entries, stem))
+                profiles = fighters.measure(ref, stem)
+                sizes = []
+                for level in spec["levels"]:
+                    with self.subTest(key=name, level=level["id"]):
+                        kit = fighters.Fighter(level["id"] == "near").ship(profiles, stem)
+                        self.assertEqual(set(spec["required_materials"]), {k[1] for k in kit.bodies})
+                        points = [p for body in kit.bodies.values() for p in body.points]
+                        self.assertTrue(all(math.isfinite(v) for p in points for v in p))
+                        x, y, z = (max(v) - min(v) for v in zip(*points))
+                        sizes.append((x, z, y))
+                        for width, limit in zip(sizes[-1], spec["bounds_m"]):
+                            self.assertLessEqual(width, limit)
+                        count = sum(len(f) - 2 for body in kit.bodies.values() for f in body.faces)
+                        self.assertLessEqual(count, level["triangles"])
+                        self.check_shells(kit)
+                for a, b in zip(*sizes):
+                    self.assertLess(abs(a - b) / a, 0.05)
 
     def check_shells(self, kit):
         for name, body in kit.bodies.items():

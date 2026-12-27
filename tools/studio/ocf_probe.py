@@ -131,6 +131,9 @@ def model(r, textures):
             offsets[first + j] = offsets[i] + delta
         verts = rows(v, nv, 11)
         faces = rows(f, nf, 8)
+        # PIRATE.PAK ends with an empty, unattached slot. Preserve all joint indices.
+        if not nv and not nf and i == count - 1 and i not in offsets:
+            continue
         points = xyz(verts) + offsets[i]
         materials = []
         for j in range(nt):

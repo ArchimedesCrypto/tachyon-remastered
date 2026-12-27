@@ -5,22 +5,23 @@
   "label": "Claw Interceptor",
   "type": "flight-study",
   "source": "Original Blender geometry and materials for this project",
+  "reference": "CLAW.PAK",
   "units": "m",
   "axes": {"up": "+Y", "forward": "+Z"},
   "levels": [
     {"id": "near", "min_height_px": 165, "triangles": 120000},
     {"id": "far", "min_height_px": 0, "triangles": 9000}
   ],
-  "bounds_m": [9, 2.65, 13.3],
+  "bounds_m": [9.3, 3.0, 13.7],
   "max_texture": 1024,
-  "required_materials": ["Ceramic", "Ink", "Pearl", "Ochre", "Vermilion", "Brass", "Titanium", "Glass", "Drive", "Signal"],
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Glass", "Drive", "Signal"],
   "anchors": {
-    "bow": [0, -6.55, -0.31],
-    "pilot": [0, -3.15, 0.78],
-    "exhaust.port": [0.63, 6.55, -0.04],
-    "exhaust.starboard": [-0.63, 6.55, -0.04],
-    "marker": [0, 0, 1.85],
-    "muzzle.port": [3.66, -6.05, -0.66],
-    "muzzle.starboard": [-3.66, -6.05, -0.66]
+    "bow": [0, -8.43, 0],
+    "pilot": [0, -6.15, 0.53],
+    "marker": [0, 0, 1.81],
+    "exhaust.port": [0.49, 4.7, 0.28],
+    "exhaust.starboard": [-0.49, 4.7, 0.28],
+    "muzzle.port": [3.76, -7.12, -0.45],
+    "muzzle.starboard": [-3.76, -7.12, -0.45]
   }
 }

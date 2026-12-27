@@ -5,21 +5,23 @@
   "label": "Ripper Assault Fighter",
   "type": "flight-study",
   "source": "Original Blender geometry and materials for this project",
+  "reference": "PIR2.PAK",
   "units": "m",
   "axes": {"up": "+Y", "forward": "+Z"},
   "levels": [
     {"id": "near", "min_height_px": 165, "triangles": 120000},
     {"id": "far", "min_height_px": 0, "triangles": 9000}
   ],
-  "bounds_m": [8.7, 4.55, 15.9],
+  "bounds_m": [11.8, 3.1, 13.8],
   "max_texture": 1024,
-  "required_materials": ["Ceramic", "Ink", "Pearl", "Ochre", "Vermilion", "Brass", "Titanium", "Glass", "Drive", "Signal"],
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Glass", "Drive", "Signal"],
   "anchors": {
-    "bow": [0, -7.27, -0.61],
-    "pilot": [0, -2.28, 1.02],
-    "exhaust.port": [0, 7.82, -0.14],
-    "exhaust.starboard": [0, 7.82, -0.14],
-    "marker": [0, 0, 3.18],
-    "muzzle": [0, -7.89, -1.54]
+    "bow": [0, -6.8, 0],
+    "pilot": [0, -4.01, 1.25],
+    "marker": [0, 0, 1.79],
+    "exhaust.port": [2.62, 5.51, 0.39],
+    "exhaust.starboard": [-2.62, 5.51, 0.39],
+    "muzzle.port": [4.59, -5.66, -0.36],
+    "muzzle.starboard": [-4.59, -5.66, -0.36]
   }
 }

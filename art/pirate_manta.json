@@ -5,22 +5,23 @@
   "label": "Skav Pirate Manta",
   "type": "flight-study",
   "source": "Original Blender geometry and materials for this project",
+  "reference": "MANTA.PAK",
   "units": "m",
   "axes": {"up": "+Y", "forward": "+Z"},
   "levels": [
     {"id": "near", "min_height_px": 165, "triangles": 120000},
     {"id": "far", "min_height_px": 0, "triangles": 9000}
   ],
-  "bounds_m": [18.2, 3.6, 11.3],
+  "bounds_m": [10.2, 2.6, 12.3],
   "max_texture": 1024,
-  "required_materials": ["Ceramic", "Ink", "Pearl", "Ochre", "Vermilion", "Brass", "Titanium", "Glass", "Drive", "Signal"],
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Glass", "Drive", "Signal"],
   "anchors": {
-    "bow": [0, -5.44, -0.08],
-    "pilot": [0, -2.49, 1.32],
-    "muzzle.port": [7.68, -0.94, -0.74],
-    "muzzle.starboard": [-7.68, -0.94, -0.74],
-    "exhaust.port": [1.41, 5.54, 0.02],
-    "exhaust.starboard": [-1.41, 5.54, 0.02],
-    "marker": [0, 0, 2.52]
+    "bow": [0, -7.2, 0],
+    "pilot": [0, -0.53, 0.82],
+    "marker": [0, 0, 1.64],
+    "exhaust.port": [1.99, 4.38, -0.19],
+    "exhaust.starboard": [-1.99, 4.38, -0.19],
+    "muzzle.port": [3.83, -2.78, -0.27],
+    "muzzle.starboard": [-3.83, -2.78, -0.27]
   }
 }
