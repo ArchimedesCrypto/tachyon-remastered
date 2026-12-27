@@ -4,19 +4,58 @@
   "revision": "r01",
   "label": "Orbital Medical Facility",
   "type": "structure",
-  "source": "Original Blender geometry and materials for this project",
+  "source": "Original procedural modules and PBR finishes, placed using local assembly measurements",
   "units": "m",
-  "axes": {"up": "+Y", "forward": "+Z"},
+  "axes": {
+    "up": "+Y",
+    "forward": "+Z"
+  },
   "levels": [
-    {"id": "near", "min_height_px": 165, "triangles": 120000},
-    {"id": "far", "min_height_px": 0, "triangles": 9000}
+    {
+      "id": "near",
+      "min_height_px": 165,
+      "triangles": 120000
+    },
+    {
+      "id": "far",
+      "min_height_px": 0,
+      "triangles": 9000
+    }
   ],
-  "bounds_m": [218, 105, 124],
+  "bounds_m": [
+    218,
+    105,
+    124
+  ],
   "max_texture": 1024,
-  "required_materials": ["Ceramic", "Titanium", "Ink", "Pearl", "Glass", "Drive", "Signal", "Vermilion", "Brass"],
+  "required_materials": [
+    "Ceramic",
+    "Titanium",
+    "Ink",
+    "Pearl",
+    "Glass",
+    "Drive",
+    "Signal",
+    "Vermilion",
+    "Brass"
+  ],
   "anchors": {
-    "port": [-16, -55, -8],
-    "central": [0, -55, -8],
-    "starboard": [16, -55, -8]
-  }
+    "port": [
+      -6.335,
+      0,
+      0
+    ],
+    "central": [
+      -3.1675,
+      0,
+      0
+    ],
+    "starboard": [
+      0,
+      0,
+      0
+    ]
+  },
+  "ocf_units_per_m": 160,
+  "reference": "MEDICAL1.OCF"
 }

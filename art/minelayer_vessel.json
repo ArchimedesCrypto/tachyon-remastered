@@ -4,7 +4,7 @@
   "revision": "r01",
   "label": "Armoured Minelayer",
   "type": "flight-study",
-  "source": "Original Blender geometry and materials for this project",
+  "source": "Original procedural modules and PBR finishes, placed using local assembly measurements",
   "units": "m",
   "axes": {
     "up": "+Y",
@@ -23,9 +23,9 @@
     }
   ],
   "bounds_m": [
-    31,
-    15,
-    39
+    9,
+    13,
+    48
   ],
   "max_texture": 1024,
   "required_materials": [
@@ -42,13 +42,15 @@
   "anchors": {
     "bow": [
       0,
-      -18,
+      -23.567,
       0
     ],
     "deploy": [
-      7,
-      17,
+      0,
+      22.1,
       0
     ]
-  }
+  },
+  "ocf_units_per_m": 10,
+  "reference": "GENMINEL.OCF"
 }

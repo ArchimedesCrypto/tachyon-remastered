@@ -4,7 +4,7 @@
   "revision": "r01",
   "label": "Four Crown Starbase",
   "type": "station",
-  "source": "Original Blender geometry and materials for this project",
+  "source": "Original procedural modules and PBR finishes, placed using local assembly measurements",
   "units": "m",
   "axes": {
     "up": "+Y",
@@ -23,9 +23,9 @@
     }
   ],
   "bounds_m": [
-    42,
-    57,
-    42
+    13,
+    7.5,
+    13
   ],
   "max_texture": 1024,
   "required_materials": [
@@ -42,13 +42,15 @@
   "anchors": {
     "dock": [
       0,
-      -19,
-      -4
+      0,
+      1.245
     ],
     "spire": [
       0,
       0,
-      29
+      -5.056
     ]
-  }
+  },
+  "ocf_units_per_m": 160,
+  "reference": "SPSTATN.OCF"
 }

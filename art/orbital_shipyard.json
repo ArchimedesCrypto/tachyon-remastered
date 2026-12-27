@@ -4,18 +4,53 @@
   "revision": "r01",
   "label": "Orbital Shipyard and Construction Drydock",
   "type": "structure",
-  "source": "Original Blender geometry and materials for this project",
+  "source": "Original procedural modules and PBR finishes, placed using local assembly measurements",
   "units": "m",
-  "axes": {"up": "+Y", "forward": "+Z"},
+  "axes": {
+    "up": "+Y",
+    "forward": "+Z"
+  },
   "levels": [
-    {"id": "near", "min_height_px": 165, "triangles": 120000},
-    {"id": "far", "min_height_px": 0, "triangles": 9000}
+    {
+      "id": "near",
+      "min_height_px": 165,
+      "triangles": 120000
+    },
+    {
+      "id": "far",
+      "min_height_px": 0,
+      "triangles": 9000
+    }
   ],
-  "bounds_m": [152, 148, 264],
+  "bounds_m": [
+    152,
+    148,
+    264
+  ],
   "max_texture": 1024,
-  "required_materials": ["Ceramic", "Titanium", "Ink", "Pearl", "Glass", "Drive", "Signal", "Ochre", "Brass"],
+  "required_materials": [
+    "Ceramic",
+    "Titanium",
+    "Ink",
+    "Pearl",
+    "Glass",
+    "Drive",
+    "Signal",
+    "Ochre",
+    "Brass"
+  ],
   "anchors": {
-    "berth": [0, 0, 0],
-    "approach": [0, -130, 0]
-  }
+    "berth": [
+      0,
+      3.011,
+      -1.951
+    ],
+    "approach": [
+      0,
+      6,
+      -1.951
+    ]
+  },
+  "ocf_units_per_m": 160,
+  "reference": "SHIPYRD1.OCF"
 }

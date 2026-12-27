@@ -4,7 +4,7 @@
   "revision": "r01",
   "label": "Cassitor Drone Foundry",
   "type": "station",
-  "source": "Original Blender geometry and materials for this project",
+  "source": "Original procedural modules and PBR finishes, placed using local assembly measurements",
   "units": "m",
   "axes": {
     "up": "+Y",
@@ -23,9 +23,9 @@
     }
   ],
   "bounds_m": [
-    56,
-    35,
-    45
+    37,
+    18,
+    25
   ],
   "max_texture": 1024,
   "required_materials": [
@@ -41,14 +41,16 @@
   ],
   "anchors": {
     "launch": [
-      0,
-      -20,
-      0
+      3.296,
+      -10.3,
+      -9.42
     ],
     "control": [
-      0,
-      4,
-      15
+      -0.547,
+      2.805,
+      -11.276
     ]
-  }
+  },
+  "ocf_units_per_m": 160,
+  "reference": "CASSTAT.OCF"
 }
