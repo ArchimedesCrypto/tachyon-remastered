@@ -37,7 +37,8 @@ class DriverIntegrationTests(unittest.TestCase):
             tables[name] = tags
         self.assertGreaterEqual(len(set.union(*tables.values())), 1326)
         tables["media"] = {tag for _, tag, _ in media_pack.SLOTS} | {media_pack.FINA_CLEAR}
-        self.assertEqual(len(tables["media"]), 62)
+        self.assertEqual(len(tables["media"]), 195)
+        self.assertEqual(len(set.union(*tables.values())), 1521)
         for a, b in combinations(tables, 2):
             self.assertFalse(tables[a] & tables[b], (a, b, tables[a] & tables[b]))
 

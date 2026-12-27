@@ -17,7 +17,7 @@ struct Plate {
 
 template<class Cache, class Lookup, class Draw, class Release>
 int checkPlates(const char* pack, unsigned slots, std::initializer_list<unsigned> families,
-                Cache& cache, Lookup lookup, Draw draw, Release release, uint64_t lastAlias=0) {
+                Cache& cache, Lookup lookup, Draw draw, Release release, unsigned aliasSlot=0, uint64_t aliasTag=0) {
     static_assert(sizeof(void*)==4, "exercise the x86 driver");
     constexpr int w=3840, h=2160;
     HWND window=CreateWindowA("STATIC","",WS_POPUP,0,0,w,h,nullptr,nullptr,nullptr,nullptr);
@@ -138,9 +138,10 @@ int checkPlates(const char* pack, unsigned slots, std::initializer_list<unsigned
     submit(9,true,true);
     assert(glIsTexture(first) && !glIsTexture(second));
     for (unsigned i=10; i<=slots; ++i) submit(i,true,true);
-    if (lastAlias) {
+    if (aliasSlot) {
+        submit(aliasSlot,true);
         const GLuint last=cache.recent[0].name;
-        submit(slots,true,false,lastAlias);
+        submit(aliasSlot,true,false,aliasTag);
         assert(cache.recent[0].name==last);
     }
     submit(1,true); // Reload after eviction.

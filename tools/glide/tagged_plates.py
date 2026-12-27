@@ -10,7 +10,7 @@ HEADER = Struct("<4sII")
 ENTRY = Struct("<QII")
 
 
-def pack(root, slots, magic, *, modes=("RGBA",), resize_from=None):
+def pack(root, slots, magic, *, modes=("RGBA",), resize_from=None, crops=None):
     from PIL import Image
 
     available = [(slot, root / path, tag, size)
@@ -23,7 +23,9 @@ def pack(root, slots, magic, *, modes=("RGBA",), resize_from=None):
             source = resize_from.get(size, size) if resize_from else size
             if image.mode not in modes or image.size != source or image.is_animated:
                 raise ValueError(f"Expected a static {source} {'/'.join(modes)} plate for {path.name}")
-            if source != size:
+            if crops and path.stem in crops:
+                image = image.crop(crops[path.stem])
+            if image.size != size:
                 image = image.resize(size, Image.Resampling.LANCZOS)
             pixels = image.tobytes() if image.mode == "RGBA" else image.convert("RGBA").tobytes()
         table.extend(ENTRY.pack(tag, slot, crc32(pixels)))

@@ -3416,10 +3416,10 @@ void jobBoard() {
     assert(screen({0x6bd3896ed977ebf5ULL,0,256,256,11},window)==Union);
     assert(screen({0x5b573b133e562c68ULL,0,256,256,11},window)==Corporation);
     assert(!screen({0x3503754063d43787ULL,0,256,256,11},window)); // NWS_SOL belongs to MED1.
-    assert(screen({0xab7ca17593f4e6c7ULL,0,256,256,11},window)==SolGovernment);
-    assert(!screen({0xab7ca17593f4e6c7ULL,0,256,256,11},{38,15,256,160}));
-    assert(!screen({0xab7ca17593f4e6c7ULL,0,256,256,11},{38,15,255,161}));
-    assert(!screen({0xab7ca17593f4e6c7ULL,1,256,256,11},window));
+    assert(!screen({0xab7ca17593f4e6c7ULL,0,256,256,11},window)); // NWS_SG1 also belongs to MED1.
+    assert(!screen({0xd5c55308aea623a0ULL,0,256,256,11},{38,15,256,160}));
+    assert(!screen({0xd5c55308aea623a0ULL,0,256,256,11},{38,15,255,161}));
+    assert(!screen({0xd5c55308aea623a0ULL,1,256,256,11},window));
     assert(!screen({0x6d8aa39e28076ca1ULL,0,256,256,11},window));
     assert(stillIndex({0x6d8aa39e28076ca1ULL,0,256,256,11},window)==10);
     assert(stillIndex({0x9162f33790c20b70ULL,0,256,256,11},window)==11);

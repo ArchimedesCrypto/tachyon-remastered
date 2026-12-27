@@ -17,23 +17,43 @@ from tools.glide import extension, media_pack, portraits
 from tools.glide.media_pack import HEADER, ENTRY, ROOT, SLOTS, FINA_CLEAR
 
 
+def visible_picture(path, image):
+    if path.stem.upper().startswith(("NWS_", "TNS_")):
+        left, top = (8, 5) if path.stem == "NWS_SOLG" else (0, 0)
+        return image.crop((4 * left, 4 * top, 1024, 4 * (top + 161)))
+    return image
+
+
 class MediaRuntimeTests(unittest.TestCase):
     def test_inventory_and_disjoint_keys(self):
-        headers = {"briefing_story_keys.h", "briefing_bora_keys.h", "briefing_galspan_keys.h",
-                   "tns_news_keys.h", "jake_strip_keys.h"}
+        families = (
+            ("briefings_story", 16), ("briefings_bora", 15), ("briefings_galspan", 13),
+            ("tns_news", 16), ("jake_strips", 1), ("briefings_arena", 16),
+            ("briefings_large", 16), ("tns_news_charts", 15), ("tns_news_fleet", 20),
+            ("tns_news_extra_a", 17), ("tns_news_extra_b", 17),
+            ("tns_news_bulletins", 16), ("tns_news_story", 16),
+        )
+        headers = {"jake_strip_keys.h"}
+        start = 0
+        for folder, count in families:
+            paths = [path.as_posix() for path, _, _ in SLOTS[start:start+count]]
+            start += count
+            if folder == "jake_strips":
+                self.assertEqual(paths, ["jake_strips/r01/tns_fina.png"])
+                continue
+            headers.add(folder.replace("briefings_", "briefing_") + "_keys.h")
+            if folder == "briefings_galspan":
+                paths.append("briefings_galspan/r01/JOBGAL9T.png")
+            # Compare strings to check filename case even on Windows.
+            files = (ROOT / folder / "r01").glob("*.png")
+            self.assertCountEqual((p.relative_to(ROOT).as_posix() for p in files), paths)
+        self.assertEqual(start, len(SLOTS))
         for name in (*headers, "media_plates.h", "media_plates.cpp"):
             self.assertEqual(extension.SOURCES.count(name), 1)
-        alias = ROOT / "briefings_galspan/r01/JOBGAL9T.png"
         self.assertEqual(SLOTS[30][0].stem, "JOBBOR9T")
-        for folder, slots in (("briefings_story", SLOTS[:16]), ("briefings_bora", SLOTS[16:31]),
-                              ("briefings_galspan", SLOTS[31:44]), ("tns_news", SLOTS[44:60])):
-            expected = [ROOT / path for path, _, _ in slots]
-            if folder == "briefings_galspan":
-                expected.append(alias)
-            self.assertCountEqual((ROOT / folder / "r01").glob("*.png"), expected)
-        self.assertEqual(SLOTS[-1][0], Path("jake_strips/r01/tns_fina.png"))
+        self.assertEqual(sum(path.stem.upper().startswith("NWS_") for path, _, _ in SLOTS), 117)
         tags = {tag for _, tag, _ in SLOTS} | {FINA_CLEAR}
-        self.assertEqual((len(SLOTS), len(tags)), (61, 62))
+        self.assertEqual((len(SLOTS), len(tags)), (194, 195))
         existing = set()
         for path in INCLUDE.iterdir():
             if path.suffix in (".h", ".cpp") and path.name not in headers:
@@ -44,14 +64,17 @@ class MediaRuntimeTests(unittest.TestCase):
 
     def test_retail_keys(self):
         from tachyon.archive import Region, directory
+        from tachyon.inventory import locate
 
-        archive = Path(r"C:\Program Files (x86)\Steam\steamapps\common\Tachyon The Fringe\TACHYON.PFF")
-        if not archive.is_file():
+        try:
+            archive = locate() / "Tachyon.pff"
+        except FileNotFoundError:
             self.skipTest("Retail PFF unavailable")
         from tools.studio import jake_strips, wireframes
 
         with archive.open("rb") as stream:
             _, entries = directory(Region(stream, archive.name, 0, archive.stat().st_size))
+            aliases = {"JOBBOR9T": "JOBGAL9T", "JOBGAL8T": "JOBMYS9T", "JOBDI09T": "JOBFR26T"}
             for path, tag, size in SLOTS:
                 stem = path.stem.upper()
                 entry = entries[stem + ".PCX"]
@@ -62,8 +85,8 @@ class MediaRuntimeTests(unittest.TestCase):
                         self.assertEqual(jake_strips.draw_key(image, True), FINA_CLEAR)
                 elif size == media_pack.BRIEFING:
                     self.assertEqual(portraits.draw_key(raw), tag, stem)
-                    if stem == "JOBBOR9T":
-                        other = entries["JOBGAL9T.PCX"]
+                    if stem in aliases:
+                        other = entries[aliases[stem] + ".PCX"]
                         self.assertEqual(other.read(0, other.size), raw)
                 else:
                     self.assertEqual(wireframes.draw_key(raw), tag, stem)
@@ -71,10 +94,10 @@ class MediaRuntimeTests(unittest.TestCase):
     def test_full_round_trip(self):
         packet = media_pack.pack()
         self.assertEqual(len(packet), media_pack.MAX_BYTES)
-        self.assertLess(len(packet), 100_000_000)
-        self.assertLess(8 * max(w*h*4 for _, _, (w, h) in SLOTS), 32 * 1024**2)
+        self.assertLess(len(packet), 250_000_000)
+        self.assertLess(8 * max(w*h*4 for _, _, (w, h) in SLOTS), 16 * 1024**2)
         magic, count, checksum = HEADER.unpack_from(packet)
-        self.assertEqual((magic, count), (b"MED1", 61))
+        self.assertEqual((magic, count), (b"MED1", 194))
         pos = HEADER.size + count * ENTRY.size
         table = packet[HEADER.size:pos]
         self.assertEqual(crc32(table), checksum)
@@ -82,9 +105,12 @@ class MediaRuntimeTests(unittest.TestCase):
             path, expected, size = SLOTS[i - 1]
             self.assertEqual((slot, tag), (i, expected))
             with Image.open(ROOT / path) as image:
-                if i > 44:
+                if 78 <= i <= 93:
+                    self.assertEqual(image.size, (1280, 805))
+                    image = image.resize((636, 400), Image.Resampling.LANCZOS)
+                elif i > 93 or 45 <= i <= 61:
                     self.assertEqual(image.size, (1024, 1024))
-                    image = image.resize((512, 512), Image.Resampling.LANCZOS)
+                    image = visible_picture(path, image).resize((512, 512), Image.Resampling.LANCZOS)
                 self.assertEqual(image.size, size)
                 pixels = image.convert("RGBA").tobytes()
             self.assertEqual(crc32(pixels), crc)
@@ -99,7 +125,7 @@ class MediaRuntimeTests(unittest.TestCase):
             path, tag, size = SLOTS[-1]
             (root / path).parent.mkdir(parents=True)
             shutil.copyfile(ROOT / path, root / path)
-            self.assertEqual(ENTRY.unpack_from(media_pack.pack(root), HEADER.size)[:2], (tag, 61))
+            self.assertEqual(ENTRY.unpack_from(media_pack.pack(root), HEADER.size)[:2], (tag, 194))
             for mode, dims in (("L", (1024, 1024)), ("RGB", size)):
                 Image.new(mode, dims).save(root / path)
                 with self.assertRaises(ValueError):
@@ -107,4 +133,6 @@ class MediaRuntimeTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "requires x86 MSVC and WGL")
     def test_gl_draw_and_fallback(self):
-        check_draw(self, media_pack, "media", b"MED1", (1, 2, 17, 32, 45, 61))
+        check_draw(self, media_pack, "media", b"MED1",
+                   (1, 2, 17, 32, 45, 61, 62, 78, 94, 109, 129, 146, 163, 179),
+                   visible=visible_picture)

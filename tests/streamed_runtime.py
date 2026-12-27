@@ -15,7 +15,7 @@ from tools.glide import extension, sources
 from tools.glide.tagged_plates import HEADER, ENTRY
 
 
-def check_draw(case, module, name, magic, slots):
+def check_draw(case, module, name, magic, slots, *, visible=None):
     cache = sources.ROOT / "sources" / sources.REVISION
     if not (cache / sources.ARCHIVE.name).exists():
         case.skipTest("OpenGLide cache not populated")
@@ -59,6 +59,8 @@ def check_draw(case, module, name, magic, slots):
         print(subprocess.check_output([exe], cwd=root, timeout=45).decode().strip())
         for slot, (path, _, size) in enumerate(module.SLOTS, 1):
             with Image.open(module.ROOT / path) as image:
+                if visible:
+                    image = visible(path, image)
                 expected = image.resize(size, Image.Resampling.LANCZOS).convert("RGB")
             actual = Image.frombytes("RGB", size, (root / f"{slot}.rgb").read_bytes(),
                                      "raw", "RGB", 0, -1)

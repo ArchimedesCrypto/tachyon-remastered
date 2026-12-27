@@ -43,54 +43,9 @@ bool illustrate(const materials::Key& key,const Rect& box) {
     return true;
 }
 
-// An independent sun and orbital ephemeris for the flat Sol title card.
-// The game controls when it gives way to a model on a separate background.
-void solar() {
-    gradient(38,15,294,176,{.004,.008,.024},{.03,.07,.17});
-    shimmer(166,78,120,62,blue,.32);
-    for (int j=0;j<86;++j) {
-        const double x=46+(j*131)%239, y=20+(j*j*47+j*83)%111;
-        const double r=j%17 ? .39 : .84;
-        color(white,.29+.45*(j%6)/6.);
-        disk(x,y,r,r);
-    }
-    color(amber,.84);
-    brackets(44,21,288,170,7,.85);
-    color(ice,.7);
-    arc(166,77,46,46,-157,-25,.65);
-    arc(166,77,46,46,23,155,.65);
-    for (int i=0;i<24;++i) {
-        const double a=(15*i)*degree, d=i%3==0 ? 38 : 31;
-        color(amber,i%3==0 ? 1 : .74);
-        line(166+24*std::cos(a),77+24*std::sin(a),166+d*std::cos(a),77+d*std::sin(a),
-             i%3==0 ? 1.95 : .88);
-    }
-    color(amber);
-    disk(166,77,19.2,19.2);
-    color(white);
-    disk(166,77,15.4,15.4);
-    glPushMatrix();
-    glTranslated(166,77,0);
-    glRotated(-17,0,0,1);
-    color(ink);
-    arc(0,0,72,12,4,176,4.4);
-    color(ice);
-    arc(0,0,72,12,0,180,1.6);
-    arc(0,0,72,12,180,225,.72);
-    arc(0,0,72,12,315,360,.72);
-    color(white);
-    disk(62.35,6,3.95,3.95);
-    glPopMatrix();
-    color(white);
-    caption("SOL GOVERNMENT",166,146,11.3,184,.29);
-    color(amber);
-    line(89,158,243,158,.84);
-}
-
 // This empty preview is covered naturally when the application submits
 // a briefing, an animation, or a still at the measured picture aperture.
 void standby(Screen face=UnknownScreen) {
-    if (face==SolGovernment) return solar();
     const Tube& tube=frame.tube();
     const bool green=frame.sheet->theme==navigation::Green;
     const Paint tint=face==Union ? amber : face==Corporation ? blue : tube.line;
