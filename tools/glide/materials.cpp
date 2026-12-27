@@ -10,6 +10,7 @@
 #include "layout.h"
 #include "cadence.h"
 #include "plates.h"
+#include "comm_portraits.h"
 #include "instruments.h"
 #include "dials.h"
 #include "rooms.h"
@@ -236,6 +237,7 @@ void release() {
     terminal_screens::reset();
     frontend_screens::release();
     driver_effects::release();
+    comm_portraits::release();
     contracts::release();
     navigation::release();
     rooms::release();

@@ -2,9 +2,10 @@
 
 from hashlib import sha256
 from io import BytesIO
+from itertools import chain
 from tarfile import TarFile, TarInfo
 
-from tools.glide import briefings, build, cabin, model, plates, rooms, worlds
+from tools.glide import briefings, build, cabin, model, plates, portraits, rooms, worlds
 
 
 ROOM_FILES = {slot: f"LabRoom{slot}.pack" for slot in rooms.ROOMS}
@@ -56,32 +57,36 @@ MAX_ARCHIVE = 4 * MAX_COMPONENT + FULL_CABINS + sum(
 WIDE_FILES = {slot: f"LabRoomWide{slot}.pack" for slot in rooms.WIDE_ROOMS}
 
 
-def files(widescreen):
+def files(widescreen, *, include_portraits=False):
     """Wide cockpits join as their renders arrive. The driver centers the others."""
-    return (*FILES, *WIDE_FILES.values(), *cabin.wide_names()) if widescreen else FILES
+    names = (*FILES, *WIDE_FILES.values(), *cabin.wide_names()) if widescreen else FILES
+    return (*names, portraits.FILENAME) if include_portraits else names
 
 
-def bundle(records, *, widescreen=False):
+def bundle(records, *, widescreen=False, include_portraits=False):
     """A private, deterministic, flat transfer. No disk walks or game inputs."""
-    allowed = files(widescreen)
+    allowed = files(widescreen, include_portraits=include_portraits)
     limit = MAX_ARCHIVE
     if widescreen:
-        from itertools import chain
-
-        cockpits = allowed[len(FILES) + len(WIDE_FILES) :]
+        cockpits = cabin.wide_names()
         records = chain(
             records,
             ((name, rooms.pack(slot, wide=True)) for slot, name in WIDE_FILES.items()),
             ((name, cabin.pack_named(name)) for name in cockpits),
         )
         limit += (len(WIDE_FILES) + len(cockpits)) * MAX_COMPONENT
+    if include_portraits:
+        # Streamed separately by the driver. An empty index retires stale art.
+        records = chain(records, [(portraits.FILENAME, portraits.pack())])
+        limit += portraits.MAX_BYTES
     output = BytesIO()
     names = []
     with TarFile(mode="w", fileobj=output) as archive:
         for name, data in records:
             if name not in allowed or name in names or not data:
                 raise ValueError("Invalid or duplicate renderer component")
-            if len(data) > MAX_COMPONENT or output.tell() + len(data) > limit:
+            maximum = portraits.MAX_BYTES if name == portraits.FILENAME else MAX_COMPONENT
+            if len(data) > maximum or output.tell() + len(data) > limit:
                 raise ValueError("Oversized renderer component")
             names.append(name)
             info = TarInfo(name=name)
