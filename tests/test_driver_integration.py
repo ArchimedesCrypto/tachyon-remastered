@@ -11,7 +11,7 @@ import tempfile
 import unittest
 
 from tests.test_renderer import compile_fixture
-from tools.glide import extension, sources
+from tools.glide import extension, media_pack, sources
 
 
 class DriverIntegrationTests(unittest.TestCase):
@@ -35,6 +35,9 @@ class DriverIntegrationTests(unittest.TestCase):
             tags = {int(tag, 16) for tag in re.findall(r"0x([\da-f]+)ULL\b", source, re.I)}
             self.assertTrue(tags, name)
             tables[name] = tags
+        self.assertGreaterEqual(len(set.union(*tables.values())), 1326)
+        tables["media"] = {tag for _, tag, _ in media_pack.SLOTS} | {media_pack.FINA_CLEAR}
+        self.assertEqual(len(tables["media"]), 62)
         for a, b in combinations(tables, 2):
             self.assertFalse(tables[a] & tables[b], (a, b, tables[a] & tables[b]))
 

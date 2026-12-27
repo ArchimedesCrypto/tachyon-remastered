@@ -5,9 +5,12 @@ from io import BytesIO
 from itertools import chain
 from tarfile import TarFile, TarInfo
 
-from tools.glide import briefings, build, cabin, encyclopedia_pack, model, plates, portraits, rooms, ui_icons, worlds
+from tools.glide import (
+    briefings, build, cabin, encyclopedia_pack, media_pack, model, plates, portraits, rooms, ui_icons, worlds,
+)
 
 
+STREAMS = (portraits, ui_icons, encyclopedia_pack, media_pack)
 ROOM_FILES = {slot: f"LabRoom{slot}.pack" for slot in rooms.ROOMS}
 
 
@@ -57,20 +60,24 @@ MAX_ARCHIVE = 4 * MAX_COMPONENT + FULL_CABINS + sum(
 WIDE_FILES = {slot: f"LabRoomWide{slot}.pack" for slot in rooms.WIDE_ROOMS}
 
 
-def files(widescreen, *, include_portraits=False, include_icons=False, include_encyclopedia=False):
+def files(widescreen, *, include_portraits=False, include_icons=False,
+          include_encyclopedia=False, include_media=False):
     """Wide cockpits join as their renders arrive. The driver centers the others."""
     names = (*FILES, *WIDE_FILES.values(), *cabin.wide_names()) if widescreen else FILES
     if include_portraits:
         names = (*names, portraits.FILENAME)
     if include_icons:
         names = (*names, ui_icons.FILENAME)
-    return (*names, encyclopedia_pack.FILENAME) if include_encyclopedia else names
+    if include_encyclopedia:
+        names = (*names, encyclopedia_pack.FILENAME)
+    return (*names, media_pack.FILENAME) if include_media else names
 
 
-def bundle(records, *, widescreen=False, include_portraits=False, include_icons=False, include_encyclopedia=False):
+def bundle(records, *, widescreen=False, include_portraits=False, include_icons=False,
+           include_encyclopedia=False, include_media=False):
     """A private, deterministic, flat transfer. No disk walks or game inputs."""
     allowed = files(widescreen, include_portraits=include_portraits, include_icons=include_icons,
-                    include_encyclopedia=include_encyclopedia)
+                    include_encyclopedia=include_encyclopedia, include_media=include_media)
     limit = MAX_ARCHIVE
     if widescreen:
         cockpits = cabin.wide_names()
@@ -81,7 +88,7 @@ def bundle(records, *, widescreen=False, include_portraits=False, include_icons=
         )
         limit += (len(WIDE_FILES) + len(cockpits)) * MAX_COMPONENT
     # Streamed separately by the driver. An empty index retires stale art.
-    streams = [module for module in (portraits, ui_icons, encyclopedia_pack) if module.FILENAME in allowed]
+    streams = [module for module in STREAMS if module.FILENAME in allowed]
     maxima = {module.FILENAME: module.MAX_BYTES for module in streams}
     records = chain(records, ((module.FILENAME, module.pack()) for module in streams))
     limit += sum(maxima.values())

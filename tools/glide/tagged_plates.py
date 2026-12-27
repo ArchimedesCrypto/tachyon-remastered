@@ -1,4 +1,4 @@
-"""Shared ICN1 and ENC1 tagged plate serialization."""
+"""Shared ICN1, ENC1 and MED1 tagged plate serialization."""
 
 from io import BytesIO
 from struct import Struct
@@ -10,7 +10,7 @@ HEADER = Struct("<4sII")
 ENTRY = Struct("<QII")
 
 
-def pack(root, slots, magic, *, modes=("RGBA",)):
+def pack(root, slots, magic, *, modes=("RGBA",), resize_from=None):
     from PIL import Image
 
     available = [(slot, root / path, tag, size)
@@ -20,8 +20,11 @@ def pack(root, slots, magic, *, modes=("RGBA",)):
     packet.seek(HEADER.size + ENTRY.size * len(available))
     for slot, path, tag, size in available:
         with Image.open(path, formats=["PNG"]) as image:
-            if image.mode not in modes or image.size != size or image.is_animated:
-                raise ValueError(f"Expected a static {size} {'/'.join(modes)} plate for {path.name}")
+            source = resize_from.get(size, size) if resize_from else size
+            if image.mode not in modes or image.size != source or image.is_animated:
+                raise ValueError(f"Expected a static {source} {'/'.join(modes)} plate for {path.name}")
+            if source != size:
+                image = image.resize(size, Image.Resampling.LANCZOS)
             pixels = image.tobytes() if image.mode == "RGBA" else image.convert("RGBA").tobytes()
         table.extend(ENTRY.pack(tag, slot, crc32(pixels)))
         packet.write(pixels)
