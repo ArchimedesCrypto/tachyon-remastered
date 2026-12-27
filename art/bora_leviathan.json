@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "bora_leviathan",
+  "revision": "r01",
+  "label": "Bora Leviathan",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [24.375, 19.875, 61.125],
+  "max_texture": 1024,
+  "required_materials": ["Brass", "Ceramic", "Drive", "Glass", "Ink", "Ochre", "Pearl", "Signal", "Titanium"],
+  "anchors": {
+    "bow": [0.0, -30.0, 0.0],
+    "bridge": [0.0, 7.125, 9.375],
+    "exhaust.port": [6.0, 30.0, 0.0],
+    "exhaust.starboard": [-6.0, 30.0, 0.0]
+  }
+}

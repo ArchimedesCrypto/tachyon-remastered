@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "zeus_carrier",
+  "revision": "r01",
+  "label": "GalSpan Zeus Carrier",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [33.0, 18.0, 61.125],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Drive", "Glass", "Ink", "Lagoon", "Ochre", "Pearl", "Signal", "Titanium"],
+  "anchors": {
+    "bow": [0.0, -30.0, 0.0],
+    "bridge": [6.75, 6.75, 6.0],
+    "exhaust.port": [8.625, 30.0, 0.0],
+    "exhaust.starboard": [-8.625, 30.0, 0.0]
+  }
+}

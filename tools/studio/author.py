@@ -42,6 +42,7 @@ from tools.studio import (
     gun_platform,
     hajod_fighter,
     haven,
+    hero_capitals,
     ibis,
     kite,
     laser_mine,
@@ -255,6 +256,7 @@ def main(design_path, directory, mode="create", tiling="{}"):
             raise FileExistsError(folder / target)
     if mode == "create":
         recipes = {
+            **hero_capitals.STUDIES,
             "kite": kite,
             "laser_mine": laser_mine,
             "light_freighter": light_freighter,
