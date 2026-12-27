@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "id": "mars_billboard",
+  "revision": "r01",
+  "label": "Mars Backdrop",
+  "type": "scenery-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {
+    "up": "+Y",
+    "forward": "+Z"
+  },
+  "levels": [
+    {
+      "id": "near",
+      "min_height_px": 240,
+      "triangles": 120000
+    },
+    {
+      "id": "far",
+      "min_height_px": 0,
+      "triangles": 9000
+    }
+  ],
+  "bounds_m": [
+    600,
+    600,
+    60
+  ],
+  "max_texture": 1024,
+  "required_materials": [
+    "Mars 1",
+    "Mars 2",
+    "Mars 3",
+    "Mars 4",
+    "Atmosphere"
+  ],
+  "anchors": {
+    "center": [
+      0,
+      0,
+      0
+    ]
+  }
+}

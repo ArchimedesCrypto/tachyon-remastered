@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "id": "sol_shuttle_exile",
+  "revision": "r01",
+  "label": "Sol Shuttle, Exile",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {
+    "up": "+Y",
+    "forward": "+Z"
+  },
+  "levels": [
+    {
+      "id": "near",
+      "min_height_px": 165,
+      "triangles": 120000
+    },
+    {
+      "id": "far",
+      "min_height_px": 0,
+      "triangles": 9000
+    }
+  ],
+  "bounds_m": [
+    14,
+    10,
+    34
+  ],
+  "max_texture": 1024,
+  "required_materials": [
+    "Hull",
+    "Navy",
+    "Alloy",
+    "Machinery",
+    "Badge",
+    "Glass",
+    "Drive",
+    "Signal"
+  ],
+  "anchors": {
+    "bow": [
+      0,
+      -11.3,
+      0.3
+    ],
+    "pilot": [
+      0,
+      -9,
+      1.5
+    ],
+    "exhaust": [
+      0,
+      11.7,
+      0
+    ],
+    "marker": [
+      0,
+      0,
+      3.6
+    ]
+  }
+}

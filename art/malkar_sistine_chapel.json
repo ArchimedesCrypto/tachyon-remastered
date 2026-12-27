@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "malkar_sistine_chapel",
+  "revision": "r01",
+  "label": "Sistine Chapel Roof",
+  "type": "scenery-study",
+  "source": "Original Blender geometry and materials for this project. Original painted cycle after the public-domain ceiling plan",
+  "units": "m",
+  "axes": {
+    "up": "+Y",
+    "forward": "+Z"
+  },
+  "levels": [
+    {
+      "id": "near",
+      "min_height_px": 220,
+      "triangles": 120000
+    },
+    {
+      "id": "far",
+      "min_height_px": 0,
+      "triangles": 9000
+    }
+  ],
+  "bounds_m": [
+    62,
+    56,
+    136
+  ],
+  "max_texture": 1024,
+  "required_materials": [
+    "Fresco 1",
+    "Fresco 2",
+    "Fresco 3",
+    "Fresco 4",
+    "Fresco 5",
+    "Fresco 6",
+    "Fresco 7",
+    "Fresco 8",
+    "Roof tile",
+    "Stucco",
+    "Masonry",
+    "Gilt"
+  ],
+  "anchors": {
+    "retail.origin": [
+      10.4,
+      -29.07,
+      -28.6
+    ],
+    "center": [
+      0,
+      0,
+      0
+    ],
+    "ceiling.crown": [
+      2.1606,
+      0.93,
+      -3.7092
+    ],
+    "finial": [
+      -29.0388,
+      -64.05,
+      -12.0691
+    ],
+    "cut.center": [
+      20.803,
+      0.93,
+      1.286
+    ]
+  }
+}
