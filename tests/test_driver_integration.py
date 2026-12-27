@@ -28,7 +28,7 @@ class DriverIntegrationTests(unittest.TestCase):
         tables = {}
         for name in (
             "deck", "map_keys", "terminal_keys", "frontend_keys", "sky_keys", "portrait_keys",
-            "icon_keys", "wire_keys", "wingmen_keys", "cargo_keys",
+            "icon_keys", "wire_keys", "wingmen_keys", "cargo_keys", "encyclopedia_keys",
         ):
             source = (extension.HERE / (name + ".h")).read_text("utf8")
             # Repeated tiles within a single family are intentional.

@@ -12,7 +12,7 @@
 
 namespace streamed_plates {
 struct Header { char magic[4]; uint32_t count, crc; };
-static_assert(sizeof(Header)==12, "PRT1/ICN1 header");
+static_assert(sizeof(Header)==12, "PRT1/ICN1/ENC1 header");
 struct Location { long offset; uint32_t crc; unsigned width, height; };
 struct Texture { unsigned slot; GLuint name; };
 

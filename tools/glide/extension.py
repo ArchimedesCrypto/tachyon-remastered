@@ -18,6 +18,9 @@ SOURCES = (
     "cargo_keys.h",
     "ui_icons.h",
     "ui_icons.cpp",
+    "encyclopedia_keys.h",
+    "encyclopedia_plates.h",
+    "encyclopedia_plates.cpp",
     "portrait_keys.h",
     "comm_portraits.h",
     "comm_portraits.cpp",
@@ -248,6 +251,7 @@ def integrate(directory):
                 '#include "rooms.h"\n#include "map_ui.h"\n#include "job_board.h"\n'
                 '#include "terminal_screens.h"\n#include "driver_effects.h"\n'
                 '#include "comm_portraits.h"\n#include "ui_icons.h"\n'
+                '#include "encyclopedia_plates.h"\n'
                 '#include "plates.h"\n#include "dials.h"\n#include "canopy.h"\n#include "worlds.h"\n'
                 '#include "bolts.h"\n#include "aperture.h"\n#include "architecture.h"\n' + source
             )
@@ -294,7 +298,8 @@ def integrate(directory):
     // Preserve placement observations and survey diagnostics while art is off.
     if (cabin == canopy::Original && OpenGL.Texture && !use_two_tex &&
         (comm_portraits::draw(material, OGLRender.TVertex, OGLRender.NumberOfTriangles) ||
-         ui_icons::draw(material, OGLRender.TVertex, OGLRender.NumberOfTriangles)))
+         ui_icons::draw(material, OGLRender.TVertex, OGLRender.NumberOfTriangles) ||
+         encyclopedia_plates::draw(material, OGLRender.TVertex, OGLRender.NumberOfTriangles)))
     {
         OGLRender.NumberOfTriangles = 0;
         return;

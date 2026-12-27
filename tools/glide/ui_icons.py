@@ -1,18 +1,14 @@
 """ICN1 UI plates in the checked-in retail key tables' one-based slot order."""
 
-from io import BytesIO
 from pathlib import Path
 import re
-from struct import Struct
-from zlib import crc32
+
+from . import tagged_plates
+from .tagged_plates import HEADER, ENTRY
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1] / "assets/studies"
 FILENAME = "LabIcons.pack"
-# Little-endian magic, count, table CRC. Each tag/slot/pixel CRC record is
-# followed (in table order) by its tightly packed, top-down RGBA8 payload.
-HEADER = Struct("<4sII")
-ENTRY = Struct("<QII")
 
 
 def slots():
@@ -35,21 +31,4 @@ MAX_BYTES = HEADER.size + sum(ENTRY.size + w*h*4 for _, _, (w, h) in SLOTS)
 
 
 def pack(root=ROOT):
-    from PIL import Image
-
-    available = [(slot, root / path, tag, size)
-                 for slot, (path, tag, size) in enumerate(SLOTS, 1) if (root / path).is_file()]
-    table = bytearray()
-    packet = BytesIO()
-    packet.seek(HEADER.size + ENTRY.size * len(available))
-    for slot, path, tag, size in available:
-        with Image.open(path, formats=["PNG"]) as image:
-            if image.mode != "RGBA" or image.size != size or image.is_animated:
-                raise ValueError(f"Expected a static {size} RGBA plate for {path.name}")
-            pixels = image.tobytes()
-        table.extend(ENTRY.pack(tag, slot, crc32(pixels)))
-        packet.write(pixels)
-    packet.seek(0)
-    packet.write(HEADER.pack(b"ICN1", len(available), crc32(table)))
-    packet.write(table)
-    return packet.getvalue()
+    return tagged_plates.pack(root, SLOTS, b"ICN1")

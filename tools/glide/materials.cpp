@@ -12,6 +12,7 @@
 #include "plates.h"
 #include "comm_portraits.h"
 #include "ui_icons.h"
+#include "encyclopedia_plates.h"
 #include "instruments.h"
 #include "dials.h"
 #include "rooms.h"
@@ -240,6 +241,7 @@ void release() {
     driver_effects::release();
     comm_portraits::release();
     ui_icons::release();
+    encyclopedia_plates::release();
     contracts::release();
     navigation::release();
     rooms::release();

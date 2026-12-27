@@ -12,7 +12,7 @@ from time import monotonic, sleep
 from tachyon.inventory import locate, scan
 from tachyon.tracker import check_installation, check_plan, ROOT
 from tools.glide import build as renderer
-from tools.glide import briefings, cabin, model, plates, portraits, rooms, ui_icons, worlds
+from tools.glide import briefings, cabin, encyclopedia_pack, model, plates, portraits, rooms, ui_icons, worlds
 from . import draw_formats, revisions
 
 IMAGE = "tachyon-lab:wine32"
@@ -345,8 +345,8 @@ class Desktop:
                     self.run(
                         "sh", "-ec", "set -C; cat > LabArt.pack; : > LabArt.enabled", input_data=images
                     )
-                    self.run("sh", "-ec", "set -C; cat > LabPortraits.pack", input_data=portraits.pack())
-                    self.run("sh", "-ec", "set -C; cat > LabIcons.pack", input_data=ui_icons.pack())
+                    for stream in (portraits, ui_icons, encyclopedia_pack):
+                        self.run("sh", "-ec", f"set -C; cat > {stream.FILENAME}", input_data=stream.pack())
                 if mesh or widescreen:
                     self.stage_rooms(widescreen)
                 if survey:
@@ -462,7 +462,8 @@ class Desktop:
             records = revisions.artwork(
                 self.viewer and not self.widescreen, kite_revision=kite_revision, sable_revision=sable_revision
             )
-            options = dict(widescreen=self.widescreen, include_portraits=True, include_icons=True)
+            options = dict(widescreen=self.widescreen, include_portraits=True, include_icons=True,
+                           include_encyclopedia=True)
             payload, checksum = revisions.bundle(records, **options)
             extra = (checksum, *revisions.files(**options))
         elif refresh_driver:
