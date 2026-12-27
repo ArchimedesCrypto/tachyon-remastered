@@ -230,7 +230,7 @@ def eyebrow(rig, s, spine, thick, color, seed, count=420):
     rig.hair(strands, 0.62, rig.finish(color, 0, 0.55))
 
 
-def suit(rig, points, base, color, seed, folds=9, metal=0.05, rough=0.62, smooth=True, bevel=26, wear=0.2, head=False, lines=()):
+def suit(rig, points, base, color, seed, folds=9, metal=0.05, rough=0.62, smooth=True, bevel=26, wear=0.2, head=False, lines=(), insignia=None):
     """Heavy fabric or padded plate with broad creases."""
     s = Sheet(points, base, bevel, smooth=smooth)
     for size, gain in ((130, 1.5), (58, 0.7)):
@@ -239,6 +239,8 @@ def suit(rig, points, base, color, seed, folds=9, metal=0.05, rough=0.62, smooth
     s.coat(color, metal, rough)
     for p in lines:
         s.groove(p, 4, 6, True)
+    if insignia:
+        insignia(s)
     weave = np.sin(s.x * 1.9) * np.sin(s.y * 1.9)
     s.h += 0.13 * weave
     s.age(seed + 9, wear=wear, scratches=6)

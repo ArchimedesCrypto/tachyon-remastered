@@ -17,6 +17,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.studio import comm_pilots, portraits
+from tools.studio.comm_insignia import bora_bars, galspan
 from tools.studio.comm_kit import (
     BLACK, GUNMETAL, RED, STEEL, Eye, beam, eyebrow, flesh, louvres, pilot_lights,
     stripe, suit, void,
@@ -43,7 +44,7 @@ IVORY = (.56, .52, .42)
 SLATE = (.028, .04, .052)
 
 
-def cabin(rig, shell, rim, seed):
+def cabin(rig, shell, rim, seed, key):
     void(rig)
     for side in (-1, 1):
         x = 448 + side * 385
@@ -70,6 +71,8 @@ def cabin(rig, shell, rim, seed):
     for x in (285, 558):
         collar.lift([(x, 732), (x + 50, 732), (x + 42, 829), (x + 12, 829)], 11)
         collar.bolt(x + 25, 781)
+    if key == "pixispk":
+        collar.inlay([(473, 821), (508, 776), (542, 821)], (.85, .74, .54), .32, .38)
     collar.age(seed)
     rig.add(collar, "Pressure lock", 55, head=False)
 
@@ -136,30 +139,39 @@ def crown(rig, key, paint, trim, seed):
         d = s.lift([(241, 72), (484, 18), (458, 284), (213, 313)], 12, 7)
         s.coat(SLATE, .55, .35, d / 2)
         louvres(s, [(305, 150), (438, 127), (430, 235), (291, 251)], 6, slats=GUNMETAL)
-        for y in (119, 175):
-            s.inlay(stripe((491, y), (696, y - 43), 41, 33), trim, .15, .4, fray=2)
-        s.inlay(stripe((460, 270), (665, 233), 16), IVORY, .3, .4)
+        bora_bars(s, [(502, 142), (531, 103), (585, 82), (654, 75), (681, 91), (624, 145)],
+                  [(493, 123), (666, 124)], trim)
+        s.inlay([(243, 116), (276, 85), (351, 65), (319, 85)], trim, .15, .4)
     elif heavy:
-        for span in (107, 73, 12):
-            s.inlay(stripe((433, top - 5), (477, 295), span), paint if span == 73 else trim, .45, .41)
+        s.inlay([(442, top + 3), (467, top + 8), (480, 213), (451, 213)], trim, .4, .4)
+        s.inlay([(467, top + 8), (510, top + 20), (521, 213), (480, 213)], IVORY, .4, .4)
         s.groove([(165, 266), (340, 214), (536, 213), (741, 265)], 6, 8)
         louvres(s, [(379, 244), (535, 243), (527, 283), (386, 283)], 3)
+    elif key == "pixispk":
+        # Rectangular metal register with a stepped inset on the retail helmet.
+        panel = s.lift([(371, 115), (504, 103), (497, 259), (373, 267)], 9, 5)
+        s.inlay(panel, (.42, .35, .29), .6, .39)
+        s.inlay(s.lift(panel - 9, -7, 3), SLATE, .45, .4)
+        s.inlay(s.lift(panel - 16, 5, 3), (.31, .25, .21), .5, .4)
+        s.groove([(413, 124), (412, 217), (484, 213)], 5, 6)
+        for y in (161, 192, 222):
+            s.groove([(387, y), (411, y - 2)], 4, 5)
     else:
-        d = s.lift([(331, 90), (553, 89), (527, 245), (448, 285), (363, 248)], 14, 9)
-        s.coat(SLATE, .55, .34, d / 2)
-        if key == "pixispk":
-            for y in (141, 184, 227):
-                s.inlay([(379, y - 20), (448, y), (518, y - 20), (504, y + 5),
-                         (448, y + 25), (390, y + 5)], trim, .6, .31, fray=2)
-        else:
-            s.inlay(9 - abs(s.oval(448, 175, 54)), trim, .4, .38)
-            s.inlay([(446, 105), (472, 202), (446, 188), (422, 202)], trim, .5, .4)
+        galspan(s, 490, 152, 84, 55, .05)
+        tab = s.lift([(445, 207), (526, 210), (534, 271), (440, 270)], 7, 4)
+        s.inlay(tab, IVORY, .55, .38)
+        for x in (470, 507):
+            s.lift(s.oval(x, 237, 8), -5)
     s.age(seed, wear=.58)
     rig.add(s, "Crown", 53)
     brim = Sheet([(179, 301), (322, 272), (562, 272), (714, 304), (683, 350),
                   (566, 322), (330, 322), (204, 349)], lambda x, y: shell(x, y) + 26, 8)
     brim.coat(GUNMETAL if rescue else paint, .55, .34)
-    brim.inlay(stripe((337, 299), (555, 299), 9), trim, .35, .42)
+    if rescue:
+        brim.inlay([(407, 314), (477, 278), (648, 294), (608, 316)], trim, .2, .41)
+        brim.inlay([(387, 313), (408, 282), (477, 278), (407, 314)], IVORY, .3, .4)
+    elif not heavy:
+        brim.inlay(stripe((337, 299), (555, 299), 9), trim, .35, .42)
     brim.age(seed + 2)
     rig.add(brim, "Peak", 45)
 
@@ -233,7 +245,7 @@ def respirator(rig, key, paint, trim, seed):
 def pilot(rig, key, indices):
     paint, trim, tone, iris, opening, spacing, rim = PALETTES[key]
     seed = 400 + 31 * list(LOOPS).index(key)
-    cabin(rig, paint, rim, seed)
+    cabin(rig, paint, rim, seed, key)
     rig.faces = {}
     for closed in sorted({i == BLINK.get(key) for i in indices}):
         before = set(rig.scene.objects)
@@ -284,14 +296,9 @@ def render(key, draft, indices=range(4)):
                     "-P", str(Path(__file__)), "--", key, *map(str, indices),
                     *(["--draft"] if draft else [])], check=True)
     target = LOCAL / "draft" if draft else portraits.STUDIES
-    previous = portraits.TALK
-    try:
-        portraits.TALK = LOOPS[key]
-        for i in indices:
-            name = LOOPS[key][i]
-            portraits.finish(name, target / f"{name}.png")
-    finally:
-        portraits.TALK = previous
+    for i in indices:
+        name = LOOPS[key][i]
+        portraits.finish(name, target / f"{name}.png")
 
 
 def compare(archive):

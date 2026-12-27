@@ -75,6 +75,32 @@ class PortraitTests(unittest.TestCase):
                     # The loop moves one pilot. It never swaps the shot.
                     self.assertLess(np.abs(frames[a] - frames[b]).mean(), 20)
 
+    def test_galspan_crown(self):
+        # Each helmet projects the blue centre and its two black horns at
+        # a different pitch. Sample well inside the paint across the nod.
+        for key, x, y, radius in (
+            ("galgen", 264, 54, 60), ("kcspek", 265, 32, 67),
+            ("bernspk", 240, 51, 51), ("celspek", 264, 48, 60),
+            ("toraspk", 280, 87, 48),
+        ):
+            for frame in range(1, 5):
+                with self.subTest(key=key, frame=frame):
+                    rgb = pixels(f"{key}{frame}")[..., :3]
+                    centre = rgb[y-6:y+6, x-9:x+9].mean((0, 1))
+                    self.assertGreater(centre[2] - centre[0], 18)
+                    for side in (-1, 1):
+                        u = x + round(side * radius * .81)
+                        horn = rgb[y+2:y+10, u-3:u+3].mean((0, 1))
+                        self.assertLess(horn[2], centre[2] - 10)
+
+    def test_agt_crossbar(self):
+        for name in TALK["agtspk"]:
+            with self.subTest(name=name):
+                rgb = pixels(name)[..., :3]
+                bar = rgb[99:106, 257:270].mean()
+                stem = rgb[118:126, 259:267].mean()
+                self.assertGreater(bar, stem + 55)
+
     def test_agt_brow_lamp(self):
         lit = []
         for name in TALK["agtspk"]:

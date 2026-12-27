@@ -18,6 +18,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.studio import comm_factions, portraits
+from tools.studio.comm_insignia import bora_bars, galspan, shoulder
 from tools.studio.comm_kit import (
     BLACK,
     GUNMETAL,
@@ -85,7 +86,7 @@ def plate(rig, s, name, seed, skirt=50, head=True):
     rig.add(s, name, skirt, head=head)
 
 
-def uniform(rig, y, color, trim, seed):
+def uniform(rig, y, color, trim, seed, patch=None):
     """Pressure suit, ribbed neck seal and shoulder padding."""
     suit(
         rig,
@@ -116,6 +117,7 @@ def uniform(rig, y, color, trim, seed):
             trim,
             seed + x + 4,
             8,
+            insignia=patch if x == 0 else None,
             lines=[pts((x + sign * 22, h), (x + sign * 26, h + 9), (x + sign * 18, h + 29))],
         )
 
@@ -142,7 +144,7 @@ def bora(rig, orange):
     beam(rig, path((-3, 76), (17, 75), (29, 82), (29, 103), (-3, 109)), (0.027, 0.025, 0.022), -235, seed=323)
     beam(rig, path((94, 100), (112, 80), (131, 78), (131, 105)), (0.02, 0.026, 0.024), -230, seed=324)
     pilot_lights(rig, [(94, 642), (103, 626), (810, 635), (783, 658)], (0.3, 0.84, 0.06), glow=0.22)
-    uniform(rig, 98, (0.06, 0.055, 0.048), (0.105, 0.095, 0.078), 325)
+    uniform(rig, 98, (0.06, 0.055, 0.048), (0.105, 0.095, 0.078), 325, shoulder)
 
     # Shared helmet coordinates are for the orange shell.
     def p(*points):
@@ -180,7 +182,8 @@ def bora(rig, orange):
     s.lift(p((57, 16), (62, 14), (64, 39), (59, 39)), -11, 6)
     for line in (((61, 26), (94, 30)), ((36, 17), (64, 13), (89, 18)), ((60, 36), (96, 40))):
         s.groove(p(*line), 3.5, 6, True)
-    s.inlay(p((62, 25), (68, 19), (75, 16), (86, 16), (87, 20), (80, 26)), paint, 0.08, 0.38, fray=2)
+    bora_bars(s, p((65, 26), (68, 20), (74, 17), (86, 15), (87, 19), (80, 26)),
+              p((63, 23), (85, 23.5)), paint)
     s.inlay(p((32, 22), (38, 15), (49, 12), (43, 16)), paint, 0.1, 0.44)
     panel = s.lift(p((83, 43), (84, 24), (88, 27), (91, 45)), -10)
     s.coat(GUNMETAL, 0.5, 0.44, panel / 2)
@@ -475,12 +478,7 @@ def gal(rig, cel):
         s.groove(pts((16, y), (32, y + 1)), 4, 6)
         s.groove(pts((96, y), (121, y - 3)), 4, 6)
     cx, cy = center * 7, top * 7
-    a, b = (75, 55) if cel else (60, 32)
-    horns = np.minimum(s.oval(cx, cy + 15, a * 1.48, b * 1.25), -s.oval(cx, cy, a * 1.12, b * 1.03))
-    horns = np.minimum(horns, np.minimum(s.y - cy + 12, np.abs(s.x - cx) - 24))
-    s.coat(STEEL, 0.5, 0.38, (horns + 5) / 2)
-    s.coat(BLACK, 0.5, 0.38, s.lift(horns, -6) / 2)
-    s.coat((0.014, 0.109, 0.211), 0.45, 0.32, s.lift(s.oval(cx, cy, a, b), 8) / 2)
+    galspan(s, cx, cy + 6, 105 if cel else 89, 73 if cel else 44, 0 if cel else -.085)
     if cel:
         crest = path((57, 40), (57, 34), (61, 34), (64, 27), (69, 27), (74, 35), (74, 40))
         s.coat((0.56, 0.58, 0.56), 0.6, 0.35, s.lift(crest, 10) / 2)
@@ -789,25 +787,8 @@ def render(names, draft):
         check=True,
     )
     target = LOCAL / "draft" if draft else portraits.STUDIES
-    # The pilot finisher keys raster phase by membership in its four-frame loop.
-    previous = portraits.TALK
-    try:
-        for name in names:
-            path = target / f"{name}.png"
-            if name.startswith("obuspk"):
-                from PIL import Image
-
-                with Image.open(LOCAL / "raw" / path.name) as raw:
-                    plate = raw.convert("RGB").resize((512, 512), Image.LANCZOS)
-                plate.info.clear()
-                plate.putalpha(portraits.window())
-                target.mkdir(parents=True, exist_ok=True)
-                plate.save(path, optimize=True)
-            else:
-                portraits.TALK = tuple(f"{name[:-1]}{k}" for k in range(1, 5))
-                portraits.finish(name, path)
-    finally:
-        portraits.TALK = previous
+    for name in names:
+        portraits.finish(name, target / f"{name}.png")
 
 
 def compare(archive):

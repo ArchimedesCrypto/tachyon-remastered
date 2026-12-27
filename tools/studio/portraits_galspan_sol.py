@@ -11,6 +11,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.studio import comm_factions, comm_pilots, portraits
+from tools.studio.comm_insignia import bora_bars, collar_mark, shoulder
 from tools.studio.comm_kit import (
     BLACK, GUNMETAL, RED, RUBBER, STEEL, Eye, beam, eyebrow, flesh, louvres, pilot_lights, stripe, suit, void,
 )
@@ -65,14 +66,8 @@ def render(names, draft):
     subprocess.run([str(blender_path()), "-b", "--factory-startup", "--python-exit-code", "1",
                     "-P", str(Path(__file__)), "--", *names, *(["--draft"] if draft else [])], check=True)
     target = LOCAL / "draft" if draft else portraits.STUDIES
-    # finish selects the CRT phase by the index within a talk loop.
-    original = portraits.TALK
-    try:
-        for name in names:
-            portraits.TALK = LOOPS[name[:-1]]
-            portraits.finish(name, target / f"{name}.png")
-    finally:
-        portraits.TALK = original
+    for name in names:
+        portraits.finish(name, target / f"{name}.png")
 
 
 def main():
@@ -233,16 +228,18 @@ def cockpit(rig, braces, seed):
              lines=[[start, end]] if width > 70 else ())
 
 
-def collar(rig, color, seed, top=710):
+def collar(rig, color, seed, top=710, *, patch=None, marked=False):
     suit(rig, [(-40, top+124), (122, top+62), (300, top), (610, top), (770, top+66),
                (940, top+130), (940, 980), (-40, 980)], ellipsoid(450, 990, 540, 310, 98, -118),
-         color, seed, 12, lines=[[(180, top), (124, 820), (120, 930)], [(720, top), (782, 820), (788, 930)]])
+         color, seed, 12, insignia=patch, lines=[[(180, top), (124, 820), (120, 930)], [(720, top), (782, 820), (788, 930)]])
     s = Sheet([(254, top-130), (642, top-130), (653, top+60), (570, top+124), (335, top+124), (242, top+60)],
               ellipsoid(450, top, 234, 210, 125, -22), 12)
     s.coat(GUNMETAL, .68, .36)
     for y in (top, top+38, top+75):
         s.groove([(256, y-35), (450, y), (642, y-35)], 5, 9, True)
     panel(s, [(360, top+24), (500, top+25), (486, top+100), (384, top+100)], 11, STEEL)
+    if marked:
+        collar_mark(s, 412, top + 68)
     s.age(seed+1)
     rig.add(s, "Neck seal", 64, head=False)
     for i in range(3):
@@ -270,7 +267,7 @@ def flight(rig, sam):
         ((575, 719), (944, 656), 40, (.13, .047, .024)),
     ], 430)
     pilot_lights(rig, [(834, 736), (854, 745), (39, 627)], (1, .39, .06), -184, 4, 2)
-    collar(rig, (.108, .098, .09), 440)
+    collar(rig, (.108, .098, .09), 440, marked=not sam)
     for side in (-1, 1):
         cx = 448 + side*278
         suit(rig, [(cx-65, 949), (cx-56, 804), (cx, 730), (cx+58, 793), (cx+68, 952)],
@@ -383,7 +380,7 @@ def scout(rig, ryan):
                       ((692, 430), (934, 320), 68, GUNMETAL)], 490)
         pilot_lights(rig, [(62, 419), (82, 414), (48, 460)], (1, .32, .11), -170, 4, 2)
         pilot_lights(rig, [(118, 562), (155, 542), (809, 578)], green, -171, 5, 3)
-        collar(rig, (.16, .15, .14), 500, 676)
+        collar(rig, (.16, .15, .14), 500, 676, patch=shoulder)
     else:
         cockpit(rig, [((-35, 88), (614, 57), 96, (.064, .058, .041)),
                       ((767, 306), (953, 335), 54, (.06, .1, .073)),
@@ -409,10 +406,12 @@ def scout(rig, ryan):
     panel(s, local([(-5, 128), (24, 129), (15, 283), (-18, 291)]), -13, BLACK)
     panel(s, local([(188, 171), (207, 212), (216, 306), (173, 295)]), 12, GUNMETAL)
     if ryan:
-        s.inlay(local([(39, 192), (75, 139), (146, 114), (193, 121), (194, 140), (137, 199)]), paint, fray=2)
+        bora_bars(s, local([(39, 192), (75, 139), (146, 114), (193, 121), (194, 140), (137, 199)]),
+                  local([(32, 172), (175, 174)]), paint)
         s.inlay(local([(-200, 136), (-168, 99), (-83, 72), (-99, 88)]), paint, fray=2)
     else:
-        s.inlay(local([(18, 78), (91, 102), (162, 151), (116, 199), (41, 188), (67, 164)]), paint, fray=2)
+        bora_bars(s, local([(18, 78), (91, 102), (162, 151), (116, 199), (41, 188), (67, 164)]),
+                  local([(30, 166), (150, 178)]), paint)
     for y in (166, 242, 295):
         s.groove(local([(20, y), (130, y+7), (220, y+28)]), 3, 5, True)
     for x, y in ((37, 243), (156, 222), (160, 270), (216, 325), (-203, 192), (-114, 122)):
@@ -502,9 +501,9 @@ def dor(rig):
     s.coat(slate, .57, .42)
     panel(s, [(263, 251), (374, 137), (544, 98), (619, 126), (646, 274), (349, 292)], 12, (.094, .092, .113))
     panel(s, [(480, 110), (576, 117), (636, 149), (608, 208), (482, 220)], -10, (.113, .11, .147))
-    for x, w in ((372, 35), (433, 19)):
-        s.inlay([(x, 124), (x+w, 113), (x+w-19, 263), (x-18, 266)], (.72, .74, .89), .29, .38, fray=2)
-    s.inlay([(404, 118), (433, 115), (414, 265), (384, 265)], BLACK)
+    for x, w in ((372, 33), (433, 31)):
+        s.inlay([(x, 124), (x+w, 113), (x+w-10, 252), (x-10, 255)], (.65, .68, .83), .29, .38)
+    s.inlay([(405, 118), (433, 115), (423, 254), (395, 255)], BLACK)
     panel(s, [(191, 298), (285, 251), (483, 229), (494, 315), (197, 344)], 17, GUNMETAL)
     panel(s, [(481, 228), (654, 207), (703, 297), (499, 323)], 9, (.114, .111, .134))
     panel(s, [(685, 315), (735, 359), (762, 422), (743, 560), (686, 593)], 13, (.2, .19, .21))

@@ -17,6 +17,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.studio import portraits
+from tools.studio.comm_insignia import collar_mark
 from tools.studio.comm_kit import (
     BLACK, GUNMETAL, RUBBER, STEEL, Eye, beam, eyebrow, flesh, louvres, pilot_lights,
     stripe, suit, void,
@@ -264,9 +265,9 @@ def demon(rig):
     panel(s, [(154, 273), (191, 190), (399, 159), (413, 285), (177, 312)], (.024, .059, .063), 13)
     louvres(s, [(183, 237), (298, 221), (302, 294), (183, 306)], 5, slats=GUNMETAL)
     panel(s, [(176, 326), (655, 291), (692, 326), (660, 352), (178, 384)], TEAL, 14)
-    for pts in ([(452, 238), (543, 147), (594, 135), (493, 239)],
-                [(268, 184), (311, 151), (334, 150), (289, 181)],
-                [(481, 350), (509, 329), (543, 327), (506, 351)],
+    for pts in ([(460, 230), (514, 168), (578, 134), (546, 171), (493, 238), (462, 234)],
+                [(268, 184), (295, 160), (316, 157), (290, 181)],
+                [(494, 341), (513, 327), (531, 326), (515, 341)],
                 [(673, 278), (742, 314), (745, 356), (679, 308)],
                 [(718, 438), (748, 425), (758, 503), (735, 508)]):
         s.inlay(pts, (.85, .036, .009), .17, .41, fray=7)
@@ -363,9 +364,12 @@ def raider(rig):
     panel(s, [(297, 126), (478, 110), (533, 288), (302, 307)], GUNMETAL, 8)
     panel(s, [(269, 316), (662, 303), (683, 351), (272, 372)], BLACK)
     s.inlay([(361, 327), (513, 315), (557, 344), (367, 355)], (.66, .62, .51), fray=5)
-    for a, b, width in [((398, 193), (454, 276), 24), ((428, 186), (478, 270), 21),
-                        ((418, 310), (432, 362), 18), ((464, 310), (499, 355), 22),
-                        ((584, 306), (574, 338), 8), ((652, 304), (655, 342), 11)]:
+    # Two red slashes with narrow amber centres continue across the white peak.
+    for a, b, width in [((398, 193), (454, 276), 23), ((428, 186), (478, 270), 21),
+                        ((418, 310), (432, 362), 16), ((464, 310), (499, 355), 22)]:
+        s.inlay(stripe(a, b, width), (.91, .038, .005), .16, .38, fray=2)
+        s.inlay(stripe(a, b, width * .45), (1, .36, .008), .16, .38, fray=1)
+    for a, b, width in [((584, 306), (574, 338), 8), ((652, 304), (655, 342), 11)]:
         s.inlay(stripe(a, b, width), (1, .155, .002), .16, .38, fray=4)
     trim(s, [[(505, 122), (551, 182), (570, 255), (667, 252)], [(294, 314), (655, 298)]],
          [(369, 239), (541, 292), (639, 278)])
@@ -402,6 +406,7 @@ def mercenary(rig):
     panel(s, [(350, 764), (538, 765), (524, 834), (394, 845)], STEEL, 9)
     trim(s, [[(259, 808), (392, 860), (514, 855), (646, 804)], [(426, 775), (434, 845)]],
          [(326, 820), (560, 817)])
+    collar_mark(s, 409, 812)
     s.age(541)
     rig.add(s, "Pressure seal", 55, head=False)
 
@@ -534,12 +539,11 @@ def render(speakers, draft):
     output = LOCAL / "draft" if draft else portraits.STUDIES
     for name in speakers:
         frames = tuple(f"{name}{i}" for i in range(1, 5))
-        with patch.object(portraits, "TALK", frames):
-            for frame in frames[:1] if draft else frames:
-                target = output / f"{frame}.png"
-                portraits.finish(frame, target)
-                if frame == "ixuspek2":
-                    interference(target)
+        for frame in frames[:1] if draft else frames:
+            target = output / f"{frame}.png"
+            portraits.finish(frame, target)
+            if frame == "ixuspek2":
+                interference(target)
 
 
 def interference(target):

@@ -312,16 +312,18 @@ def agt(rig, frame=1):
     s.coat(BLACK, 0.2, 0.4, slot / 2)
     d = s.lift([(384, 180), (398, 142), (428, 122), (492, 122), (524, 142), (538, 180), (524, 214), (490, 234), (430, 234), (398, 214)], 13, 5)
     s.coat((0.012, 0.014, 0.018), 0.4, 0.34, d / 2)
-    # Broken ring, inner arch, stem and crossbar of the AGT mark
-    away = np.abs(s.x - 461)
-    ring = 7.5 - np.abs(np.hypot(away / 1.18, s.y - 180) - 46)
-    ring = np.minimum(ring, np.abs(away - np.clip(204 - s.y, 8, 90) * 0.9 - 10) - 4)
-    arch = np.minimum(6 - np.abs(np.hypot(away / 1.3, s.y - 184) - 24), 186 - s.y)
-    stem = np.minimum(s.shape([(432, 198), (490, 198), (498, 232), (424, 232)]), away - 9)
-    bar = np.minimum(6 - np.abs(s.y - 190), np.minimum(away - 22, 74 - away))
-    mark = np.minimum(np.max((ring, arch, stem, bar), 0), d - 3)
-    s.h += 5 * dome(mark / 3)
-    s.coat((0.7, 0.8, 0.84), 0.55, 0.26, mark / 1.4 + 0.5)
+    # AGT station seal. The silver wings flare outward, the dark hub
+    # opens into a straight stem, and the crossbar sits inside the hub.
+    u = np.abs(s.x - 460 + .09 * (s.y - 176))
+    v = s.y - 176
+    rim = 4.5 - np.abs(d - 6)
+    wings = np.minimum.reduce((u - 39, 79 - u, v + 8 + .11 * u, 11 + .065 * u - v))
+    arch = 4.5 - np.abs(np.hypot(u, (v + 2) * 1.43) - 44)
+    feet = np.minimum.reduce((u - 17, 34 + .27 * v - u, v - 16, 56 - v))
+    bar = np.minimum(9 - np.abs(v + 1), 24 - u)
+    mark = np.maximum.reduce((rim, wings, arch, feet, bar))
+    mark = np.minimum(mark, np.maximum(u - 16, 17 - v))
+    s.inlay(s.lift(np.minimum(mark, d), 3, 2), (.66, .78, .84), .4, .38)
     for p in ((364, 190), (556, 190), (384, 262), (530, 262)):
         s.bolt(*p, 4)
     s.age(134, wear=0.6)

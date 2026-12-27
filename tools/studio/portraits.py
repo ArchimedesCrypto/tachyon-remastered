@@ -93,16 +93,37 @@ def window(size=SIZE):
     return Image.fromarray((solid * 255).astype(np.uint8)).resize((size, size), Image.BOX)
 
 
+def bezel_glow():
+    far = np.abs(np.arange(SIZE) + 0.5 - SIZE / 2)
+    edge = np.maximum(far[:, None], far) - SIZE / 2 + 26
+    return 0.03 * np.exp(-((edge / 7) ** 2))
+
+
 def raster(a, seed, depth=0.07, static=1.0):
     """Retail scanlines over a fine raster, white static and the inner bezel glow."""
-    y, x = np.mgrid[:SIZE, :SIZE] + 0.5
+    y = np.arange(SIZE)[:, None] + 0.5
     rng = np.random.default_rng(seed)
     lines = 1 + depth * np.cos(2 * np.pi * LINES * (y - 2) / SIZE) + 0.025 * np.cos(np.pi * y / 2)
     coarse = rng.normal(0, 0.017, (SIZE // 2, SIZE // 2)).repeat(2, 0).repeat(2, 1)
     grain = coarse + rng.normal(0, 0.014, (SIZE, SIZE)) + rng.normal(0, 0.006, (SIZE, 1))
-    far = np.maximum(np.abs(x - SIZE / 2), np.abs(y - SIZE / 2)) - SIZE / 2 + 26
-    bezel = 0.03 * np.exp(-((far / 7) ** 2))
+    bezel = bezel_glow()
     return a * lines[..., None] + (static * grain + bezel)[..., None] * (0.92, 1.0, 1.04)
+
+
+def loop_raster(a, phase):
+    """Later pilot sets advance the fine raster by a row per talk frame."""
+    y = np.arange(SIZE)[:, None] + 0.5
+    rng = np.random.default_rng(20 + phase)
+    fine = 1 + 0.05 * np.cos(np.pi * (y + phase) / 2)
+    band = 1 + 0.05 * np.exp(-(((y - (97 + 173 * phase) % SIZE) / 26) ** 2))
+    grain = rng.normal(0, 0.011, (SIZE, SIZE)) + rng.normal(0, 0.008, (SIZE, 1))
+    bezel = bezel_glow()
+    return a * (fine * band)[..., None] + (grain + bezel)[..., None] * (0.92, 1.0, 1.04)
+
+
+def scanlines(a):
+    y = np.arange(SIZE) + 0.5
+    return a * (1 + .065 * np.cos(2 * np.pi * LINES * (y - 2) / SIZE))[:, None, None]
 
 
 def finish(name, target):
@@ -111,6 +132,13 @@ def finish(name, target):
 
     with Image.open(LOCAL / "raw" / f"{name}.png") as image:
         image = image.convert("RGB").resize((SIZE, SIZE), Image.LANCZOS)
+    if name.startswith("obuspk"):
+        # The clean Sol feed bypasses bloom as well as the transmission effects.
+        image.info.clear()
+        image.putalpha(window())
+        target.parent.mkdir(parents=True, exist_ok=True)
+        image.save(target, optimize=True)
+        return
     a = np.asarray(image, float) / 255
     hot = a * np.clip(a.max(2, keepdims=True) * 2.2 - 1.2, 0, 1) * (np.ptp(a, 2)[..., None] + 0.15)
     bloom = 0
@@ -118,8 +146,11 @@ def finish(name, target):
         soft = Image.fromarray((np.clip(hot, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(radius))
         bloom = bloom + gain * np.asarray(soft, float) / 255
     a = 1 - (1 - a) * (1 - np.clip(bloom, 0, 1))
-    if name != "jakeface":
+    if name[:-1] in SPEAKERS:
         a = raster(a, zlib.crc32(name.encode()), *SPEAKERS[name[:-1]])
+    elif name != "jakeface":
+        phase = ("abcd" if name.startswith("wing2sp") else "1234").index(name[-1])
+        a = scanlines(loop_raster(a, phase))
     result = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))
     result.putalpha(window())
     target.parent.mkdir(parents=True, exist_ok=True)
