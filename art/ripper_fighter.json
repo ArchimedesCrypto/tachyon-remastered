@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "ripper_fighter",
+  "revision": "r01",
+  "label": "Ripper Assault Fighter",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [8.7, 4.55, 15.9],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Ochre", "Vermilion", "Brass", "Titanium", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "bow": [0, -7.27, -0.61],
+    "pilot": [0, -2.28, 1.02],
+    "exhaust.port": [0, 7.82, -0.14],
+    "exhaust.starboard": [0, 7.82, -0.14],
+    "marker": [0, 0, 3.18],
+    "muzzle": [0, -7.89, -1.54]
+  }
+}

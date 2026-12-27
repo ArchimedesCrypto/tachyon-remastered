@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "id": "claw_fighter",
+  "revision": "r01",
+  "label": "Claw Interceptor",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [9, 2.65, 13.3],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Ochre", "Vermilion", "Brass", "Titanium", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "bow": [0, -6.55, -0.31],
+    "pilot": [0, -3.15, 0.78],
+    "exhaust.port": [0.63, 6.55, -0.04],
+    "exhaust.starboard": [-0.63, 6.55, -0.04],
+    "marker": [0, 0, 1.85],
+    "muzzle.port": [3.66, -6.05, -0.66],
+    "muzzle.starboard": [-3.66, -6.05, -0.66]
+  }
+}

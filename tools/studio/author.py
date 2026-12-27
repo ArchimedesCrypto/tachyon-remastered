@@ -68,6 +68,7 @@ from tools.studio import (
     sable,
     science_vessel,
     shuttle_medium,
+    small_craft_extra,
     singularity_array,
     space_junk,
     space_mine,
@@ -257,6 +258,7 @@ def main(design_path, directory, mode="create", tiling="{}"):
     if mode == "create":
         recipes = {
             **hero_capitals.STUDIES,
+            **small_craft_extra.STUDIES,
             "kite": kite,
             "laser_mine": laser_mine,
             "light_freighter": light_freighter,
