@@ -54,6 +54,7 @@ class IntroShim(unittest.TestCase):
             (size, video["nb_frames"], video["avg_frame_rate"]),
             {
                 ("1440x1080", "1872", "30/1"),
+                ("2880x2160", "3744", "60/1"),
                 ("2880x2160", "936", "15/1"),
                 ("2560x1920", "936", "15/1"),
             },

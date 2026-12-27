@@ -11,6 +11,8 @@ import tempfile
 from tools.probe import compiler_environment
 
 HERE = Path(__file__).resolve().parent
+RESTORED_SIZE = (2880, 2160)
+PLAYER_SIZES = (RESTORED_SIZE, (2560, 1920), (1440, 1080))
 
 
 def main_root():
@@ -29,7 +31,11 @@ def find_movie():
     if override := os.environ.get("TACHYON_INTRO_MP4"):
         return Path(override).resolve()
     roots = (HERE.parents[1], main_root())
-    for name in ("tachyon_intro_restored.mp4", "tachyon_intro_remaster.mp4"):
+    for name in (
+        "tachyon_intro_restored_60fps.mp4",
+        "tachyon_intro_restored.mp4",
+        "tachyon_intro_remaster.mp4",
+    ):
         for root in roots:
             movie = root / ".local/cinematics-v2" / name
             if movie.is_file():
@@ -76,7 +82,7 @@ def compile_player(directory):
     return target
 
 
-def probe_player(player, movie, sizes, duration_ms=62400):
+def probe_player(player, movie, sizes=PLAYER_SIZES, duration_ms=62400):
     probe = subprocess.run(
         [player, "--probe", movie.resolve()], capture_output=True, text=True, timeout=20
     )
@@ -156,7 +162,7 @@ def stage_movie(player, source):
             check=True,
             timeout=180,
         )
-        result = probe_player(player, movie, [(1440, 1080), (2560, 1920), (2880, 2160)])
+        result = probe_player(player, movie)
         movie.replace(target)
     return result
 
