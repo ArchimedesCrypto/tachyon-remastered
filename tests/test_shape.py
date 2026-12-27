@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 import zlib
 
-from tools.glide import model
+from tools.glide import model, registry
 from tools.studio import library
 from tests.test_renderer import compile_fixture, HERE
 
@@ -94,6 +94,9 @@ class ShapeTests(unittest.TestCase):
                 token, folder, stats = library.selection(spec)
                 self.assertEqual(token, "bundled")
                 data = model.encode(spec, folder, stats)
+                # Full-scale navigation studies exceed the reader's [-32, 32] position range.
+                data, unit = registry._fit_positions(data, stats)
+                self.assertEqual(unit, 2 if key == "relay" else 1)
                 numbers = (
                     maps,
                     spec["levels"][0]["min_height_px"],

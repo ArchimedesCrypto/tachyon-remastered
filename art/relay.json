@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "relay",
   "revision": "r01",
-  "label": "Wayfinding relay 12",
+  "label": "TCG Hypergate",
   "type": "navigation-study",
   "source": "Original Blender geometry and materials for this project",
   "units": "m",
@@ -11,12 +11,12 @@
     {"id": "near", "min_height_px": 140, "triangles": 80000},
     {"id": "far", "min_height_px": 0, "triangles": 7000}
   ],
-  "bounds_m": [8.8, 12.0, 8.8],
+  "bounds_m": [82, 82, 28],
   "max_texture": 1024,
   "required_materials": ["Ceramic", "Ink", "Titanium", "Copper", "Glass", "Drive", "Signal"],
   "anchors": {
-    "beacon": [0, 0, 5.15],
-    "sensor": [0, -1.599, 0.0],
-    "coupler": [0, 0, -4.26]
+    "transit": [0, 0, 0],
+    "approach": [0, -41, 0],
+    "exit": [0, 41, 0]
   }
 }

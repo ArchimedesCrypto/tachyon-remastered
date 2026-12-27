@@ -83,9 +83,9 @@ There are 67 structure and gate candidates. Relay is an offline jump-gate study.
 | [galspan_station](../art/galspan_station.json) | `GALSPAN_STARBASE`, `MP_GALSPAN_BASE`, `GALSPAN_SPACE_STATION`, `GALSPAN_OUTPOST` | 75,684 | 8,636 | 8 | 31,364,252 | 8 | 0 |
 | [gun_platform](../art/gun_platform.json) | `MAD_PIRATE_PLATFORM`, `MP_GUN_PLATFORM` | 72,656 | 4,924 | 9 | 25,217,332 | 1 | 0 |
 | [medical_facility](../art/medical_facility.json) | `MEDICAL_FACILITY` | 60,380 | 4,320 | 9 | 24,871,220 | 4 | 0 |
-| [mega_gate](../art/mega_gate.json) | `MEGA_GATE` | 104,940 | 4,692 | 8 | 21,365,084 | 4 | 0 |
+| [mega_gate](../art/mega_gate.json) | `MEGA_GATE` | 79,188 | 4,224 | 8 | 19,913,196 | 4 | 0 |
 | [orbital_shipyard](../art/orbital_shipyard.json) | `INDEPENDENT_SHIPYARD`, `GALSPAN_CONSTRUCTION_FACILITY`, `BORA_INDEP_CONSTRUC_FACILITY` | 78,352 | 4,944 | 9 | 25,833,124 | 8 | 0 |
-| [relay](../art/relay.json) | `HYPER_GATE` | 59,376 | 5,744 | 9 | 20,412,548 | 1 | 0 |
+| [relay](../art/relay.json) | `HYPER_GATE` | 67,606 | 3,672 | 9 | 20,426,668 | 2 | 0 |
 | [repair_platform](../art/repair_platform.json) | `PLAYER_REPAIR_PLATFORM` | 99,256 | 5,992 | 9 | 26,497,444 | 1 | 0 |
 | [singularity_array](../art/singularity_array.json) | `RIPSTAR`, `GALSPAN_SINGULARITY_PLATFORM`, `CASSITOR_CONTROL_ARRAY` | 99,364 | 5,492 | 8 | 31,077,692 | 4 | 0 |
 
