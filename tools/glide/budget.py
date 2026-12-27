@@ -3,7 +3,7 @@
 from struct import unpack_from
 
 from tools.lab import revisions
-from . import build, cabin, rooms
+from . import build, cabin, fleet_packs, rooms
 
 LIMIT = 2**31
 RESERVE = LIMIT // 2
@@ -32,7 +32,7 @@ def image_size(driver):
 
 
 def budget(sizes, mapped, width):
-    """Charge every packet once, including headers. Replace the DLL with SizeOfImage.
+    """Charge staged images and one on-demand SHP1 payload at a time. Replace the DLL with SizeOfImage.
 
     With wide cockpits staged, the driver frees every other cabin once a ship appears.
     Charge the two largest: the current one and its successor while that loads.
@@ -50,6 +50,13 @@ def budget(sizes, mapped, width):
         raise ValueError("Expected a complete UHD staging inventory")
     attachments = 2 * width * UHD * (4 + 4)
     total = sum(sizes.values()) - sizes["Glide2x.dll"] + mapped + attachments
+    # Keep the original two-study allowance as a floor. Only one file is
+    # read at a time and no CPU mesh survives upload. As before, transient
+    # copies are charged to the 1 GiB reserve, GPU residency is separate.
+    pinned = sizes["LabShape.pack"] + sizes["LabSable.pack"]
+    additional = [sizes[name] for name in fleet_packs.HULL_FILES.values()]
+    total -= sum(additional)
+    total += max(0, max(additional) - pinned)
     if wide:
         cockpits = sorted(
             sizes[name] for name in {"LabCabin.pack", "LabSableCabin.pack", *cabin.FULL_PACKS, *wide}

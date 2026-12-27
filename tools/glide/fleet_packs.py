@@ -1,4 +1,4 @@
-"""Build and check bundled flyable SHP1 packets offline, without selecting or installing them."""
+"""Build and check bundled flyable SHP1 packets."""
 
 import argparse
 from pathlib import Path
@@ -7,6 +7,10 @@ import zlib
 from tools.studio import library
 from tools.studio.contract import check
 from . import model
+
+# Kite and Sable retain their separate revision selectors and filenames.
+HULL_FILES = {study: f"Lab{study.title()}Hull.pack" for study in library.FLYABLE
+              if study not in ("kite", "sable")}
 
 # The reader caps decoded RGBA plus geometry at 32 MiB. Keep the heavy
 # fighters' existing 512 px wear maps and reduce just their red paint.

@@ -6,7 +6,7 @@ from itertools import chain
 from tarfile import TarFile, TarInfo
 
 from tools.glide import (
-    briefings, build, cabin, encyclopedia_pack, media_pack, model, plates, portraits, rooms, ui_icons, worlds,
+    briefings, build, cabin, encyclopedia_pack, fleet_packs, media_pack, model, plates, portraits, rooms, ui_icons, worlds,
 )
 
 
@@ -20,6 +20,8 @@ def artwork(viewer, *, kite_revision=None, sable_revision=None):
     yield "LabArt.pack", plates.pack(plates.study("enamel"))
     yield "LabShape.pack", model.pack("kite", kite_revision)[1]
     yield "LabSable.pack", model.pack("sable", sable_revision)[1]
+    for study, name in fleet_packs.HULL_FILES.items():
+        yield name, fleet_packs.pack(study)
     yield "LabCabin.pack", cabin.pack()
     yield "LabSableCabin.pack", cabin.pack(cabin.SABLE)
     for name, path in cabin.FULL_PACKS.items():
@@ -37,6 +39,7 @@ FILES = (
     "LabArt.pack",
     "LabShape.pack",
     "LabSable.pack",
+    *fleet_packs.HULL_FILES.values(),
     "LabCabin.pack",
     "LabSableCabin.pack",
     *cabin.FULL_PACKS,
@@ -51,7 +54,7 @@ MAX_COMPONENT = 32 * 1024 * 1024
 # Budget every CAB2 separately from the two banded CAB1 images above.
 FULL_CABIN_SIZE = cabin.HEADER.size + 4 * cabin.WIDTH * cabin.HEIGHT
 FULL_CABINS = len(cabin.FULL_PACKS) * FULL_CABIN_SIZE
-MAX_ARCHIVE = 4 * MAX_COMPONENT + FULL_CABINS + sum(
+MAX_ARCHIVE = (4 + len(fleet_packs.HULL_FILES)) * MAX_COMPONENT + FULL_CABINS + sum(
     worlds.HEADER.size + 3 * w * h
     for _, w, h in (*worlds.MAPS.values(), *rooms.ROOMS.values(), *briefings.PICTURES.values())
 )

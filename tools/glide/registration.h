@@ -67,7 +67,7 @@ struct Region {
     }
 };
 
-enum class Hull { Kite, Sable };
+enum class Hull { Kite, Sable, Poseidon, Pegasus, Phoenix, Archangel, Cutlass, Battleaxe, Mace, Claymore, Warhammer };
 
 struct Frame {
     Vec origin, across, up, forward;

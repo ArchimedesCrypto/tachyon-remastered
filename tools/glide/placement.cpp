@@ -7,6 +7,7 @@
 #include "tunnelview.h"
 #include "formation.h"
 #include "sable.h"
+#include "fleet_hulls.h"
 #include "sable_zoom.h"
 #include "sable_pass.h"
 #include "glazing.h"
@@ -28,6 +29,7 @@ namespace placement {
 namespace {
 using namespace registration;
 Candidate candidate, wing;
+fleet::Group exterior;
 bool wingOriginal=false;
 unsigned wingChecked=0, wingRestored=0, wingDrawn=0, doubleDrawn=0;
 unsigned interruptedPairs=0, sampledPairs=0;
@@ -269,6 +271,7 @@ bool collectLight(const materials::Key& key, const TVertexStruct* v, const TColo
     // When almost the entire ship has left the frame, a clipped drive
     // can outlast the final opaque region. Keep the two observations
     // distinct, including frames with no hull. Only the survey requests it.
+    if (exterior.palette) return false;
     if (transitLogs<64 && key.palette==sable::passage && !Glide.State.DepthBufferWritting &&
         (key.tag==0x54a4f32953fa5df2ULL || key.tag==0xe79f86553aef16c8ULL) &&
         count>0 && count<=24) {
@@ -419,6 +422,39 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
             if (key.tag == 0x4d98bbcb0218017aULL) filePanels |= 2;
             if (key.tag == 0xa553e5f62dfdbfdfULL) filePanels |= 4;
         }
+    }
+    // Use the existing opaque staging layer exclusively. A common Orion
+    // engine can accompany a fighter but must never start a fleet group.
+    // A drive-only prefix is already staged by Kite. Adopt it only after
+    // a specific Poseidon or Pegasus material arrives on the same palette.
+    const bool driveOnly=candidate.batches && candidate.drive.batches==candidate.batches &&
+        candidate.palette==key.palette && !sablePatches && staged;
+    if (mode()==Kite && plates::enabled() && (!candidate.batches || driveOnly) && !wing.batches &&
+        !traffic.distant && eligible && v && count>0 && Glide.WindowWidth==640 &&
+        Glide.WindowHeight==480 && Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT &&
+        (!filePanels || filePanels==7)) {
+        const auto* surface=fleet::identify(key);
+        if (surface && (exterior.palette || key.tag!=0xb7777635340881c3ULL) &&
+            (!driveOnly || surface->owners==1 || surface->owners==2)) {
+            if (driveOnly) {
+                exterior.palette=candidate.palette;
+                exterior.envelope=candidate.envelope;
+                candidate={};
+            }
+            const bool first=!exterior.palette;
+            if (filePanels==7) exterior.view=personnel;
+            if (!exterior.add(*surface,key.palette,v,count) || !scene::begin(first)) {
+                rejected=true;
+                flush();
+                return;
+            }
+            staged=true;
+            return;
+        }
+    }
+    if (exterior.palette) {
+        flush();
+        return;
     }
     if (!eligible && intervening(key, v, count)) {
         ++effects;
@@ -609,6 +645,26 @@ static bool fitKite(Frame& result,bool preview) {
 
 void flush() {
     canopy::flush();
+    if (exterior.palette) {
+        end();
+        Frame pose{};
+        if (staged) {
+            ++clusters;
+            if (!rejected && plates::enabled() && exterior.fit(pose) &&
+                background.behind(exterior.envelope) && airframe::draw(pose,background)) {
+                ++fitted;
+                ++replaced;
+            } else {
+                scene::restore();
+                ++restored;
+            }
+        }
+        exterior={};
+        staged=false;
+        rejected=true;
+        background.reset();
+        return;
+    }
     if (!candidate.batches) {
         if (wing.batches) {
             keepDistant();
@@ -1017,6 +1073,7 @@ void release() {
     scene::release();
     restored = replaced = interleaved = effects = 0;
     staged = rejected = false;
+    exterior={};
     traffic={};
     wing={};
     wingPalette=wingSeen=0;

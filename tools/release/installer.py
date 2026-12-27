@@ -10,7 +10,7 @@ import struct
 import tempfile
 import zlib
 
-from tools.glide import briefings, cabin, plates, rooms, worlds
+from tools.glide import briefings, cabin, fleet_packs, plates, rooms, worlds
 from tools.lab.revisions import FILES, MAX_COMPONENT
 
 BASELINE = Path(__file__).resolve().parents[2] / "data/baseline.json"
@@ -54,7 +54,7 @@ def check_plates(data):
 def check_pack(name, data):
     if name == "LabArt.pack":
         return check_plates(data)
-    if name in ("LabShape.pack", "LabSable.pack"):
+    if name in ("LabShape.pack", "LabSable.pack", *fleet_packs.HULL_FILES.values()):
         magic, length, checksum = struct.unpack_from("<4sII", data)
         payload = data[12:]
         require(magic == b"SHP1" and length > 0, "Bad shape header")

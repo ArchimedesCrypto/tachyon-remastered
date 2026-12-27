@@ -66,6 +66,23 @@ struct Study {
 Study kite{"Kite 07","LabShape.pack"};
 Study sable{"Sable 18","LabSable.pack"};
 
+// Keep the two revision-selectable studies pinned once used. The other
+// studies share the remaining slots, MRU first. No CPU packet survives upload.
+Study fleet[] = {
+    {"Poseidon", "LabPoseidonHull.pack"},
+    {"Pegasus", "LabPegasusHull.pack"},
+    {"Phoenix", "LabPhoenixHull.pack"},
+    {"Archangel", "LabArchangelHull.pack"},
+    {"Cutlass", "LabCutlassHull.pack"},
+    {"Battleaxe", "LabBattleaxeHull.pack"},
+    {"Mace", "LabMaceHull.pack"},
+    {"Claymore", "LabClaymoreHull.pack"},
+    {"Warhammer", "LabWarhammerHull.pack"},
+};
+constexpr unsigned capacity=3;
+Study* recent[capacity] = {};
+unsigned residents = 0;
+
 struct Bindings {
     GLint array, buffer, program;
     Bindings() {
@@ -173,9 +190,38 @@ bool compile(Asset& asset) {
     return true;
 }
 
+Study* selectStudy(registration::Hull hull) {
+    using registration::Hull;
+    if (hull == Hull::Kite) return &kite;
+    if (hull == Hull::Sable) return &sable;
+    const unsigned index = unsigned(hull) - unsigned(Hull::Poseidon);
+    return index < sizeof(fleet)/sizeof(Study) ? &fleet[index] : nullptr;
+}
+
+void retire(Study& study) {
+    if (study.ready) GlideMsg("Model: submitted near=%u far=%u with %s\n",
+        study.samples[0],study.samples[1],study.label);
+    discard(study.asset);
+    study = Study{study.label,study.path};
+}
+
+void touch(Study& study) {
+    if (&study == &kite || &study == &sable) return;
+    unsigned i = 0;
+    while (i < residents && recent[i] != &study) ++i;
+    if (i == residents) ++residents;
+    for (; i; --i) recent[i] = recent[i-1];
+    recent[0] = &study;
+}
+
 bool upload(Study& study, const shape::Model& model) {
     auto& asset=study.asset;
     if (!gpu.load()) return false;
+    // Evict only after CRC and geometry validation, before allocating GPU objects.
+    if (residents + kite.ready + sable.ready == capacity) {
+        retire(*recent[--residents]);
+        recent[residents] = nullptr;
+    }
     Bindings bindings;
     if (!compile(asset)) return false;
     api.activeTexture(GL_TEXTURE0);
@@ -293,7 +339,7 @@ double projectedHeight(const Asset& asset, const registration::Frame& at, Vec or
 }
 } // namespace
 
-bool available() { return kite.ready || sable.ready; }
+bool available() { return kite.ready || sable.ready || residents; }
 unsigned footprint(bool single) {
     auto& study=single ? sable : kite;
     return study.ready ? study.asset.footprint : 0;
@@ -301,12 +347,15 @@ unsigned footprint(bool single) {
 
 static bool submit(const registration::Frame& at, const registration::DepthGrid& background,
                    bool distant, bool survey) {
-    const bool single=at.hull==registration::Hull::Sable;
-    auto& study=single ? sable : kite;
+    Study* selected = selectStudy(at.hull);
+    if (!selected) return false;
+    auto& study = *selected;
+    const bool single = &study != &kite;
     if (!study.tried) prepare(study);
     if (!study.ready) return false;
+    touch(study);
     const auto& asset=study.asset;
-    // Sable uses a center socket in the authoring frame. Kite uses the twin midpoint.
+    // Only Kite needs the twin midpoint correction.
     const double scale = single ? at.scale : drive::modelScale;
     const Vec origin = single ? at.origin :
         at.world(0,0,-6.75) + (at.forward*6.75 - at.up*.04)*scale;
@@ -397,12 +446,10 @@ int visibleSamples(const registration::Frame& at, const registration::DepthGrid&
 }
 
 void release() {
-    for (Study* study : {&kite,&sable}) {
-        if (study->ready) GlideMsg("Model: submitted near=%u far=%u with %s\n",
-            study->samples[0],study->samples[1],study->label);
-        discard(study->asset);
-        *study=Study{study->label,study->path};
-    }
+    retire(kite);
+    retire(sable);
+    for (auto& study : fleet) retire(study);
+    while (residents) recent[--residents] = nullptr;
     gpu = {};
 }
 } // namespace airframe

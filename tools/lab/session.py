@@ -12,7 +12,7 @@ from time import monotonic, sleep
 from tachyon.inventory import locate, scan
 from tachyon.tracker import check_installation, check_plan, ROOT
 from tools.glide import build as renderer
-from tools.glide import briefings, cabin, model, plates, rooms, worlds
+from tools.glide import briefings, cabin, fleet_packs, model, plates, rooms, worlds
 from . import draw_formats, revisions
 
 IMAGE = "tachyon-lab:wine32"
@@ -361,6 +361,14 @@ class Desktop:
                     if courier:
                         self.run("sh", "-ec", "set -C; cat > LabSableCabin.pack", input_data=courier)
                     if mesh:
+                        for hull, name in fleet_packs.HULL_FILES.items():
+                            try:
+                                packet = fleet_packs.pack(hull)
+                            except (OSError, ValueError) as exc:
+                                print(f"Keeping the game's {hull.title()} ({exc})")
+                                continue
+                            self.run("sh", "-ec", f"set -C; cat > {name}", input_data=packet)
+                            del packet
                         for name, path in cabin.FULL_PACKS.items():
                             try:
                                 full = cabin.pack_full(path)

@@ -119,6 +119,7 @@ SOURCES = (
     "contact.h",
     "airframe.cpp",
     "airframe.h",
+    "fleet_hulls.h",
     "shading.h",
 )
 INPUTS = ("presentation.h", "extension.py", "typeface.py", *SOURCES)
