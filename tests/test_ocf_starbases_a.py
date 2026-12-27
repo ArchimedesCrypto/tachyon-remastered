@@ -92,6 +92,16 @@ class Starbases(unittest.TestCase):
                     self.assertEqual(len(tris), info["triangles"])
                     for planes in corridors(name, tris):
                         self.assertIsNone(blocked(tris, planes), level)
+                    if name == "sol_starbase":
+                        self.assertIn("Deck", info["materials"])
+                        # The new fittings must also clear the measured lip
+                        # and the wider rectangular envelope behind it.
+                        x, y, z = tris.transpose(2, 0, 1)
+                        for planes in (
+                            (x + 38.11, 37.4 - x, y + 14.23, 13.88 - y, z - 146, 700 - z),
+                            (x + 33.22, 32.25 - x, y + 14.23, 13.88 - y, z + 202, 145.89 - z),
+                        ):
+                            self.assertIsNone(blocked(tris, planes), level)
                 for path in [
                     library.ROOT / "art" / (name + ".json"),
                     *folder.iterdir(),
@@ -185,5 +195,5 @@ class Starbases(unittest.TestCase):
                         )
                         self.assertEqual(set(scores), {"hero", "front", "side", "top"})
                         self.assertGreaterEqual(
-                            min(scores.values()), 0.90, (level, scores)
+                            min(scores.values()), 0.97 if name == "sol_starbase" else 0.90, (level, scores)
                         )

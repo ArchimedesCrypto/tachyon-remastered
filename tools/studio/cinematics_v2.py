@@ -152,14 +152,25 @@ def departure(scene, data, ship, jets, reference):
     p.body(scene, (0.27, 0.37), 0.13, 3200, "Europa", (-0.7, -0.55, 0.28)).location = (3200, 430, -470)
     p.key(scene, (-0.7, -0.55, 0.28), (1, 0.88, 0.72), 6)
     p.key(scene, (0.45, 0.4, 0.85), (0.4, 0.57, 1), 1.8)
-    for i in range(8):
-        y = 10 + 30 * i
-        p.spot(scene, (-9, y, 12), (0, y, -7), (0.55, 0.75, 1), 9200, 15)
-        p.spot(scene, (28, y, -3), (0, y, -6), (1, 0.54, 0.23), 5400, 10)
+    for i in range(10):
+        y = 21 + 28 * i
+        p.spot(scene, (-12, y, 12), (2, y, -8), (0.58, 0.8, 1), 14500, 14)
+        p.spot(scene, (11, y, 12), (25, y, -6), (0.78, 0.9, 1), 13000, 12)
+        for side in (-1, 1):
+            p.spot(scene, (29 * side, y, -8), (12 * side, y, -5), (1, 0.52, 0.21), 2800, 8)
+
+    # Follow the nozzles through the scripted yaw and pitch changes.
+    wash = bpy.data.lights.new("Exhaust bounce", "POINT")
+    wash.color = (1, 0.29, 0.055)
+    wash.shadow_soft_size = 2
+    glow = stage.item("Exhaust bounce", wash, scene.collection)
+    glow.parent = ship
 
     def update(t):
         pos, angles, thrust = ship_pose(data["sol"], t)
         fly(ship, pos, angles, jets, thrust)
+        glow.location = (0, 7.5 + thrust / 65, -1.1)
+        wash.energy = 3600 + 32 * thrust
         cam = track(rows(data["sol"], "CAMERA_FRAME_"), t, "MOVETO", np.zeros(6))
         look(scene, cam[:3] / 10, pos, 26 if t < 4 else 20 if t < 8 else 53 - 9 * (t - 8) if t < 12 else 37)
 

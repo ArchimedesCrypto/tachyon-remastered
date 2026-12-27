@@ -57,6 +57,98 @@ def slab(k, mat, rows, bevel=0):
     )
 
 
+def flight_deck(k):
+    """Dock-local +Z points out. Keep even the lamps below the retail sill."""
+    k.box("Deck", (0, -16.4, -25.3), (78, 4, 409.4))
+    k.box("Deck", (0, 18, -42), (78, 4, 376))
+    for s in (-1, 1):
+        k.box("Ink", (s * 42, 0, -42), (6, 36, 376))
+        k.box("Brass", (s * 19, -14.37, -14), (0.32, 0.08, 386))
+        k.box("Ceramic", (s * 18.4, -14.37, -14), (0.12, 0.08, 386))
+        k.box("Ink", (s * 29, -14.37, -14), (2.5, 0.08, 386))
+        for j in range(20):
+            z = 169 - j * 19
+            k.box("Drive", (s * 32, -14.34, z), (0.85, 0.14, 5))
+            k.box("Signal", (s * 26, -14.34, z), (0.45, 0.14, 2))
+            if not k.fine:
+                continue
+            for i in range(5):
+                a = z - 8 + i * 3.8
+                k.beam(
+                    "Brass",
+                    (s * 27.98, -14.31, a),
+                    (s * 30.02, -14.31, a + 1.5),
+                    0.06,
+                    1.18,
+                )
+            k.box("Ink", (s * 32, -14.39, z), (1.5, 0.1, 6))
+            if z > 140:
+                continue
+            # A recessed service hatch between paired diagonal braces.
+            x = s * 37
+            k.box("Titanium", (s * 38.6, 0, z), (1, 29, 17.8))
+            k.box("Ink", (s * 37.9, -1, z), (0.6, 13, 10))
+            for i in range(9):
+                k.box("Deck", (s * 37.55, -6 + i * 1.25, z), (0.32, 0.92, 9.6))
+            for d in (-1, 1):
+                k.beam("Ceramic", (x, -11, z + d * 8), (x, 9, z + d * 5), 1.3, 1.1)
+                k.box("Brass", (s * 36.2, -7, z + d * 7.4), (0.5, 2, 1.3))
+                k.box("Drive", (x, 6.6, z + d * 2.3), (0.5, 0.28, 4))
+            k.box("Titanium", (s * 35.8, 0, z - 9), (4, 29, 1.2))
+            k.box("Signal", (s * 33.7, 3, z - 9), (0.3, 1.8, 0.38))
+            k.box("Deck", (s * 36, -12, z), (4, 4, 17.5))
+            k.box("Brass", (s * 33.9, -10.6, z), (0.3, 0.45, 17))
+            k.beam("Titanium", (s * 35, 10, z - 9), (s * 33.7, 15, z - 9), 1.2, 1.2)
+            k.box("Titanium", (s * 17, 15, z - 9), (34, 1.65, 1.4))
+            k.beam("Ceramic", (s * 5, 15, z - 9), (s * 25, 15, z + 9), 1, 1)
+            k.box("Ink", (s * 13, 14.9, z), (2.6, 1.6, 14))
+            k.box("Drive", (s * 13, 14.08, z), (1.2, 0.16, 12))
+    for j in range(20):
+        z = 169 - j * 19
+        k.box("Brass", (2.52, -14.37, z - 3), (0.55, 0.08, 10))
+        for s in (-1, 1):
+            for x in (2.52, -22, 22):
+                k.beam(
+                    "Ceramic",
+                    (x, -14.34, z + 7),
+                    (x + s * 2.4, -14.34, z + 4),
+                    0.08,
+                    0.85,
+                )
+
+
+def deck_finish(mat):
+    """Sixteen metres of staggered armour, grip slots and exhaust streaks."""
+    from tools.studio.finishes import texture
+
+    y, x = np.mgrid[:512, :512]
+    rng = np.random.default_rng(2202)
+    col = (x + 64 * (y // 256)) % 512
+    u, v = col % 128, y % 256
+    edge = np.minimum.reduce([u, 127 - u, v, 255 - v])
+    tone = (
+        rng.normal(1, 0.045, x.shape)
+        + rng.normal(0, 0.08, (2, 4))[y // 256, col // 128]
+    )
+    tone -= 0.24 * np.exp(-(((x % 128 - 64) / 18) ** 2)) * rng.random((1, 512))
+    tone[edge < 2] *= 0.25
+    tone[edge == 3] *= 1.35
+    tone[(np.minimum(u, 127 - u) - 9) ** 2 + (np.minimum(v, 255 - v) - 9) ** 2 < 8] *= (
+        0.24
+    )
+    grate = (u > 19) & (u < 109) & (v > 24) & (v < 232)
+    tone[grate & ((v + u // 12 * 4) % 8 < 3) & (u % 12 < 10)] *= 0.52
+    nodes = mat.node_tree.nodes
+    paint = nodes.new("ShaderNodeTexImage")
+    paint.location = (-560, 300)
+    paint.image = texture(
+        "Grip plates", tone[:, :, None] * np.array([0.49, 0.54, 0.59])
+    )
+    mat.node_tree.links.new(
+        paint.outputs["Color"], nodes["Principled BSDF"].inputs["Base Color"]
+    )
+
+
 def sol(k, key):
     if key in ("AGTAHUBC2", "AGTAHUBC"):
         # The rear cap's local axis is Y. Both share the same service waist.
@@ -124,22 +216,18 @@ def sol(k, key):
             "Titanium",
             [
                 port(42, 18, 179.4),
-                port(37.75, 14.05, 179.4),
-                port(37.75, 14.05, 145.9),
+                port(37.8, 14.3, 179.4),
+                port(37.8, 14.3, 145.9),
                 port(42, 18, 145.9),
             ],
             loop=True,
         )
+        flight_deck(k)
         for s in (-1, 1):
-            k.box("Ceramic", (s * 47, 0, -40), (18, 38, 373))
-            k.box("Ink", (0, s * 19, -42), (76, 9, 375))
             k.box("Signal", (s * 40, 0, 180), (1, 24, 1))
             k.box("Drive", (0, s * 16, 180), (65, 0.8, 1))
             k.box("Glass", (s * 50, 0, 177), (8, 16, 2))
             if k.fine:
-                for j in range(18):
-                    k.box("Drive", (s * 34, -13.8, 140 - 19 * j), (2, 0.4, 8))
-                    k.box("Titanium", (s * 38, 0, 140 - 19 * j), (1, 28, 3))
                 for i in range(8):
                     a = tau * i / 8
                     for j in range(-4, 5):
@@ -738,6 +826,8 @@ PALETTE = {
 
 def weather(materials):
     """Staggered armour cassettes with scored edges, heat vents and runoff."""
+    if "Deck" in materials:
+        deck_finish(materials["Deck"])
     for key in ("Ceramic", "Titanium", "Lagoon", "Brass"):
         if key not in materials:
             continue
@@ -847,6 +937,7 @@ def create(name, parts):
 
     paint, alloy, trim, light, beacon = PALETTE[name]
     FINISHES.update(
+        Deck=("788796", 0.49, 0.63),
         Ceramic=(paint, 0.33, 0.45),
         Titanium=(alloy, 0.64, 0.47),
         Brass=(trim, 0.68, 0.37),
@@ -862,10 +953,10 @@ def create(name, parts):
         design,
         lambda fine: build(name, parts, fine),
         {
-            m: scale
+            m: 1 / 16 if m == "Deck" else scale
             for m in FINISHES
             if m in ("Ceramic", "Titanium", "Brass")
-            or (name == "sol_starbase" and m == "Lagoon")
+            or (name == "sol_starbase" and m in ("Lagoon", "Deck"))
         },
         weather,
     )
