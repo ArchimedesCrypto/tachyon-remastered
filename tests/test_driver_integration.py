@@ -126,6 +126,8 @@ struct Api {
 
 FIXTURE = r"""
 #include "driver_effects.cpp"
+namespace drive { bool boostCard(const light::Bounds&,float&) { return true; } }
+namespace bolts { bool projectileCard(const light::Bounds&,bool,float&) { return true; } }
 int main() {
     constexpr float f=240.f/255;
     TColorStruct tone{f,f,f,1,f,f,f,1,f,f,f,1}, colors[]={tone,tone};

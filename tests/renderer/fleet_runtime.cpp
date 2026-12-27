@@ -1,46 +1,10 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-#include <cassert>
-#include <cstdio>
-#include <io.h>
-#include <fcntl.h>
-#include "airframe.cpp"
-#undef near
-#undef far
-#include "placement.cpp"
-#include "layout.h"
-
-OpenGLStruct OpenGL{};
-GlideStruct Glide{};
-void GlideMsg(const char*,...) {}
-namespace presentation { Layout active{}; bool widePlate=false; }
-bool art=true;
-namespace plates {
-bool enabled() { return art; }
-bool mapped(const materials::Key&) { return false; }
-}
-namespace canopy {
-void flush() {}
-void present() {}
-bool courierView() { return false; }
-bool kiteView() { return false; }
-}
+#include "hull_context.h"
 namespace bolts { void release() {} }
-namespace worlds { void release() {} }
-namespace architecture { void release() {} }
-namespace drive { void release() {} }
-namespace canopy { void release() {} }
-namespace aperture {
+namespace drive {
 void release() {}
-bool hold(const materials::Key&,const TVertexStruct*,const TColorStruct*,const TTextureStruct*,long,unsigned) { return false; }
-bool paintedTunnel() { return false; }
-bool hasTunnel() { return false; }
-void finish(unsigned) {}
-void endFrame() {}
+bool draw(const Frame&,Pass,double) { return false; }
 }
-namespace drive { bool draw(const Frame&,Pass,double) { return false; } }
-
-using namespace registration;
-using namespace airframe;
 
 static void checkDraw(unsigned i,double depth) {
     Frame pose{{0,0,-depth},{1,0,0},{0,1,0},{0,0,1},::fleet::profiles[i].scale,
@@ -57,11 +21,6 @@ static void checkDraw(unsigned i,double depth) {
     for (float d:z) if (d<1) ++covered;
     assert(covered>20);
 }
-
-struct Batch {
-    materials::Key key{};
-    std::vector<TVertexStruct> triangles;
-};
 
 static void replay(unsigned i) {
     unsigned n=0;

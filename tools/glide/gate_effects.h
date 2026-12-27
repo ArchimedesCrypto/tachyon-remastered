@@ -10,7 +10,7 @@ varying vec4 tint;
 varying vec2 uv;
 void main() {
     tint=gl_Color;
-    uv=gl_MultiTexCoord0.st;
+    uv=gl_MultiTexCoord0.st/gl_MultiTexCoord0.q;
     gl_Position=gl_ModelViewProjectionMatrix*gl_Vertex;
 }
 )glsl";

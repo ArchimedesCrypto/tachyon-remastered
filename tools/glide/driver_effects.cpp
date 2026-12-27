@@ -26,13 +26,13 @@ frontend::Screen submit(const materials::Key& key,const TVertexStruct* v,const T
     return frame.accept(key,panel.box) ? frame.screen : frontend::Screen::Count;
 }
 
-void present() { frame={}; }
+void present() { frame={}; driver_effects::advance(); }
 void release() { frame={}; }
 }
 
 namespace driver_effects {
 namespace {
-// No inferred gate identities or wall clock. Bind one measured strip frame
+// Optional manual binding for a measured strip frame
 // per context with TACHYON_GATE=hexTag,width,height,effect,phase,innerPhase.
 // Effect is 0..3 in gate_effects::Effect order. Phases are in [0,1].
 struct Binding {
@@ -52,7 +52,7 @@ struct Binding {
 
 struct Context {
     scene::Api api{};
-    bool initialized=false;
+    bool initialized=false, tried=false, disabled=false;
     GLuint skyProgram=0,gateProgram=0;
     sky::Locations skyUniforms;
     gate_effects::Locations gateUniforms{};
@@ -62,31 +62,60 @@ struct Context {
         initialized=true;
         char flag[2];
         const bool useSky=GetEnvironmentVariableA("TACHYON_SKY",flag,sizeof(flag))==1 && flag[0]=='1';
-        const bool useGate=gate.read();
+        char setting[96];
+        disabled=GetEnvironmentVariableA("TACHYON_VFX",setting,sizeof(setting))==1 && setting[0]=='0';
+        const bool useGate=!disabled && gate.read();
+        tried=useGate;
         if ((!useSky && !useGate) || !api.load()) return;
         if (useSky) skyProgram=sky::prepare(api,skyUniforms);
         if (useGate) gateProgram=gate_effects::prepare(api,gateUniforms);
     }
 };
 Context ctx;
+struct Signature { uint64_t tag; unsigned width,height,effect; };
+constexpr Signature signatures[]={
+#include "effect_keys.h"
+};
+unsigned frameNumber=0;
+
+bool automatic(const materials::Key& key,Binding& binding) {
+    if (key.format!=5 || !key.palette) return false;
+    for (const auto& s:signatures) {
+        if (key.tag!=s.tag || key.width!=s.width || key.height!=s.height) continue;
+        binding={s.tag,s.width,s.height,s.effect,(frameNumber%72)/72.f,(frameNumber%47)/47.f};
+        return true;
+    }
+    return false;
+}
 }
 
 bool begin(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c,
            const TTextureStruct* uv,long count) {
-    if (count!=2 || key.format!=11 || key.palette || Glide.WindowWidth!=640 ||
+    if (count<1 || count>2048 || Glide.WindowWidth!=640 ||
         Glide.WindowHeight!=480 || Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return false;
     if (!ctx.initialized) ctx.init();
+    Binding g=ctx.gate;
+    const bool live=automatic(key,g);
+    if (!live && (count!=2 || key.format!=11 || key.palette)) return false;
+    if (live && ctx.disabled) return false;
+    if (live && !ctx.tried) {
+        ctx.tried=true;
+        if (ctx.api.load()) ctx.gateProgram=gate_effects::prepare(ctx.api,ctx.gateUniforms);
+    }
     if (!ctx.skyProgram && !ctx.gateProgram) return false;
     const auto role=sky::identify(key);
     const bool background=role!=sky::Other;
-    const auto& g=ctx.gate;
+
     if (background) {
         if (!ctx.skyProgram || role==sky::Planet) return false;
     } else if (!ctx.gateProgram || key.tag!=g.tag || key.width!=g.width || key.height!=g.height)
         return false;
 
     light::Bounds box;
-    if (!box.collect(v,c,uv,count,background) || !aperture::billboard(box,v,uv) ||
+    if (!box.collect(v,c,uv,count,background) ||
+        (live ? (box.edges || box.u.lo<-.01 || box.v.lo<-.01 || box.u.hi>1.01 ||
+                 box.v.hi>1.01 || box.u.width()<.5 || box.v.width()<.5)
+              : !aperture::billboard(box,v,uv)) ||
         box.a.hi<=0 || glIsEnabled(GL_FOG) || !scene::backBuffer()) return false;
     auto& api=ctx.api;
     if (background) {
@@ -99,8 +128,11 @@ bool begin(const materials::Key& key,const TVertexStruct* v,const TColorStruct* 
         api.setInt(ctx.skyUniforms.role,role);
     } else {
         // The gate vertex shader consumes unit UVs directly.
-        for (int i=0;i<2;++i)
+        if (!live) for (int i=0;i<2;++i)
             if (uv[i].aoow!=1 || uv[i].boow!=1 || uv[i].coow!=1) return false;
+        if (live && g.effect==gate_effects::Boost && !drive::boostCard(box,g.phase)) return false;
+        if (live && (g.effect==gate_effects::Trail || g.effect==gate_effects::Pulse) &&
+            !bolts::projectileCard(box,g.effect==gate_effects::Pulse,g.phase)) return false;
         api.use(ctx.gateProgram);
         api.setInt(ctx.gateUniforms.effect,g.effect);
         api.setFloat(ctx.gateUniforms.phase,g.phase);
@@ -112,10 +144,12 @@ bool begin(const materials::Key& key,const TVertexStruct* v,const TColorStruct* 
 
 // backBuffer verified that the caller had no program bound.
 void end() { ctx.api.use(0); }
+void advance() { ++frameNumber; }
 
 void release() {
     if (ctx.skyProgram) ctx.api.deleteProgram(ctx.skyProgram);
     if (ctx.gateProgram) ctx.api.deleteProgram(ctx.gateProgram);
     ctx={};
+    frameNumber=0;
 }
 }

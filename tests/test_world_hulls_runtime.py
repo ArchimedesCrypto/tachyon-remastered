@@ -1,0 +1,128 @@
+"""Project local PAK/OCF faces to the real x86 placement bridge over stdin only."""
+from collections import defaultdict
+import os
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+import tempfile
+import unittest
+
+from tests.test_fleet_runtime import CACHE, HERE, INCLUDE, archive_path, mesh, project
+from tools.glide import budget, build, registry, sources, world_packs as world
+from tools.lab import revisions
+from tools.probe import compiler_environment
+from tools.release import installer
+
+def replay(entries, name):
+    import numpy as np
+    from tools.studio import ocf_probe as probe
+    source = world.SOURCES[name]
+    if source.endswith(".OCF"):
+        if name == "armon_patroli":
+            entries = {**entries, "TRENG.PAK": entries["TRENGN.PAK"]}
+        parts = probe.assemble(entries, source)
+        files = {k.upper(): path.upper() for _, (k, path, *_) in probe.config(entries[source])["PAKS"]}
+    else:
+        parts = {source: dict(key=source, meshes=probe.model(entries[source], {})[0],
+                              matrix=np.eye(3), origin=np.zeros(3))}
+        files = {source: source}
+    tags = {}
+    groups = defaultdict(list)
+    blocked = world.reserved()
+    for part in parts.values():
+        path = files[part["key"]]
+        if path not in tags:
+            tags[path] = dict(sorted(world.textures(entries[path])))
+        for mesh in part["meshes"]:
+            points, _, faces, slots, materials = mesh
+            visible = probe.visible(mesh)
+            for i, (texture, _, _, flags) in enumerate(materials):
+                key = tags[path].get(texture)
+                if not key or key[0] in blocked or flags & 0x2000:
+                    continue
+                tris = points[faces[(slots == i) & visible]]
+                if len(tris):
+                    groups[key].append(tris @ part["matrix"].T + part["origin"])
+    t = world.reference(entries, source)
+    center = (t.min((0, 1))+t.max((0, 1)))/2
+    depth = max(20, np.linalg.norm(np.ptp(t, axis=(0, 1)))*2.6)
+    records = []
+    for key, chunks in groups.items():
+        x, y, z = (np.concatenate(chunks)-center).transpose(2, 0, 1)
+        if name == "mars_billboard":  # Its two triangles face the other way.
+            x, z = -x, -z
+        q = 1/(depth + .6*x - .8*z)
+        u, v = 320+686.21*(.8*x+.6*z)*q, 240-686.21*y*q
+        keep = (u[:, 1]-u[:, 0])*(v[:, 2]-v[:, 0]) > (v[:, 1]-v[:, 0])*(u[:, 2]-u[:, 0])
+        batch = np.stack((u, v, q, np.ones_like(q)), axis=-1)[keep].astype("<f4")
+        for i in range(0, len(batch), 1000):
+            chunk = batch[i:i+1000]
+            records.append(struct.pack("<QIII", *key, len(chunk)) + chunk.tobytes())
+    return struct.pack("<II", list(world.HULL_FILES).index(name), len(records)) + b"".join(records)
+
+
+class WorldRuntime(unittest.TestCase):
+    def test_inventory(self):
+        self.assertEqual(len(world.HULL_FILES), 89)
+        self.assertEqual(world.SOURCES.keys() | world.VARIANTS.keys(), world.HULL_FILES.keys())
+        self.assertLessEqual(set(world.HULL_FILES.values()), set(installer.FILES))
+        rows = (INCLUDE/"world_keys.h").read_text()
+        tags = [int(t, 16) for t in re.findall(r"\{0x(\w+)ULL,\d+,\d+,", rows)]
+        self.assertEqual(tags, sorted(set(tags)))
+        effects = [int(t, 16) for t in re.findall(r"0x(\w+)ULL", (INCLUDE/"effect_keys.h").read_text())]
+        self.assertEqual((len(tags), len(effects)), (9214, 99))
+        self.assertEqual(len(set(tags+effects)), len(tags)+len(effects))
+        self.assertFalse(set(tags+effects) & world.reserved())
+        self.assertEqual(list(world.HULL_FILES.values()), re.findall(r'"(Lab_\w+.pack)"', rows))
+        sizes = {n: 1 for n in revisions.FILES}
+        sizes.update(dict.fromkeys(world.HULL_FILES.values(), 32*1024**2))
+        for width in (2880, 3840):
+            if width == 3840:
+                sizes.update({f"LabWideRoom{i}.pack": 1 for i in revisions.rooms.WIDE_ROOMS})
+            self.assertGreater(budget.budget(sizes, 1, width)[2], budget.RESERVE)
+
+    @unittest.skipUnless(archive_path(), "Local retail archive required")
+    def test_signatures(self):
+        from tools.studio.ocf_probe import retail
+        with retail() as entries:
+            # Include the complete Orion and Mako high-detail exterior sets,
+            # even where the original driver tests only a subset of the keys.
+            art = (INCLUDE/"world_keys.h").read_text() + (INCLUDE/"effect_keys.h").read_text()
+            keys = {int(t, 16) for t in re.findall(r"0x(\w+)ULL,\d+,\d+,", art)}
+            for pak, limit in (("ORION", 218), ("WASP", 234)):
+                self.assertFalse(keys & {k[0] for k in mesh(entries[pak+".PAK"], limit)})
+            for filename, rows in world.headers(entries):
+                self.assertEqual((INCLUDE/filename).read_text().splitlines(), rows)
+
+    @unittest.skipUnless(os.name == "nt" and archive_path() and (CACHE/sources.ARCHIVE.name).exists(),
+                         "Requires Windows, cached x86 compiler inputs and retail archive")
+    def test_x86_world(self):
+        from tools.studio.ocf_probe import retail
+        with tempfile.TemporaryDirectory() as temp, retail() as entries:
+            work = Path(temp)
+            sources.prepare(work, False)
+            env = compiler_environment()
+            exe = work/"world.exe"
+            subprocess.run([
+                shutil.which("cl.exe", path=env["PATH"]), "/nologo", "/EHsc", "/O2", "/W2",
+                "/DCPPDLL", "/DWIN32", "/D_WINDOWS", "/D_CRT_SECURE_NO_WARNINGS", "/I.",
+                "/Iplatform/windows", f"/I{INCLUDE}", str(HERE/"renderer/world_runtime.cpp"),
+                str(INCLUDE/"bolts.cpp"), str(INCLUDE/"drive.cpp"), str(INCLUDE/"scene.cpp"), f"/Fe:{exe}", "/link", *build.LIBRARIES,
+            ], cwd=work, env=env, check=True, timeout=180)
+            (work/"LabShape.kite").touch()
+            records = []
+            for name in (*world.SOURCES, *world.VARIANTS):
+                packet, row, _ = registry._pack(name)
+                filename = world.HULL_FILES[name]
+                self.assertIn(f'"{filename}",{row.metres_per_unit},', (INCLUDE/"world_keys.h").read_text())
+                installer.check_pack(filename, memoryview(packet))
+                (work/filename).write_bytes(packet)
+                source = world.VARIANTS.get(name, name)
+                if source == "poseidon":
+                    data = project(mesh(entries["CLAW.PAK"], 218))
+                else:
+                    data = replay(entries, source)[4:]
+                records.append(struct.pack("<I", list(world.HULL_FILES).index(name)) + data)
+            subprocess.run([exe], cwd=work, input=b"".join(records+[records[0]]), check=True, timeout=180)

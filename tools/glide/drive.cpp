@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include <initializer_list>
 #include "drive.h"
+#include "driver_effects.h"
 #include "plasma.h"
 #include "scene.h"
 
@@ -61,6 +62,14 @@ void set(GLint id, Vec v) {
     api.setVector(id, GLfloat(v.x), GLfloat(v.y), GLfloat(v.z));
 }
 } // namespace
+
+// BURNCARD has its own animated source. Keep the measured intensity
+// and use it to offset the shock pattern on consecutive power settings.
+bool boostCard(const light::Bounds& b,float& phase) {
+    if (b.points<6 || b.q.hi>2*b.q.lo || b.x.width()<.25 || b.y.width()<.25) return false;
+    phase=float(std::fmod(phase+.25*std::fmin(1.,b.a.hi),1.));
+    return true;
+}
 
 bool draw(const Frame& at, Pass pass, double power) {
     if (!(power > .001 && power <= 1.001) ||

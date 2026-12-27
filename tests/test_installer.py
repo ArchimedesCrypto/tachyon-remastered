@@ -63,6 +63,35 @@ class Installation(unittest.TestCase):
         self.run_action("uninstall")
         self.assertEqual(self.snapshot(), original)
 
+    def test_world_flags_and_stream_rollback(self):
+        original = self.snapshot()
+        for name in cli.FLAGS:
+            (self.source/name).write_bytes(b"enabled\n")
+        packet = shape(b"world")
+        target = self.source/cli.world_packs.HULL_FILES["relay"]
+        target.write_bytes(packet)
+        for name, (module, magic) in cli.STREAMS.items():
+            if magic == b"PRT1":
+                pixels = bytes(module.SIZE**2*4)
+                entry = module.ENTRY.pack(1, zlib.crc32(pixels))
+            else:
+                _, tag, (w, h) = module.SLOTS[0]
+                pixels = bytes(w*h*4)
+                entry = module.ENTRY.pack(tag, 1, zlib.crc32(pixels))
+            data = module.HEADER.pack(magic, 1, zlib.crc32(entry)) + entry + pixels
+            (self.source/name).write_bytes(data)
+            with self.assertRaises(ValueError):
+                cli.check_pack(name, memoryview(data[:-1]+b"x"))
+        self.run_action("install", self.source)
+        self.assertEqual(self.run_action("verify"), "verified")
+        installed = self.snapshot()
+        target.write_bytes(packet[:-1]+b"x")
+        with self.assertRaises(ValueError):
+            self.run_action("install", self.source)
+        self.assertEqual(self.snapshot(), installed)
+        self.run_action("uninstall")
+        self.assertEqual(original, self.snapshot())
+
     def test_no_previous_driver(self):
         (self.game / cli.DLL).unlink()
         original = self.snapshot()

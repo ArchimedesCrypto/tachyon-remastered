@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+// Reuse the live driver stubs, GL setup and stock sentinel used for the flyables.
+#include "hull_context.h"
+#include "driver_effects.cpp"
+
+static void effects() {
+    TVertexStruct v[]={{200,120,.2f,1,440,120,.2f,1,200,360,.2f,1},
+                       {200,360,.2f,1,440,120,.2f,1,440,360,.2f,1}};
+    TTextureStruct uv[]={{0,0,0,1,1,0,0,1,0,1,0,1},{0,1,0,1,1,0,0,1,1,1,0,1}};
+    TColorStruct white{1,1,1,.75f,1,1,1,.75f,1,1,1,.75f}, c[]={white,white};
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA,GL_ONE);
+    glDisable(GL_DEPTH_TEST);
+    unsigned seen=0;
+    for (const auto& s:driver_effects::signatures) {
+        if (seen&(1u<<s.effect)) continue;
+        materials::Key key{s.tag,123,s.width,s.height,5};
+        glClear(GL_COLOR_BUFFER_BIT);
+        assert(driver_effects::begin(key,v,c,uv,2));
+        glBegin(GL_QUADS);
+        glColor4f(1,1,1,.75f);
+        glTexCoord2f(0,0); glVertex2f(200,120);
+        glTexCoord2f(1,0); glVertex2f(440,120);
+        glTexCoord2f(1,1); glVertex2f(440,360);
+        glTexCoord2f(0,1); glVertex2f(200,360);
+        glEnd();
+        driver_effects::end();
+        unsigned char line[1080*4];
+        glReadPixels(900,1080,1080,1,GL_RGBA,GL_UNSIGNED_BYTE,line);
+        unsigned lit=0;
+        for (int i=0;i<1080;++i) if (line[4*i] || line[4*i+1] || line[4*i+2]) ++lit;
+        printf("VFX %u lit=%u\n",s.effect,lit);
+        assert(lit && glGetError()==GL_NO_ERROR);
+        seen|=1u<<s.effect;
+        driver_effects::release();
+        assert(SetEnvironmentVariableA("TACHYON_VFX","0"));
+        assert(!driver_effects::begin(key,v,c,uv,2));
+        assert(SetEnvironmentVariableA("TACHYON_VFX",nullptr));
+        driver_effects::release();
+    }
+    assert(seen==15);
+    glDisable(GL_BLEND);
+    glEnable(GL_DEPTH_TEST);
+}
+
+static void world(unsigned index,unsigned n,bool fallback) {
+    const auto& profile=world_hulls::profiles[index];
+    const bool claw=profile.source<0;
+    if (profile.source!=int(index)) assert(SetEnvironmentVariableA("TACHYON_WORLD_VARIANT",profile.label));
+    std::vector<Batch> batches(n);
+    for (auto& b:batches) {
+        unsigned size;
+        assert(fread(&b.key.tag,8,1,stdin)==1 && fread(&b.key.width,4,1,stdin)==1 &&
+               fread(&b.key.height,4,1,stdin)==1 && fread(&size,4,1,stdin)==1 && size<=4096);
+        b.key.palette=claw ? 0x4d118319 : 123;
+        b.key.format=5;
+        b.triangles.resize(size);
+        assert(fread(b.triangles.data(),sizeof(TVertexStruct),size,stdin)==size);
+    }
+    auto run=[&](bool expected) {
+        glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        const auto before=placement::replaced;
+        for (const auto& b:batches) {
+            placement::batch(b.key,b.triangles.data(),long(b.triangles.size()),true);
+            glColor3ub(255,0,0);
+            glRecti(0,0,640,480);
+            placement::end();
+        }
+        auto& group=placement::scenery;
+        Frame pose{};
+        printf("%s batches=%u faces=%u marks=%u selected=%d\n",profile.label,n,group.triangles,
+               group.matched,group.resolve());
+        fflush(stdout);
+        if (claw) assert(placement::exterior.fit(pose) && pose.hull==Hull::Poseidon);
+        else assert(group.fit(pose) && pose.worldIndex==index && pose.scale==profile.unit);
+        placement::flush();
+        assert(placement::replaced==before+expected);
+        unsigned char pixel[4];
+        glReadPixels(30,30,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
+        assert(pixel[0]==(expected ? 0 : 255));
+        if (expected) {
+            assert(worldStudies[index].ready && worldRecent[0]==&worldStudies[index] && worldResidents<=4);
+            std::vector<float> z(1024*1024);
+            glReadPixels(928,568,1024,1024,GL_DEPTH_COMPONENT,GL_FLOAT,z.data());
+            unsigned pixels=0;
+            for (float d:z) if (d<1) ++pixels;
+            assert(pixels>20);
+        }
+        assert(glGetError()==GL_NO_ERROR);
+        placement::present();
+    };
+    if (fallback) {
+        assert(!rename(profile.path,"saved.pack"));
+        run(false);
+        airframe::release();
+        FILE* file=fopen(profile.path,"wb");
+        assert(file && fwrite("SHP1\004\0\0\0\0\0\0\0oops",16,1,file)==1 && !fclose(file));
+        run(false);
+        airframe::release();
+        assert(!remove(profile.path) && !rename("saved.pack",profile.path));
+    }
+    run(true);
+    if (profile.source!=int(index)) assert(SetEnvironmentVariableA("TACHYON_WORLD_VARIANT",nullptr));
+}
+
+int main() {
+    static_assert(sizeof(void*)==4,"x86 required");
+    _setmode(_fileno(stdin),_O_BINARY);
+    HWND window=CreateWindowA("STATIC","",WS_POPUP,0,0,2880,2160,nullptr,nullptr,nullptr,nullptr);
+    HDC dc=GetDC(window);
+    PIXELFORMATDESCRIPTOR fmt{};
+    fmt.nSize=sizeof(fmt);
+    fmt.nVersion=1;
+    fmt.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER;
+    fmt.iPixelType=PFD_TYPE_RGBA;
+    fmt.cColorBits=32;
+    fmt.cDepthBits=24;
+    assert(SetPixelFormat(dc,ChoosePixelFormat(dc,&fmt),&fmt));
+    HGLRC context=wglCreateContext(dc);
+    assert(context && wglMakeCurrent(dc,context) && scene::api.load());
+    printf("x86 WGL %s / %s\n",glGetString(GL_RENDERER),glGetString(GL_VERSION));
+    Glide.WindowWidth=640;
+    Glide.WindowHeight=480;
+    Glide.State.OriginInformation=GR_ORIGIN_UPPER_LEFT;
+    Glide.State.DepthBufferMode=GR_DEPTHBUFFER_WBUFFER;
+    Glide.State.DepthBufferWritting=true;
+    OpenGL.Texture=true;
+    OpenGL.WindowWidth=2880;
+    OpenGL.WindowHeight=2160;
+    glViewport(0,0,2880,2160);
+    glMatrixMode(GL_PROJECTION);
+    glOrtho(0,640,480,0,-1,1);
+    glMatrixMode(GL_MODELVIEW);
+    effects();
+    unsigned index,n,total=0,first=0;
+    while (fread(&index,4,1,stdin)==1) {
+        assert(fread(&n,4,1,stdin)==1 && n && index<world_hulls::count);
+        if (!total) first=index;
+        if (total==5) assert(!worldStudies[first].ready && worldResidents==4);
+        world(index,n,!total++);
+    }
+    assert(total==world_hulls::count+1 && index==first && worldStudies[first].ready);
+    placement::release();
+    assert(!worldResidents && glGetError()==GL_NO_ERROR);
+    wglMakeCurrent(nullptr,nullptr);
+    wglDeleteContext(context);
+    ReleaseDC(window,dc);
+    DestroyWindow(window);
+}

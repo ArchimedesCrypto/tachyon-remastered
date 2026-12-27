@@ -11,7 +11,16 @@ import tempfile
 import zlib
 
 from tools.glide import briefings, cabin, fleet_packs, plates, rooms, worlds
-from tools.lab.revisions import FILES, MAX_COMPONENT
+from tools.glide import world_packs
+from tools.lab import revisions
+from tools.lab.revisions import MAX_COMPONENT
+
+FLAGS = ("LabShape.kite", "LabArt.enabled", "LabWidescreen.enabled")
+SETTINGS = "OpenGLid.ini"
+STREAMS = {m.FILENAME: (m, magic) for m, magic in zip(
+    revisions.STREAMS, (b"PRT1", b"ICN1", b"ENC1", b"MED1"), strict=True)}
+FILES = (*revisions.FILES, *revisions.WIDE_FILES.values(), *cabin.WIDE_PACKS, *cabin.WIDE_FULL_PACKS,
+         *world_packs.HULL_FILES.values(), *STREAMS, *FLAGS, SETTINGS)
 
 BASELINE = Path(__file__).resolve().parents[2] / "data/baseline.json"
 DLL = "Glide2x.dll"
@@ -51,19 +60,54 @@ def check_plates(data):
     require(offset == len(data), "Bad plate length")
 
 
+def check_stream(name, data):
+    module, expected = STREAMS[name]
+    magic, count, checksum = module.HEADER.unpack_from(data)
+    require(magic == expected and count <= len(module.SLOTS), "Invalid stream header")
+    start = module.HEADER.size
+    offset = start + count * module.ENTRY.size
+    require(zlib.crc32(data[start:offset]) == checksum, "Invalid stream index")
+    previous = 0
+    for row in module.ENTRY.iter_unpack(data[start:offset]):
+        slot, crc = row[-2:]
+        require(previous < slot <= len(module.SLOTS), "Invalid stream slot")
+        previous = slot
+        if module is revisions.portraits:
+            w = h = module.SIZE
+        else:
+            _, tag, (w, h) = module.SLOTS[slot-1]
+            require(tag == row[0], "Invalid stream tag")
+        end = offset + 4*w*h
+        require(end <= len(data) and zlib.crc32(data[offset:end]) == crc, "Invalid stream pixels")
+        offset = end
+    require(offset == len(data), "Unexpected stream size")
+
+
 def check_pack(name, data):
+    if name == SETTINGS:
+        # Only the pinned OpenGLide template with the UHD settings patch.
+        return require(hashlib.sha256(data).hexdigest() ==
+                       "f53ab42de805bc5ea6afa10c8eb80b443b9dafa6c030c0ae5589d86aa36d4391",
+                       "Unexpected driver settings")
+    if name in FLAGS:
+        return require(data == b"enabled\n", "Invalid activation file")
+    if name in STREAMS:
+        return check_stream(name, data)
     if name == "LabArt.pack":
         return check_plates(data)
-    if name in ("LabShape.pack", "LabSable.pack", *fleet_packs.HULL_FILES.values()):
+    if name in ("LabShape.pack", "LabSable.pack", *fleet_packs.HULL_FILES.values(), *world_packs.HULL_FILES.values()):
         magic, length, checksum = struct.unpack_from("<4sII", data)
         payload = data[12:]
         require(magic == b"SHP1" and length > 0, "Bad shape header")
-    elif name in cabin.FULL_PACKS or name in ("LabCabin.pack", "LabSableCabin.pack"):
+    elif name in (*cabin.FULL_PACKS, *cabin.WIDE_PACKS, *cabin.WIDE_FULL_PACKS) or name in ("LabCabin.pack", "LabSableCabin.pack"):
         magic, w, h, top, bottom, checksum = cabin.HEADER.unpack_from(data)
-        full = name in cabin.FULL_PACKS
+        wide = name in cabin.WIDE_FULL_PACKS or name in cabin.WIDE_PACKS
+        full = name in cabin.FULL_PACKS or name in cabin.WIDE_FULL_PACKS
         layout = (b"CAB2", 0, cabin.HEIGHT) if full else (b"CAB1", cabin.ABOVE, cabin.BELOW)
+        if wide:
+            layout = (b"CAB4", 0, cabin.HEIGHT) if full else (b"CAB3", cabin.ABOVE, cabin.BELOW)
         require(
-            (w, h) == (cabin.WIDTH, cabin.HEIGHT) and (magic, top, bottom) == layout,
+            (w, h) == (cabin.WIDE_WIDTH if wide else cabin.WIDTH, cabin.HEIGHT) and (magic, top, bottom) == layout,
             "Bad cabin header",
         )
         payload = data[cabin.HEADER.size :]
@@ -72,7 +116,7 @@ def check_pack(name, data):
         magic, index, w, h, checksum = struct.unpack_from("<4s4I", data)
         tables = {
             b"BAY1": ("Room", rooms.ROOMS),
-            b"BAY2": ("Room", rooms.WIDE_ROOMS),
+            b"BAY2": ("RoomWide", rooms.WIDE_ROOMS),
             b"ART1": ("Brief", briefings.PICTURES),
             b"SKY1": ("World", worlds.MAPS),
         }
@@ -109,7 +153,8 @@ def package(source):
     files = {}
     for name in sorted(names - {MANIFEST}):
         path = source / name
-        require(0 < path.stat().st_size <= MAX_COMPONENT, f"Invalid size for {name}")
+        maximum = STREAMS[name][0].MAX_BYTES if name in STREAMS else MAX_COMPONENT
+        require(0 < path.stat().st_size <= maximum, f"Invalid size for {name}")
         data = path.read_bytes()
         if name != DLL:
             check_pack(name, memoryview(data))

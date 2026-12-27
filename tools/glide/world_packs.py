@@ -1,0 +1,270 @@
+"""Local world pack inventory and read-only retail signature audit."""
+from pathlib import Path
+import re
+import struct
+
+from . import registry
+
+HERE = Path(__file__).resolve().parent
+HULL_FILES = {n: f"Lab_{n}.pack" for n, group in registry.REGISTRY.items() if group != "flyable"}
+# Shared exteriors have one default. Tern is an alternative freighter study.
+VARIANTS = {"zeus_carrier": "galspan_carrier", "manta_fighter": "pirate_manta",
+            "tern": "light_freighter", "claw_fighter": "poseidon"}
+ASSEMBLIES = """
+armon_patroli EDDIE
+bora_carrier BORCARRI
+bora_cruiser BORCRUIS
+bora_destroyer BORADEST
+bora_frigate BORAFRIG
+bora_minelayer BORMINEL
+deliverance DELIVER
+galspan_carrier GALCARRI
+galspan_cruiser GALCRUIS
+galspan_destroyer GALDEST
+galspan_miner GALMINE
+haven MEDFRIG
+heavy_freighter HVYFRTR
+ibis GALFRIG
+light_freighter LTEFRGHT
+luxury_liner LUXLINER
+minelayer_vessel GENMINEL
+science_vessel SCIVESS
+star_patrol_capital THREGATON
+tycho_brahe TYCHO
+valiant_fighter VALIANT
+alpha_starbase SBASE_N
+atlantic_casino ATLCITY
+baron_hajod_station HAJOD
+bora_station SBASE_B
+cassitor_station CASSTAT
+colony_station COLONY1
+frontier_starbase SBASE_F
+galspan_station SBASE_G
+gun_platform GUNPLAT1
+halley_research HALIRES
+mad_pirate_station MPIRATES
+medical_facility MEDICAL1
+mystery_starbase SBASE_M
+orbital_shipyard SHIPYRD1
+redship_casino RCASINO
+repair_platform ILPLTFR3
+singularity_array CASARRAY
+sol_starbase SBASE_E
+starbase_tower SPSTATN
+tunnel_asteroid ROIDHO1
+credit_dropoff GOAL
+mars_billboard MARSBB
+"""
+PACKAGES = """
+baronial_shuttle BARSHUT
+bora_dagger TERMITE
+bora_leviathan TANK
+bora_miner DRONE
+cassitor_drone BOTB
+hajod_fighter HAJOD1
+merc_corvus CORVUS
+merc_dart DART
+merc_piranha PIRANHA
+pirate_demon DEMON
+pirate_manta MANTA
+pirate_shrike RIPPER
+ripper_fighter PIR2
+shuttle_medium SHUTTLE
+shuttle_small EPOD
+sol_shuttle_exile SOLSHUT
+spy_probe SAT1
+star_patrol_enforcer SOLPATRL
+tns_inquirer INQUIRER
+void_pirate PIRATE
+worker_drone BOTA
+accelerator_ring ACLRNG
+malkar_sistine_chapel SISTINE
+mega_gate MEGAGATE
+relay STARGATE
+asteroid_brown ROIDD
+asteroid_green ROIDJ
+asteroid_grey ROIDC
+asteroid_ice ICEROID1
+space_junk JNK06
+boo_special_object SBOO
+cargo_crate CRATE6
+cargo_medical CRATE5
+comms_satellite SENSORBX
+credit_crystal GCRYSTAL
+mission_core_crystal WCRYSTAL
+nav_buoy BOUY
+training_beacon EBEACON
+laser_mine POWRMINE
+space_mine INRTMINE
+space_torpedo SECOTORP
+powerup_core PWRUPHUL
+"""
+SOURCES = {name: stem + ext for table, ext in ((ASSEMBLIES, ".OCF"), (PACKAGES, ".PAK"))
+           for name, stem in map(str.split, table.strip().splitlines())}
+
+
+def reserved():
+    from . import media_pack, ui_icons
+    tags = {tag for module in (media_pack, ui_icons) for _, tag, _ in module.SLOTS}
+    tags.add(media_pack.FINA_CLEAR)
+    for table in ("deck", "map_keys", "terminal_keys", "frontend_keys", "sky_keys",
+                  "portrait_keys", "encyclopedia_keys", "fleet_hulls", "sable", "registration"):
+        tags.update(int(tag, 16) for tag in re.findall(r"0x([\da-f]+)ULL", (HERE/(table+".h")).read_text(), re.I))
+    tags.update(int(line.split(",")[1], 16) for line in
+                (HERE.parents[1]/"art/surface-bindings.csv").read_text().splitlines()[1:])
+    return tags
+
+
+def textures(entry):
+    """Index hashes only. Include original indices and known reserved-colour remaps."""
+    offset, = entry.fields(60, "I")
+    if not offset:
+        return
+    count, = entry.fields(offset, "I")
+    offset += 4
+    tables = {bytes(range(256))}
+    for i in range(count):
+        name, embedded, flags, w, h, size = entry.fields(offset, "12sHHIII")
+        offset += 28
+        runs = iter(entry.read(offset, size))
+        offset += size
+        if embedded:
+            if not i:
+                import numpy as np
+                rgb = np.frombuffer(entry.read(offset, 768), "u1").astype("i4").reshape(256, 3)
+                for limit in (216, 218, 234):
+                    d = rgb[limit:, None] - rgb[None, 1:limit]
+                    tables.add(bytes(range(limit)) + bytes((1 + (d*d).sum(2).argmin(1)).tolist()))
+            offset += 768
+        pixels = bytearray()
+        for value in runs:
+            if value >= 192:
+                pixels.extend([next(runs)] * (value-192))
+            else:
+                pixels.append(value)
+        if len(pixels) != w*h:
+            continue  # Some animation descriptors contain no index plane.
+        for data in {bytes(pixels.translate(t)) for t in tables}:
+            tag = 14695981039346656037
+            for value in data:
+                tag = ((tag ^ value) * 1099511628211) & 0xffffffffffffffff
+            yield name.rstrip(b"\0"), (tag, w, h)
+
+
+def surfaces(entries):
+    from tools.studio.ocf_probe import config
+    table = {}
+    blocked = reserved()
+    cache = {}
+    for study, source in SOURCES.items():
+        files = [row[1].upper() for _, row in config(entries[source])["PAKS"]] if source.endswith(".OCF") else [source]
+        if source == "EDDIE.OCF":
+            files.append("TRENGN.PAK")  # Additional engine sockets on the Armon assembly.
+        for path in files:
+            if path not in cache:
+                cache[path] = list(textures(entries[path]))
+            for name, key in cache[path]:
+                if key[0] not in blocked:
+                    table.setdefault(key, set()).add(study)
+    return table
+
+def effect_keys(entries):
+    blocked = reserved()
+    keys = {}
+    for effect, stems in enumerate(("GATE_WAY MGATEWAY", "BURNCARD", "MISLSMOK SMISSMOK TMISSMOK HROKSMOK SROKSMOK", "EMPBURST")):
+        for stem in stems.split():
+            for _, key in textures(entries[stem+".PAK"]):
+                if key[0] not in blocked:
+                    if keys.setdefault(key, effect) != effect:
+                        raise ValueError("Shared effect texture")
+    return keys
+
+
+def reference(entries, source):
+    """Measured assembly in the studio frame. Geometry stays in process."""
+    from tools.studio import ocf_probe as probe
+    import numpy as np
+    if source.endswith(".OCF"):
+        if source == "EDDIE.OCF":
+            entries = {**entries, "TRENG.PAK": entries["TRENGN.PAK"]}
+        return probe.triangles(probe.assemble(entries, source))
+    meshes, _, _ = probe.model(entries[source], {})
+    return np.concatenate([v[f] for v, _, f, _, _ in meshes])
+
+
+def landmarks(entries, source):
+    """Like fleet_hulls, keep only isolated edge triples and rounded centroids."""
+    import numpy as np
+    faces = reference(entries, source)
+    lo, hi = faces.min((0, 1)), faces.max((0, 1))
+    span = np.linalg.norm(hi-lo)
+    edges = np.sort(np.linalg.norm(faces-np.roll(faces, 1, axis=1), axis=2), axis=1)
+    scale = 50000/span
+    signatures = np.rint(edges*scale).astype(int)
+    centers = np.rint((faces.mean(1)-(lo+hi)/2)*scale).astype(int)
+    marks = []
+    ordered = np.argsort(signatures[:, 0], kind="stable")
+    by_short = signatures[ordered]
+    for i in ordered[::-1]:
+        if signatures[i, 0] < 20:
+            break
+        a, b = np.searchsorted(by_short[:, 0], signatures[i, 0] + np.array([-3, 4]))
+        if np.count_nonzero(np.abs(by_short[a:b]-signatures[i]).max(1) <= 3) == 1:
+            marks.append((*signatures[i], *centers[i]))
+            if len(marks) == 32:
+                break
+    return len(faces), span, marks
+
+
+def dimensions(name):
+    """Use the same bounds and binary divisor as the audited packet writer."""
+    import math
+    from tools.probe import unpack_glb
+    bounds = {}
+    for level in ("near", "far"):
+        doc, _ = unpack_glb((HERE.parents[1]/"assets/studies"/name/"r01"/(level+".glb")).read_bytes())
+        positions = [doc["accessors"][p["attributes"]["POSITION"]]
+                     for mesh in doc["meshes"] for p in mesh["primitives"]]
+        bounds[level] = {key: [fn(a[field][i] for a in positions) for i in range(3)]
+                         for key, field, fn in (("minimum", "min", min), ("maximum", "max", max))}
+    return registry.metres_per_unit(bounds), math.dist(bounds["near"]["minimum"], bounds["near"]["maximum"])
+
+
+def headers(entries):
+    effects = effect_keys(entries)
+    rows = ["// Generated by tools.glide.world_packs. Index hashes only."]
+    for (tag, width, height), effect in sorted(effects.items()):
+        rows.append(f"{{0x{tag:016x}ULL,{width},{height},{effect}}},")
+    yield "effect_keys.h", rows
+    table = surfaces(entries)
+    names = list(HULL_FILES)
+    rows = ["// Generated by tools.glide.world_packs. Index hashes only.",
+            "constexpr Profile profiles[] = {"]
+    for name, path in HULL_FILES.items():
+        source = VARIANTS.get(name, name)
+        index = names.index(source) if source in names else -1
+        unit, span = dimensions(name)
+        rows.append(f'    {{"{name}","{path}",{unit},{index},{span:.10g}}},')
+    rows += ["};", "constexpr Surface surfaces[] = {"]
+    for (tag, width, height), owners in sorted(table.items()):
+        if (tag, width, height) in effects:
+            continue
+        mask = sum(1 << names.index(n) for n in owners)
+        rows.append(f"    {{0x{tag:016x}ULL,{width},{height},{{0x{mask & (2**64-1):x}ULL,0x{mask >> 64:x}ULL}}}},")
+    rows += ["};", "constexpr Geometry geometry[] = {"]
+    for name in names:
+        if name not in SOURCES:
+            rows.append("    {},")
+            continue
+        faces, span, marks = landmarks(entries, SOURCES[name])
+        rows.append(f"    {{{faces},{span:.9g},{len(marks)},{{ // {name}")
+        rows.extend("        {" + ",".join(map(str, mark)) + "}," for mark in marks)
+        rows.append("    }},")
+    yield "world_keys.h", rows + ["};"]
+
+
+if __name__ == "__main__":
+    from tools.studio.ocf_probe import retail
+    with retail() as entries:
+        for filename, rows in headers(entries):
+            (HERE/filename).write_text("\n".join(rows)+"\n", encoding="ascii")

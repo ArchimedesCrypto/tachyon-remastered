@@ -5,7 +5,7 @@ from subprocess import SubprocessError
 import sys
 from tarfile import TarError
 
-from .build import DRIVER, build, digest, load_build, promote
+from .build import DRIVER, build, digest, load_build, promote, steam
 
 
 def main(argv=None):
@@ -15,12 +15,15 @@ def main(argv=None):
     compile_cmd.add_argument(
         "--fetch", action="store_true", help="Allow download of missing pinned sources"
     )
+    compile_cmd.add_argument("--steam", action="store_true", help="Stage the complete local Steam package")
     actions.add_parser("check", help="Verify local files against the selected build record")
     actions.add_parser("promote", help="Pin the verified build for the interactive viewer")
     args = parser.parse_args(argv)
     try:
         if args.action == "build":
             print("Local build", build(args.fetch))
+            if args.steam:
+                print("Steam package", steam())
         if args.action == "promote":
             print("Playback build", promote())
         print(

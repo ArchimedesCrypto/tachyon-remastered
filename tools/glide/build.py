@@ -188,3 +188,44 @@ def settings(template, uhd):
     output = 2880 if uhd else 0
     text = text.replace("InitFullScreen=0", f"InitFullScreen=1\nResolution={output}.0")
     return text.replace("\n", "\r\n").encode("ascii")
+
+
+def steam():
+    """Stream one packet at a time. Publish only a fully validated private package."""
+    from tools.lab import revisions
+    from tools.release import installer
+    from . import budget, cabin, rooms, world_packs, registry
+
+    def components():
+        template = load_build()[SETTINGS]
+        yield from revisions.artwork(False)
+        for slot, name in revisions.WIDE_FILES.items():
+            yield name, rooms.pack(slot, wide=True)
+        for name in cabin.wide_names():
+            yield name, cabin.pack_named(name)
+        for module in revisions.STREAMS:
+            yield module.FILENAME, module.pack()
+        for study, name in world_packs.HULL_FILES.items():
+            yield name, registry.pack_study(study)
+        for name in installer.FLAGS:
+            yield name, b"enabled\n"
+        yield SETTINGS, settings(template, True)
+
+    with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+        stage = Path(tmp)/"steam"
+        stage.mkdir()
+        for name, data in components():
+            with (stage/name).open("xb") as stream:
+                stream.write(data)
+            del data
+        files = installer.package(stage)
+        for width in (2880, 3840):
+            print(width, "attachments, total, free", *budget.steam(stage, width))
+        manifest = json.dumps({"files": files}, sort_keys=True, indent=2).encode()
+        (stage/installer.MANIFEST).write_bytes(manifest)
+        target = ROOT/("steam-" + digest(manifest))
+        if not target.exists():
+            stage.rename(target)
+        if installer.package(target) != files:
+            raise ValueError("Staged Steam package changed")
+        return target

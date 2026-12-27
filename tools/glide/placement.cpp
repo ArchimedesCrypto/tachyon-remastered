@@ -24,12 +24,14 @@
 #include <GL/glext.h>
 #include "GLRender.h"
 #include "scene.h"
+#include "world_hulls.h"
 
 namespace placement {
 namespace {
 using namespace registration;
 Candidate candidate, wing;
 fleet::Group exterior;
+world_hulls::Group scenery;
 bool wingOriginal=false;
 unsigned wingChecked=0, wingRestored=0, wingDrawn=0, doubleDrawn=0;
 unsigned interruptedPairs=0, sampledPairs=0;
@@ -271,7 +273,7 @@ bool collectLight(const materials::Key& key, const TVertexStruct* v, const TColo
     // When almost the entire ship has left the frame, a clipped drive
     // can outlast the final opaque region. Keep the two observations
     // distinct, including frames with no hull. Only the survey requests it.
-    if (exterior.palette) return false;
+    if (exterior.palette || scenery.triangles) return false;
     if (transitLogs<64 && key.palette==sable::passage && !Glide.State.DepthBufferWritting &&
         (key.tag==0x54a4f32953fa5df2ULL || key.tag==0xe79f86553aef16c8ULL) &&
         count>0 && count<=24) {
@@ -388,7 +390,25 @@ bool collectLight(const materials::Key& key, const TVertexStruct* v, const TColo
 }
 
 void batch(const materials::Key& key, const TVertexStruct* v, long count, bool eligible) {
-    if (mode() == Disabled || rejected) return;
+    if (mode() == Disabled) return;
+    // World objects use the same scratch layer but have independent batch
+    // boundaries. Never interrupt a pending fighter or its distant layer.
+    const auto* surface=mode()==Kite && eligible && plates::enabled() && !candidate.batches &&
+        !wing.batches && !exterior.palette && !filePanels && Glide.WindowWidth==640 &&
+        Glide.WindowHeight==480 && Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT
+        ? world_hulls::identify(key) : nullptr;
+    if (scenery.triangles && (!surface || !scenery.owners.intersect(surface->owners).any())) flush();
+    if (surface) {
+        const bool first=!scenery.triangles;
+        if (scenery.add(*surface,v,count) && scene::begin(first)) staged=true;
+        else {
+            if (staged) scene::restore();
+            scenery={};
+            staged=false;
+        }
+        return;
+    }
+    if (rejected) return;
     nextMaterial = OpenGL.Texture ? key.tag : 0;
     if (!bars && !candidate.batches && mode()==Kite && v && count>=2 && count<=48 &&
         !OpenGL.Blend && !Glide.State.DepthBufferWritting &&
@@ -645,13 +665,31 @@ static bool fitKite(Frame& result,bool preview) {
 
 void flush() {
     canopy::flush();
+    if (scenery.triangles) {
+        end();
+        Frame pose{};
+        if (plates::enabled() && scenery.fit(pose) && background.behind(scenery.box) &&
+            airframe::draw(pose,background)) ++replaced;
+        else { scene::restore(); ++restored; }
+        scenery={};
+        staged=false;
+        return;
+    }
     if (exterior.palette) {
         end();
         Frame pose{};
         if (staged) {
             ++clusters;
-            if (!rejected && plates::enabled() && exterior.fit(pose) &&
-                background.behind(exterior.envelope) && airframe::draw(pose,background)) {
+            const bool fittedHull=!rejected && plates::enabled() && exterior.fit(pose);
+            const int variant=world_hulls::preference();
+            if (fittedHull && pose.hull==Hull::Poseidon && variant>=0 &&
+                world_hulls::profiles[variant].source==-1) {
+                pose.hull=Hull::World;
+                pose.worldIndex=variant;
+                pose.worldExtent={0,0,2*exterior.selected().radius};
+                pose.scale=world_hulls::profiles[variant].unit;
+            }
+            if (fittedHull && background.behind(exterior.envelope) && airframe::draw(pose,background)) {
                 ++fitted;
                 ++replaced;
             } else {
@@ -1073,6 +1111,7 @@ void release() {
     scene::release();
     restored = replaced = interleaved = effects = 0;
     staged = rejected = false;
+    scenery={};
     exterior={};
     traffic={};
     wing={};

@@ -94,7 +94,7 @@ def _reductions(name, stats):
     return tuple(sorted(candidates, key=priority)[:count])
 
 
-def _fit_positions(packet, stats):
+def metres_per_unit(stats):
     # SHP1 accepts coordinates in [-32, 32]. Use one exact binary scale for
     # both LODs, leaving the origin, normals, UVs and index buffers untouched.
     extent = max(abs(x) for level in stats.values()
@@ -102,6 +102,11 @@ def _fit_positions(packet, stats):
     unit = 1
     while extent > 32 * unit:
         unit *= 2
+    return unit
+
+
+def _fit_positions(packet, stats):
+    unit = metres_per_unit(stats)
     if unit == 1:
         return packet, unit
 

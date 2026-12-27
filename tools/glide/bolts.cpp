@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include <string>
 #include "bolts.h"
+#include "driver_effects.h"
 #include "impacts.h"
 #include "airframe.h"
 #include "scene.h"
@@ -96,6 +97,14 @@ bool render(Effect shot,const light::Bounds& b,const TVertexStruct* v,
     return true;
 }
 } // namespace
+
+// A pulse follows the retail fade, including during a paused frame.
+// Smoke ribbons may span several depths and retain the source UV chart.
+bool projectileCard(const light::Bounds& b,bool pulse,float& phase) {
+    if (b.points<6 || b.q.hi>.99 || b.x.width()<.25 || b.y.width()<.25) return false;
+    if (pulse) phase=1.f-float(std::fmin(1.,b.a.hi));
+    return true;
+}
 
 bool additiveState() {
     // The hook precedes OpenGLide's alpha-test update. Reject texture tests

@@ -63,6 +63,11 @@ class ReleaseManifest(unittest.TestCase):
         self.assertIn(reason, err.getvalue())
         self.assertNotIn("private-name", err.getvalue())
 
+    def test_world_runtime_sources(self):
+        for filename in ("world_packs.py", "world_hulls.h", "world_keys.h", "effect_keys.h"):
+            self.assertEqual(manifest.category("tools/glide/" + filename), "code")
+        self.assertEqual(manifest.category("docs/steam-world-runtime.md"), "docs")
+
     def test_runtime_inventory_and_determinism(self):
         self.write(".local/private.sav", b"excluded")
         self.write("tools/__pycache__/demo.pyc", b"cache")

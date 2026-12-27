@@ -3,7 +3,7 @@
 from struct import unpack_from
 
 from tools.lab import revisions
-from . import build, cabin, fleet_packs, rooms
+from . import build, cabin, fleet_packs, rooms, world_packs
 
 LIMIT = 2**31
 RESERVE = LIMIT // 2
@@ -38,6 +38,9 @@ def budget(sizes, mapped, width):
     Charge the two largest: the current one and its successor while that loads.
     """
     expected = set(revisions.FILES)
+    world = sizes.keys() & set(world_packs.HULL_FILES.values())
+    if world:
+        expected.update(world_packs.HULL_FILES.values())
     wide = set()
     if width == 3840:
         expected.update(f"LabWideRoom{i}.pack" for i in rooms.WIDE_ROOMS)
@@ -55,8 +58,13 @@ def budget(sizes, mapped, width):
     # copies are charged to the 1 GiB reserve, GPU residency is separate.
     pinned = sizes["LabShape.pack"] + sizes["LabSable.pack"]
     additional = [sizes[name] for name in fleet_packs.HULL_FILES.values()]
+    additional.extend(sizes[name] for name in world)
     total -= sum(additional)
-    total += max(0, max(additional) - pinned)
+    # Steam loads all world classes. Peak CPU use includes both the
+    # encoded file and decoded model during parse. No staging overlaps
+    # the next draw. Texture and mesh objects live on the GPU.
+    peak = 2*max(additional) if world else max(additional)
+    total += max(0, peak - pinned)
     if wide:
         cockpits = sorted(
             sizes[name] for name in {"LabCabin.pack", "LabSableCabin.pack", *cabin.FULL_PACKS, *wide}
@@ -65,6 +73,18 @@ def budget(sizes, mapped, width):
     if mapped <= 0 or total > LIMIT - RESERVE:
         raise ValueError("Insufficient x86 address space reserve")
     return attachments, total, LIMIT - total
+
+
+def steam(directory, width):
+    """Budget a validated Steam directory, including the optional wide renders."""
+    sizes = {n: (directory/n).stat().st_size for n in (*revisions.FILES, *world_packs.HULL_FILES.values())}
+    if width == 3840:
+        for slot, name in revisions.WIDE_FILES.items():
+            sizes[f"LabWideRoom{slot}.pack"] = (directory/name).stat().st_size
+        for name in cabin.wide_names():
+            sizes[name] = (directory/name).stat().st_size
+    mapped = image_size((directory/"Glide2x.dll").read_bytes())
+    return budget(sizes, mapped, width)
 
 
 def main():
@@ -76,6 +96,8 @@ def main():
             mapped = image_size(data)
             print("SizeOfImage", mapped)
         print(name, len(data))
+    for study, name in world_packs.HULL_FILES.items():
+        sizes[name] = len(world_packs.registry.pack_study(study))
     for width in (2880, 3840):
         if width == 3840:
             for name, data in (*wide_rooms(), *wide_cabins()):

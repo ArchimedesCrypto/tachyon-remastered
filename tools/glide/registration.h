@@ -67,7 +67,7 @@ struct Region {
     }
 };
 
-enum class Hull { Kite, Sable, Poseidon, Pegasus, Phoenix, Archangel, Cutlass, Battleaxe, Mace, Claymore, Warhammer };
+enum class Hull { Kite, Sable, Poseidon, Pegasus, Phoenix, Archangel, Cutlass, Battleaxe, Mace, Claymore, Warhammer, World };
 
 struct Frame {
     Vec origin, across, up, forward;
@@ -79,6 +79,8 @@ struct Frame {
     // When the departing camera has less than the usual background
     // clearance, the actual replacement bounds must clear this plane.
     double backdropQ = 0;
+    unsigned worldIndex = 0;
+    Vec worldExtent{};
     bool clears(double farQ) const { return farQ>backdropQ; }
     Vec world(double x, double y, double z) const {
         return origin + (across*x + up*y + forward*z) * scale;

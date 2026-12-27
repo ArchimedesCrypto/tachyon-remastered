@@ -7,6 +7,7 @@
 #include "contact.h"
 #include "shading.h"
 #include "scene.h"
+#include "world_hulls.h"
 
 namespace airframe {
 namespace {
@@ -62,6 +63,7 @@ struct Study {
     bool tried=false, ready=false;
     int previous[2]={-1,-1};
     unsigned samples[2]={};
+    bool world=false;
 };
 Study kite{"Kite 07","LabShape.pack"};
 Study sable{"Sable 18","LabSable.pack"};
@@ -190,6 +192,21 @@ bool compile(Asset& asset) {
     return true;
 }
 
+constexpr unsigned worldCapacity=4;
+Study worldStudies[world_hulls::count]{};
+Study* worldRecent[worldCapacity]{};
+unsigned worldResidents=0;
+
+Study* worldStudy(unsigned index) {
+    if (index>=world_hulls::count) return nullptr;
+    auto& study=worldStudies[index];
+    const auto& profile=world_hulls::profiles[index];
+    study.world=true;
+    study.label=profile.label;
+    study.path=profile.path;
+    return &study;
+}
+
 Study* selectStudy(registration::Hull hull) {
     using registration::Hull;
     if (hull == Hull::Kite) return &kite;
@@ -207,6 +224,14 @@ void retire(Study& study) {
 
 void touch(Study& study) {
     if (&study == &kite || &study == &sable) return;
+    if (study.world) {
+        unsigned i=0;
+        while (i<worldResidents && worldRecent[i]!=&study) ++i;
+        if (i==worldResidents) ++worldResidents;
+        for (;i;--i) worldRecent[i]=worldRecent[i-1];
+        worldRecent[0]=&study;
+        return;
+    }
     unsigned i = 0;
     while (i < residents && recent[i] != &study) ++i;
     if (i == residents) ++residents;
@@ -218,7 +243,12 @@ bool upload(Study& study, const shape::Model& model) {
     auto& asset=study.asset;
     if (!gpu.load()) return false;
     // Evict only after CRC and geometry validation, before allocating GPU objects.
-    if (residents + kite.ready + sable.ready == capacity) {
+    if (study.world) {
+        if (worldResidents==worldCapacity) {
+            retire(*worldRecent[--worldResidents]);
+            worldRecent[worldResidents]=nullptr;
+        }
+    } else if (residents + kite.ready + sable.ready == capacity) {
         retire(*recent[--residents]);
         recent[residents] = nullptr;
     }
@@ -347,7 +377,8 @@ unsigned footprint(bool single) {
 
 static bool submit(const registration::Frame& at, const registration::DepthGrid& background,
                    bool distant, bool survey) {
-    Study* selected = selectStudy(at.hull);
+    const bool world=at.hull==registration::Hull::World;
+    Study* selected = world ? worldStudy(at.worldIndex) : selectStudy(at.hull);
     if (!selected) return false;
     auto& study = *selected;
     const bool single = &study != &kite;
@@ -356,10 +387,22 @@ static bool submit(const registration::Frame& at, const registration::DepthGrid&
     touch(study);
     const auto& asset=study.asset;
     // Only Kite needs the twin midpoint correction.
-    const double scale = single ? at.scale : drive::modelScale;
-    const Vec origin = single ? at.origin :
+    double scale = single ? at.scale : drive::modelScale;
+    Vec origin = single ? at.origin :
         at.world(0,0,-6.75) + (at.forward*6.75 - at.up*.04)*scale;
-    if (!centerDepth(at,-origin.z)) return false;
+    if (world) {
+        // Fit in camera space with a single uniform factor. Restore packet
+        // metres first and retain the model's aspect ratio on every axis.
+        const auto& lo=asset.minimum;
+        const auto& hi=asset.maximum;
+        const double span=world_hulls::profiles[at.worldIndex].metres;
+        const Vec extent{hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]};
+        if (std::fabs(extent.length()*scale-span)>span*.001) return false;
+        if (!(span>0 && at.worldExtent.length()>0)) return false;
+        scale*=at.worldExtent.length()/span;
+        origin=origin-(at.across*(lo[0]+hi[0])+at.up*(lo[1]+hi[1])+
+                       at.forward*(lo[2]+hi[2]))*(scale*.5);
+    } else if (!centerDepth(at,-origin.z)) return false;
     GLfloat matrix[16];
     const double size = scale*at.view.units;
     column(matrix, at.across*size, 0);
@@ -449,6 +492,8 @@ void release() {
     retire(kite);
     retire(sable);
     for (auto& study : fleet) retire(study);
+    for (auto& study : worldStudies) if (study.tried) retire(study);
+    while (worldResidents) worldRecent[--worldResidents]=nullptr;
     while (residents) recent[--residents] = nullptr;
     gpu = {};
 }
