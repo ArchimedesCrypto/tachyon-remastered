@@ -1,4 +1,4 @@
-"""Install a flat directory of approved renderer components into a stopped game."""
+"""Install a flat directory of approved remaster components into a stopped game."""
 
 import argparse
 import hashlib
@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import struct
 import tempfile
 import zlib
@@ -28,6 +29,13 @@ DLL = "Glide2x.dll"
 MANIFEST = "tachyon-remastered.manifest.json"
 BACKUP = "tachyon-remastered.original"
 OFF = "tachyon-remastered.disabled"
+PLAYER = "Binkplay.exe"
+MOVIE = "LabIntro.mp4"
+SKIP = "skipanim.txt"
+CD = "TACHYON.CD"
+INTRO = {PLAYER, MOVIE}
+STOCK = {DLL, PLAYER, SKIP, CD}
+LOCAL_CD = b".\0"
 RESERVED = {*FILES, MANIFEST, BACKUP, OFF}
 
 
@@ -146,7 +154,9 @@ def regular(path):
 def package(source):
     names = {p.name for p in source.iterdir()}
     require(
-        DLL in names and names <= {*FILES, MANIFEST},
+        DLL in names
+        and names <= {*FILES, *INTRO, MANIFEST}
+        and (not names & INTRO or INTRO <= names),
         "Unexpected or missing package file",
     )
     for name in names:
@@ -154,10 +164,29 @@ def package(source):
     files = {}
     for name in sorted(names - {MANIFEST}):
         path = source / name
+        if name == MOVIE:
+            size = path.stat().st_size
+            require(16 <= size <= 256 * 1024**2, "Invalid movie size")
+            with path.open("rb") as stream:
+                length, tag = struct.unpack(">I4s", stream.read(8))
+            require(tag == b"ftyp" and 16 <= length <= size, "Invalid MP4 header")
+            files[name] = digest(path)
+            continue
         maximum = STREAMS[name][0].MAX_BYTES if name in STREAMS else MAX_COMPONENT
         require(0 < path.stat().st_size <= maximum, f"Invalid size for {name}")
         data = path.read_bytes()
-        if name != DLL:
+        if name == PLAYER:
+            require(len(data) >= 64 and data.startswith(b"MZ"), "Invalid player")
+            pe = struct.unpack_from("<I", data, 60)[0]
+            require(
+                64 <= pe <= len(data) - 96
+                and data[pe : pe + 6] == b"PE\0\0\x4c\x01"
+                and struct.unpack_from("<H", data, pe + 22)[0] & 0x2002 == 2
+                and struct.unpack_from("<H", data, pe + 24)[0] == 0x10B
+                and struct.unpack_from("<H", data, pe + 92)[0] == 2,
+                "Expected x86 Windows GUI player",
+            )
+        elif name != DLL:
             check_pack(name, memoryview(data))
         else:
             require(data.startswith(b"MZ"), "Invalid driver")
@@ -179,9 +208,23 @@ def inventory(game, baseline):
         for p in game.rglob("*")
         if p.suffix[1:].upper() in extensions
         and p != game / DLL
+        and p.parent not in (game / BACKUP, game / OFF)
         and not p.is_symlink()
         and p.is_file()
     }
+
+
+def stage_copy(dest, replacement):
+    if isinstance(replacement, dict):
+        dest.mkdir()
+        for name, item in replacement.items():
+            stage_copy(dest / name, item)
+    elif isinstance(replacement, bytes):
+        dest.write_bytes(replacement)
+    else:
+        source, expected = replacement
+        shutil.copyfile(source, dest)
+        require(digest(dest) == expected, f"Copy failed for {dest.name}")
 
 
 def transaction(game, changes):
@@ -192,13 +235,7 @@ def transaction(game, changes):
         for name, replacement in changes.items():
             if replacement is None:
                 continue
-            dest = stage / name
-            if isinstance(replacement, bytes):
-                dest.write_bytes(replacement)
-            else:
-                source, expected = replacement
-                shutil.copyfile(source, dest)
-                require(digest(dest) == expected, f"Copy failed for {name}")
+            stage_copy(stage / name, replacement)
         for name, replacement in changes.items():
             target = game / name
             previous = stage / ("old-" + name)
@@ -222,6 +259,7 @@ def transaction(game, changes):
 
 
 def operate(action, game, source=None):
+    require(source is None or action == "install", "--source requires install")
     require(game.is_dir() and not game.is_symlink(), "Expected a game directory")
     baseline = json.loads(BASELINE.read_bytes())
     archive = game / "TACHYON.PFF"
@@ -241,14 +279,101 @@ def operate(action, game, source=None):
         lock.rmdir()
 
 
-def apply_action(action, game, source, baseline):
+def present_files(game, reserved):
     present = set()
+    folded = {n.lower() for n in reserved}
     for path in game.iterdir():
-        if path.name.lower() in {n.lower() for n in RESERVED}:
-            require(path.name in RESERVED, "Ambiguous filename casing")
-            regular(path)
+        if path.name.lower() in folded:
+            require(path.name in reserved, "Ambiguous filename casing")
+            if path.name not in (BACKUP, OFF):
+                regular(path)
             present.add(path.name)
+    return present
+
+
+def check_saved(path, expected):
+    if isinstance(expected, dict):
+        attributes = getattr(path.lstat(), "st_file_attributes", 0)
+        require(
+            path.is_dir()
+            and not path.is_symlink()
+            and not attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT,
+            "Unsafe backup directory",
+        )
+        require(
+            {p.name for p in path.iterdir()} == expected.keys(),
+            "Unexpected backup files",
+        )
+        for name, checksum in expected.items():
+            check_saved(path / name, checksum)
+    else:
+        regular(path)
+        require(digest(path) == expected, f"Checksum mismatch for {path.name}")
+
+
+def installed_layout(files, backup, enabled):
+    """Map package and original checksums to their live or saved locations."""
+    expected = dict(files)
+    if backup is not None:
+        expected[BACKUP] = backup
+    if PLAYER in files:
+        require(
+            isinstance(backup, dict)
+            and backup.keys() <= STOCK
+            and all(isinstance(v, str) for v in backup.values()),
+            "Invalid intro backup",
+        )
+        if enabled:
+            # Steam 19321 (0x4048D0) skips on any readable skipanim.txt, even empty.
+            # It writes NO ANIM itself, then requires a two-byte TACHYON.CD read
+            # before looking up ANIM2's tachyon.bik and deleting the skip marker.
+            # NUL-pad Steam's single dot without changing the C string path.
+            expected[CD] = backup.get(CD)
+            if expected[CD] in (None, hashlib.sha256(b".").hexdigest()):
+                expected[CD] = hashlib.sha256(LOCAL_CD).hexdigest()
+        else:
+            expected[OFF] = {name: expected.pop(name) for name in (DLL, PLAYER, MOVIE)}
+            expected.update(backup)
+    else:
+        require(backup is None or isinstance(backup, str), "Invalid driver backup")
+        if not enabled:
+            expected[OFF] = expected.pop(DLL)
+            if backup is not None:
+                expected[DLL] = backup
+    return expected
+
+
+def replacements(game, before, after, source, new):
+    """Resolve every changed checksum to a verified file or package input."""
+    inputs = {}
+
+    def index(path, value):
+        if isinstance(value, dict):
+            for name, checksum in value.items():
+                index(path / name, checksum)
+        else:
+            inputs[value] = (path, value)
+
+    def resolve(value):
+        if isinstance(value, dict):
+            return {name: resolve(sha) for name, sha in value.items()}
+        return inputs[value]
+
+    index(game, before)
+    inputs[hashlib.sha256(LOCAL_CD).hexdigest()] = LOCAL_CD
+    if source is not None:
+        index(source, new)
+    changes = dict.fromkeys(before.keys() - after.keys())
+    for name, value in after.items():
+        if before.get(name) != value or (source is not None and name in new):
+            changes[name] = resolve(value)
+    return changes
+
+
+def apply_action(action, game, source, baseline):
+    present = present_files(game, RESERVED)
     installed = MANIFEST in present
+    expected = {}
     files = {}
     backup = None
     enabled = False
@@ -263,62 +388,78 @@ def apply_action(action, game, source, baseline):
         require(
             isinstance(files, dict)
             and DLL in files
-            and files.keys() <= set(FILES)
+            and files.keys() <= {*FILES, *INTRO}
+            and (not files.keys() & INTRO or INTRO <= files.keys())
+            and all(isinstance(v, str) for v in files.values())
+            and isinstance(state["retail"], dict)
             and isinstance(enabled, bool),
             "Invalid installed files",
         )
-        expected = dict(files)
-        if not enabled:
-            expected[OFF] = expected.pop(DLL)
-            if backup is not None:
-                expected[DLL] = backup
-        if backup is not None:
-            expected[BACKUP] = backup
+        if PLAYER in files:
+            present |= present_files(game, INTRO | STOCK)
+        expected = installed_layout(files, backup, enabled)
         require(
             present == {*expected, MANIFEST}, "Unexpected or missing installation files"
         )
         for name, checksum in expected.items():
-            require(digest(game / name) == checksum, f"Checksum mismatch for {name}")
+            check_saved(game / name, checksum)
     else:
         require(present <= {DLL}, "Unmanaged add-on files. Refusing to overwrite")
     if action == "status":
         return ("enabled" if enabled else "disabled") if installed else "absent"
     if action == "verify":
         require(installed, "No installation")
-        require(inventory(game, baseline) == state["retail"], "Retail files changed")
+        current = inventory(game, baseline)
+        if PLAYER in files:
+            # Compare retail inventory against the verified originals.
+            for name in (PLAYER, SKIP, CD, MOVIE):
+                current.pop(name, None)
+                if name in backup and name in state["retail"]:
+                    current[name] = backup[name]
+        require(current == state["retail"], "Retail files changed")
         return "verified"
-    changes = {}
-    if action == "install":
-        if not installed:
-            require(source is not None, "First install needs --source")
-            if DLL in present:
-                backup = digest(game / DLL)
-                changes[BACKUP] = (game / DLL, backup)
-            state = {"backup": backup, "retail": inventory(game, baseline)}
-        if source is not None:
-            new = package(source)
-            changes.update(dict.fromkeys(files.keys() - new.keys()))
-            changes.update(
-                {name: (source / name, checksum) for name, checksum in new.items()}
-            )
-            files = new
-        elif not enabled:
-            changes[DLL] = (game / OFF, files[DLL])
-        if OFF in present:
-            changes[OFF] = None
-        enabled = True
+
+    require(
+        action == "install"
+        or installed
+        and action in {"disable", "enable", "uninstall"},
+        "No installation",
+    )
+    if action == "disable" and not enabled:
+        return "disabled"
+    if not installed:
+        require(source is not None, "First install needs --source")
+        state = {"retail": inventory(game, baseline)}
+        if DLL in present:
+            backup = expected[DLL] = digest(game / DLL)
+
+    new = package(source) if source is not None else files
+    if action == "uninstall":
+        new = {}
+    enabled = action in {"install", "enable"}
+    # Legacy packages use single files for BACKUP and OFF. Convert both ways
+    # on package changes, preserving the original driver across upgrades.
+    restored = {}
+    if PLAYER in new and PLAYER not in files:
+        stock = present_files(game, (STOCK | INTRO) - {DLL})
+        require(MOVIE not in stock, "Unmanaged intro movie")
+        originals = {name: digest(game / name) for name in stock}
+        expected.update(originals)
+        if backup is not None:
+            originals[DLL] = backup
+        backup = originals
+    elif PLAYER in files and PLAYER not in new:
+        restored = dict(backup)
+        backup = restored.pop(DLL, None)
+    if new:
+        restored.update(installed_layout(new, backup, enabled))
+    elif backup is not None:
+        restored[DLL] = backup
+    changes = replacements(game, expected, restored, source, new)
+    if action == "uninstall":
+        changes[MANIFEST] = None
     else:
-        require(installed and action in {"disable", "uninstall"}, "No installation")
-        if action == "disable":
-            if not enabled:
-                return "disabled"
-            changes[OFF] = (game / DLL, files[DLL])
-            enabled = False
-        else:
-            changes = dict.fromkeys(present)
-        changes[DLL] = (game / BACKUP, backup) if backup is not None else None
-    if action != "uninstall":
-        state.update(files=files, enabled=enabled)
+        state.update(files=new, enabled=enabled, backup=backup)
         changes[MANIFEST] = json.dumps(state, sort_keys=True, indent=2).encode()
     transaction(game, changes)
     return "absent" if action == "uninstall" else ("enabled" if enabled else "disabled")
@@ -327,15 +468,13 @@ def apply_action(action, game, source, baseline):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "action", choices=["status", "install", "disable", "uninstall", "verify"]
+        "action",
+        choices=["status", "install", "enable", "disable", "uninstall", "verify"],
     )
     parser.add_argument("--game-dir", required=True, type=Path)
     parser.add_argument("--source", type=Path)
     args = parser.parse_args(argv)
     try:
-        require(
-            args.source is None or args.action == "install", "--source requires install"
-        )
         print("Steam 19321", operate(args.action, args.game_dir, args.source))
     except (OSError, ValueError, struct.error, RuntimeError) as exc:
         parser.error(str(exc))
