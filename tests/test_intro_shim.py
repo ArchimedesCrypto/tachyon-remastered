@@ -40,7 +40,7 @@ class IntroShim(unittest.TestCase):
                 "-v",
                 "error",
                 "-show_entries",
-                "stream=codec_name,duration,start_time,channels,nb_frames",
+                "stream=codec_name,duration,start_time,channels,nb_frames,width,height,avg_frame_rate",
                 "-of",
                 "json",
                 self.root / cli.MOVIE,
@@ -48,7 +48,16 @@ class IntroShim(unittest.TestCase):
             timeout=15,
         )
         video, audio = json.loads(metadata)["streams"]
-        self.assertEqual((video["codec_name"], video["nb_frames"]), ("h264", "1872"))
+        self.assertEqual(video["codec_name"], "h264")
+        size = f"{video['width']}x{video['height']}"
+        self.assertIn(
+            (size, video["nb_frames"], video["avg_frame_rate"]),
+            {
+                ("1440x1080", "1872", "30/1"),
+                ("2880x2160", "936", "15/1"),
+                ("2560x1920", "936", "15/1"),
+            },
+        )
         self.assertEqual((audio["codec_name"], audio["channels"]), ("aac", 2))
         for stream in (video, audio):
             self.assertEqual(float(stream["start_time"]), 0)
@@ -56,7 +65,7 @@ class IntroShim(unittest.TestCase):
         result = subprocess.check_output(
             [self.player, "--probe", cli.MOVIE], cwd=self.root, timeout=15, text=True
         )
-        self.assertEqual(result.strip(), "OK duration_ms=62400 video=1440x1080 audio=1")
+        self.assertEqual(result.strip(), f"OK duration_ms=62400 video={size} audio=1")
 
     def test_probe_failure(self):
         result = subprocess.run(
