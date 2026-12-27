@@ -1,19 +1,21 @@
-"""An original painted vault after the public-domain plan of Michelangelo's ceiling (1508-1512).
+"""Prepare Michelangelo's ceiling (1508-1512) for the chapel's eight vault charts.
 
-python -m tools.studio.sistine_fresco FOLDER
+Set SISTINE_PHOTO to the local Wikimedia Commons File:Sistine_ceiling.jpg before
+running python -m tools.studio.special_mission_props paint malkar_sistine_chapel.
+Preview the same maps with python -m tools.studio.sistine_fresco FOLDER.
 
 The unwrapped vault measures 54.8 m between springings and 135 m from the Zechariah end
-(top) to the Jonah end (bottom), seen from below. Nothing here reads a photograph or the
-game. The nine Genesis scenes, twelve seers, twenty ignudi, eight ancestor spandrels and
-four pendentives are all composed from the figure painter in fresco.py.
+(top) to the Jonah end (bottom), seen from below. Without a photo the original
+procedural figure painting remains available as an offline fallback.
 """
 
 import argparse
 from math import cos, pi, sin
+import os
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 from scipy import ndimage
 from scipy.spatial import cKDTree
 
@@ -621,7 +623,31 @@ def craquelure(shape, ppm, seed):
     return out * smooth(0.5 + 0.55 * noise(shape, 6 * ppm, seed + 5))
 
 
+def photograph(path):
+    """Register the Genesis cycle to the retail crown while retaining both end coves."""
+    with Image.open(path) as source:
+        if source.size != (1766, 4000):
+            raise ValueError("Expected the 1766 × 4000 Commons Sistine_ceiling.jpg")
+        photo = source.convert("RGB")
+    # CEIL1_H starts at the finial (Noah), CEIL2_H ends at Jonah. U increases
+    # with local X on both halves, so Adam stays on the left. The outer strips
+    # fold down to the gilded ledge. Keep the full width, including the lunettes.
+    # Match the ribs bounding the nine histories, leaving the end figures intact.
+    width, height = (n * (s - 2 * GUTTER) for n, s in zip(GRID, TILE))
+    image = Image.new("RGB", (width, height))
+    ribs = [(0, 0), (540, round(0.11 * height)), (3370, round(0.88 * height)), (4000, height)]
+    for (a, top), (b, bottom) in zip(ribs, ribs[1:]):
+        strip = photo.resize((width, bottom - top), Image.Resampling.LANCZOS, box=(0, a, photo.width, b))
+        image.paste(strip, (0, top))
+    image = image.filter(ImageFilter.UnsharpMask(radius=1.1, percent=55, threshold=3))
+    pigment = np.asarray(image, np.float32) / 255
+    return np.clip(pigment * np.array([1.012, 1.0, 0.982], np.float32), 0, 1)
+
+
 def vault(ppm=56, report=lambda text: None):
+    if path := os.environ.get("SISTINE_PHOTO"):
+        report("Mapping the Commons ceiling photograph")
+        return photograph(path)
     whole = Picture(SPAN, LENGTH, ppm)
     whole.block(0, 0, SPAN, LENGTH, 0.70)
     middle = SPAN / 2

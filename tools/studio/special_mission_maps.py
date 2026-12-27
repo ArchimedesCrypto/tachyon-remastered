@@ -1,6 +1,6 @@
 """Paint the maps of the special mission studies. Host only: NumPy, SciPy, Pillow.
 
-Every map is synthesized. No photograph, reproduction or retail pixel is read.
+The chapel can use a local public-domain ceiling photograph. No retail pixels are used.
 """
 
 from math import pi
@@ -181,6 +181,14 @@ def hangings(w=512, h=512):
 def chapel(density=56, report=lambda text: None):
     master = sistine_fresco.vault(density, report)
     maps = {f"Fresco {i}": np.asarray(tile) for i, tile in enumerate(sistine_fresco.tiles(master), 1)}
+    # SHP1 uses the vault's baked vertex normals. Vary matte plaster roughness
+    # with one periodic map shared by all eight charts, including their gutters.
+    w, h = (s // 2 for s in sistine_fresco.TILE)
+    border = sistine_fresco.GUTTER // 2
+    grain = field(h - 2 * border, w - 2 * border, 1512, 0.85, 6)
+    plaster = np.zeros((h, w, 3), np.float32)
+    plaster[..., 1] = 0.86 + 0.035 * np.pad(grain, border, mode="wrap")
+    maps["Plaster MR"] = quantize(plaster)
     maps["Roof tile"] = quantize(pantiles())
     maps["Stucco"] = quantize(stucco())
     maps["Masonry"] = quantize(np.concatenate([rubble(), hangings()]))

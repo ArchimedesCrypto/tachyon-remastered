@@ -4,7 +4,7 @@
   "revision": "r01",
   "label": "Sistine Chapel Roof",
   "type": "scenery-study",
-  "source": "Original Blender geometry and materials for this project. Original painted cycle after the public-domain ceiling plan",
+  "source": "Original Blender geometry and exterior materials. Ceiling adapted from Michelangelo, Sistine Chapel ceiling (1508–1512), Wikimedia Commons File:Sistine_ceiling.jpg (1766×4000, Public Domain). https://commons.wikimedia.org/wiki/File:Sistine_ceiling.jpg",
   "units": "m",
   "axes": {
     "up": "+Y",

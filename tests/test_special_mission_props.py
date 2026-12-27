@@ -41,6 +41,31 @@ class SpecialMissionProps(unittest.TestCase):
         self.assertEqual([(m["width"], m["height"]) for m in fresco], [(768, 1024)] * 8)
         self.assertEqual(len({m["sha256"] for m in fresco}), 8)
 
+    @unittest.skipUnless(HAS_PIL, "Embedded maps need Pillow")
+    def test_chapel_plaster_stays_matte_after_export(self):
+        from io import BytesIO
+        from PIL import Image
+        from tools.probe import unpack_glb
+
+        folder, _ = self.audits["malkar_sistine_chapel"]
+        for level in ("near", "far"):
+            doc, blob = unpack_glb((folder / f"{level}.glb").read_bytes())
+            maps = [
+                mat["pbrMetallicRoughness"]["metallicRoughnessTexture"]["index"]
+                for mat in doc["materials"] if mat["name"].startswith("Fresco ")
+            ]
+            self.assertEqual(len(maps), 8)
+            sources = {doc["textures"][index]["source"] for index in maps}
+            self.assertEqual(len(sources), 1)
+            image = doc["images"][sources.pop()]
+            view = doc["bufferViews"][image["bufferView"]]
+            start = view.get("byteOffset", 0)
+            with Image.open(BytesIO(blob[start:start + view["byteLength"]])) as packed:
+                low, high = packed.getchannel("G").getextrema()
+                self.assertGreater(low, 160)
+                self.assertGreater(high, low)
+                self.assertEqual(packed.getchannel("B").getextrema(), (0, 0))
+
     def test_mars_keeps_a_complete_2048_pixel_plate(self):
         stats = self.audits["mars_billboard"][1]["near"]
         plates = [m for key, m in stats["textures"].items() if key.startswith("Mars ")]

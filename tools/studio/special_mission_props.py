@@ -33,7 +33,7 @@ PLATE = (3840, 2160)
 # name: (map or display color, metallic, roughness, extra)
 FINISHES = {
     "malkar_sistine_chapel": {
-        **{f"Fresco {i}": (f"Fresco {i}", 0.0, 0.86, {}) for i in range(1, 9)},
+        **{f"Fresco {i}": (f"Fresco {i}", 0.0, 0.86, {"wear": "Plaster MR"}) for i in range(1, 9)},
         "Roof tile": ("Roof tile", 0.0, 0.82, {}),
         "Stucco": ("Stucco", 0.0, 0.90, {}),
         "Masonry": ("Masonry", 0.0, 0.93, {}),
@@ -198,11 +198,12 @@ def finish(name, row, folder, images):
     if "wear" in extra:
         wear = picture(extra["wear"], False)
         wear.location = (-840, -55)
-        split = nodes.new("ShaderNodeSeparateRGB")
+        # Blender 3.3's glTF exporter recognizes Separate Color for packed MR.
+        split = nodes.new("ShaderNodeSeparateColor")
         split.location = (-455, -35)
         link(wear.outputs["Color"], split.inputs[0])
-        link(split.outputs["G"], shader.inputs["Roughness"])
-        link(split.outputs["B"], shader.inputs["Metallic"])
+        link(split.outputs["Green"], shader.inputs["Roughness"])
+        link(split.outputs["Blue"], shader.inputs["Metallic"])
     if "alpha" in extra:
         shader.inputs["Alpha"].default_value = extra["alpha"]
         mat.blend_method = "BLEND"
@@ -405,7 +406,7 @@ def creation(scene, root):
     from mathutils import Matrix
 
     gallery_light(scene, root)
-    camera = aim(scene, (0, 40.9, -60), (0, 40.9, 0), 98)
+    camera = aim(scene, (0, 40.2, -60), (0, 40.2, 0), 114)
     basis = Matrix(((1, 0, 0), (0, -1, 0), (0, 0, -1))).to_4x4()
     camera.matrix_world = Matrix.Translation(camera.location) @ basis
 
