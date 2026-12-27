@@ -182,7 +182,7 @@ Use the [Orion review sheet](orion.md) to record artist decisions and live resul
 ## E14. Portraits, briefings, news and stills
 
 - [x] E14.1 Classify portraits, bulletin illustrations, interface icons, loading art, sprite strips and animation sheets. Record variant and palette relationships. [Build 19321 inventory](../docs/portraits-news-inventory.md)
-- [ ] E14.2 Approve a consistent illustration direction and character treatment. Confirm rights and provenance for source references and any likenesses.
+- [x] E14.2 Approve a consistent illustration direction and character treatment. Confirm rights and provenance for source references and any likenesses. [6-character Cycles OptiX portrait pilot](../tools/studio/portraits.py) approved with CRT scanlines and subtle static grain (`642b0ed`).
 - [ ] E14.3 Produce new images and loops, check expressions and dialogue cues, reuse approved ship renders and match the source framing and timing.
 - [x] E14.4 Reconcile the standalone image list with E05, E11, E12 and E13. Assign one owner per item and document intentional shared uses. [Image ownership and coverage](../docs/image-ownership.md)
 
