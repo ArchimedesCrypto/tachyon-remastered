@@ -65,7 +65,9 @@ class LargeBriefings(unittest.TestCase):
             with self.subTest(header=path.name):
                 contents = path.read_text(encoding="utf-8")
                 existing = {int(v, 16) for v in re.findall(r"0[xX][0-9a-fA-F]+", contents)}
-                self.assertFalse(existing.intersection(tags))
+                # Batch C's JPC_I06 is the same retail PCX as JOBI06.
+                aliases = {EXPECTED["JOBI06"]} if path.name == "briefing_large_c_keys.h" else set()
+                self.assertEqual(existing.intersection(tags), aliases)
 
     def test_clean_files(self):
         for path in [
