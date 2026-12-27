@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "mad_pirate_station",
+  "revision": "r01",
+  "label": "Mad Pirate Station",
+  "type": "station",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [43.75, 22.083333, 35.416667],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "dock.main": [0, -8.916667, 1.0]
+  }
+}

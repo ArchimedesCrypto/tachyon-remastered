@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "halley_research",
+  "revision": "r01",
+  "label": "Halley Research Base",
+  "type": "station",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 9000}
+  ],
+  "bounds_m": [36.666667, 22.5, 27.916667],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Glass", "Drive", "Signal", "Copper"],
+  "anchors": {
+    "dock.main": [0, -12.5, -1.875]
+  }
+}

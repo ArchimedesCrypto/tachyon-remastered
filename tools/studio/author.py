@@ -73,6 +73,7 @@ from tools.studio import (
     space_junk,
     space_mine,
     space_torpedo,
+    specialty_stations,
     spy_probe,
     star_patrol_capital,
     star_patrol_enforcer,
@@ -259,6 +260,7 @@ def main(design_path, directory, mode="create", tiling="{}"):
         recipes = {
             **hero_capitals.STUDIES,
             **small_craft_extra.STUDIES,
+            **specialty_stations.RECIPES,
             "kite": kite,
             "laser_mine": laser_mine,
             "light_freighter": light_freighter,
