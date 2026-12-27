@@ -2,9 +2,9 @@
   "schema": 1,
   "id": "singularity_array",
   "revision": "r01",
-  "label": "Ripstar Experimental Array",
+  "label": "Singularity Array — Cassitor Control Array",
   "type": "structure",
-  "source": "Original Blender geometry and materials for this project",
+  "source": "Original procedural modules and PBR finishes, placed using local assembly measurements",
   "units": "m",
   "axes": {"up": "+Y", "forward": "+Z"},
   "levels": [
@@ -13,9 +13,11 @@
   ],
   "bounds_m": [224, 200, 224],
   "max_texture": 1024,
-  "required_materials": ["Ceramic", "Titanium", "Ink", "Pearl", "Glass", "Drive", "Signal", "Lagoon"],
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Glass", "Drive", "Signal"],
   "anchors": {
-    "emitter": [0, 0, 16],
-    "axis": [0, 0, 60]
-  }
+    "origin": [0, 0, 0],
+    "mast": [0.00544519, -3.30863113, 2.89135427]
+  },
+  "ocf_units_per_m": 160,
+  "reference": "CASARRAY.OCF"
 }

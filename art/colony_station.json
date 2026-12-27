@@ -2,9 +2,9 @@
   "schema": 1,
   "id": "colony_station",
   "revision": "r01",
-  "label": "Colony Orbital Station",
+  "label": "Colony Station",
   "type": "station",
-  "source": "Original Blender geometry and materials for this project",
+  "source": "Original procedural modules and PBR finishes, placed using local assembly measurements",
   "units": "m",
   "axes": {"up": "+Y", "forward": "+Z"},
   "levels": [
@@ -15,7 +15,9 @@
   "max_texture": 1024,
   "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Glass", "Drive", "Signal"],
   "anchors": {
-    "dock.upper": [0, 0, 65],
-    "dock.lower": [0, 0, -65]
-  }
+    "origin": [0, 0, 0],
+    "mast": [-0.00638037, 12.85624835, 3.24502678]
+  },
+  "ocf_units_per_m": 160,
+  "reference": "COLONY1.OCF"
 }
