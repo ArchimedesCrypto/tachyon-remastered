@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+#include <cassert>
+#include <vector>
+#include "ui_icons.cpp"
+#pragma comment(lib, "opengl32.lib")
+#pragma comment(lib, "user32.lib")
+#pragma comment(lib, "gdi32.lib")
+
+GlideStruct Glide = {};
+bool active = true;
+bool plates::enabled() { return active; }
+
+int main() {
+    static_assert(sizeof(void*)==4, "exercise the x86 driver");
+    constexpr int w=3840, h=2160;
+    HWND window=CreateWindowA("STATIC","",WS_POPUP,0,0,w,h,nullptr,nullptr,nullptr,nullptr);
+    assert(window);
+    HDC dc=GetDC(window);
+    PIXELFORMATDESCRIPTOR fmt{};
+    fmt.nSize=sizeof(fmt);
+    fmt.nVersion=1;
+    fmt.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER;
+    fmt.iPixelType=PFD_TYPE_RGBA;
+    fmt.cColorBits=32;
+    assert(SetPixelFormat(dc,ChoosePixelFormat(dc,&fmt),&fmt));
+    HGLRC context=wglCreateContext(dc);
+    assert(context && wglMakeCurrent(dc,context));
+    printf("ICN1 x86 WGL: %s / %s\n", glGetString(GL_RENDERER), glGetString(GL_VERSION));
+    Glide.WindowWidth=640;
+    glViewport(0,0,w,h);
+    glMatrixMode(GL_PROJECTION);
+    glOrtho(0,960,540,0,-1,1); // Exactly four raster samples per logical unit.
+    glMatrixMode(GL_MODELVIEW);
+    glClearColor(0,0,1,1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    GLuint stock=0;
+    glGenTextures(1,&stock);
+    glBindTexture(GL_TEXTURE_2D,stock);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH,1024);
+    glEnable(GL_ALPHA_TEST);
+    glAlphaFunc(GL_NEVER,1);
+    glEnable(GL_DEPTH_TEST);
+    glDisable(GL_BLEND);
+    glBlendFunc(GL_ONE,GL_ZERO);
+    using namespace ui_icons;
+    static_assert(slots==122 && length(cache.recent)==16, "ICN1 inventory and LRU");
+    auto submit=[&](unsigned slot, bool expected, bool capture=false) {
+        const auto& source=catalog.entries[slot];
+        materials::Key key{source.tag,0,source.width,source.height,11};
+        const unsigned scale=source.width==256 ? 2 : 4;
+        const unsigned width=source.width*scale, height=source.height*scale;
+        const float x=32+width/4.f, y=40+height/4.f;
+        const TVertexStruct v[]={{32,40,0,1,x,40,0,1,32,y,0,1},
+                                 {32,y,0,1,x,40,0,1,x,y,0,1}};
+        glClear(GL_COLOR_BUFFER_BIT);
+        assert(draw(key,v,2)==expected);
+        GLint value=0;
+        glGetIntegerv(GL_TEXTURE_BINDING_2D,&value);
+        assert(GLuint(value)==stock);
+        glGetIntegerv(GL_UNPACK_ROW_LENGTH,&value);
+        assert(value==1024);
+        glGetIntegerv(GL_BLEND_SRC,&value);
+        assert(value==GL_ONE && !glIsEnabled(GL_BLEND));
+        assert(glIsEnabled(GL_DEPTH_TEST) && glIsEnabled(GL_ALPHA_TEST));
+        assert(!glIsEnabled(GL_TEXTURE_2D) && glGetError()==GL_NO_ERROR);
+        if (!expected) {
+            assert(!capture);
+            return;
+        }
+        assert(cache.recent[0].slot==slot && glIsTexture(cache.recent[0].name));
+        if (!capture) return;
+        std::vector<unsigned char> rgb(width*height*3);
+        glReadPixels(128,h-160-height,width,height,GL_RGB,GL_UNSIGNED_BYTE,rgb.data());
+        char filename[24];
+        snprintf(filename,sizeof(filename),"%u.rgb",slot);
+        FILE* out=fopen(filename,"wb");
+        assert(out && fwrite(rgb.data(),rgb.size(),1,out)==1 && !fclose(out));
+        unsigned char edge[4];
+        glReadPixels(127,h-180,1,1,GL_RGBA,GL_UNSIGNED_BYTE,edge);
+        assert(!edge[0] && !edge[1] && edge[2]==255);
+    };
+
+    // The sparse pack has one damaged plate per family and one good neighbor.
+    const unsigned families[]={1,55,66,88};
+    for (auto slot : families) submit(slot,false);
+    for (const char* file : {"short.pack","table.pack","stale.pack","pixel.pack","valid.pack"}) {
+        release();
+        assert(MoveFileExA(file,"LabIcons.pack",MOVEFILE_REPLACE_EXISTING));
+        if (!strcmp(file,"valid.pack")) break;
+        for (auto slot : families) submit(slot,false);
+        submit(2,!strcmp(file,"pixel.pack"));
+        submit(3,false); // Absent slot.
+    }
+    active=false;
+    for (auto slot : families) submit(slot,false);
+    active=true;
+    assert(!cache.tried);
+    const TVertexStruct v[]={{32,40,0,1,96,40,0,1,32,72,0,1},
+                             {32,72,0,1,96,40,0,1,96,72,0,1}};
+    materials::Key key{icon_keys::icons[0].tag,0,64,32,11};
+    assert(!draw(key,v,1) && !draw(key,nullptr,2));
+    key.width=32;
+    assert(!draw(key,v,2));
+    key.width=64;
+    key.palette=1;
+    assert(!draw(key,v,2));
+    key.palette=0;
+    key.format=2;
+    assert(!draw(key,v,2));
+    key.format=11;
+    key.tag=0;
+    assert(!draw(key,v,2) && !cache.tried);
+
+    for (unsigned i=1; i<=16; ++i) submit(i,true,true);
+    GLuint first=cache.recent[15].name, second=cache.recent[14].name;
+    submit(1,true);
+    assert(cache.recent[0].name==first);
+    submit(17,true,true);
+    assert(glIsTexture(first) && !glIsTexture(second));
+    for (unsigned i=18; i<=slots; ++i) submit(i,true,true);
+    submit(1,true); // Reload after eviction.
+    std::vector<GLuint> live;
+    for (auto item : cache.recent) {
+        assert(glIsTexture(item.name));
+        live.push_back(item.name);
+    }
+    release();
+    release();
+    for (auto name : live) assert(!glIsTexture(name));
+    assert(glIsTexture(stock) && glGetError()==GL_NO_ERROR);
+    assert(DeleteFileA("LabIcons.pack"));
+    submit(1,false);
+    release();
+    glDeleteTextures(1,&stock);
+    wglMakeCurrent(nullptr,nullptr);
+    wglDeleteContext(context);
+    ReleaseDC(window,dc);
+    DestroyWindow(window);
+}

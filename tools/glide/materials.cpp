@@ -11,6 +11,7 @@
 #include "cadence.h"
 #include "plates.h"
 #include "comm_portraits.h"
+#include "ui_icons.h"
 #include "instruments.h"
 #include "dials.h"
 #include "rooms.h"
@@ -238,6 +239,7 @@ void release() {
     frontend_screens::release();
     driver_effects::release();
     comm_portraits::release();
+    ui_icons::release();
     contracts::release();
     navigation::release();
     rooms::release();

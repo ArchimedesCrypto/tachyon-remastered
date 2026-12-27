@@ -95,7 +95,7 @@ class RevisionTests(TestCase):
             args = guard.call_args.args
             archive = guard.call_args.kwargs["input_data"]
             self.assertEqual(args[4:7], ("resume", "", sha256(archive).hexdigest()))
-            self.assertEqual(args[7:], (*revisions.FILES, "LabPortraits.pack"))
+            self.assertEqual(args[7:], (*revisions.FILES, "LabPortraits.pack", "LabIcons.pack"))
             script = args[2]
             self.assertLess(script.index("wineserver -w"), script.index("mktemp"))
             self.assertLess(script.index("sha256sum -c"), script.index("tar --no-same-owner"))

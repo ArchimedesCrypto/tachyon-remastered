@@ -26,7 +26,10 @@ class DriverIntegrationTests(unittest.TestCase):
 
     def test_disjoint_material_tables(self):
         tables = {}
-        for name in ("deck", "map_keys", "terminal_keys", "frontend_keys", "sky_keys", "icon_keys"):
+        for name in (
+            "deck", "map_keys", "terminal_keys", "frontend_keys", "sky_keys", "portrait_keys",
+            "icon_keys", "wire_keys", "wingmen_keys", "cargo_keys",
+        ):
             source = (extension.HERE / (name + ".h")).read_text("utf8")
             # Repeated tiles within a single family are intentional.
             tags = {int(tag, 16) for tag in re.findall(r"0x([\da-f]+)ULL\b", source, re.I)}

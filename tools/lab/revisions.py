@@ -5,7 +5,7 @@ from io import BytesIO
 from itertools import chain
 from tarfile import TarFile, TarInfo
 
-from tools.glide import briefings, build, cabin, model, plates, portraits, rooms, worlds
+from tools.glide import briefings, build, cabin, model, plates, portraits, rooms, ui_icons, worlds
 
 
 ROOM_FILES = {slot: f"LabRoom{slot}.pack" for slot in rooms.ROOMS}
@@ -57,15 +57,17 @@ MAX_ARCHIVE = 4 * MAX_COMPONENT + FULL_CABINS + sum(
 WIDE_FILES = {slot: f"LabRoomWide{slot}.pack" for slot in rooms.WIDE_ROOMS}
 
 
-def files(widescreen, *, include_portraits=False):
+def files(widescreen, *, include_portraits=False, include_icons=False):
     """Wide cockpits join as their renders arrive. The driver centers the others."""
     names = (*FILES, *WIDE_FILES.values(), *cabin.wide_names()) if widescreen else FILES
-    return (*names, portraits.FILENAME) if include_portraits else names
+    if include_portraits:
+        names = (*names, portraits.FILENAME)
+    return (*names, ui_icons.FILENAME) if include_icons else names
 
 
-def bundle(records, *, widescreen=False, include_portraits=False):
+def bundle(records, *, widescreen=False, include_portraits=False, include_icons=False):
     """A private, deterministic, flat transfer. No disk walks or game inputs."""
-    allowed = files(widescreen, include_portraits=include_portraits)
+    allowed = files(widescreen, include_portraits=include_portraits, include_icons=include_icons)
     limit = MAX_ARCHIVE
     if widescreen:
         cockpits = cabin.wide_names()
@@ -75,17 +77,19 @@ def bundle(records, *, widescreen=False, include_portraits=False):
             ((name, cabin.pack_named(name)) for name in cockpits),
         )
         limit += (len(WIDE_FILES) + len(cockpits)) * MAX_COMPONENT
-    if include_portraits:
-        # Streamed separately by the driver. An empty index retires stale art.
-        records = chain(records, [(portraits.FILENAME, portraits.pack())])
-        limit += portraits.MAX_BYTES
+    # Streamed separately by the driver. An empty index retires stale art.
+    streams = [module for module, enabled in ((portraits, include_portraits), (ui_icons, include_icons))
+               if enabled]
+    maxima = {module.FILENAME: module.MAX_BYTES for module in streams}
+    records = chain(records, ((module.FILENAME, module.pack()) for module in streams))
+    limit += sum(maxima.values())
     output = BytesIO()
     names = []
     with TarFile(mode="w", fileobj=output) as archive:
         for name, data in records:
             if name not in allowed or name in names or not data:
                 raise ValueError("Invalid or duplicate renderer component")
-            maximum = portraits.MAX_BYTES if name == portraits.FILENAME else MAX_COMPONENT
+            maximum = maxima.get(name, MAX_COMPONENT)
             if len(data) > maximum or output.tell() + len(data) > limit:
                 raise ValueError("Oversized renderer component")
             names.append(name)
