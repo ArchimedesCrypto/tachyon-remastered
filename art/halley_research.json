@@ -13,7 +13,7 @@
   ],
   "bounds_m": [36.666667, 22.5, 27.916667],
   "max_texture": 1024,
-  "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Glass", "Drive", "Signal"],
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Glass", "Drive", "Signal", "Asteroid Rock"],
   "anchors": {
     "origin": [0, 0, 0],
     "dock.main": [0, 0, 0]

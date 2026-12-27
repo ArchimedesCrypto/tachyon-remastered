@@ -34,7 +34,65 @@ SCALE = 160
 STEEL, DARK, FACIA, TRIM, PAINT = "Titanium", "Ink", "Ceramic", "Pearl", "Lagoon"
 
 
+ROCK = "Asteroid Rock"
+
+
 class Station(Kit):
+    polished = False
+
+    def mullion(self, a, b, width, normal):
+        if self.fine:
+            self.beam(DARK, a, b, width, width)
+            return
+        # A single outward-facing strip per brace at distance.
+        a, b = np.array(a), np.array(b)
+        side = np.cross(normal, b - a)
+        side *= width / (2 * np.linalg.norm(side))
+        self.raw(DARK, [a - side, b - side, b + side, a + side], [(0, 1, 2, 3)])
+
+    def dome(self, profile, count, angle=0):
+        self.turn("Glass", profile, count, angle=angle)
+        # Follow each glass facet, including the octagonal casino crowns.
+        width = 4 if count == 8 else 5
+        rings = [
+            [
+                np.array([(r + 1) * cos(a), h + 1, (r + 1) * sin(a)])
+                for a in angle + np.arange(count) * tau / count
+            ]
+            for h, r in profile
+        ]
+        for j, (lower, upper) in enumerate(zip(rings, rings[1:])):
+            for i in range(count):
+                a, b, c, d = lower[i - 1], lower[i], upper[i], upper[i - 1]
+                normal = np.cross(d - a, b - a)
+                self.mullion(a, b, width, normal)
+                self.mullion(a, d, width, normal)
+                if j < 2:
+                    u, v = (a, c) if (i + j) % 2 else (b, d)
+                    self.mullion(u, v, width, normal)
+        self.turn(
+            DARK,
+            [
+                (profile[-1][0], profile[-1][1] + 3),
+                (profile[-1][0] + 3, profile[-1][1] + 2),
+            ],
+            count,
+            angle=angle,
+        )
+
+    def canopy(self, rows, divisions):
+        for i in range(divisions):
+
+            def point(row, k):
+                z, w, h = row
+                return ((2 * k / divisions - 1) * w, h + 1, z)
+
+            a, b = (point(rows[0], k) for k in (i, i + 1))
+            d, c = (point(rows[1], k) for k in (i, i + 1))
+            for u, v in [(a, b), (d, c), (a, d), (a, c) if i % 2 else (b, d)]:
+                self.mullion(u, v, 4, (0, 1, 0))
+        self.mullion(b, c, 4, (0, 1, 0))
+
     def raw(self, finish, vertices, faces, bevel=0):
         points = np.asarray(vertices) @ self.matrix.T + self.origin
         super().raw(finish, (points[:, [0, 2, 1]] * [1, -1, 1] / SCALE).tolist(), faces)
@@ -243,13 +301,15 @@ class Station(Kit):
                     self.drum("Glass", (0, -17, s * 120), 28, 5, axis="z", count=16)
         elif key == "IHABTOP":
             self.loft(
-                DARK,
+                "Glass" if self.polished else DARK,
                 [
                     [(-w, 0, z), (w, 0, z), (w * 0.88, h, z), (-w * 0.88, h, z)]
                     for z, w, h in [(-111, 191, 66), (111, 283, 38)]
                 ],
             )
-            if self.fine:
+            if self.polished:
+                self.canopy([(-111, 168, 66), (111, 249, 38)], 5 if self.fine else 3)
+            elif self.fine:
                 for x in (-1, 1):
                     for i in range(3):
                         self.beam(
@@ -274,12 +334,15 @@ class Station(Kit):
                 self.box(PAINT, (0, 100, 1), (178, 5, 94))
         else:
             self.loft(
-                PAINT,
+                "Glass" if self.polished else PAINT,
                 [
                     [(-90, 0, z), (90, 0, z), (90, h, z), (-90, h, z)]
                     for z, h in [(-44, 69), (46, 33)]
                 ],
             )
+
+            if self.polished:
+                self.canopy([(-44, 90, 69), (46, 90, 33)], 2)
 
     def hub(self):
         # Four open throats between the sill and canopy. Taper the jambs
@@ -536,6 +599,10 @@ class Station(Kit):
                 for i in range(8):
                     a = tau * i / 8
                     self.box("Signal", (185 * cos(a), -4, 185 * sin(a)), (7, 5, 7))
+        elif key in ("IDOME", "CFDOME") and self.polished:
+            self.dome(
+                [(-2, 300), (68, 263), (125, 156), (151, 12)], 30 if self.fine else 10
+            )
         elif key in ("IDOME", "CFDOME"):
             self.turn(
                 "Glass",
@@ -575,7 +642,7 @@ class Station(Kit):
         elif key == "DOMEROID":
             rng = np.random.default_rng(72)
             self.loft(
-                PAINT,
+                ROCK if self.polished else PAINT,
                 [
                     [
                         (15 + r * cos(a), h + rng.uniform(-23, 23), -38 + r * sin(a))
@@ -625,6 +692,7 @@ class Station(Kit):
 def build(parts, fine):
     kit = Station(fine)
     kit.colony = any("COL-" in name for name in parts)
+    kit.polished = kit.colony
     kit.array = any("CRY-" in name for name in parts)
     for part in parts.values():
         key = part["key"].split("-")[1].split(".")[0]
@@ -638,17 +706,114 @@ def build(parts, fine):
     return kit
 
 
-def dress(materials, name):
+def asteroid(materials):
+    """Periodic fractured strata and impact bowls, shared by both LODs."""
+    import bpy
+    from tools.studio.finishes import texture
+
+    n = 1024
+    rng = np.random.default_rng(21317)
+
+    def noise(count):
+        field = rng.standard_normal((count, count))
+        pos = np.arange(n) * count / n
+        i = pos.astype(int)
+        t = pos - i
+        t = t * t * (3 - 2 * t)
+        for axis, weight in [(1, t), (0, t[:, None])]:
+            field = (1 - weight) * field.take(i, axis) + weight * field.take(
+                (i + 1) % count, axis
+            )
+        return field
+
+    minerals = noise(7)
+    height = np.zeros((n, n))
+    for k in range(3, 10):
+        field = noise(2**k)
+        height += (0.55 * field - abs(field)) * 0.65 ** (k - 3)
+    for _ in range(340):
+        x, y = rng.integers(n, size=2)
+        radius = min(38, 3 + rng.exponential(6))
+        d = np.arange(-int(radius * 1.4), int(radius * 1.4) + 1)
+        r = np.hypot(d[:, None], d) / radius
+        bowl = np.maximum(0, 1 - r * r)
+        lip = np.exp(-(((r - 0.94) / 0.16) ** 2))
+        height[np.ix_((y + d) % n, (x + d) % n)] += (0.32 * lip - bowl) * radius**0.35
+    # SHP1 supports vertex normals only. Bake fine relief into the mineral
+    # colour too, so the pits and ridges survive in the flight renderer.
+    dy, dx = [np.roll(height, 2, axis) - np.roll(height, -2, axis) for axis in (0, 1)]
+    light = np.clip(1 + 0.29 * (height - height.mean()) + 1.32 * (dy - dx), 0.19, 1.85)
+    ore = np.clip(0.5 + 0.3 * minerals + 0.17 * noise(39), 0, 1)
+    colour = [0.27, 0.19, 0.15] + ore[..., None] * [0.26, 0.14, 0.045]
+    rock = materials[ROCK] = bpy.data.materials.new(ROCK)
+    rock.use_nodes = True
+    rock.use_backface_culling = True
+    nodes, links = rock.node_tree.nodes, rock.node_tree.links
+    shader = nodes["Principled BSDF"]
+    shader.inputs["Metallic"].default_value = 0
+    shader.inputs["Roughness"].default_value = 0.93
+    albedo = nodes.new("ShaderNodeTexImage")
+    albedo.image = texture("Ochre breccia", 0.81 * colour * light[..., None])
+    albedo.location = (-600, 300)
+    links.new(albedo.outputs[0], shader.inputs["Base Color"])
+    pits = nodes.new("ShaderNodeTexImage")
+    pits.image = texture(
+        "Impact relief",
+        np.repeat((0.72 + 0.13 * height)[..., None], 3, axis=2),
+        color=False,
+    )
+    pits.location = (-850, -180)
+    bump = nodes.new("ShaderNodeBump")
+    bump.location = (-430, -180)
+    bump.inputs["Distance"].default_value = 0.12
+    bump.inputs["Strength"].default_value = 0.78
+    links.new(pits.outputs[0], bump.inputs["Height"])
+    links.new(bump.outputs[0], shader.inputs["Normal"])
+
+
+def polish(materials, name, trim):
+    from tools.studio.finishes import linear, rgb, texture
+
+    if name in {"baron_hajod_station", "halley_research", "colony_station"}:
+        asteroid(materials)
+    for key, tint, metallic, roughness in [
+        ("Glass", "101923", 0.12, 0.11),
+        (DARK, "495056", 0.76, 0.35),
+        (TRIM, trim, 0.67, 0.4),
+    ]:
+        shader = materials[key].node_tree.nodes["Principled BSDF"]
+        shader.inputs["Base Color"].default_value = (*linear(rgb(tint)), 1)
+        shader.inputs["Metallic"].default_value = metallic
+        shader.inputs["Roughness"].default_value = roughness
+    glass = materials["Glass"].node_tree.nodes["Principled BSDF"]
+    glass.inputs["Alpha"].default_value = 0.95
+    glass.inputs["Emission"].default_value = (0.004, 0.008, 0.012, 1)
+    for key, tint in [("Drive", "96b6c4"), ("Signal", "df9650")]:
+        lamp = materials[key].node_tree.nodes["Principled BSDF"]
+        lamp.inputs["Base Color"].default_value = (*linear(rgb(tint)), 1)
+        lamp.inputs["Emission"].links[0].from_node.image = texture(
+            key + " lamps", np.full((32, 32, 3), rgb(tint))
+        )
+        lamp.inputs["Emission Strength"].default_value = 1.5
+
+
+def dress(materials, name, palette=None):
     """Tiled hull plates, fasteners, vents and recessed cabin lights."""
     from tools.studio.finishes import brushed, rgb, texture
     import bpy
 
-    accent = {
-        "frontier_starbase": "76562d",
-        "colony_station": "66422d",
-        "mystery_starbase": "667171",
-        "singularity_array": "756e5e",
-    }[name]
+    if name == "colony_station":
+        palette = ("605b52", "827662", "736049", "ada086")
+    if palette:
+        steel, facia, accent, trim = palette
+        polish(materials, name, trim)
+    else:
+        steel, facia = "585754", "767266"
+        accent = {
+            "frontier_starbase": "76562d",
+            "mystery_starbase": "667171",
+            "singularity_array": "756e5e",
+        }[name]
     y, x = np.mgrid[:1024, :1024]
     grain = brushed(1024)[:, :, 0]
     rng = np.random.default_rng(311)
@@ -657,8 +822,8 @@ def dress(materials, name):
     edge = np.minimum.reduce([p, q, 127 - p, 63 - q])
     rivet = ((p % 112 - 8) ** 2 + (q % 48 - 8) ** 2) < 6
     for key, tint, metal in [
-        (STEEL, "585754", 0.68),
-        (FACIA, "767266", 0.42),
+        (STEEL, steel, 0.68),
+        (FACIA, facia, 0.42),
         (PAINT, accent, 0.5),
     ]:
         mat = materials[key]
@@ -671,6 +836,8 @@ def dress(materials, name):
             (p > 16) & (p < 85) & (q > 13) & (q < 51) & (q % 6 < 4) & (selector > 0.79)
         )
         tone = 0.8 + selector * 0.34 + grain * 0.105
+        if palette:
+            tone *= 0.96 + 0.16 * grain - 0.12 * np.exp(-edge / 5)
         tone[edge == 0] *= 0.34
         tone[edge == 1] *= 1.24
         tone[rivet] *= 0.46
@@ -792,6 +959,17 @@ def render(scene, dest):
     bpy.ops.render.render(write_still=True)
 
 
+def prepare_export():
+    """Keep Cycles bump in the saved source. SHP1 uses the shaded albedo."""
+    import bpy
+
+    rock = bpy.data.materials.get(ROCK)
+    if rock:
+        tree = rock.node_tree
+        normal = tree.nodes["Principled BSDF"].inputs["Normal"]
+        tree.links.remove(normal.links[0])
+
+
 def worker(name, action):
     import bpy
     from tools.studio import author, library
@@ -835,6 +1013,7 @@ def worker(name, action):
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(out / "source.blend"), compress=True)
     render(scene, out / "review.png")
+    prepare_export()
     for level in ("near", "far"):
         author.export_level(spec, level, out / (level + ".glb"))
 

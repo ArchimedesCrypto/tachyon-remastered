@@ -39,6 +39,7 @@ STATIONS = dict(
 
 
 class Specialty(base.Station):
+    polished = True
     colony = False
     array = False
 
@@ -178,9 +179,10 @@ class Specialty(base.Station):
             for x in (-94, 94):
                 self.box(PAINT, (x, 130, 0), (18, 11, 464))
                 self.box("Signal", (x, 136, 0), (8, 4, 324))
-            if self.fine:
-                for z in range(-195, 196, 30):
-                    self.box(STEEL, (0, 133, z), (166, 6, 7))
+            for j, z in enumerate(range(-200, 200, 80)):
+                x = 87 if j % 2 else -87
+                self.beam(DARK, (x, 133, z), (-x, 133, z + 80), 6, 6)
+                self.box(DARK, (0, 133, z), (180, 6, 6))
         elif key.startswith("PCHUN"):
             for s in [1] if key[5] == "1" else [-1, 1]:
                 self.loft(
@@ -268,6 +270,8 @@ class Specialty(base.Station):
                 ],
             )
             self.box("Glass", (0, 86, 211), (208, 75, 8))
+            for x in range(-100, 101, 40):
+                self.box(DARK, (x, 86, 216), (5, 78, 5))
             self.box("Drive", (0, 35, 217), (217, 7, 6))
             for x in (-205, 205):
                 self.box(PAINT, (x, 7, -21), (86, 46, 270))
@@ -275,9 +279,7 @@ class Specialty(base.Station):
                     for z in range(-130, 121, 35):
                         self.box(DARK, (x, 34, z), (74, 10, 13))
         elif key == "VDOME":
-            self.turn(
-                "Glass", [(-50, 182), (-11, 161), (21, 122), (50, 5)], 8, angle=tau / 16
-            )
+            self.dome([(-50, 182), (-11, 161), (21, 122), (50, 5)], 8, tau / 16)
         elif key == "VTOP":
             self.turn(PAINT, [(-3, 182), (0, 182)], 8, angle=tau / 16)
             self.turn(TRIM, [(-74, 3), (-30, 23)], 6)
@@ -392,87 +394,17 @@ def build(parts, fine):
 
 
 def dress(materials, name):
-    """Tiled hull plates, fasteners, vents and recessed cabin lights."""
-    from tools.studio.finishes import brushed, rgb, texture
-    import bpy
-
-    accent = dict(
-        atlantic_casino="986125",
-        redship_casino="a82d28",
-        baron_hajod_station="65485f",
-        halley_research="276c79",
-        mad_pirate_station="9b4125",
-    )[name]
-    y, x = np.mgrid[:1024, :1024]
-    grain = brushed(1024)[:, :, 0]
-    rng = np.random.default_rng(2157)
-    p = x % 128
-    q = y % 64
-    edge = np.minimum.reduce([p, q, 127 - p, 63 - q])
-    rivet = ((p % 112 - 8) ** 2 + (q % 48 - 8) ** 2) < 6
-    for key, tint, metal in [
-        (STEEL, "585754", 0.68),
-        (FACIA, "767266", 0.42),
-        (PAINT, accent, 0.5),
-    ]:
-        mat = materials[key]
-        nodes = mat.node_tree.nodes
-        links = mat.node_tree.links
-        shader = nodes["Principled BSDF"]
-        selector = rng.random((16, 8))[y // 64, x // 128]
-        window = (p % 16 > 4) & (p % 16 < 14) & (q > 25) & (q < 33) & (selector < 0.44)
-        vent = (
-            (p > 16) & (p < 85) & (q > 13) & (q < 51) & (q % 6 < 4) & (selector > 0.79)
-        )
-        tone = 0.8 + selector * 0.34 + grain * 0.105
-        tone[edge == 0] *= 0.34
-        tone[edge == 1] *= 1.24
-        tone[rivet] *= 0.46
-        tone[vent] *= 0.41
-        tone[window] = 0.18
-        tone[(p > 91) & (p < 119) & (q > 45) & (q < 50) & (selector > 0.53)] *= 1.38
-        albedo = tone[:, :, None] * rgb(tint)
-        shader.inputs["Base Color"].links[0].from_node.image = texture(
-            key + " panels", albedo
-        )
-        mr = nodes.new("ShaderNodeTexImage")
-        mr.location = (-860, -90)
-        mr.image = texture(
-            key + " surface",
-            np.stack(
-                [
-                    np.ones_like(tone),
-                    0.52 + grain * 0.12 + 0.1 * (1 - tone),
-                    metal + 0.1 * (tone - 1),
-                ],
-                axis=2,
-            )[::2, ::2],
-            color=False,
-        )
-        split = nodes.new("ShaderNodeSeparateColor")
-        split.location = (-430, -60)
-        links.new(mr.outputs[0], split.inputs[0])
-        links.new(split.outputs[1], shader.inputs["Roughness"])
-        links.new(split.outputs[2], shader.inputs["Metallic"])
-        if key == FACIA:
-            lights = nodes.new("ShaderNodeTexImage")
-            lights.location = (-550, -320)
-            lit = window & (rng.random((16, 64))[y // 64, x // 16] > 0.42)
-            lamps = np.where(
-                (selector < 0.17)[:, :, None], rgb("ffbc58"), rgb("72dfff")
-            )
-            lights.image = texture("Occupied decks", lamps * lit[:, :, None])
-            links.new(lights.outputs[0], shader.inputs["Emission"])
-            shader.inputs["Emission Strength"].default_value = 1.6
-    if name == "mad_pirate_station":
-        lamp = materials["Signal"].node_tree.nodes["Principled BSDF"]
-        lamp.inputs["Emission"].links[0].from_node.image = texture(
-            "Approach beacons", np.full((32, 32, 3), rgb("ff1610"))
-        )
-        lamp.inputs["Emission Strength"].default_value = 2.2
-    for img in list(bpy.data.images):
-        if not img.users:
-            bpy.data.images.remove(img)
+    base.dress(
+        materials,
+        name,
+        palette={
+            "atlantic_casino": ("525861", "797871", "886b42", "b59560"),
+            "redship_casino": ("515760", "766759", "703e3c", "ae8963"),
+            "baron_hajod_station": ("5b5851", "817563", "695b49", "ab9e85"),
+            "halley_research": ("505966", "73787c", "485866", "9ba6ae"),
+            "mad_pirate_station": ("464b46", "64634e", "774934", "91735a"),
+        }[name],
+    )
 
 
 def worker(name, action):
@@ -513,6 +445,7 @@ def worker(name, action):
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(out / "source.blend"), compress=True)
     render(scene, out / "review.png")
+    base.prepare_export()
     for level in ("near", "far"):
         author.export_level(spec, level, out / (level + ".glb"))
 

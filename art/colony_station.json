@@ -13,7 +13,7 @@
   ],
   "bounds_m": [332, 175, 332],
   "max_texture": 1024,
-  "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Glass", "Drive", "Signal"],
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Glass", "Drive", "Signal", "Asteroid Rock"],
   "anchors": {
     "origin": [0, 0, 0],
     "mast": [-0.00638037, 12.85624835, 3.24502678]
