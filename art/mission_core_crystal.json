@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "id": "mission_core_crystal",
+  "revision": "r01",
+  "label": "Crystal Containment Core",
+  "type": "cargo",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {
+    "up": "+Y",
+    "forward": "+Z"
+  },
+  "levels": [
+    {
+      "id": "near",
+      "min_height_px": 165,
+      "triangles": 120000
+    },
+    {
+      "id": "far",
+      "min_height_px": 0,
+      "triangles": 9000
+    }
+  ],
+  "bounds_m": [
+    8,
+    12,
+    8
+  ],
+  "max_texture": 1024,
+  "required_materials": [
+    "Titanium",
+    "Ceramic",
+    "Brass",
+    "Ochre",
+    "Ink",
+    "Pearl",
+    "Glass",
+    "Drive",
+    "Signal"
+  ],
+  "anchors": {
+    "core": [
+      0,
+      0,
+      0
+    ],
+    "socket": [
+      0,
+      0,
+      -5
+    ]
+  }
+}

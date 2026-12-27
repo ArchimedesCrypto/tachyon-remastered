@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "id": "heavy_freighter",
+  "revision": "r01",
+  "label": "Heavy Container Freighter",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {
+    "up": "+Y",
+    "forward": "+Z"
+  },
+  "levels": [
+    {
+      "id": "near",
+      "min_height_px": 165,
+      "triangles": 120000
+    },
+    {
+      "id": "far",
+      "min_height_px": 0,
+      "triangles": 9000
+    }
+  ],
+  "bounds_m": [
+    32,
+    21,
+    62
+  ],
+  "max_texture": 1024,
+  "required_materials": [
+    "Titanium",
+    "Ceramic",
+    "Brass",
+    "Ochre",
+    "Ink",
+    "Pearl",
+    "Glass",
+    "Drive",
+    "Signal"
+  ],
+  "anchors": {
+    "bow": [
+      0,
+      -29,
+      0
+    ],
+    "exhaust": [
+      11,
+      30,
+      0
+    ]
+  }
+}
