@@ -5,22 +5,23 @@
   "label": "Valiant Patrol Escort",
   "type": "flight-study",
   "source": "Original Blender geometry and materials for this project",
+  "reference": "VALIANT.OCF",
   "units": "m",
   "axes": {"up": "+Y", "forward": "+Z"},
   "levels": [
     {"id": "near", "min_height_px": 165, "triangles": 120000},
     {"id": "far", "min_height_px": 0, "triangles": 9000}
   ],
-  "bounds_m": [14.4, 4.1, 16.7],
+  "bounds_m": [425.339, 195.356, 623.679],
   "max_texture": 1024,
-  "required_materials": ["Ceramic", "Ink", "Pearl", "Ochre", "Vermilion", "Brass", "Titanium", "Glass", "Drive", "Signal"],
+  "required_materials": ["Brass", "Ceramic", "Drive", "Glass", "Ink", "Ochre", "Pearl", "Signal", "Titanium"],
   "anchors": {
-    "bow": [0, -8.29, -0.27],
-    "pilot": [0, -3.11, 1.05],
-    "exhaust.port": [1.73, 8.12, -0.12],
-    "exhaust.starboard": [-1.73, 8.12, -0.12],
-    "marker": [0, 0, 2.87],
-    "muzzle.port": [3.36, -3.49, -0.32],
-    "muzzle.starboard": [-3.36, -3.49, -0.32]
+    "bow": [-0.4, -309, -6],
+    "pilot": [11, -284, 22],
+    "exhaust.port": [159, 128, -54],
+    "exhaust.starboard": [-159.8, 128, -54],
+    "marker": [-0.4, -51, 108],
+    "muzzle.port": [150, -120, -14],
+    "muzzle.starboard": [-150.8, -120, -14]
   }
 }

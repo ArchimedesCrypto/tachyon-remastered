@@ -5,19 +5,20 @@
   "label": "Baronial Shuttle",
   "type": "flight-study",
   "source": "Original Blender geometry and materials for this project",
+  "reference": "BARSHUT.PAK",
   "units": "m",
   "axes": {"up": "+Y", "forward": "+Z"},
   "levels": [
     {"id": "near", "min_height_px": 165, "triangles": 120000},
     {"id": "far", "min_height_px": 0, "triangles": 9000}
   ],
-  "bounds_m": [16, 10, 30],
+  "bounds_m": [11.658, 8.732, 22.409],
   "max_texture": 1024,
-  "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Vermilion", "Titanium", "Glass", "Drive", "Signal"],
+  "required_materials": ["Ceramic", "Drive", "Glass", "Ink", "Lagoon", "Ochre", "Pearl", "Signal", "Titanium"],
   "anchors": {
-    "bow": [0, -14, 0],
-    "pilot": [0, -12, 1],
-    "exhaust": [0, 13, 0],
-    "marker": [0, 0, 3]
+    "bow": [0, -10.6, 0.5],
+    "pilot": [0, -10, 1],
+    "exhaust": [0, 11.7, 0],
+    "marker": [0, 3.9, 4.8]
   }
 }

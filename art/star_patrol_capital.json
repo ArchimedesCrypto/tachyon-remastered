@@ -5,19 +5,20 @@
   "label": "Star Patrol Capital Ship",
   "type": "flight-study",
   "source": "Original Blender geometry and materials for this project",
+  "reference": "THREGATON.OCF",
   "units": "m",
   "axes": {"up": "+Y", "forward": "+Z"},
   "levels": [
     {"id": "near", "min_height_px": 165, "triangles": 120000},
     {"id": "far", "min_height_px": 0, "triangles": 9000}
   ],
-  "bounds_m": [46, 40, 102],
+  "bounds_m": [349.721, 247.737, 1339.578],
   "max_texture": 1024,
   "required_materials": ["Ceramic", "Copper", "Drive", "Glass", "Ink", "Lagoon", "Ochre", "Pearl", "Signal", "Titanium"],
   "anchors": {
-    "bow": [0, -49, 0],
-    "pilot": [0, 3, 12],
-    "exhaust.port": [10, 49, 0],
-    "exhaust.starboard": [-10, 49, 0]
+    "bow": [1.3, -666, -12],
+    "pilot": [1.3, -618, 80],
+    "exhaust.port": [30.1, 667, 1],
+    "exhaust.starboard": [-25.9, 667, 1]
   }
 }

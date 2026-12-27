@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 from tests.test_renderer import HERE, compile_fixture
-from tools.glide import model
+from tools.glide import model, registry
 from tools.studio import library, scrub, small_craft_extra
 from tools.studio.contract import png_size
 
@@ -42,7 +42,7 @@ class SmallCraftExtra(unittest.TestCase):
                         self.assertLessEqual(row["batches"], 12)
                         self.assertNotIn(row["sha256"], hashes)
                         hashes.add(row["sha256"])
-                    packet = model.encode(spec, folder, stats)
+                    packet, _ = registry._fit_positions(model.encode(spec, folder, stats), stats)
                     self.assertLess(len(packet), 32 * 1024 * 1024)
                     self.assertEqual(packet[:4], b"SHP1")
                     if reader.is_file():

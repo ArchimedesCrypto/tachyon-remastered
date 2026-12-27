@@ -13,9 +13,9 @@ from tools.glide import model
 from tools.studio import hero_capitals, library, scrub
 
 
-# tests.test_ocf_civilian_capitals covers the metre-scale rebuilds of these two.
-REBUILT = {"tycho_brahe", "deliverance"}
-NAMES = ("bora_leviathan", "zeus_carrier", "armon_patroli")
+# Rebuilt metre-scale hulls are covered by test_ocf_civilian_capitals and test_ocf_patrol_shuttles.
+REBUILT = {"tycho_brahe", "deliverance", "bora_leviathan", "armon_patroli"}
+NAMES = ("zeus_carrier",)
 
 
 class HeroCapitals(unittest.TestCase):
