@@ -8,6 +8,9 @@ import re
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
+
+from tools.glide import sources
 
 from tachyon.archive import Region, directory
 from tachyon.inventory import locate
@@ -262,6 +265,20 @@ class SkyTests(unittest.TestCase):
                     size = 64 if kind == "FogFrame" else 256
                     self.assertEqual(image.size, (size, size))
                     self.assertEqual(fnv(upload(image)), tag)
+
+    @unittest.skipUnless(os.name == "nt", "requires x86 MSVC and WGL")
+    def test_driver_default_and_opt_out(self):
+        cache = sources.ROOT / "sources" / sources.REVISION
+        if not (cache / sources.ARCHIVE.name).exists():
+            self.skipTest("OpenGLide cache not populated")
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            sources.prepare(root, False)
+            exe = root / "sky.exe"
+            flags = f'/DWIN32 /D_WINDOWS /DCPPDLL /O2 /I"{root}" /I"{root}/platform/windows"'
+            with patch.dict(os.environ, {"CL": flags}):
+                compile_fixture(Path(__file__).parent / "renderer/sky_dispatch.cpp", exe)
+            subprocess.run([exe], check=True, cwd=root, timeout=45)
 
     def test_program(self):
         preview = os.environ.get("SKY_PREVIEW") == "1"

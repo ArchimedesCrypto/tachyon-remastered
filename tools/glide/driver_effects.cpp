@@ -88,7 +88,7 @@ struct Context {
     void init() {
         initialized=true;
         char flag[2];
-        const bool useSky=GetEnvironmentVariableA("TACHYON_SKY",flag,sizeof(flag))==1 && flag[0]=='1';
+        const bool useSky=!(GetEnvironmentVariableA("TACHYON_SKY",flag,sizeof(flag))==1 && flag[0]=='0');
         char setting[96];
         disabled=GetEnvironmentVariableA("TACHYON_VFX",setting,sizeof(setting))==1 && setting[0]=='0';
         const bool useGate=!disabled && gate.read();

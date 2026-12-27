@@ -2,6 +2,7 @@
 #include "streamed_plates.h"
 #include "ui_icons.h"
 #include "shipyard_views_keys.h"
+#include "ui_widgets_keys.h"
 #include "icon_keys.h"
 #include "wire_keys.h"
 #include "wingmen_keys.h"
@@ -70,8 +71,49 @@ static_assert(sizeof(ViewRecord)==16 && length(entries)==16, "SYV1 inventory");
 streamed_plates::Cache<ViewRecord,16,4> views{};
 }
 
-bool draw(const materials::Key& key, const TVertexStruct* vertices, long count) {
+namespace widgets {
+using ui_widgets_keys::entries;
+struct Record {
+    uint64_t tag;
+    uint32_t slot, crc;
+    bool dimensions(unsigned& width, unsigned& height) const {
+        const auto& tile=entries[slot-1];
+        width=tile.width*4;
+        height=tile.height*4;
+        return tag==tile.tag;
+    }
+};
+static_assert(sizeof(Record)==16 && length(entries)==99, "WGT1 inventory");
+// Two 1024-square textures at most (8 MiB), plus 4 MiB during replacement.
+streamed_plates::Cache<Record,length(entries),2> cache{};
+
+bool draw(const materials::Key& key, const TVertexStruct* v, const TTextureStruct* uv) {
+    unsigned slot=0;
+    for (const auto& tile:entries) {
+        ++slot;
+        if (key.tag!=tile.tag || key.width!=tile.width || key.height!=tile.height) continue;
+        instruments::Rect box;
+        if (!instruments::rectangle(v,box,Glide.WindowWidth)) return false;
+        station::Draw state;
+        if (!cache.bind(slot,"LabWidgets.pack","WGT1")) return false;
+        // Keep the game's frame window within a sheet or padded upload.
+        glBegin(GL_TRIANGLES);
+        for (int i=0; i<2; ++i) {
+            glTexCoord4fv(&uv[i].as); glVertex2fv(&v[i].ax);
+            glTexCoord4fv(&uv[i].bs); glVertex2fv(&v[i].bx);
+            glTexCoord4fv(&uv[i].cs); glVertex2fv(&v[i].cx);
+        }
+        glEnd();
+        return true;
+    }
+    return false;
+}
+}
+
+bool draw(const materials::Key& key, const TVertexStruct* vertices, long count,
+          const TTextureStruct* uv) {
     if (count!=2 || key.format!=11 || key.palette || !plates::enabled()) return false;
+    if (uv && widgets::draw(key,vertices,uv)) return true;
     if (key.height==256 && (key.width==128 || key.width==256)) {
         unsigned slot=0;
         for (const auto& tile:shipyard::entries) {
@@ -109,5 +151,5 @@ bool draw(const materials::Key& key, const TVertexStruct* vertices, long count) 
     return false;
 }
 
-void release() { cache.release(); shipyard::views.release(); }
+void release() { cache.release(); shipyard::views.release(); widgets::cache.release(); }
 }

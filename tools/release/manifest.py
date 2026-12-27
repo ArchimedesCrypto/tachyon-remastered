@@ -61,6 +61,16 @@ def study_files():
             files[f"assets/studies/{folder}/{name}.png"] = category
 
     pictures(
+        "ui_widgets/r01",
+        "icons",
+        """
+        agldspr7 ggldspr7 gld_spr7 gld_spr1 gld_spr2 gld_spr3 gld_spr4
+        scr1_spr scr2_spr scr3_spr scr4_spr scr5_spr scr6_spr bsc1_spr bsc2_spr
+        slt_spr1 slt_spr2 slt_spr3 slt_spr4 slt_spr5
+        lgt1_spr lgt2_spr lgt3_spr lgt4_spr lgt5_spr lgt6_spr
+    """,
+    )
+    pictures(
         "shipyard_views/r01",
         "stills",
         """

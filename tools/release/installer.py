@@ -12,15 +12,14 @@ import tempfile
 import zlib
 
 from tools.glide import briefings, cabin, fleet_packs, plates, rooms, worlds
-from tools.glide import shipyard_views, world_packs
+from tools.glide import ui_widgets, world_packs
 from tools.lab import revisions
 from tools.lab.revisions import MAX_COMPONENT
 
 FLAGS = ("LabShape.kite", "LabArt.enabled", "LabWidescreen.enabled")
 SETTINGS = "OpenGLid.ini"
 STREAMS = {m.FILENAME: (m, magic) for m, magic in zip(
-    revisions.STREAMS, (b"PRT1", b"ICN1", b"ENC1", b"MED1"), strict=True)}
-STREAMS[shipyard_views.FILENAME] = (shipyard_views, b"SYV1")
+    revisions.STEAM_STREAMS, (b"PRT1", b"ICN1", b"ENC1", b"MED1", b"SYV1", ui_widgets.MAGIC), strict=True)}
 FILES = (*revisions.FILES, *revisions.WIDE_FILES.values(), *cabin.WIDE_PACKS, *cabin.WIDE_FULL_PACKS,
          *world_packs.HULL_FILES.values(), *STREAMS, *FLAGS, SETTINGS)
 
@@ -84,7 +83,11 @@ def check_stream(name, data):
         if module is revisions.portraits:
             w = h = module.SIZE
         else:
-            _, tag, (w, h) = module.SLOTS[slot-1]
+            if module is ui_widgets:
+                tile = module.SLOTS[slot-1]
+                tag, w, h = tile.tag, tile.width * module.SCALE, tile.height * module.SCALE
+            else:
+                _, tag, (w, h) = module.SLOTS[slot-1]
             require(tag == row[0], "Invalid stream tag")
         end = offset + 4*w*h
         require(end <= len(data) and zlib.crc32(data[offset:end]) == crc, "Invalid stream pixels")

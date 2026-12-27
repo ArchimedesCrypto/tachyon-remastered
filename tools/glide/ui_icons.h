@@ -3,6 +3,7 @@
 #include "plates.h"
 
 namespace ui_icons {
-bool draw(const materials::Key& key, const TVertexStruct* vertices, long count);
+bool draw(const materials::Key& key, const TVertexStruct* vertices, long count,
+          const TTextureStruct* uv=nullptr);
 void release();
 }

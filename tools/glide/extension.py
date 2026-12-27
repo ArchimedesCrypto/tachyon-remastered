@@ -16,6 +16,7 @@ SOURCES = (
     "combat_vfx_keys.h",
     "fleet_drives.h",
     "shipyard_views_keys.h",
+    "ui_widgets_keys.h",
     "icon_keys.h",
     "wire_keys.h",
     "wingmen_keys.h",
@@ -328,7 +329,7 @@ def integrate(directory):
     // Preserve placement observations and survey diagnostics while art is off.
     if (cabin == canopy::Original && OpenGL.Texture && !use_two_tex &&
         (comm_portraits::draw(material, OGLRender.TVertex, OGLRender.NumberOfTriangles) ||
-         ui_icons::draw(material, OGLRender.TVertex, OGLRender.NumberOfTriangles) ||
+         ui_icons::draw(material, OGLRender.TVertex, OGLRender.NumberOfTriangles, OGLRender.TTexture) ||
          encyclopedia_plates::draw(material, OGLRender.TVertex, OGLRender.NumberOfTriangles) ||
          media_plates::draw(material, OGLRender.TVertex, OGLRender.NumberOfTriangles)))
     {

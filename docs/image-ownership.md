@@ -47,9 +47,13 @@
 
 These are committed studies and renderer entry points. Live verification still requires draw keys, crop, state transitions and timing. Full-frame 4:3 plates use 2880×2160 inside 4K. Smaller images below are for inset or texture use.
 
+### Wave 25
+
+The [release manifest](../tools/release/manifest.py) lists 1,034 PNGs, including 100 [model reviews](model-coverage.md). The [26 widget sheets](../assets/studies/ui_widgets/r01) supply 31 sheet tiles and 68 distinct frame uploads in [the Steam renderer](steam-world-runtime.md).
+
 ### Waves 16–22
 
-The [release manifest](../tools/release/manifest.py) lists 957 PNGs, including 100 [model reviews](model-coverage.md). The additional 179 standalone images complete the Job Board set and expand equipment, interface and cinematic coverage.
+These 179 standalone images complete the Job Board set and expand equipment, interface and cinematic coverage.
 
 | Set | Added PNGs | Study folders |
 | --- | ---: | --- |

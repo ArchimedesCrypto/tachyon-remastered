@@ -205,7 +205,7 @@ def steam():
             yield name, cabin.pack_named(name)
         for name, (module, _) in installer.STREAMS.items():
             packet = module.pack()
-            if module.HEADER.unpack_from(packet)[1] != len(module.SLOTS):
+            if len(packet) != module.MAX_BYTES or module.HEADER.unpack_from(packet)[1] != len(module.SLOTS):
                 raise ValueError(f"Incomplete Steam stream {name}")
             yield name, packet
             del packet

@@ -6,11 +6,13 @@ from itertools import chain
 from tarfile import TarFile, TarInfo
 
 from tools.glide import (
-    briefings, build, cabin, encyclopedia_pack, fleet_packs, media_pack, model, plates, portraits, rooms, ui_icons, worlds,
+    briefings, build, cabin, encyclopedia_pack, fleet_packs, media_pack, model, plates, portraits, rooms,
+    shipyard_views, ui_icons, ui_widgets, worlds,
 )
 
 
 STREAMS = (portraits, ui_icons, encyclopedia_pack, media_pack)
+STEAM_STREAMS = (*STREAMS, shipyard_views, ui_widgets)
 ROOM_FILES = {slot: f"LabRoom{slot}.pack" for slot in rooms.ROOMS}
 
 

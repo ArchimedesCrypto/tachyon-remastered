@@ -13,7 +13,7 @@ from zlib import crc32
 from PIL import Image, ImageChops
 
 from tests.test_renderer import INCLUDE, compile_fixture
-from tools.glide import extension, shipyard_views, sources, ui_icons
+from tools.glide import extension, shipyard_views, sources, ui_icons, ui_widgets
 from tools.glide.ui_icons import HEADER, ENTRY, ROOT, SLOTS
 
 
@@ -117,7 +117,24 @@ class IconRuntimeTests(unittest.TestCase):
             views[offset] ^= 1
             (root / "broken.pack").write_bytes(views)
             views[offset] ^= 1
+            widgets = bytearray(ui_widgets.pack())
+            (root / "widgets.pack").write_bytes(widgets)
+            widgets[HEADER.size + ENTRY.size * len(ui_widgets.SLOTS)] ^= 1
+            (root / "bad-widget.pack").write_bytes(widgets)
+            del widgets
             print(subprocess.check_output([exe], cwd=root, timeout=60).decode().strip())
+            with (root / "widgets.bin").open("rb") as capture:
+                for tile in ui_widgets.SLOTS:
+                    w, h, top, rows = (v * 4 for v in (tile.width, tile.height, tile.top, tile.rows))
+                    with Image.open(ui_widgets.ROOT / (tile.stem.lower() + ".png")) as sheet:
+                        image = ui_widgets.tile(sheet, w, h, top, rows)
+                    self.assertTrue(capture.read(w*h*4) == image.tobytes(), tile)
+                    bg = Image.new("RGBA", (w, rows), (0, 0, 255, 255))
+                    expected = Image.alpha_composite(bg, image.crop((0, 0, w, rows))).convert("RGB")
+                    actual = Image.frombytes("RGB", (w, rows), capture.read(w*rows*3), "raw", "RGB", 0, -1)
+                    for _, error in ImageChops.difference(expected, actual).getextrema():
+                        self.assertLessEqual(error, 1, tile)
+                self.assertFalse(capture.read(1))
             for slot, (path, _, (w, h)) in enumerate(shipyard_views.SLOTS, 1):
                 size = w, 1024
                 image = Image.frombytes("RGBA", size, bytes(views[offset:offset+w*1024*4]))

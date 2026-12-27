@@ -95,8 +95,8 @@ struct Cache {
         return name;
     }
 
-    bool draw(unsigned slot, const instruments::Rect& box, const char* path, const char* magic,
-              float bottomUV=1.f) {
+    // Call inside station::Draw to restore bindings even when the upload fails.
+    bool bind(unsigned slot, const char* path, const char* magic) {
         if (!tried) {
             tried = true;
             FILE* input = fopen(path,"rb");
@@ -104,14 +104,18 @@ struct Cache {
             else if (input) fclose(input);
         }
         if (!file || !locations[slot].offset) return false;
-        // Preserve the game's projection, viewport and scissor. Draw also guards
-        // texture binding on first upload and on every fallback path.
-        station::Draw state;
         const GLuint name = texture(slot);
         if (!name) return false;
         glEnable(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D,name);
         glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_REPLACE);
+        return true;
+    }
+
+    bool draw(unsigned slot, const instruments::Rect& box, const char* path, const char* magic,
+              float bottomUV=1.f) {
+        station::Draw state;
+        if (!bind(slot,path,magic)) return false;
         glBegin(GL_QUADS);
         glTexCoord2f(0,0); glVertex2i(box.left,box.top);
         glTexCoord2f(1,0); glVertex2i(box.right(),box.top);

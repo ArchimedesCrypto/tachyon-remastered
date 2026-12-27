@@ -85,8 +85,11 @@ def steam(directory, width):
             sizes[name] = (directory/name).stat().st_size
     # All streamed caches upload synchronously. Charge the largest incoming
     # RGBA plate (a tall Shipyard canvas), not the GPU-resident LRU textures.
-    from . import shipyard_views
-    scratch = max(4*w*h for _, _, (w, h) in shipyard_views.SLOTS)
+    from . import shipyard_views, ui_widgets
+    scratch = max(
+        max(4*w*h for _, _, (w, h) in shipyard_views.SLOTS),
+        max(4*s.width*s.height*ui_widgets.SCALE**2 for s in ui_widgets.SLOTS),
+    )
     mapped = scratch + image_size((directory/"Glide2x.dll").read_bytes())
     return budget(sizes, mapped, width)
 

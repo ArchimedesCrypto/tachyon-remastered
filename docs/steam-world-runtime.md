@@ -27,9 +27,13 @@ Set `TACHYON_WORLD_VARIANT` to one optional study in the game process environmen
 
 Regenerate the compact measurements using `python -m tools.glide.world_packs` with the local retail installation available. The generator reads the archive without writing retail images or meshes. It emits index hashes, ownership masks, packet units, bounds and sparse rounded distance and centroid fingerprints. The automatic effect table excludes the existing 2D and flyable keys. Set `TACHYON_VFX=0` before launch to disable automatic gate and combat effects and the nine additional flight plumes.
 
-## Shipyard and combat
+The procedural sky is enabled by default. Set `TACHYON_SKY=0` before launch to retain stock nebula and fog textures. The shader only runs on recognized back-buffer cards with fixed-function fog off. Planet cards and nebulae narrower than 256 logical pixels keep the original draw.
 
-The Steam build requires all five streamed indexes. It includes 171 ICN1 plates with the refreshed equipment and HUD art, 290 MED1 plates, 64 ENC1 plates, 125 PRT1 portraits and 16 SYV1 previews. The 26 static comm keys reuse PRT1 slots. Their separate study PNGs are included in the source and runtime inventories.
+## Widgets, shipyard and combat
+
+The Steam build requires all six streamed indexes. It includes 171 ICN1 plates with the refreshed equipment and HUD art, 290 MED1 plates, 64 ENC1 plates, 125 PRT1 portraits, 16 SYV1 previews and 99 WGT1 widget slots. The 26 static comm keys reuse PRT1 slots. Their separate study PNGs are included in the source and runtime inventories.
+
+`LabWidgets.pack` serves 31 sheet tiles and 68 distinct animation frames from [26 widget sheets](../assets/studies/ui_widgets/r01). The game controls frame timing and the source rectangle. The driver checks the index and each upload by CRC32. Missing or damaged entries leave the stock draw intact. Two cached textures use at most 8 MiB on the GPU, with up to 4 MiB more during replacement.
 
 `LabShipyard.pack` owns the Orion and Mako preview keys in place of the two legacy LabArt entries. Its 4096-pixel-high sources are filtered to four samples per logical pixel. The tallest upload is 1024 × 2048. The driver validates the index and each requested payload by CRC32, keeps four textures in LRU order and leaves invalid or absent views to the game. The installer tracks the pack for rollback. The x86 budget includes an 8 MiB upload buffer. GPU texture storage is separate.
 

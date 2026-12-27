@@ -19,7 +19,7 @@ class DriverIntegrationTests(unittest.TestCase):
         revision = extension.revision()
         for name in (
             "frontend_keys.h", "frontend_screens.h", "frontend_screens.cpp",
-            "combat_vfx.h", "combat_vfx_keys.h", "fleet_drives.h", "shipyard_views_keys.h",
+            "combat_vfx.h", "combat_vfx_keys.h", "fleet_drives.h", "shipyard_views_keys.h", "ui_widgets_keys.h",
             "sky_keys.h", "sky_shader.h", "gate_effects.h", "driver_effects.h", "driver_effects.cpp",
         ):
             self.assertEqual(extension.SOURCES.count(name), 1)
@@ -107,11 +107,12 @@ struct { int WindowWidth=640, WindowHeight=480; struct { int OriginInformation=0
 struct TVertexStruct { float ax,ay,az,bx,by,bz,cx,cy,cz; };
 struct TTextureStruct { float as,at,aoow,bs,bt,boow,cs,ct,coow; };
 struct TColorStruct { float ar,ag,ab,aa,br,bg,bb,ba,cr,cg,cb,ca; };
-bool enabled=false, fail=false;
+bool enabled=false, fail=false, optOut=true;
 unsigned bound=0, deleted=0, compiled=0;
 DWORD GetEnvironmentVariableA(const char* key,char* value,DWORD size) {
-    if (!enabled) return 0;
-    const char* text=std::strcmp(key,"TACHYON_SKY")==0 ? "1" : "abcd,64,64,3,0.5,0.25";
+    const bool sky=std::strcmp(key,"TACHYON_SKY")==0;
+    if (!(sky ? optOut : enabled && std::strcmp(key,"TACHYON_GATE")==0)) return 0;
+    const char* text=sky ? "0" : "abcd,64,64,3,0.5,0.25";
     assert(std::strlen(text)<size);
     std::strcpy(value,text);
     return std::strlen(text);
@@ -164,6 +165,7 @@ int main() {
     quad(10,10,310,310,0);
     assert(!begin(skyKey,v,colors,uv,2) && !compiled);
     release();
+    optOut=false;
     enabled=fail=true;
     assert(!begin(skyKey,v,colors,uv,2) && !bound && compiled==2);
     release();
@@ -178,6 +180,7 @@ int main() {
     release();
     release();
     assert(!bound && deleted==2);
+    optOut=true;
     enabled=false;
     fail=true;
     const auto& s=combat_vfx::keys[0];

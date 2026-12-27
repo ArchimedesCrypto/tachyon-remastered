@@ -74,6 +74,10 @@ class Installation(unittest.TestCase):
             if magic == b"PRT1":
                 pixels = bytes(module.SIZE**2*4)
                 entry = module.ENTRY.pack(1, zlib.crc32(pixels))
+            elif magic == b"WGT1":
+                tile = module.SLOTS[0]
+                pixels = bytes(tile.width * tile.height * module.SCALE**2 * 4)
+                entry = module.ENTRY.pack(tile.tag, 1, zlib.crc32(pixels))
             else:
                 _, tag, (w, h) = module.SLOTS[0]
                 pixels = bytes(w*h*4)

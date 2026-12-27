@@ -2,6 +2,8 @@
 
 The Steam game has a 3dfx mode. That mode expects a Glide 2 graphics library. The lab can compile [OpenGLide](https://github.com/voyageur/openglide/tree/ad9a3ddbf17b42e73fa7fbae09bceef1ebddcd92) for the original 32-bit program and translate Glide operations to OpenGL. Use this for controlled comparisons on your own installed game. No game data goes into the build.
 
+The [Steam package](steam-world-runtime.md) includes 26 animated UI sheets in `LabWidgets.pack`. The procedural sky shader runs by default on eligible nebula and fog draws. Set `TACHYON_SKY=0` before launch to disable it.
+
 ## Build on Windows
 
 Use Python 3.10+, Pillow for the font mask, Visual Studio Build Tools with x86 C++ and the Windows SDK. The commands run from the project root. The first two commands can fetch missing dependencies over HTTPS. The remaining commands work offline once the cache exists. The [viewer environment](play.md#first-time-setup-on-a-fresh-checkout) already includes Pillow.
