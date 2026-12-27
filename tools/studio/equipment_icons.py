@@ -1,17 +1,22 @@
 """Run python -m tools.studio.equipment_icons [--archive PATH] to draw studies.
 Only --archive regenerates the C++ lookup table. Art has no archive dependency.
+The drawings live in icons.py; Panel remains the kit used by equip_extra.
 """
 import argparse
 from io import BytesIO
-from math import cos, sin, tau
 from pathlib import Path
 from random import Random
+import subprocess
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+from . import icons
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "assets/studies/icons/r01"
 SHEET = ROOT / ".local/icons-preview/sheet.png"
+COMPARE = ROOT / ".local/icons-preview/wave24a_core_icons_compare.png"
+WAVE_8C = "344409c"
 GROUPS = {
     "Laser": "GLINTLSR CUTLASER DEIMSLSR INDUSLSR XCMBTLSR MNINGLSR PULSRLSR",
     "Cannon": "RAIL_GUN TITBLAST",
@@ -159,236 +164,42 @@ class Panel:
         return self.base.resize((self.width*4, 128), Image.Resampling.LANCZOS)
 
 
-# Rear housing length, barrel offsets, bore radius, winding count, finish, emitter.
-GUNS = {
-    "GLINTLSR": (19, [0], 1.8, 3, TEAL, LIME),
-    "CUTLASER": (25, [-3, 3], 2, 2, TEAL, RED),
-    "DEIMSLSR": (30, [0], 5, 4, DARK, UV),
-    "INDUSLSR": (22, [0], 4, 6, OCHRE, FIRE),
-    "XCMBTLSR": (24, [-5, 0, 5], 1.8, 3, TEAL, ICE),
-    "MNINGLSR": (32, [-4, 4], 3, 2, OCHRE, LIME),
-    "PULSRLSR": (17, [0], 3, 8, COPPER, FIRE),
-    "RAIL_GUN": (21, [-4, 4], 1.6, 5, DARK, ICE),
-    "TITBLAST": (33, [0], 6, 2, OCHRE, RED),
-    "PLASBOLT": (20, [0], 4, 5, TEAL, UV),
-    "PLASCHRG": (27, [-6, 6], 2, 4, COPPER, UV),
-    "ICN_BLAST": (26, [0], 6, 3, DARK, LIME),
-    "ICN_HLASR": (27, [-4, 4], 3, 4, TEAL, LIME),
-    "ICN_LLASR": (16, [0], 2, 2, TEAL, LIME),
-    "ICN_RAIL": (22, [-5, 5], 1.8, 3, STEEL, LIME),
-    "ICN_TCANN": (30, [-6, 0, 6], 2.4, 2, DARK, LIME),
-}
-
-
-def gun(name):
-    length, offsets, radius, coils, paint, color = GUNS[name]
-    p = Panel(64, color)
-    h = max(6, radius + max(offsets) + 2)
-    if "RAIL" in name or name == "PLASCHRG":
-        p.bar(length, 16, 58, 1.5)
-    for offset in offsets:
-        y = 16+offset
-        end = 60 - (3 if len(offsets) == 3 and offset else 0)
-        p.tube(length, end, y, radius)
-        p.tube(end-7, end-1, y, radius+.8, paint)
-        p.bar(end-.6, y, end+.6, radius*1.55)
-        if radius >= 3:
-            for x in range(end-6, end-2):
-                p.line((x, y-1, x, y+1), INK, .5)
-    for i in range(coils):
-        x = length+2+i*3
-        p.tube(x, x+2.5, 16, h-.6, COPPER if i%2 == 0 else STEEL)
-    p.box(3, 16-h+2, length, 2*h-4, DARK)
-    p.box(7, 16-h, length-3, 2*h, paint, 3)
-    p.plate((4, 14, 10, 10, length-2, 10, length+2, 16,
-             length-4, 20, 6, 20), DARK)
-    p.box(9, 16+h-1, 7, 3)
-    p.core(length-3, 15, min(5, h*.65))
-    for x in range(7, length-8, 2):
-        p.line((x, 17, x+1, 14), STEEL, .9)
-    if paint == OCHRE:
-        p.hazard(10, 16+h-3, 5)
-    if name.startswith("PLAS"):
-        p.core(39, 16, 7)
-    return p
-
-
-# Body radius, tail span, nose length, livery, guidance lamp.
-ORDNANCE = {
-    "FISTMISL": (4, 10, 10, COPPER, RED),
-    "HELOSRKT": (3, 7, 15, OCHRE, FIRE),
-    "MSLHEAVY": (6, 12, 9, DARK, FIRE),
-    "MSLSWARM": (2, 4, 10, TEAL, LIME),
-    "SLAGMISL": (5, 8, 6, OCHRE, RED),
-    "TESLADRT": (2, 11, 22, TEAL, ICE),
-    "SECOTORP": (7, 10, 6, TEAL, FIRE),
-    "SHLDDIRP": (6, 8, 12, COPPER, ICE),
-    "PLASBOMB": (9, 11, 5, DARK, UV),
-    "PLASRCKT": (4, 12, 13, TEAL, UV),
-    "ICN_SECO": (7, 9, 8, STEEL, LIME),
-    "ICN_STNGR": (3, 10, 18, DARK, LIME),
-}
-
-
-def missile(name):
-    r, span, nose, paint, color = ORDNANCE[name]
-    p = Panel(64, color)
-    for y in ([7, 16, 25] if name == "MSLSWARM" else [16]):
-        tip = 60 if y == 16 else 50
-        x = tip-nose
-        for s in (-1, 1):
-            p.plate((7, y, 4, y+s*span, 10, y+s*span, 25, y), paint)
-        p.tube(4, 12, y, r*.85)
-        p.tube(9, x+1, y, r)
-        p.tube(12, 18, y, r+.4, paint)
-        p.plate((x, y-r, x+nose*.5, y-r*.68, tip, y,
-                 x+nose*.5, y+r*.68, x, y+r), paint)
-        p.line((x, y, tip-1, y), DARK, .7)
-        p.bar(x-2, y, x, r*1.7)
-        p.bar(3, y, 4, r)
-        if r >= 5:
-            p.hazard(20, y, 4)
-            p.core(x-8, y, r*.85)
-        else:
-            p.bar(21, y, 28)
-    return p
-
-DEVICES = {
-    "CRNADEVC": (12, FIRE), "EMPBURST": (6, ICE), "TRACWAVE": (3, LIME),
-    "INRTMINE": (4, FIRE), "POWRMINE": (8, RED), "RMOTMINE": (5, LIME),
-    "SHLDMINE": (7, UV),
-}
-
-
-def device(name):
-    spokes, color = DEVICES[name]
-    p = Panel(64, color)
-    mine = name.endswith("MINE")
-    x = 32 if mine else 21
-    if not mine:
-        for i in range(3):
-            u = 39+i*7
-            if name == "EMPBURST":
-                wave = (u+3, 7, u-1, 16, u+3, 16, u-1, 25)
-            elif name == "TRACWAVE":
-                wave = (u+4, 11-i*3, u, 16, u+4, 21+i*3)
-            else:
-                wave = (u, 11-i*3, u+4, 16, u, 21+i*3)
-            p.line(wave, color, 1.6, True)
-    for i in range(spokes):
-        a = tau*i/spokes
-        u, v = x+(23 if mine else 14)*cos(a), 16+11*sin(a)
-        p.line((x, 16, u, v), INK, 4)
-        p.line((x, 15, u, v-1), STEEL, 1)
-        p.box(u-2, v-2, 4, 4, COPPER)
-        p.bar(u-1, v, u+1)
-    p.core(x, 16, 10)
-    return p
-
-
-# Phosphor legends over interchangeable instrument chassis.
-LEGENDS = {
-    "BURNCARD": ("boost", FIRE), "BURNDEVC": ("jet", FIRE),
-    "EXAFBURN": ("twin", FIRE), "LATTHRST": ("lateral", ICE),
-    "SPEDINCR": ("speed", LIME), "EWJAMING": ("wave", UV),
-    "LOCKDEFN": ("break", RED), "RADSCREN": ("mesh", ICE),
-    "LOCKWARN": ("alert", FIRE), "SHLDMNGT": ("shield", ICE),
-    "SMRTSHLD": ("shield", LIME), "ENCMBSCN": ("scan", LIME),
-    "ENFOGRDR": ("scan", FIRE), "KYSIGSCN": ("signal", UV),
-    "PIPCARD": ("pip", LIME), "TARGCARD": ("target", FIRE),
-    "TRCKENHN": ("trail", ICE), "WEPNMGMT": ("banks", RED),
-    "AMMOHOLD": ("ammo", OCHRE),
-}
-
-
-def module(name):
-    mark, color = LEGENDS[name]
-    p = Panel(32, color)
-    card = name.endswith("CARD")
-    p.box(3, 3, 26, 26, TEAL if card else STEEL, 4)
-    p.box(5, 5, 22, 21, DARK, 3)
-    p.box(7, 7, 18, 17, INK, 2)
-    for x in (6, 26):
-        for y in (6, 25):
-            p.core(x, y, 1.25)
-    for x in range(10, 23, 2):
-        p.line((x, 26, x, 29 if card else 27.5), OCHRE if card else INK, 1)
-
-    def trace(*points):
-        p.line(points, color, 1.45, True)
-
-    def ring(r):
-        p.lamp.ellipse(((16-r)*S, (15-r)*S, (16+r)*S, (15+r)*S), outline=color, width=S)
-
-    if mark in ("boost", "speed", "lateral"):
-        if mark == "lateral":
-            trace(13, 10, 8, 15, 13, 20)
-            trace(19, 10, 24, 15, 19, 20)
-        elif mark == "speed":
-            ring(7)
-            trace(13, 18, 22, 10)
-            p.core(16, 15, 2)
-        else:
-            for y in (13, 18):
-                trace(10, y+2, 16, y-2, 22, y+2)
-    elif mark in ("jet", "twin"):
-        for x in ([16] if mark == "jet" else [12, 20]):
-            p.box(x-3, 8, 6, 7, COPPER)
-            trace(x-2, 16, x, 22, x+2, 16)
-    elif mark in ("wave", "signal"):
-        trace(8, 16, 11, 16, 13, 10, 16, 21, 19, 12, 21, 16, 24, 16)
-        if mark == "signal":
-            ring(8)
-    elif mark in ("scan", "target", "break"):
-        ring(6)
-        if mark == "scan":
-            ring(3)
-            trace(16, 15, 22 if color == FIRE else 11, 9)
-            p.core(19, 18, 1.7)
-        elif mark == "target":
-            trace(16, 7, 16, 23)
-            trace(8, 15, 24, 15)
-        else:
-            trace(9, 22, 23, 8)
-    elif mark == "shield":
-        trace(10, 10, 16, 8, 22, 10, 21, 17, 16, 22, 11, 17, 10, 10)
-        if color == LIME:
-            trace(13, 14, 16, 17, 19, 12)
-        else:
-            trace(16, 9, 16, 21)
-    elif mark == "alert":
-        trace(9, 21, 16, 9, 23, 21, 9, 21)
-        trace(16, 13, 16, 17)
-        p.bar(15, 19, 17)
-    elif mark == "mesh":
-        for i in range(10, 23, 4):
-            trace(i, 9, i, 21)
-            trace(10, i-1, 22, i-1)
-    elif mark == "pip":
-        trace(9, 10, 23, 10, 23, 21, 9, 21, 9, 10)
-        p.box(15, 14, 7, 6, TEAL)
-    elif mark == "trail":
-        for i in range(4):
-            p.core(10+i*4, 20-i*3, 1+i*.7)
-    elif mark in ("banks", "ammo"):
-        for i in range(3):
-            x = 9+i*5
-            y = 10 if mark == "ammo" else 9+i*3
-            p.box(x, y, 4, 22-y, COPPER if mark == "ammo" else DARK)
-            p.bar(x+.5, y+1, x+3.5, 2)
-    else:
-        raise ValueError(mark)
-    return p
-
-
 def render(name):
-    if name in GUNS:
-        return gun(name).finish()
-    if name in ORDNANCE:
-        return missile(name).finish()
-    if name in DEVICES:
-        return device(name).finish()
-    return module(name).finish()
+    return icons.render(name)
+
+
+def previous(name):
+    """The Wave 8C drawing, from history rather than a second copy in the tree."""
+    art = subprocess.run(["git", "show", f"{WAVE_8C}:assets/studies/icons/r01/{name}.png"],
+                         cwd=ROOT, check=True, capture_output=True).stdout
+    return Image.open(BytesIO(art)).convert("RGBA")
+
+
+def compare():
+    """Private sheet: retail, Wave 8C and current art, one icon to a row."""
+    from tachyon.archive import Region, directory
+    from tachyon.inventory import locate
+
+    path = locate() / "TACHYON.PFF"
+    sheet = Image.new("RGB", (3*272+8, len(ICONS)*152+24), "#1b232d")
+    draw = ImageDraw.Draw(sheet)
+    for x, title in enumerate(("Retail 2000 original", "Previous Wave 8C icon", "New faithful 4x remaster")):
+        draw.text((x*272+8, 6), title, "#ffffff")
+    with path.open("rb") as stream:
+        entries = directory(Region(stream, path.name, 0, path.stat().st_size))[1]
+        for row, name in enumerate(ICONS):
+            entry = entries[name + ".PCX"]
+            with Image.open(BytesIO(entry.read(0, entry.size))) as pcx:
+                pcx.info["transparency"] = 0
+                retail = pcx.convert("RGBA").resize((pcx.width*4, 128), Image.Resampling.NEAREST)
+            y = row*152+24
+            draw.line((0, y, sheet.width, y), "#41505f")
+            draw.text((8, y+4), f"{row+1:02} {name}", "#adc3cd")
+            with Image.open(OUTPUT / (name + ".png")) as current:
+                for x, art in enumerate((retail, previous(name), current)):
+                    sheet.paste(art, (x*272+8, y+20), art)
+    COMPARE.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(COMPARE)
 
 
 def build():
@@ -410,7 +221,10 @@ def build():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path)
+    parser.add_argument("--compare", action="store_true", help="write the private retail comparison")
     args = parser.parse_args()
     if args.archive:
         write_keys(args.archive)
     build()
+    if args.compare:
+        compare()
