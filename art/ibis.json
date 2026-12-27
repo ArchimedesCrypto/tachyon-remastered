@@ -11,17 +11,17 @@
     {"id": "near", "min_height_px": 154, "triangles": 120000},
     {"id": "far", "min_height_px": 0, "triangles": 9000}
   ],
-  "bounds_m": [16.2, 10.5, 28.6],
+  "bounds_m": [225.219, 153.876, 727.896],
   "max_texture": 1024,
   "required_materials": ["Ceramic", "Copper", "Lagoon", "Ink", "Pearl", "Titanium", "Brass", "Glass", "Drive", "Signal"],
   "anchors": {
-    "bridge": [0, 1.86, 3.15],
-    "transfer.port": [2.93, -4.4, -0.89],
-    "transfer.starboard": [-2.93, -4.4, -0.89],
-    "beacon": [0.18, 4.44, 4.33],
-    "exhaust.center": [0, 12.79, 0.22],
-    "exhaust.port": [1.64, 12.3, -0.44],
-    "exhaust.starboard": [-1.64, 12.3, -0.44],
-    "receiver": [0, -13.14, -1.47]
+    "bridge": [0, -293, 22],
+    "transfer.port": [34, -25, -70],
+    "transfer.starboard": [-34, -25, -70],
+    "beacon": [0, 12, 66],
+    "exhaust.center": [0, 286, -5],
+    "exhaust.port": [80, 150, -5],
+    "exhaust.starboard": [-80, 150, -5],
+    "receiver": [0, -340, -40]
   }
 }
