@@ -2,7 +2,7 @@
 
 [Inventory and audio evidence](cinematics-inventory.md) · [Intro edit list](intro-pilot.md) · [Art direction](art-direction.md) · [Blender script](../tools/studio/cinematics_pilot.py) · [Checks](../tests/test_cinematics_pilot.py)
 
-Thirteen Cycles keyframes for look approval before any fan-out. They are stills. No motion, sound, wrapper hook or game session was produced or tested here.
+The five intro plates use the original pilot. The eight travel and departure plates use the [scene renderer](../tools/studio/cinematics_v2.py) and [clock checks](../tests/test_cinematics_v2.py). The renderer also produces private comparison sheets and 30 fps previews. No wrapper or game session is involved.
 
 Values marked **decoded** were read offline from the scripts and meshes of Steam build 19321. They are what the data requests, not what a running game was observed to do. Geometry and textures in the frames are new or come from this repository.
 
@@ -17,16 +17,16 @@ Values marked **decoded** were read offline from the scripts and meshes of Steam
 | Intro | [3](../assets/studies/cinematics_pilot/r01/intro_shot3.png) | Picture 533, 35.533 s | Pegasus pair and red limb |
 | Intro | [4](../assets/studies/cinematics_pilot/r01/intro_shot4.png) | Picture 834, 55.600 s | Strike on the frontier fortress |
 | Intro | [Hero 16:9](../assets/studies/cinematics_pilot/r01/intro_hero_16x9.png) | Picture 486 | Frame 1 with the sensor opened from 36 to 48 mm |
-| TCG gate | [1](../assets/studies/cinematics_pilot/r01/tcg_gate_1.png) | T+2 s | Closed claws, first motes, Orion on approach |
+| TCG gate | [1](../assets/studies/cinematics_pilot/r01/tcg_gate_1.png) | T+2 s | Closed claws and charging emitters |
 | TCG gate | [2](../assets/studies/cinematics_pilot/r01/tcg_gate_2.png) | T+6 s | Eighteen lenses feed the center, `GATE_FLR` ignites |
 | TCG gate | [3](../assets/studies/cinematics_pilot/r01/tcg_gate_3.png) | T+13.75 s | `GATE_WAY` full size between three free pylons |
-| TCG gate | [4](../assets/studies/cinematics_pilot/r01/tcg_gate_4.png) | `HYPER1`, after 6 s | Orion in the tunnel |
-| Departure | [1](../assets/studies/cinematics_pilot/r01/departure_1.png) | Storyboard | Launch doors part on Jupiter |
-| Departure | [2](../assets/studies/cinematics_pilot/r01/departure_2.png) | Storyboard | Orion clears the keel bay |
-| Departure | [3](../assets/studies/cinematics_pilot/r01/departure_3.png) | Storyboard | Pan past the Sol starbase, Jupiter and Europa |
-| Departure | [4](../assets/studies/cinematics_pilot/r01/departure_4.png) | Storyboard | Full burn toward the distant gate |
+| TCG gate | [4](../assets/studies/cinematics_pilot/r01/tcg_gate_4.png) | T+16.5 s, 8.5 s into `HYPER1` | Orion in the tunnel |
+| Departure | [1](../assets/studies/cinematics_pilot/r01/departure_1.png) | 1.5 s | Orion idles over the runway |
+| Departure | [2](../assets/studies/cinematics_pilot/r01/departure_2.png) | 5.4 s | Turn toward the exit |
+| Departure | [3](../assets/studies/cinematics_pilot/r01/departure_3.png) | 11.98 s | Looking into the gold dock bezel |
+| Departure | [4](../assets/studies/cinematics_pilot/r01/departure_4.png) | 13.3 s | Clear of the bay with Jupiter and Europa |
 
-T is seconds after the open request.
+T is seconds after the open request. Departure times start at the first scene frame.
 
 ## 1 · Intro
 
@@ -64,19 +64,11 @@ One gate is 22 rigid parts: a center, three pylons at 120°, and two back-to-bac
 
 `MEGA_GATE` is a different 34-part mechanism about 206 units across. Folded, its arms close into a segmented ring. Open, they retract into three houses and leave the bore clear. Its vortex rim is violet and grows from 0.1 to 2 between 6 and 12 s. Use it for the exile to Neutral space, not for ordinary jumps.
 
-### Silhouette audit
+### Gate staging
 
-Front view, scaled to the same outer radius and rotated for best overlap. The score is shared area divided by combined area. 1.00 is identical.
+`GATE_OPEN` belongs to `STARGATE.ANM`. The [relay source](../assets/studies/relay/r01/source.blend) retains the individual near parts that the GLB combines by material. The renderer uses the same reflected assemblies and joint pivots as the [gate study](../tools/studio/tcg_gates_faithful.py). The three angle tracks come from the animation records. The vortex and flare use their own scale records.
 
-| Model | Closed | Open | Diameter | Finding |
-| --- | ---: | ---: | --- | --- |
-| [`relay`](../assets/studies/relay/r01/near.glb) | 0.23 | 0.24 | 8.8, original about 82 | **Reject as a Hypergate.** Fixed ring, four piers at 90°, no claws. Smaller than the Orion. |
-| [`mega_gate`](../assets/studies/mega_gate/r01/near.glb) | 0.47 | 0.45 | 211, original about 206 | **Right size and three houses.** Its fixed outer and inner rings are wrong when open, and it cannot fold. |
-| Pilot rig | 0.81 | 0.84 | 82 | New geometry posed from the table above. The closed blades leave a wider center gap than the original. |
-
-The gate frames therefore use the pilot rig, not `relay`. Before gate fan-out, promote it to a study asset, close that center gap and rebuild `mega_gate` with folding arms.
-
-Particle counts, flare size and the violet inside the vortex are art choices. The original middle is darker than frame 3. Frame 3 keeps some violet, as briefed. The tunnel in frame 4 is brighter and busier than the original, with violet streaks and a white exit that we added.
+The gate has no player path or cut to the tunnel. The 18 s edit stages an axial approach and starts the tunnel clock and its sound at 8 s. The 6 s hold overlaps the gate opening. At 14 s the picture cuts to the moving ship in the tunnel. Its camera starts at 104 / 186 / −6 and reaches 298 / 200 / −9 in 6.5 s. The preview follows the player at that final offset beyond the 1 s camera pause. It shows four seconds of the six-second run. The overlap and audio onset are editorial choices pending live verification.
 
 ## 3 · Station departure
 
@@ -84,9 +76,9 @@ Particle counts, flare size and the violet inside the vortex are art choices. Th
 
 The Sol starbase definition names `SBEA01LE`: 15 s of ship motion, camera moves of 4, 4, 4, 2 and 1 s, and a 15.27 s launch effect, `EurpLnch.wav`. Use that scene for the production version.
 
-The four frames follow the requested storyboard, **not** decoded camera positions. The bay interior and opening doors are new. No matching original interior was found.
+The [Sol model](../assets/studies/sol_starbase/r01/near.glb) is translated to put the first OCF dock's socket 8 at the scene origin. The socket is approximately (2.523, −0.066, 189.744) in model space with an identity rotation. The Orion starts at (125, −75, −1800) in script units. It turns, moves to (0, −70, −1850) at 6.75 s and reaches (0, −65, −1800) at 9.75 s. The final run crosses the socket plane at 12.375 s and ends at (0, −65, 1800). The last pose holds for the launch sound.
 
-The original Sol starbase is an octagonal core inside four tapered towers on paired arms, with three blue arrays per tower. Neither [`colony_station`](../assets/studies/colony_station/r01/near.glb), a wheel, nor [`galspan_station`](../assets/studies/galspan_station/r01/near.glb) matches it. The frames use a new station in those proportions.
+Both studies interpret ten script units as one model unit. Positions interpolate linearly, rotations take the shortest turn and the camera looks directly at the player. The renderer reads each Sol camera cut and destination at 0, 4, 8, 12 and 14 s. It does not simulate the engine's aim acceleration or turn limits. Focal lengths, planetary placement, lighting and particle shading are art choices.
 
 ## Clock lock
 
@@ -99,6 +91,23 @@ The original Sol starbase is an octagonal core inside four tapered towers on pai
 7. **Transit.** `HYPERSEQ.WAV` is 9.792 s stereo at 22,050 Hz. The `hyperseq` bank entry is about 10.47 s if it decodes as stereo IMA at that rate. The camera ends sooner, so let the tail continue under the arrival until a capture shows the real cut.
 8. **Accept** a shot when first, middle and last cues are each within one original picture (66.7 ms) with no drift between them.
 
+## Rebuild the travel and departure studies
+
+Use Blender 3.3.1 with OptiX, NumPy, Pillow, a local game installation and FFmpeg on the command path. Run each command for both `sol` and `tcg`.
+
+```text
+python -m tools.studio.cinematics_v2 sol draft
+python -m tools.studio.cinematics_v2 sol plates
+python -m tools.studio.cinematics_v2 sol reference
+python -m tools.studio.cinematics_v2 sol sheet
+python -m tools.studio.cinematics_v2 sol movie
+python -m unittest tests.test_cinematics_pilot tests.test_cinematics_v2 tests.test_privacy tests.test_tracker
+```
+
+Only `plates` replaces the tracked PNGs. The original pilot's `all` command would overwrite them with the older storyboard. Use its individual intro shot names for intro revisions.
+
+Private output stays under `.local/cinematics-v2/`. The left column uses untextured retail geometry at the same camera positions, including closed and open gate endpoints. The right column uses the clean 2880×2160 plates. The previews use 1440×1080, 16 samples and denoising. Blender encodes H.264. External FFmpeg copies the picture stream and encodes the complete WAV as stereo AAC at its native 22,050 Hz. AAC is lossy. No retail audio or comparison images belong in the pack.
+
 ## Template for fan-out
 
 1. Read the scene script. Record time, pause, anchor, camera and sound per frame. Confirm the live trigger.
@@ -109,19 +118,3 @@ The original Sol starbase is an octagonal core inside four tapered towers on pai
 6. Protect the centered 4:3 frame. Make 16:9 by opening the sensor to 48 mm at the same height, then check the new side areas.
 7. Animate on the source clock, attach the untouched audio in a private comparison and check rule 8.
 8. Inspect every full-size plate, run the checks, then ask for approval.
-
-```text
-python tools/studio/cinematics_pilot.py tcg_gate_2 --draft
-python tools/studio/cinematics_pilot.py all
-python -m unittest tests.test_cinematics_pilot tests.test_privacy tests.test_tracker
-```
-
-The first command writes a one-third proof under `.local/`. The second renders all thirteen, removes metadata and replaces the pack. Both need Blender 3.3.1, an OptiX device and Pillow.
-
-## Approve before fan-out
-
-- [ ] Overall look: darkness, hull wear, star density and exhaust color
-- [ ] Gate rig as the Hypergate replacement
-- [ ] Amount of violet inside the vortex
-- [ ] New Sol starbase and the invented launch bay
-- [ ] `SBEA01LE` as the departure to animate
