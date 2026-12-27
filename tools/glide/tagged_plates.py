@@ -1,6 +1,8 @@
 """Shared ICN1, ENC1 and MED1 tagged plate serialization."""
 
 from io import BytesIO
+from pathlib import Path
+import re
 from struct import Struct
 from zlib import crc32
 
@@ -8,6 +10,15 @@ from zlib import crc32
 # followed (in table order) by its tightly packed, top-down RGBA8 payload.
 HEADER = Struct("<4sII")
 ENTRY = Struct("<QII")
+
+
+def misc_keys():
+    """The last misc plate is the ICN1 helmet portrait. MED1 owns the rest."""
+    source = Path(__file__).with_name("misc_2d_keys.h").read_text("ascii")
+    rows = re.findall(r'\{"(\w+)", 0x([0-9a-f]{16})ULL\}', source)
+    if len(rows) != 16 or rows[-1][0] != "CL1B":
+        raise ValueError("Unexpected misc_2d key table")
+    return {stem: int(tag, 16) for stem, tag in rows}
 
 
 def pack(root, slots, magic, *, modes=("RGBA",), resize_from=None, crops=None):

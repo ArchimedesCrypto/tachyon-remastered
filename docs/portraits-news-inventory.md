@@ -31,6 +31,12 @@ The 26 F-prefixed stills and `JAKEFACE` use 11 tables. `FJAKEFAC` and `JAKEFACE`
 
 All 1,160 PAK entries are 3DPK packages. None has a SPK, SPEK, JAKE, FACE, COMM, PILOT or PORT token. All 13 HEAD matches have three detail levels, collision and no package animation flag. Keep these with model review unless a live portrait draw identifies one. The seven ANM records are CBIN definitions (`GATE_FLR GATE_WAY MEGAGATE MGATEFLR MGATEWAY SOLPATRL STARGATE`). Retain the register’s E10 gate assembly and E12 effect routing.
 
+### Streamed replacements
+
+PRT1 serves the 151 comm names with 150 distinct upload keys and 125 images. ICN1 slot 123 handles the separate 128×128 `CL1B` upload. MED1 slot 61 accepts both `TNS_FINA` upload variants.
+
+Keep `FACE`, `JAKE`, `JAKEA` and `JAKEG` staged. The streamed renderer maps the entire image onto each rectangle. The 640×480 `FACE` page uses six uploads with a narrow right column and padded bottom row. Its replacement needs tile-specific UVs and clipping. Each scan key identifies only cell zero, and the replacement arranges 35 cells in seven columns. Confirm frame selection and clipped UVs before routing those draws.
+
 ## TNS image index
 
 Of 120 `NWS_*.PCX` entries, **117 are 256×256 illustrations with 117 distinct palettes**. The other three are E13 windows `WND1/3` (512×512) and `WND2` (512×128). The 91 NWS records remain separate editorial inputs. The table groups visible subjects by primary theme. Add `NWS_` and `.PCX` to each suffix. Lettered alternates sometimes switch from a scene to a diagram, as in 013A/B.

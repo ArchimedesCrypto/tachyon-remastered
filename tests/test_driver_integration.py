@@ -11,7 +11,7 @@ import tempfile
 import unittest
 
 from tests.test_renderer import compile_fixture
-from tools.glide import extension, media_pack, sources
+from tools.glide import extension, media_pack, sources, ui_icons
 
 
 class DriverIntegrationTests(unittest.TestCase):
@@ -28,19 +28,30 @@ class DriverIntegrationTests(unittest.TestCase):
         tables = {}
         for name in (
             "deck", "map_keys", "terminal_keys", "frontend_keys", "sky_keys", "portrait_keys",
-            "icon_keys", "wire_keys", "wingmen_keys", "cargo_keys", "encyclopedia_keys",
+            "encyclopedia_keys",
         ):
             source = (extension.HERE / (name + ".h")).read_text("utf8")
             # Repeated tiles within a single family are intentional.
             tags = {int(tag, 16) for tag in re.findall(r"0x([\da-f]+)ULL\b", source, re.I)}
             self.assertTrue(tags, name)
             tables[name] = tags
-        self.assertGreaterEqual(len(set.union(*tables.values())), 1326)
+        # Compare dispatch keys after alias resolution. misc_2d is split between packs.
+        tables["icons"] = {tag for _, tag, _ in ui_icons.SLOTS}
         tables["media"] = {tag for _, tag, _ in media_pack.SLOTS} | {media_pack.FINA_CLEAR}
-        self.assertEqual(len(tables["media"]), 195)
-        self.assertEqual(len(set.union(*tables.values())), 1521)
+        self.assertEqual(len(tables["icons"]), 171)
+        self.assertEqual(len(tables["media"]), 291)
+        self.assertEqual(len(set.union(*tables.values())), 1666)
         for a, b in combinations(tables, 2):
             self.assertFalse(tables[a] & tables[b], (a, b, tables[a] & tables[b]))
+
+    def test_existing_stream_slots(self):
+        for module, count, digest in (
+            (media_pack, 194, "a996fedeb51196f049e86fcc6b4aff97914d730be16e9860d9892da8f15adb4e"),
+            (ui_icons, 122, "f59d77ac1a0405c4589159abdf757376d3d40168f4fac7bc760e7f25c86bdcc8"),
+        ):
+            table = b"".join(module.ENTRY.pack(tag, slot, 0)
+                             for slot, (_, tag, _) in enumerate(module.SLOTS[:count], 1))
+            self.assertEqual(sha256(table).hexdigest(), digest)
 
     def test_stock_draw_precedes_overlay_and_context_outlives_release(self):
         cache = sources.ROOT / "sources" / sources.REVISION

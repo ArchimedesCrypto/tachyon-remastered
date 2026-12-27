@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include <cassert>
+#include <iterator>
 #include <vector>
 #include "comm_portraits.cpp"
 #pragma comment(lib, "opengl32.lib")
@@ -59,10 +60,10 @@ int main() {
         assert(!glIsEnabled(GL_TEXTURE_2D) && glGetError()==GL_NO_ERROR);
     };
     submit(0,false); // No pack.
-    for (const char* file : {"short.pack","table.pack","pixel.pack","valid.pack"}) {
+    for (const char* file : {"short.pack","table.pack","pixel.pack","sparse.pack"}) {
         release();
         assert(MoveFileExA(file,"LabPortraits.pack",MOVEFILE_REPLACE_EXISTING));
-        if (!strcmp(file,"valid.pack")) break;
+        if (!strcmp(file,"sparse.pack")) break;
         submit(0,false);
         submit(1,!strcmp(file,"pixel.pack")); // Only the damaged image falls back.
     }
@@ -70,13 +71,15 @@ int main() {
     submit(0,false);
     active=true;
     submit(4,false); // Unpacked quartet.
+    release();
+    assert(MoveFileExA("valid.pack","LabPortraits.pack",MOVEFILE_REPLACE_EXISTING));
     materials::Key key{portrait_keys::keys[0].tag,0,128,128,11};
     assert(!draw(key,v,1));
     key.width=64;
     assert(!draw(key,v,2));
     GLuint first=0;
     unsigned i=0;
-    for (unsigned index : {0,1,2,3,20,36,76,96,124}) {
+    for (unsigned index=0; index<portrait_keys::slots; ++index) {
         glClear(GL_COLOR_BUFFER_BIT);
         submit(index,true);
         if (!i) first=cache.recent[0].name;
@@ -87,6 +90,7 @@ int main() {
             submit(index,true);
         }
         if (i==6) assert(glIsTexture(first));
+        if (i==10) assert(!glIsTexture(first)); // Promoted before re-drawing 5, then six loads.
         std::vector<unsigned char> rgb(512*512*3);
         glReadPixels(128,h-672,512,512,GL_RGB,GL_UNSIGNED_BYTE,rgb.data());
         char filename[24];
@@ -97,11 +101,10 @@ int main() {
         glReadPixels(127,h-400,1,1,GL_RGBA,GL_UNSIGNED_BYTE,edge);
         assert(!edge[0] && !edge[1] && edge[2]==255);
     }
-    // Evict the promoted slot too and load it again.
-    submit(1,true);
-    submit(2,true);
-    assert(!glIsTexture(first));
-    submit(0,true);
+    for (unsigned index=portrait_keys::slots; index<std::size(portrait_keys::keys); ++index) {
+        submit(index,true);
+        assert(cache.recent[0].slot==portrait_keys::keys[index].slot);
+    }
     std::vector<GLuint> live;
     for (auto item : cache.recent) {
         assert(glIsTexture(item.name));

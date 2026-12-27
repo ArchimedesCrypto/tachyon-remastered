@@ -19,11 +19,15 @@ from tools.glide.ui_icons import HEADER, ENTRY, ROOT, SLOTS
 
 class IconRuntimeTests(unittest.TestCase):
     def test_disjoint_keys(self):
-        headers = {"icon_keys.h", "wire_keys.h", "wingmen_keys.h", "cargo_keys.h"}
+        headers = {"icon_keys.h", "wire_keys.h", "wingmen_keys.h", "cargo_keys.h",
+                   "equip_extra_keys.h", "misc_2d_keys.h"}
         for name in (*headers, "ui_icons.h", "ui_icons.cpp", "streamed_plates.h"):
             self.assertEqual(extension.SOURCES.count(name), 1)
         tags = {tag for _, tag, _ in SLOTS}
-        self.assertEqual((len(SLOTS), len(tags)), (122, 122))
+        self.assertEqual((len(SLOTS), len(tags)), (171, 171))
+        self.assertEqual(SLOTS[122][0].stem, "cl1b")
+        self.assertEqual({p.stem for p in (ROOT / "equip_extra/r01").glob("*.png")} -
+                         {p.stem for p, _, _ in SLOTS[123:]}, {"CORONAM", "EMPMENU"})
         existing = set()
         for path in INCLUDE.iterdir():
             if path.suffix in (".h", ".cpp") and path.name not in headers:
@@ -36,7 +40,7 @@ class IconRuntimeTests(unittest.TestCase):
         packet = ui_icons.pack()
         self.assertEqual(len(packet), ui_icons.MAX_BYTES)
         magic, count, checksum = HEADER.unpack_from(packet)
-        self.assertEqual((magic, count), (b"ICN1", 122))
+        self.assertEqual((magic, count), (b"ICN1", 171))
         pos = HEADER.size + count * ENTRY.size
         table = packet[HEADER.size:pos]
         self.assertEqual(crc32(table), checksum)
@@ -59,7 +63,7 @@ class IconRuntimeTests(unittest.TestCase):
             (root / path).parent.mkdir(parents=True)
             shutil.copyfile(ROOT / path, root / path)
             packet = ui_icons.pack(root)
-            self.assertEqual(ENTRY.unpack_from(packet, HEADER.size)[:2], (tag, 122))
+            self.assertEqual(ENTRY.unpack_from(packet, HEADER.size)[:2], (tag, 171))
             for mode, dims in (("RGB", size), ("RGBA", (128, 128))):
                 Image.new(mode, dims).save(root / path)
                 with self.assertRaises(ValueError):
@@ -87,7 +91,7 @@ class IconRuntimeTests(unittest.TestCase):
             with patch.dict(os.environ, {"CL": flags}):
                 compile_fixture(Path(__file__).parent / "renderer/ui_icons_draw.cpp", exe)
             (root / "valid.pack").write_bytes(ui_icons.pack())
-            slots = (1, 2, 55, 66, 88)
+            slots = (1, 2, 55, 66, 88, 123, 124, 171)
             for slot in slots:
                 path = SLOTS[slot - 1][0]
                 (root / path).parent.mkdir(parents=True, exist_ok=True)

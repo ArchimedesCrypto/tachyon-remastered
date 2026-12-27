@@ -132,6 +132,15 @@ def packets():
 
 
 class ResilienceTests(unittest.TestCase):
+    def test_streamed_texture_budgets(self):
+        for name, module in (("media_plates", revisions.media_pack), ("ui_icons", revisions.ui_icons),
+                             ("comm_portraits", revisions.portraits)):
+            capacity = int(re.search(r"Cache<Record,[^,]+,(\d+)>", source(name + ".cpp"))[1])
+            largest = (module.SIZE**2 if module is revisions.portraits else
+                       max(w*h for _, _, (w, h) in module.SLOTS))
+            # The incoming texture and the outgoing LRU coexist during upload.
+            self.assertLessEqual((capacity + 1) * largest * 4, 16 * 1024**2, name)
+
     def test_driver_mapping(self):
         driver = bytearray(library())
         pack_into("<I", driver, 128 + 80, 2162688)

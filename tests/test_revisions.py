@@ -46,6 +46,14 @@ class RevisionTests(TestCase):
                 self.assertEqual(item.mode, 0o600)
                 self.assertEqual(archive.extractfile(item).read(), expected)
 
+    def test_stream_limits_and_refresh_order(self):
+        for wide in (False, True):
+            names = revisions.files(wide, include_portraits=True, include_icons=True,
+                                    include_encyclopedia=True, include_media=True)
+            self.assertEqual(names[-4:], tuple(m.FILENAME for m in revisions.STREAMS))
+        for module in revisions.STREAMS:
+            self.assertLess(module.MAX_BYTES, 2**31, module.FILENAME)
+
     def test_worlds_fit_together_and_archive_limit_includes_tar_padding(self):
         from tools.glide import worlds
 

@@ -15,7 +15,7 @@ import unittest
 from tachyon.archive import Region, directory, label, package
 from tachyon.inventory import locate
 from tests.test_renderer import HERE, INCLUDE, compile_fixture
-from tools.glide import build, fleet_packs, media_pack, sources
+from tools.glide import build, fleet_packs, media_pack, sources, ui_icons
 from tools.lab import revisions
 from tools.probe import compiler_environment
 from tools.release import installer
@@ -146,10 +146,11 @@ class FleetRuntime(unittest.TestCase):
             self.assertIn(name, revisions.FILES)
             self.assertIn(name, cpp)
         existing = {tag for _, tag, _ in media_pack.SLOTS} | {media_pack.FINA_CLEAR}
+        existing.update(tag for _, tag, _ in ui_icons.SLOTS)
         for table in ("deck", "map_keys", "terminal_keys", "frontend_keys", "sky_keys", "portrait_keys",
-                      "icon_keys", "wire_keys", "wingmen_keys", "cargo_keys", "encyclopedia_keys"):
+                      "encyclopedia_keys"):
             existing.update(driver_tags(table+".h"))
-        self.assertEqual(len(existing), 1521)
+        self.assertEqual(len(existing), 1666)
         self.assertFalse(existing & driver_tags("fleet_hulls.h"))
         existing.update(driver_tags("sable.h"))
         existing.update(int(row.split(",")[1], 16) for row in

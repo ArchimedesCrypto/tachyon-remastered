@@ -43,7 +43,8 @@ int main() {
     glDisable(GL_BLEND);
     glBlendFunc(GL_ONE,GL_ZERO);
     using namespace ui_icons;
-    static_assert(slots==122 && length(cache.recent)==16, "ICN1 inventory and LRU");
+    constexpr unsigned capacity=length(cache.recent);
+    static_assert(slots==171 && capacity==15, "ICN1 inventory and LRU");
     auto submit=[&](unsigned slot, bool expected, bool capture=false) {
         const auto& source=catalog.entries[slot];
         materials::Key key{source.tag,0,source.width,source.height,11};
@@ -81,7 +82,7 @@ int main() {
     };
 
     // The sparse pack has one damaged plate per family and one good neighbor.
-    const unsigned families[]={1,55,66,88};
+    const unsigned families[]={1,55,66,88,123,124,171};
     for (auto slot : families) submit(slot,false);
     for (const char* file : {"short.pack","table.pack","stale.pack","pixel.pack","valid.pack"}) {
         release();
@@ -111,13 +112,13 @@ int main() {
     key.tag=0;
     assert(!draw(key,v,2) && !cache.tried);
 
-    for (unsigned i=1; i<=16; ++i) submit(i,true,true);
-    GLuint first=cache.recent[15].name, second=cache.recent[14].name;
+    for (unsigned i=1; i<=capacity; ++i) submit(i,true,true);
+    GLuint first=cache.recent[capacity-1].name, second=cache.recent[capacity-2].name;
     submit(1,true);
     assert(cache.recent[0].name==first);
-    submit(17,true,true);
+    submit(capacity+1,true,true);
     assert(glIsTexture(first) && !glIsTexture(second));
-    for (unsigned i=18; i<=slots; ++i) submit(i,true,true);
+    for (unsigned i=capacity+2; i<=slots; ++i) submit(i,true,true);
     submit(1,true); // Reload after eviction.
     std::vector<GLuint> live;
     for (auto item : cache.recent) {

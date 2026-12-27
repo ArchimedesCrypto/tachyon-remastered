@@ -34,6 +34,7 @@ class PortraitTests(unittest.TestCase):
         names = [name for row in ledger.splitlines() if row.startswith("| E14 comm ")
                  for name in row.split("`")[1].split()]
         self.assertEqual(len(names), 151)
+        self.assertEqual(len(portraits.SLOTS), 125)
         self.assertCountEqual(names, [*portraits.SLOTS, *portraits.STILLS])
         rows = re.findall(r"0x([0-9a-f]{16})ULL, (\d+)}, // (\w+)", KEYS)
         tags = {int(tag, 16) for tag, _, _ in rows}
@@ -105,7 +106,8 @@ class PortraitTests(unittest.TestCase):
             with patch.dict(os.environ, {"CL": flags}):
                 compile_fixture(Path(__file__).parent / "renderer/portrait_draw.cpp", exe)
             packet = pilots(root)
-            (root / "valid.pack").write_bytes(packet)
+            (root / "valid.pack").write_bytes(portraits.pack())
+            (root / "sparse.pack").write_bytes(packet)
             for name, offset in (("table", 12), ("pixel", 12 + len(PILOTS) * 8)):
                 bad = bytearray(packet)
                 bad[offset] ^= 1
@@ -113,8 +115,8 @@ class PortraitTests(unittest.TestCase):
             (root / "short.pack").write_bytes(packet[:-1])
             output = subprocess.check_output([exe], cwd=root, timeout=45)
             print(output.decode().strip())
-            for i, name in enumerate(PILOTS):
-                with Image.open(root / (name + ".png")) as image:
+            for i, name in enumerate(portraits.SLOTS):
+                with Image.open(portraits.ROOT / (name.lower() + ".png")) as image:
                     bg = Image.new("RGBA", image.size, (0, 0, 255, 255))
                     expected = Image.alpha_composite(bg, image).convert("RGB")
                 actual = Image.frombytes("RGB", expected.size, (root / f"{i}.rgb").read_bytes(),
