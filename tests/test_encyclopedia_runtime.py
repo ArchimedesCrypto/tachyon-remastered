@@ -10,6 +10,7 @@ from zlib import crc32
 
 from PIL import Image
 
+from tachyon import inventory
 from tests.streamed_runtime import check_draw
 from tests.test_renderer import INCLUDE
 from tools.glide import extension, encyclopedia_pack
@@ -41,8 +42,9 @@ class EncyclopediaRuntimeTests(unittest.TestCase):
     def test_retail_keys(self):
         from tachyon.archive import Region, directory
 
-        archive = Path(r"C:\Program Files (x86)\Steam\steamapps\common\Tachyon The Fringe\TACHYON.PFF")
-        if not archive.is_file():
+        try:
+            archive = inventory.locate() / "Tachyon.pff"
+        except FileNotFoundError:
             self.skipTest("Retail PFF unavailable")
         # Wireframes use the same indexed 256-square PCX to ARGB1555 conversion.
         from tools.studio.wireframes import draw_key

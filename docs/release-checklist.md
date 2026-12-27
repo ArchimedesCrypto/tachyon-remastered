@@ -17,7 +17,7 @@ Starting from `4f5354c1`, the scan found 104 matches. We cleaned **73 Blender so
 
 - [x] Blender 3.3.1 reopened all 85 sources without linked libraries or unpacked textures. The 73 cleaned files retained their object transforms, mesh geometry, UVs, material assignments, material node inventories and all 653 packed texture hashes.
 - [x] The PNG cleaner removed only `tEXt`, `zTXt` and `iTXt` chunks. Pillow confirmed identical modes, sizes and decoded pixel bytes for every cleaned image.
-- [x] Final audit returned `1097 tracked files, 85 Blender files, 0 findings`.
+- [ ] Repeat the audit after integration. The standalone Wave 12–14 inventory branch scanned 1,575 tracked files, including 85 Blender files, and flagged one retail path in the [media runtime test](../tests/test_media_runtime.py). Require zero findings before release.
 - [ ] Review earlier history separately before publication. Recheck each release after merging new art.
 
 Follow the [art workflow](art-workflow.md) and try a disposable copy first. Only clean trusted sources. Review external image provenance before packing and resolve linked libraries manually. PNG cleaning requires Pillow. Each file is replaced only after validation.
@@ -29,12 +29,13 @@ python -m tools.studio.scrub clean ./review-copy.blend
 
 ## E18.2 — Package and edition
 
-- [x] Both [manifest](../tools/release/manifest.py) commands exited 0 with zero findings. Privacy checks now allow both inventories. Totals cover working-tree bytes including this checklist.
+- [x] Both [manifest](../tools/release/manifest.py) modes passed with zero findings in `python -m tools.lab.acceptance --offline`. The separate privacy gate blocked one of ten checks before integration. Totals cover working-tree bytes including this checklist.
+- [x] Reconcile all 749 study PNGs. [Wave 12–14 coverage](image-ownership.md#wave-1214-coverage) includes 125/125 comm portraits, 22/22 wingmen, 35/35 cargo icons, 117/117 TNS News illustrations, eight Jake and related images and 88 faithful Job Board briefings (11 core and 77 extended). Live verification remains open.
 
 | Command | Files | Bytes |
 | --- | ---: | ---: |
-| `python -m tools.release.manifest` | 940 | 2,738,268,633 |
-| `python -m tools.release.manifest --include-sources` | 1,025 | 3,557,326,337 |
+| `python -m tools.release.manifest` | 1,383 | 2,946,847,118 |
+| `python -m tools.release.manifest --include-sources` | 1,468 | 3,765,904,822 |
 
 - [ ] Start with an empty staging folder outside the game. Supply a trusted build of Glide2x.dll and only approved Lab packs from the [component list](../tools/lab/revisions.py). Exclude original game files, configuration, logs and build intermediates. The optional tachyon-remastered.manifest.json contains a single files object mapping each exact component filename to its lowercase SHA-256. Check the release hashes independently. A local checksum file cannot authenticate a publisher.
 - [ ] Confirm Steam build 19321 using the TACHYON.PFF hash in the [baseline](../data/baseline.json). The [installer](../tools/release/installer.py) refuses unmanaged pack collisions and unexpected package entries. The install manifest records component hashes, the original driver hash if present, and a snapshot of retail modules, banks, archives and loose resource types. Verify compares these against installation time. Save and configuration checks remain separate.

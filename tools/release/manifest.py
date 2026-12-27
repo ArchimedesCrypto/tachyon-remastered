@@ -68,12 +68,62 @@ def study_files():
     """,
     )
     pictures(
+        "briefings_arena/r01",
+        "stills",
+        """
+        JOBB05T JOBB09T JOBDI08T JOBDI09T JOBDI10T JOBFR25T JOBFR27T JOBG07T JOBI34T
+        JOBI35T JOBI36T JOBI37T JOBI38T JOBI39T JOBI40T JOBI41T
+    """,
+    )
+    pictures(
+        "briefings_bora/r01",
+        "stills",
+        """
+        JOBBC01T JOBBC03T JOBBC04T JOBBC05T JOBBC06T JOBBC07T JOBBC08T JOBBC09T
+        JOBBC10T JOBBC11T JOBBC12T JOBBC41T JOBBOR7T JOBBOR8T JOBBOR9T
+    """,
+    )
+    pictures(
+        "briefings_galspan/r01",
+        "stills",
+        """
+        JOBGAL7T JOBGAL8T JOBGAL9T JOBGC01T JOBGC02T JOBGC03T JOBGC04T JOBGC05T
+        JOBGC06T JOBGC07T JOBGC08T JOBGC10T JOBGC41T JOBGC51T
+    """,
+    )
+    pictures(
+        "briefings_large/r01",
+        "stills",
+        """
+        JOBBC01 JOBBC05 JOBGC01 JOBGC04 JOBI01B JOBI03 JOBI06 JOBI19 JOBI25 JOB_BDST
+        JOB_GDST JOB_GFRG JOB_GSCV JPC_I02 JPC_I21 JPICBURK
+    """,
+    )
+    pictures(
+        "briefings_story/r01",
+        "stills",
+        """
+        JOBFR24T JOBI12T JOBI14T JOBI19T JOBI25T JOBI27T JOBI28T JOBI29T JOBI30T
+        JOBI33T JOBI47T JOBI48T JPC_I06T JPICFRIG JPICHALY JPICKUIP
+    """,
+    )
+    pictures(
         "campaign_stills/r01",
         "stills",
         """
         arena_boost baronial_convoy cassitor_swarm colony_orbital defense_perimeter
         luxury_escort medical_orbit pirate_ambush shipyard_drydock singularity_ripstar
         spy_sat_ops star_patrol_raid starbase_bora starbase_galspan tns_broadcast tunnel_run
+    """,
+    )
+    pictures(
+        "cargo_icons/r01",
+        "icons",
+        """
+        BORA_CD CMP_CORE DATAPACK DROID ENG_CORE IVNT_ITM IVNT_TMP I_ART I_B_CRYS
+        I_CARGO1 I_CARGO2 I_CARGO3 I_CARGO4 I_CONTRA I_FOOD I_G_CRYS I_KC2 I_LASER
+        I_MED I_MINING I_O_CRYS I_R_CRYS I_SENSOR I_SPARE I_SPCJNK I_TCOIL I_TRADE
+        I_V_CRYS I_W_CRYS KC2_CASE LASER PROCESS RIPSTAR STEALTH VACUUM
     """,
     )
     pictures(
@@ -130,6 +180,14 @@ def study_files():
     """,
     )
     pictures(
+        "jake_strips/r01",
+        "stills",
+        """
+        face jake_keyframe_amber jake_keyframe_green jake_keyframe_violet
+        jake_strip_sheet_amber jake_strip_sheet_green jake_strip_sheet_violet tns_fina
+    """,
+    )
+    pictures(
         "orbit/r01",
         "models",
         """
@@ -137,13 +195,15 @@ def study_files():
         shoal slate spire veil violet
     """,
     )
-    pictures(
-        "portraits/r01",
-        "stills",
-        """
-        agtspk1 agtspk2 agtspk3 agtspk4 cathspk1 galgen1 jakeface piraspk1 solcom1
-    """,
-    )
+    speakers = """
+        agtspk bernspk borafsp boramsp bosdspk cathspk celspek demnspk dorspk galgen
+        ixu3spk ixu4spk ixuspek kcspek madspk mercspk mishspk noltspk obuspk piraspk
+        pixispk randspk ryanspk samspk solcom solman suspk taraspk toraspk wing1sp
+    """
+    for speaker in speakers.split():
+        for frame in range(1, 5):
+            files[f"assets/studies/portraits/r01/{speaker}{frame}.png"] = "stills"
+    pictures("portraits/r01", "stills", "wing2spa wing2spb wing2spc wing2spd jakeface")
     rooms = "alpha bora bora_dispatch chart europa galspan galspan_dispatch quarantine vegas"
     pictures("rooms/r01", "rooms", rooms)
     pictures("rooms/r01/wide", "rooms", rooms)
@@ -175,6 +235,71 @@ def study_files():
         "models",
         """
         ceramic copper glass ink ivory lagoon rail
+    """,
+    )
+    pictures(
+        "tns_news/r01",
+        "stills",
+        """
+        NWS_BORA NWS_BURK NWS_FRON NWS_GALS NWS_HAL NWS_HUB NWS_JUMP NWS_LUX NWS_NEP
+        NWS_PR NWS_RIP NWS_SHUT NWS_SOL NWS_TRAD NWS_TWI NWS_VEG2
+    """,
+    )
+    pictures(
+        "tns_news_bulletins/r01",
+        "stills",
+        """
+        nws_009 nws_bih nws_clas nws_cmi nws_cult nws_gat nws_gsbn nws_lit nws_lsl
+        nws_mwb1 nws_mwb2 nws_navi nws_neb nws_ober nws_pps nws_vict
+    """,
+    )
+    pictures(
+        "tns_news_charts/r01",
+        "stills",
+        """
+        NWS_011A NWS_012 NWS_013B NWS_015A NWS_018A NWS_018B NWS_019A NWS_080 NWS_APTI
+        NWS_BOR2 NWS_CHMP NWS_MACH NWS_OPEN NWS_TECH NWS_VGRA
+    """,
+    )
+    pictures(
+        "tns_news_extra_a/r01",
+        "stills",
+        """
+        NWS_022B NWS_025 NWS_040A NWS_075A NWS_075B NWS_075C NWS_076 NWS_076B NWS_077
+        NWS_077B NWS_BOR NWS_GAL1 NWS_IMG1 NWS_IMG2 NWS_IMG3 NWS_IMG4 NWS_IMG5
+    """,
+    )
+    pictures(
+        "tns_news_extra_b/r01",
+        "stills",
+        """
+        NWS_IMG6 NWS_JWIN NWS_LAB NWS_LUXA NWS_LUXB NWS_OLD NWS_ONRL NWS_RRY1 NWS_SG1
+        NWS_SG2 NWS_SIS NWS_SIS2 NWS_SOLG NWS_SUSN NWS_TKBK NWS_TYCO NWS_VTER
+    """,
+    )
+    pictures(
+        "tns_news_fleet/r01",
+        "stills",
+        """
+        NWS_001 NWS_003 NWS_004 NWS_005 NWS_006 NWS_007 NWS_008 NWS_010 NWS_011B
+        NWS_013A NWS_014 NWS_015B NWS_016 NWS_017 NWS_019B NWS_020 NWS_021 NWS_022
+        NWS_023 NWS_024
+    """,
+    )
+    pictures(
+        "tns_news_story/r01",
+        "stills",
+        """
+        nws_000 nws_002 nws_040b nws_anna nws_atkn nws_brix nws_cass nws_exil nws_hajd
+        nws_jake nws_lorn nws_malk nws_oblu nws_rory nws_suit nws_virs
+    """,
+    )
+    pictures(
+        "wingmen/r01",
+        "stills",
+        """
+        wing00 wing01 wing01a wing02 wing03 wing04 wing05 wing06 wing07 wing08 wing09
+        wing10 wing11 wing12 wing13 wing14 wing15 wing16 wing17 wing18 wing19 wing20
     """,
     )
     pictures(

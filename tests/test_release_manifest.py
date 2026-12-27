@@ -278,7 +278,7 @@ class Reconciliation(unittest.TestCase):
         ).splitlines()
         self.assertCountEqual(names, manifest.STUDIES)
         self.assertEqual(sum(n.endswith(".glb") for n in names), 142)
-        self.assertEqual(sum(n.endswith(".png") for n in names), 374)
+        self.assertEqual(sum(n.endswith(".png") for n in names), 749)
         self.assertEqual(sum(n.endswith(".blend") for n in names), 85)
         for row in self.rows("fleet"):
             name = row["revision"].removesuffix("-r01")

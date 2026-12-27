@@ -1,6 +1,6 @@
 # Register reconciliation for Steam build 19321
 
-[E16.3 and E16.4](../plan/epics.md#e16) · Input revision `21ac5fa` · [Release gates](release-checklist.md)
+[E16.3 and E16.4](../plan/epics.md#e16) · Asset revision `626e91c` · [Release gates](release-checklist.md)
 
 **72 of 105 checks passed.** The other 33 remain open, including both multiplayer checks. Counts below describe the registers at this revision. A study can serve several labels, and a label can need several assets. Only the ledger records a passed observation. No blanket reuse or release exception is granted here.
 
@@ -19,8 +19,8 @@
 | HUD | 13 | 11 live definitions in three families and two unused definitions. | Check projection, input and shield alignment. |
 | Effects | 7 | Seven ANM. Six E12 checks passed across effects. | Verify impacts and repeated effects. |
 | Interface | 55 | 49 ITM and six MNU. [Screen inventory](ui-screens.md), nine rooms in two widths and three front-end plates. | Verify interactions and navigation. |
-| Pictures | 1,598 | 1,595 PCX plus one each BMP, PIX and PSD. [Picture inventory](portraits-news-inventory.md) proposes 699 PCX for E14, 797 for E13, 48 for E05, 50 for E11 and one for E12. Studies include 64 encyclopedia images, 54 icons, 11 wires and 11 briefings. | Verify the proposed split in play, including shared portraits and panels. |
-| News | 91 | 91 NWS. Six news, three loading and 16 campaign stills support review. | Check story state and fallback. |
+| Pictures | 1,598 | 1,595 PCX plus one each BMP, PIX and PSD. [Picture inventory](portraits-news-inventory.md) proposes 699 PCX for E14, 797 for E13, 48 for E05, 50 for E11 and one for E12. The [Wave 12–14 studies](image-ownership.md#wave-1214-coverage) cover 125/125 comm portraits, 22/22 wingmen, 35/35 cargo icons, eight Jake and related images and 88 faithful Job Board briefings (11 core and 77 extended). Other sets include 64 encyclopedia images, 54 HUD and equipment icons and 11 wires. | Verify the proposed split in play, including shared portraits and panels. |
+| News | 91 | 91 NWS story records use a separate image index. The 117/117 TNS News illustrations exclude the nine additional news scenes and 16 campaign studies. | Check story state and fallback. |
 | Scenes and audio | 117 | 112 SEN, four SBF and one BIK. Two [intro study](intro-pilot.md) frames. | Preserve original [audio and timing](cinematics-inventory.md). Check skip and return. |
 | Routes and rules | 409 | 302 SPX, 93 JOB and 14 MPC. [Campaign checkpoints](campaign-checkpoints.md) cover assignments and passes. | Retain scripts, mission logic and networking. |
 | [Coverage](../plan/coverage.csv) | 105 | 72 passed, 33 pending. The following groups partition the ledger by epic. Numbers in the last column are pending data rows, starting at one after the header. | Reproduce each paired check on the same build and profile. |
@@ -33,7 +33,7 @@
 
 ## Evidence and retest procedure
 
-Python discovery from the root found 273 automated cases at the input revision, before the [manifest tests](../tests/test_release_manifest.py). This counts discovered cases, including conditional skips. Several tests can support one ledger observation. Run `python -m unittest discover` for current results and record skips separately.
+The [manifest tests](../tests/test_release_manifest.py) compare the exact study allowlist with Git. Several tests can support one ledger observation. Run `python -m unittest discover` for current results and record skips separately.
 
 For row 54, repeat [Mako at Alpha](../plan/mako.md) in F2. Use Insert past the last solid level and Page Up to return. Compare the three tiny panels against original graphics. The solid-hull repeat at `d8fe934` leaves this range open. For every regression, retain the ledger scope, Steam and add-on versions, route, controls, expected and observed behavior, paired evidence IDs and retest revision. Keep captures private. Record any accepted exception with reviewer and scope before changing status.
 
@@ -46,6 +46,6 @@ python -m tools.release.manifest --output release.json
 python -m tools.release.manifest --verify release.json
 ~~~
 
-Both modes hash exact working copies. Model totals include design specs from [art](../art), review frames, skies, worlds and surfaces. Stills include ship plates, front-end art and briefings. The 28 PNG and 73 editable source path findings at this revision block publication. Re-export or clean through the [privacy review](release-checklist.md) and rerun the full audit before release.
+Both modes hash exact working copies. Model totals include design specs from [art](../art), review frames, skies, worlds and surfaces. Stills include ship plates, front-end art, portraits, briefings and news. Cargo uses the icons category. The allowlist covers 749 study PNGs, 142 GLBs, 85 Blender sources and 71 JSON specs. Both inventories passed their privacy checks. The separate [repository audit](release-checklist.md) covers all 1,575 tracked files, including tests outside the package. Repeat it after each merge.
 
 Optional `--game-dir` invokes [installer status](../tools/release/installer.py) read-only to check the Steam archive and managed rollback files. Keep this project inventory separate from the installer's flat driver and pack checksum file. Installer verification, disposable rollback, provenance and authorization remain separate gates.

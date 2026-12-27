@@ -24,7 +24,7 @@
 | comm stills | E14 | 27 | 26 F stills plus JAKEFACE. Keep the identical FJAKEFAC lookup for radio and personnel screens. |
 | other portrait | E14 | 1 | CL1B helmet portrait needs identification before pairing with comm or roster art. |
 | roster | E14 | 22 | WING00–20 and WING01A. E13 recruitment and E05 radio share identities only after checking both 01 variants. |
-| character and splash art | E14 | 3 | FACE needs a separate red face illustration. PLWAIT and SPLASH share title art under E13 front-end controls. |
+| character and splash art | E14 | 3 | Check the FACE illustration separately from the Jake scan. PLWAIT and SPLASH share title art under E13 front-end controls. |
 | loading and credits | E14 | 5 | GLOADING green, ALOADING amber, LOADING violet, TITLE strip and CREDITS. E13 supplies text, progress and transitions. E15 checks credits timing. Verify the strip separately. |
 | study match | E14 | 11 | Nine thumbnails and two wide Job Board slots have matched draw keys. E13 owns the moving preview, aperture and selection. Recheck fidelity against the locked direction. |
 | remaining job art | E14 | 161 | 93 small and 68 large JOB, JPC and JPIC pictures, including travel, arena and branch variants. Preserve all names across the four identical pairs in the [Job Board index](portraits-news-inventory.md#job-board-coverage). |
@@ -33,7 +33,7 @@
 | ship views | E14 | 16 | 11 square and five tall source views. Share hulls with encyclopedia and E13 shipyard, keeping variant lookups and camera checks separate from E05 WIRE. |
 | item twins | E14 | 47 | ITM illustrations including SMRTSHLD. E13 mounts them in equipment panels. E05 owns the seven ICN glyphs in the same output folder. |
 | other equipment | E14 | 50 | Preserve CORONA/CORONAM and EMPBURST/EMPMENU aliases. Confirm panel keys before sharing. E12 owns live effects. |
-| cargo | E14 | 35 | Inventory art inside E13 panels. E11 supplies applicable pickup geometry. No dedicated set yet. |
+| cargo | E14 | 35 | Inventory art inside E13 panels. E11 supplies applicable pickup geometry. Verify all 35 icons in the inventory. |
 | previews | E14 | 10 | MP_PRV1–4 A/B and 5–6 A. E13 supplies multiplayer selection and lobby controls. Still need preview art. |
 | regional plates | E14 | 3 | DISPSTN, DISPUTE and MEGAGATE need independent matches. E13 displays travel cards. A gate news scene does not establish a match. |
 
@@ -46,6 +46,17 @@
 ## Repository coverage
 
 These are committed studies and renderer entry points. Live verification still requires draw keys, crop, state transitions and timing. Full-frame 4:3 plates use 2880×2160 inside 4K. Smaller images below are for inset or texture use.
+
+### Wave 12–14 coverage
+
+| Set | Committed PNGs | Scope |
+| --- | ---: | --- |
+| [Comm portraits](../assets/studies/portraits/r01) | 125/125 | 31 speakers with four frames each, including WING2SP A–D, plus JAKEFACE. The 26 F stills and CL1B remain separate lookups. |
+| [Wingmen](../assets/studies/wingmen/r01) | 22/22 | Recruitment portraits WING00–20 and WING01A. Check both 01 variants in play. |
+| [Cargo icons](../assets/studies/cargo_icons/r01) | 35/35 | 512×512 cargo and inventory illustrations. |
+| [Jake strips and related art](../assets/studies/jake_strips/r01) | 8 | Amber, green and violet scan sheets and matching keyframes, plus FACE and TNS_FINA. E13 retains the TNS interface. |
+| TNS News | 117/117 | 1024×1024 illustrations across [base](../assets/studies/tns_news/r01) (16), [charts](../assets/studies/tns_news_charts/r01) (15), [fleet](../assets/studies/tns_news_fleet/r01) (20), [extra A](../assets/studies/tns_news_extra_a/r01) (17), [extra B](../assets/studies/tns_news_extra_b/r01) (17), [bulletins](../assets/studies/tns_news_bulletins/r01) (16) and [story](../assets/studies/tns_news_story/r01) (16). |
+| Job Board | 88/172 | 11 remade [core slots](../assets/studies/briefings/r01) and 77 faithful additions across [story](../assets/studies/briefings_story/r01) (16), [Bora](../assets/studies/briefings_bora/r01) (15), [GalSpan](../assets/studies/briefings_galspan/r01) (14), [Arena](../assets/studies/briefings_arena/r01) (16) and [large plates](../assets/studies/briefings_large/r01) (16). |
 
 ### Sector and news plates
 
@@ -60,16 +71,16 @@ These are committed studies and renderer entry points. Live verification still r
 | [Hypergate](../assets/studies/stills/r01/news_hypergate.png) | Three GalSpan cruisers patrol the Mega-Gate |
 | [Carrier fleet](../assets/studies/stills/r01/news_carrier_fleet.png) | Bora carrier and two destroyers at the starbase |
 
-The [original renderer](../tools/studio/stills.py) contributes three themed 4K plates ([loading_bora](../assets/studies/stills/r01/loading_bora.png), [loading_galspan](../assets/studies/stills/r01/loading_galspan.png), [loading_sol](../assets/studies/stills/r01/loading_sol.png)) and six 768×576 illustrations ([nws_bora_fleet](../assets/studies/stills/r01/nws_bora_fleet.png), [nws_galspan_fleet](../assets/studies/stills/r01/nws_galspan_fleet.png), [nws_medical](../assets/studies/stills/r01/nws_medical.png), [nws_megagate](../assets/studies/stills/r01/nws_megagate.png), [nws_mining](../assets/studies/stills/r01/nws_mining.png), [nws_science](../assets/studies/stills/r01/nws_science.png)). That brings this directory to six loading and nine news pictures. Check each story against the [TNS index](portraits-news-inventory.md#tns-image-index) before allocating any of the 117 keys.
+The [original renderer](../tools/studio/stills.py) contributes three themed 4K plates ([loading_bora](../assets/studies/stills/r01/loading_bora.png), [loading_galspan](../assets/studies/stills/r01/loading_galspan.png), [loading_sol](../assets/studies/stills/r01/loading_sol.png)) and six 768×576 illustrations ([nws_bora_fleet](../assets/studies/stills/r01/nws_bora_fleet.png), [nws_galspan_fleet](../assets/studies/stills/r01/nws_galspan_fleet.png), [nws_medical](../assets/studies/stills/r01/nws_medical.png), [nws_megagate](../assets/studies/stills/r01/nws_megagate.png), [nws_mining](../assets/studies/stills/r01/nws_mining.png), [nws_science](../assets/studies/stills/r01/nws_science.png)). That brings this directory to six loading and nine news pictures. These scenes are separate from the 117 illustrations in the [TNS index](portraits-news-inventory.md#tns-image-index).
 
 ### Briefings, reference and inventory
 
-- **Matched briefings** have nine 768×576 studies ([blockade](../assets/studies/briefings/r01/blockade.png), [combat](../assets/studies/briefings/r01/combat.png), [europa](../assets/studies/briefings/r01/europa.png), [hospital](../assets/studies/briefings/r01/hospital.png), [hub](../assets/studies/briefings/r01/hub.png), [letzer](../assets/studies/briefings/r01/letzer.png), [mines](../assets/studies/briefings/r01/mines.png), [security](../assets/studies/briefings/r01/security.png), [span](../assets/studies/briefings/r01/span.png)) and two 1280×805 studies ([convoy](../assets/studies/briefings/r01/convoy.png), [rescue](../assets/studies/briefings/r01/rescue.png)). Confirm hulls in slots 1/10 and 4/11. The [campaign renderer](../tools/studio/campaign_stills.py) contributes 16 more 768×576 candidates across briefs and news. These do not reduce the 161 unmapped Job Board names.
+- **Core briefings** have nine 768×576 studies ([blockade](../assets/studies/briefings/r01/blockade.png), [combat](../assets/studies/briefings/r01/combat.png), [europa](../assets/studies/briefings/r01/europa.png), [hospital](../assets/studies/briefings/r01/hospital.png), [hub](../assets/studies/briefings/r01/hub.png), [letzer](../assets/studies/briefings/r01/letzer.png), [mines](../assets/studies/briefings/r01/mines.png), [security](../assets/studies/briefings/r01/security.png), [span](../assets/studies/briefings/r01/span.png)) and two 1280×805 studies ([convoy](../assets/studies/briefings/r01/convoy.png), [rescue](../assets/studies/briefings/r01/rescue.png)). Confirm hulls in slots 1/10 and 4/11. The [campaign renderer](../tools/studio/campaign_stills.py) contributes 16 more 768×576 candidates across briefs and news. The 88 faithful Job Board briefings exclude these candidates. Of the 161 names outside the core, 77 now have matching studies and 84 remain open.
 - **Campaign candidates** include [arena_boost](../assets/studies/campaign_stills/r01/arena_boost.png), [baronial_convoy](../assets/studies/campaign_stills/r01/baronial_convoy.png), [cassitor_swarm](../assets/studies/campaign_stills/r01/cassitor_swarm.png), [colony_orbital](../assets/studies/campaign_stills/r01/colony_orbital.png), [defense_perimeter](../assets/studies/campaign_stills/r01/defense_perimeter.png), [luxury_escort](../assets/studies/campaign_stills/r01/luxury_escort.png), [medical_orbit](../assets/studies/campaign_stills/r01/medical_orbit.png), [pirate_ambush](../assets/studies/campaign_stills/r01/pirate_ambush.png), [shipyard_drydock](../assets/studies/campaign_stills/r01/shipyard_drydock.png), [singularity_ripstar](../assets/studies/campaign_stills/r01/singularity_ripstar.png), [spy_sat_ops](../assets/studies/campaign_stills/r01/spy_sat_ops.png), [star_patrol_raid](../assets/studies/campaign_stills/r01/star_patrol_raid.png), [starbase_bora](../assets/studies/campaign_stills/r01/starbase_bora.png), [starbase_galspan](../assets/studies/campaign_stills/r01/starbase_galspan.png), [tns_broadcast](../assets/studies/campaign_stills/r01/tns_broadcast.png), [tunnel_run](../assets/studies/campaign_stills/r01/tunnel_run.png).
 - **Encyclopedia** has all 64 study images at 512×512. Compare silhouettes and lit perspectives before approval, including the science vessel and Vegas interior. The eight location pairs reuse E13 sets where appropriate. Compare fleet framing with NWS_013A, 023 and 075B.
 - **Hull views** have 11 sets of catalog, loadout and plan studies at 490×375, variable portrait dimensions and 1280×1280. Verify the 16 source lookups independently, especially BLADE, CLAW, CUTLASS, MOHAWK and WARHAMMR.
-- **Equipment** has 47 exact-stem icons, 19 at 128×128 and 28 at 256×128. The 50 additional equipment names and 35 cargo names lack separate sets.
-- **E14.2 remains open.** No dedicated quartet, comm still, helmet, roster or Jake strip replacements. Approve likeness rights, treatment and expression timing before reuse in news or briefs. Preserve original audio and text.
+- **Equipment** has 47 exact-stem icons, 19 at 128×128 and 28 at 256×128. The 50 additional equipment names still need review separately from the cargo set.
+- **E14.2 live review remains open.** Verify speaker identity, scan order and dialogue cues. Approve likeness rights, treatment and expression timing before reuse in news or briefs. Preserve original audio and text.
 
 ### HUD, environment, effects and interface
 

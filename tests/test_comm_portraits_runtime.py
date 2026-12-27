@@ -12,10 +12,10 @@ from zlib import crc32
 
 from PIL import Image, ImageChops
 
+from tachyon import inventory
 from tests.test_renderer import INCLUDE, compile_fixture
 from tools.glide import extension, portraits, sources
 
-PFF = Path(r"C:\Program Files (x86)\Steam\steamapps\common\Tachyon The Fringe\TACHYON.PFF")
 KEYS = (INCLUDE / "portrait_keys.h").read_text("ascii")
 PILOTS = "agtspk1 agtspk2 agtspk3 agtspk4 cathspk1 galgen1 piraspk1 solcom1 jakeface".split()
 
@@ -53,9 +53,12 @@ class PortraitTests(unittest.TestCase):
         for name in ("comm_portraits.cpp", "comm_portraits.h", "portrait_keys.h"):
             self.assertEqual(extension.SOURCES.count(name), 1)
 
-    @unittest.skipUnless(PFF.is_file(), "local Steam archive required")
     def test_all_retail_uploads(self):
-        self.assertEqual(portraits.key_header(PFF), KEYS)
+        try:
+            archive = inventory.locate() / "Tachyon.pff"
+        except FileNotFoundError:
+            self.skipTest("Retail PFF unavailable")
+        self.assertEqual(portraits.key_header(archive), KEYS)
 
     def test_sparse_round_trip(self):
         with tempfile.TemporaryDirectory() as work:
