@@ -1,0 +1,32 @@
+LIBRARY Netsock
+EXPORTS
+    netsock_CancelJoin @1
+    netsock_Close @2
+    netsock_CloseSession @3
+    netsock_CloseTCPIP @4
+    netsock_CreatePlayer @5
+    netsock_DestroyPlayer @6
+    netsock_EnableClientCompression @7
+    netsock_EnableLogFile @8
+    netsock_EnableServerCompression @9
+    netsock_EnumSessions @10
+    netsock_GameCycleNotify @11
+    netsock_GetMessage @12
+    netsock_GetPlayerIPAddress @13
+    netsock_GetPlayerName @14
+    netsock_GetRecvPort @15
+    netsock_GetServerId @16
+    netsock_HostSession @17
+    netsock_Init @18
+    netsock_InitTCPIP @19
+    netsock_Initiate_NWPing @20
+    netsock_JoinSession @21
+    netsock_LoadIPFilterFile @22
+    netsock_SendPacket @23
+    netsock_SendToClient @24
+    netsock_SendToServer @25
+    netsock_SetDynamicPortUsage @26
+    netsock_SetOnlineAppIDString @27
+    netsock_SetPorts @28
+    netsock_Status_NWPing @29
+    netsock_StopEnumSessions @30
