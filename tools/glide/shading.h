@@ -70,19 +70,25 @@ void main() {
     vec3 diffuse = (1.0-metal)*base;
     vec3 f0 = mix(vec3(0.04), base, metal);
     float edge = fifth(1.0-clamp(dot(n,v),0.0,1.0));
-    vec3 ambient = mix(vec3(0.092,0.123,0.17),vec3(0.39,0.44,0.5),0.5+0.5*n.y);
-    vec3 reflections = mix(vec3(0.035,0.047,0.071), vec3(0.38,0.5,0.63),0.5+0.5*r.y);
-    // Broad reflection bands suggest the two studio soft lights in the glass and trim.
-    float band = abs(r.y - 0.32*r.x - 0.36);
-    reflections += vec3(0.58,0.71,0.84)*(1.0-smoothstep(0.02,0.06+rough*0.38,band));
-    reflections += vec3(0.74,0.44,0.22)*pow(max(0.0,dot(r,normalize(vec3(-0.6,-0.4,0.65)))),10.0);
-    vec3 lit = ambient*diffuse + reflections*mix(f0,vec3(1.0-0.6*rough),edge);
-    lit += vec3(3.7,3.43,3.0)*illuminate(n,v,normalize(vec3(-0.53,0.73,0.55)),diffuse,f0,rough,0.18);
-    lit += vec3(0.79,1.12,1.4)*illuminate(n,v,normalize(vec3(0.86,0.1,0.51)),diffuse,f0,rough,0.26);
-    lit += vec3(1.96,2.24,2.95)*illuminate(n,v,normalize(vec3(0.26,0.31,-0.92)),diffuse,f0,rough,0.09);
-    vec3 c = max(vec3(0.0),lit + light);
-    // Soft shoulder for metal and emission, then compensate the lab's display ramp.
-    c = c*(1.0+0.22*c)/(1.0+c);
+    // Low neutral skylight. Blur out the environment as the microsurface
+    // gets rougher, retaining a grazing reflection on polished edges.
+    vec3 floorLight = vec3(0.035,0.039,0.045);
+    vec3 sky = vec3(0.145,0.16,0.18);
+    vec3 ambient = mix(floorLight,sky,0.5+0.5*n.y);
+    vec3 environment = mix(floorLight,sky,0.5+0.5*r.y*(1.0-rough));
+    vec3 fresnel = mix(f0,max(f0,vec3(1.0-rough)),edge);
+    vec3 lit = ambient*(1.0-fresnel)*diffuse + environment*fresnel*(1.0-0.65*rough);
+    // Camera-space sun, aft rim and bounce for the compatibility pass.
+    lit += vec3(3.8,3.56,3.23)*illuminate(n,v,normalize(vec3(-0.66,0.72,0.33)),diffuse,f0,rough,0.10);
+    lit += vec3(2.3,3.4,4.2)*illuminate(n,v,normalize(vec3(0.45,0.8,-0.39)),diffuse,f0,rough,0.075);
+    lit += vec3(1.1,1.28,1.55)*illuminate(n,v,normalize(vec3(0.51,-0.18,0.84)),diffuse,f0,rough,0.30);
+
+    // Reduce saturation slightly on reflective paint before the per-channel
+    // curve. Keep the authored lamp colors independent of the rig.
+    lit = mix(lit,vec3(dot(lit,vec3(0.2126,0.7152,0.0722))),0.085);
+    // ACES fitted curve in linear light, followed by the sRGB transfer.
+    vec3 x = max(vec3(0.0),1.15*lit + light);
+    vec3 c = (x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14);
     c = mix(c*12.92,1.055*pow(c,vec3(1.0/2.4))-0.055,step(vec3(0.0031308),c));
     gl_FragColor = vec4(attributes.z * clamp(c,0.0,1.0), tint.a);
 }

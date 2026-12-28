@@ -106,6 +106,24 @@ inline bool orient(Vec a, Vec b, Vec c, bool useBrace, Frame& out) {
     return true;
 }
 
+// Keep recognition in the measured material frame. Its nose patch sits
+// 2.069 degrees above the drive patch. Relative to their own local +Z,
+// the probe-to-main-nozzles axes are -2.366 degrees (Orion) and +0.281
+// (Kite). The pod banks this basis by about 8.9 degrees, so the 4.713
+// degree side-view error needs 4.77 degrees about the local across axis.
+// Keep the twin mouths fixed at drive::socket.
+inline Frame kiteModel(Frame pose, double modelScale) {
+    constexpr double pitch = 4.77 * 3.141592653589793 / 180;
+    const double s = std::sin(pitch), c = std::cos(pitch);
+    const Vec pivot = pose.world(0,0,-6.75);
+    const Vec forward = pose.forward*c - pose.up*s;
+    pose.up = pose.up*c + pose.forward*s;
+    pose.forward = forward;
+    pose.scale = modelScale;
+    pose.origin = pivot + (forward*6.75 - pose.up*.02)*modelScale;
+    return pose;
+}
+
 struct Candidate {
     Region nose, drive, pod, brace, post, envelope;
     Region spine, chin, crown;

@@ -338,7 +338,7 @@ void render(const Asset& asset, const Part& part, PartMaps& maps) {
     api.setVector(asset.enabled, float(m.colorMap != 0), float(m.metalMap != 0), float(m.lightMap != 0));
     api.setColor(asset.tint, m.tint[0], m.tint[1], m.tint[2], m.tint[3]);
     api.setVector(asset.emission, m.emission[0], m.emission[1], m.emission[2]);
-    api.setVector(asset.attributes, m.metallic, m.roughness, .5f);
+    api.setVector(asset.attributes, m.metallic, m.roughness, 1.0f);
     glDrawElements(GL_TRIANGLES, m.indices, GL_UNSIGNED_INT, nullptr);
 }
 
@@ -352,6 +352,16 @@ void column(GLfloat* out, Vec v, float w) {
 double projectedHeight(const Asset& asset, const registration::Frame& at, Vec origin, double scale,
                        const registration::DepthGrid& background) {
     registration::Box bounds;
+    if (at.hull==registration::Hull::World) {
+        // Placement already checked the observed world triangles against
+        // the depth grid. A station's enclosing box can straddle the eye
+        // even when the visible structure is entirely in front of it.
+        const double span = at.worldExtent.length();
+        // Only fall back when the bounding sphere reaches the near plane.
+        // Keep the tighter projected LOD and clearance tests at distance.
+        if (-at.origin.z - .5*span <= 1.0)
+            return span*registration::focal * OpenGL.WindowHeight/480.0;
+    }
     if ((at.support&registration::Corridor) ||
         (at.hull==registration::Hull::Sable && (at.support&(registration::Handoff|registration::RearZoom)) && origin.z>-12)) {
         if (!asset.slices.project(at,origin,scale,bounds)) return 0;
@@ -375,21 +385,20 @@ unsigned footprint(bool single) {
     return study.ready ? study.asset.footprint : 0;
 }
 
-static bool submit(const registration::Frame& at, const registration::DepthGrid& background,
+static bool submit(const registration::Frame& measured, const registration::DepthGrid& background,
                    bool distant, bool survey) {
+    const auto at = measured.hull==registration::Hull::Kite
+        ? registration::kiteModel(measured,drive::modelScale) : measured;
     const bool world=at.hull==registration::Hull::World;
     Study* selected = world ? worldStudy(at.worldIndex) : selectStudy(at.hull);
     if (!selected) return false;
     auto& study = *selected;
-    const bool single = &study != &kite;
     if (!study.tried) prepare(study);
     if (!study.ready) return false;
     touch(study);
     const auto& asset=study.asset;
-    // Only Kite needs the twin midpoint correction.
-    double scale = single ? at.scale : drive::modelScale;
-    Vec origin = single ? at.origin :
-        at.world(0,0,-6.75) + (at.forward*6.75 - at.up*.04)*scale;
+    double scale = at.scale;
+    Vec origin = at.origin;
     if (world) {
         // Fit in camera space with a single uniform factor. Restore packet
         // metres first and retain the model's aspect ratio on every axis.
