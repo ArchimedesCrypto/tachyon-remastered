@@ -1,0 +1,31 @@
+LIBRARY Ibrowse
+EXPORTS
+    ibrowse_GetCookieValue @1
+    ibrowse_GetMetaValue @2
+    ibrowse_GetTitle @3
+    ibrowse_Init @4
+    ibrowse_InitEx @5
+    ibrowse_Invalidate @6
+    ibrowse_Next @7
+    ibrowse_OnCancel @8
+    ibrowse_OnChar @9
+    ibrowse_OnKeyDown @10
+    ibrowse_OnKeyUp @11
+    ibrowse_OnLMouseDown @12
+    ibrowse_OnLMouseDrag @13
+    ibrowse_OnLMouseUp @14
+    ibrowse_OnMouseMove @15
+    ibrowse_OnRMouseDown @16
+    ibrowse_OnRMouseDrag @17
+    ibrowse_OnRMouseUp @18
+    ibrowse_OnSysKeyDown @19
+    ibrowse_OnSysKeyUp @20
+    ibrowse_OpenURL @21
+    ibrowse_Prev @22
+    ibrowse_Render @23
+    ibrowse_RenderEx @24
+    ibrowse_SetCallback @25
+    ibrowse_SetColor @26
+    ibrowse_SetPrefValue @27
+    ibrowse_SetSize @28
+    ibrowse_ShutDown @29
