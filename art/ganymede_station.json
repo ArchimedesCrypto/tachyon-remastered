@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "ganymede_station",
+  "revision": "r01",
+  "label": "Ganymede Station",
+  "type": "station",
+  "source": "Original procedural modules and PBR finishes, placed using local assembly measurements",
+  "units": "m",
+  "axes": {"up": "+Y", "forward": "+Z"},
+  "levels": [
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
+    {"id": "far", "min_height_px": 0, "triangles": 12000}
+  ],
+  "bounds_m": [18, 18, 14],
+  "max_texture": 1024,
+  "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Glass", "Drive", "Signal"],
+  "anchors": {
+    "origin": [0, 0, 0],
+    "dock.main": [-4.66724089, 8.30196169, -7.88539388]
+  },
+  "ocf_units_per_m": 160,
+  "reference": "GANYMEDE.OCF"
+}
