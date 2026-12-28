@@ -99,9 +99,13 @@ class PlanTests(unittest.TestCase):
             allocations(ROOT / "plan/allocations.csv", epics)
 
     def test_project_links_and_readme_task_count(self):
-        guides = [ROOT / "README.md", *(ROOT / "docs").glob("*.md"), *(ROOT / "plan").glob("*.md")]
+        readmes = [ROOT / "README.md", ROOT / "README_DEV.md"]
+        guides = [*readmes, *(ROOT / "docs").glob("*.md"), *(ROOT / "plan").glob("*.md")]
         for source in guides:
-            for link in re.findall(r"\]\(([^)]+)\)", source.read_text(encoding="utf-8")):
+            content = source.read_text(encoding="utf-8")
+            links = re.findall(r"\]\(([^)]+)\)", content)
+            links.extend(re.findall(r'<img\s+[^>]*src="([^"]+)"', content))
+            for link in links:
                 if "://" in link:
                     continue
                 relative, _, fragment = link.partition("#")
@@ -111,7 +115,8 @@ class PlanTests(unittest.TestCase):
                     self.assertIn(f'id="{fragment}"', target.read_text(encoding="utf-8"))
         epics = parse_epics(self.text)
         tasks = sum(len(e.tasks) for e in epics.values())
-        self.assertIn(f"{len(epics)} epics and {tasks} tasks", guides[0].read_text(encoding="utf-8"))
+        for source in readmes:
+            self.assertIn(f"{len(epics)} epics and {tasks} tasks", source.read_text(encoding="utf-8"))
 
     def test_cycle_and_missing_parent(self):
         for replacement in ("E02", "E97"):

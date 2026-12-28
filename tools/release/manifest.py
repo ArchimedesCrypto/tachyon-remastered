@@ -12,7 +12,7 @@ from tools.release import installer
 from tools.studio import scrub
 
 ROOT = Path(__file__).resolve().parents[2]
-ROOT_FILES = {"README.md": "docs", "Play-Tachyon.cmd": "code"}
+ROOT_FILES = {"README.md": "docs", "README_DEV.md": "docs", "Play-Tachyon.cmd": "code"}
 SCOPES = (*ROOT_FILES, "tools", "tachyon", "docs", "plan", "assets/studies", "art")
 BANNED = scrub.RETAIL | {".dll", ".sav", ".plt"}
 CODE_EXTRAS = {

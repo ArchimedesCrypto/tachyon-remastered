@@ -29,6 +29,7 @@ class ReleaseManifest(unittest.TestCase):
         self.git("init", "-q")
         self.inputs = {
             "README.md": b"abc",
+            "README_DEV.md": b"Developer guide",
             "Play-Tachyon.cmd": b"@echo off\r\n",
             "tools/glide/test.h": b"// example",
             "tachyon/example.py": b"pass",
@@ -64,6 +65,7 @@ class ReleaseManifest(unittest.TestCase):
         self.assertNotIn("private-name", err.getvalue())
 
     def test_world_runtime_sources(self):
+        self.assertEqual(manifest.category("README_DEV.md"), "docs")
         for filename in ("world_packs.py", "world_hulls.h", "world_keys.h", "effect_keys.h",
                          "combat_vfx.h", "combat_vfx_keys.h", "fleet_drives.h",
                          "shipyard_views.py", "shipyard_views_keys.h", "comm_stills_keys.h"):

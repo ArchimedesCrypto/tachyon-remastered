@@ -1,70 +1,69 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# tachyon-remastered
+# Tachyon: The Fringe — 4K Remastered
 
-A 4K visual add-on project for an installed copy of *Tachyon: The Fringe*. The original game remains responsible for flight, combat, quests, saves, music, sound effects and voices. We plan to review every new design individually, starting with the **Orion in Sol** and moving to the **Mako after Jake's exile**.
+**Strap back into the Orion.** Watch Alpha Starbase fill your canopy, punch through a hypergate and pick up Jake Logan’s story right where you left it.
 
-[GitHub roadmap](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/1) · [All issue links](plan/issues.md) · [Live flight test](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/3) · [Orion design review](https://github.com/ArchimedesCrypto/tachyon-remastered/issues/20)
+This complete, reversible visual remaster runs on your Steam copy of *Tachyon: The Fringe*. The original game still handles **100% of the gameplay**. Flight physics, missions, saves, music, sound effects and Bruce Campbell’s voice acting stay untouched.
 
-**Current milestone** · A [removable 3D experiment](plan/placement.md) draws the independently designed Kite 07 in the opening hangar and in exterior flight. Its [twin exhausts](plan/drive-tests.md) respond to the game's engine power. It runs in the installed game's original simulation on an isolated Wine desktop, at 640 × 480 or centered 4:3 inside 3840 × 2160. [Try the lab](docs/glide.md#kite-07-flight-study) or compare the earlier [equipment image](plan/plate-tests.md#live-equipment-image) and [exterior paint](plan/surface-trials.md). Several views fall back to the original. Hardware performance, camera and gameplay parity, visual approval and the [E02 decision](docs/flight-test.md) remain open.
+## A closer look at the Fringe
 
-## Fly the local study
+| Orion · Kite 07 | Alpha Starbase |
+| :---: | :---: |
+| ![Orion exterior study](assets/studies/kite/r01/review.png) | ![Alpha Starbase exterior study](assets/studies/alpha_starbase/r01/review.png) |
+| **Malkar · Sistine Chapel** | **Inside the Orion** |
+| ![Malkar Sistine Chapel study](assets/studies/malkar_sistine_chapel/r01/review.png) | ![Forward view from the widescreen Orion cockpit](assets/studies/cabin/r01/wide/forward.png) |
 
-The [Sol sky study](plan/world-tests.md) adds procedural cloud belts, a coastal world, rocky surfaces, a sun and the Kuiper sky. The [first gate crossings](plan/gate-tests.md) add ceramic casing and use the game's timing to light the opening and two tunnel layers. The [Europa to Kuiper flight](plan/placement.md#return-from-zoom-and-kuiper-flyby) now carries the new Orion study through two zooms and the close gate flyby. Some camera angles still expose the original background.
+> These are 4K study renders. **Coming soon** — a training mission gameplay video showing the remaster in flight.
 
-The [laser study](plan/laser-tests.md) covers cyan, violet, amber, red and green pulses. Paired shots test visual alignment. Muzzle and impact timing checks are still open.
+## What’s upgraded?
 
-The [Sol flight display](plan/instruments.md) adds an independently drawn sight, radar grid, hull and shield indicators, charge ladders, power rows and high-resolution lettering. The [F12 key chart](plan/instruments.md#live-f12-key-chart) shows live assignments on a dark panel in cockpit and exterior views. The game continues to supply all readings. Some glyphs, target details and views retain their original presentation.
+- **100 rebuilt 3D models** with 91–99.6% silhouette overlap. Fly all 11 ships, approach six major starbases with new launch bays and runways, and spot capital fleets, specialty casinos, TCG Hypergates and the Mega-Gate. Look up inside the Sistine Chapel for a full 4K ceiling fresco.
+- **11 cockpits and nine starbase rooms** in crisp original 4:3 or optional 16:9 widescreen.
+- **100% of the catalogued 2D art** — 172 Job Board briefings, 117 TNS News plates, 171 equipment and HUD icons including 35 cargo icons, 125 comm portraits with faction-accurate helmet logos, 64 encyclopedia pages, 26 animated widgets and 16 shipyard views.
+- **New skies and combat effects** — 4K procedural nebulae are on by default. Eight live effects bring lasers, plasma, shields, explosions and shockwaves to life. All 11 ships have volumetric exhaust, with 35 plumes across the fleet.
+- **Optional 4K, 60 fps opening** restored locally from your own `tachyon.bik`. Skip instantly with **Esc**, **Space** or a **click**.
+- **From 1080p to ultrawide** — the game renders at 4K detail and scales to fit 3840×2160, 2560×1440, 1920×1080, ultrawide and Windows DPI-scaled displays. Some views keep the original framing or artwork when a replacement can’t be matched.
 
-On the prepared Windows machine, open **[Play-Tachyon.cmd](Play-Tachyon.cmd)** with Docker Desktop running. Read the [controls and setup](docs/play.md) before launching. Use **Ctrl+M** for mouse steering, **Ctrl+R** to switch the art and **Ctrl+Enter** for a borderless window. Exit from the title screen to [retain the local pilot](docs/play.md#inspect-or-recover-a-checkpoint). The viewer carries the game's own sound. [Playback checks](plan/viewer-tests.md) used virtual devices.
+## Install and play in three steps
 
-The [Mako study after exile](plan/mako.md#live-exterior-berth-and-cockpit-trials) adds Sable 18, with the original Mako silhouette, hazard stripes and triple thrusters, a dedicated cockpit and an equipment image. The [Fringe repair berth](plan/yard-tests.md#first-fringe-hangar) has its own finishes. The [Orion](plan/orion.md) and Mako designs still need individual review.
+You’ll need a legal **Windows Steam copy (build 19321)**, a modern OpenGL graphics card, Python 3.12 and this project’s files.
 
-The [Alpha observation deck](plan/room-tests.md) rebuilds the original control room in Blender at 2880 × 2160, with its grimy star-shaped pillar, projected green chart, responsive consoles, five animated displays and phosphor menu. The Hangar shortcut appears with an active contract. Its [Galactic Map](plan/chart-tests.md) shows seven new star fields with live routes, rotating destination markers and a high-resolution typeface.
+1. **Get ready.** Close the game. Open PowerShell in the project folder. Have your prepared remaster folder handy. It contains `Glide2x.dll` and the art packs. If you downloaded the source alone, [build the package first](README_DEV.md#build-the-steam-package).
+2. **Install and verify.** Paste these commands and enter the full remaster folder path when prompted. The first line finds your Steam game automatically.
 
-The [station Job Board](plan/contracts.md) keeps the game's job selection, live text, payments and scrolling inside a new briefing panel. The [nine sampled offers](plan/contracts.md#all-nine-sampled-cards-and-two-wide-stills) now use Blender illustrations with separate wide scenes for Hub Escort and Hospital Emergency. [Tern 31, Ibis 22 and Haven 05](plan/studies.md) have near and far models ready to review. Their in-flight assignments remain open.
+   ```powershell
+   $game = python -c "from tachyon.inventory import locate; print(locate())"
+   $package = Read-Host "Remaster folder"
+   python -m tools.release.installer --game-dir "$game" --source "$package" install
+   python -m tools.release.installer --game-dir "$game" verify
+   ```
 
-[Ring Training Course](plan/letzer.md) adds a copper and cyan sky, new finishes and synchronized lights on the Letzer course. The Mako now changes detail on its way to the gate and appears in the jump tunnel. The [Star Patrol Farpost test](plan/letzer.md#alpha-to-star-patrol-farpost) follows the stern and exhaust as they pass the camera. The [highest magnification](plan/mako.md#fine-mako-from-the-alpha-cockpit) clips the outer pods.
+3. **Just click Play in Steam.** Select **3dfx Glide** in the game’s video setup so `Tachyon.cfg` uses that mode. Once you see `Steam 19321 verified`, you’re ready to fly.
 
-The [Europa control room](plan/europa.md) rebuilds the original steel hangar deck, with its gold-foil podium, suspended monitors, hazard-striped pits and ten live displays. The original pilot, jobs, items and destinations remain available through the new consoles.
+## Make it yours
 
-The [Europa hangar and approach](plan/yard-tests.md) now have new surface finishes and a soft shadow projected from the new model. [Four paid jobs through Investigate Mine Field](plan/sol-training.md) verified rewards and pilot reloads. [The exile test](plan/mako.md) reached the Mako, preserved its new balance on restart and reopened the first Fringe job board. The [first paid Fringe escort](plan/hub.md#payment-and-reload) returned to Alpha with 7,960 credits, a new wingman option and both faction offers intact on reload. [Hospital Emergency](plan/hospital.md) brought the pilot to six jobs and 18,985 credits after a full restart. The [graphics interface test](plan/graphics-paths.md) explains why placement remains approximate and where the study falls back to the installed visuals.
+Close the game before changing settings. For the first three options, set the Windows user environment variable shown to `0`, then fully exit and restart Steam. Remove the variable to reset it.
 
-## Project map
-
-| Start here | What it covers |
+| Option | What changes |
 | --- | --- |
-| [18 epics and 75 tasks](plan/epics.md) | Dependencies, budgets, acceptance tests, both campaigns and release requirements |
-| [Workbook allocations](plan/allocations.csv) and [issue map](plan/issues.md) | Maps every work item to GitHub and reconciles all three estimates |
-| [Research and prior work](docs/research.md) | Pinned format notes, community projects, graphics compatibility and gaps in campaign coverage |
-| [Orion review sheet](plan/orion.md) and [revision process](plan/reviews.md) | The first exterior, cockpit, surfaces and in-flight decisions |
-| [Fleet](plan/fleet.csv) · [Objects](plan/objects.csv) · [Resources](plan/resources.csv) | 11 flyable designs, 239 sector labels and 4,825 candidate resource names |
-| [Comparison tests](plan/coverage.csv), [flight protocol](docs/flight-test.md) and [timing](plan/performance.md) | Original behavior, 4K framing, control response, audio, timing and rollback |
-| [Disposable flight lab](docs/compatibility-lab.md) | Repeat the Sol opening with a fresh profile and read-only game files |
-| [Local Glide renderer](docs/glide.md) | Compile a pinned 32-bit OpenGLide driver and verify it in the lab |
-| [Blender workflow](docs/art-workflow.md) · [Study reviews](plan/studies.md) | Edit, validate, render and roll back three independent 3D designs |
-| [Editable estimate](Tachyon-4K-estimate.xlsx) and [pace calculator](work/tachyon-effort.html) | 13,536 person-hours in the working case. The first playable demonstration accounts for 540 of those hours. |
+| `TACHYON_SKY=0` | Bring back the original nebulae and fog. |
+| `TACHYON_VFX=0` | Turn off automatic gate and combat effects and the nine extra ships’ exhaust effects. |
+| `TACHYON_INTRO=0` | Use the original player for the opening movie. |
+| `LabWidescreen.enabled` | Opt into 16:9 where supported. The full Steam package includes this flag. [Choose 4:3 before installing](README_DEV.md#customize-a-private-package). |
+| `python -m tools.release.installer --game-dir "$game" disable` | Go back to stock without removing the packs. |
+| `python -m tools.release.installer --game-dir "$game" enable` | Turn the remaster back on. |
 
-## Check the plan
+### 100% reversible uninstall
 
-Run from the repository root with Python 3.10 or newer. These commands need neither the game nor external packages.
+Quit the game and run this in the same PowerShell window. If you opened a new one, repeat the `$game` line first. The installer restores the original files it managed **byte for byte** and leaves your pilots and saves alone.
 
 ```powershell
-python -m tachyon status
-python -m tachyon find E06
-python -m unittest discover
+python -m tools.release.installer --game-dir "$game" uninstall
 ```
 
-## Reproduce the first milestone
+**Clean-room fan project.** You must own *Tachyon: The Fringe*. This repository includes no retail binaries, models, textures or audio. Keep your restored movie private.
 
-The read-only scan detects the Windows Steam installation or accepts `--game PATH`. It compares metadata and selected file fingerprints against the [measured reference](data/baseline.json). The independent graphics test uses Blender, x86 MSVC and the Windows SDK. All were already available on the development machine. See [setup and results](docs/baseline.md) for alternatives.
+## Want to build, mod or contribute?
 
-```powershell
-python -m tachyon scan --check
-python tools/probe.py
-python tools/probe.py --warp
-```
-
-Keep game files, captures, personal settings and saves outside version control. Use `.local/` for private working data. The repository contains planning metadata and original test code. It does not include the retail game or its artwork.
-
-Created in [T3 Code](https://t3.codes).
+**[Read the developer and AI agent guide](README_DEV.md)** · [Roadmap — 18 epics and 75 tasks](plan/epics.md)
