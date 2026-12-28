@@ -7,6 +7,7 @@
 namespace presentation {
 Layout active{};
 bool widePlate=false;
+bool aspectHover=false, flight=false;
 static HWND backdrop = nullptr;
 static HWND drawable = nullptr;
 static const char surfaceClass[] = "LocalGlidePresentation1";
@@ -18,6 +19,57 @@ static LRESULT CALLBACK surfaceProc(HWND window, UINT message, WPARAM wp, LPARAM
 }
 
 static Rect display{};
+static int preference=-1;
+static bool keyHeld=false, buttonHeld=false;
+
+static Rect fit(int screenW,int screenH,int width) {
+    const int w=MulDiv(screenH,width,2160), h=MulDiv(screenW,2160,width);
+    const int dw=w<screenW ? w : screenW, dh=h<screenH ? h : screenH;
+    return {(screenW-dw)/2,(screenH-dh)/2,dw,dh};
+}
+
+// Geometry already arrives projected. Widen its clip volume at the original
+// pixel pitch. Only the zero-depth background mesh spans the old frustum.
+WorldView::WorldView(bool sky) {
+    if (!active.wide || (!sky && !flight) || glIsEnabled(GL_SCISSOR_TEST) ||
+        Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return;
+    GLint view[4];
+    glGetIntegerv(GL_VIEWPORT,view);
+    const auto safe=active.safe();
+    if (view[0]<safe.x || view[0]>safe.x+9 || view[1]<0 || view[1]>9 ||
+        view[0]+view[2]<safe.x+safe.width-9 || view[1]+view[3]<safe.height-9) return;
+    const auto pass=active.full(Pass::Wide);
+    glPushAttrib(GL_VIEWPORT_BIT|GL_TRANSFORM_BIT);
+    glViewport(0,0,pass.viewport.width,pass.viewport.height);
+    glMatrixMode(GL_PROJECTION);
+    glPushMatrix();
+    glLoadIdentity();
+    const auto& o=pass.ortho;
+    if (sky) glOrtho(1,639,479,1,OpenGL.ZNear,OpenGL.ZFar);
+    else glOrtho(o.left,o.right,o.bottom,o.top,OpenGL.ZNear,OpenGL.ZFar);
+    glMatrixMode(GL_MODELVIEW);
+    expanded=true;
+    if (sky && !flight) {
+        // A 639x479 Glide clear misses the side strips. Do not inherit
+        // depth from a previous scene or colour from the last room.
+        glPushAttrib(GL_SCISSOR_BIT|GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        glEnable(GL_SCISSOR_TEST);
+        glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+        glDepthMask(GL_TRUE);
+        for (int x : {0,safe.x+safe.width}) {
+            glScissor(x,0,safe.x,safe.height);
+            glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        }
+        glPopAttrib();
+        flight=widePlate=true;
+    }
+}
+WorldView::~WorldView() {
+    if (!expanded) return;
+    glMatrixMode(GL_PROJECTION);
+    glPopMatrix();
+    glPopAttrib();
+}
 
 // Context-local entry points. Native presentation needs none of these.
 struct Target {
@@ -70,7 +122,7 @@ struct Target {
 };
 static Target target;
 
-static void swap(HDC dc) {
+static void resolve(HDC dc) {
     if (!defaultFbo()) {
         SwapBuffers(dc);
         return;
@@ -94,7 +146,66 @@ static void swap(HDC dc) {
     if (scissor) glEnable(GL_SCISSOR_TEST);
 }
 
+// Change only presentation resources between frames. Glide's 2880-wide
+// LFB, logical input window, texture objects and WGL context stay alive.
+static bool toggle() {
+    if (!drawable || OpenGL.WindowWidth!=2880 || OpenGL.WindowHeight!=2160) return false;
+    const Layout old=active;
+    const int width=old.wide ? 2880 : 3840;
+    const auto next=fit(GetSystemMetrics(SM_CXSCREEN),GetSystemMetrics(SM_CYSCREEN),width);
+    Target pending{};
+    active={!old.wide,0};
+    const bool scaled=next.width!=width || next.height!=2160;
+    GLint limit=0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE,&limit);
+    if (limit<width || (scaled && !pending.create(width,2160)) ||
+        !SetWindowPos(drawable,nullptr,next.x,next.y,next.width,next.height,SWP_NOZORDER|SWP_NOACTIVATE)) {
+        pending.release();
+        active=old;
+        if (defaultFbo()) target.bind(GL_FRAMEBUFFER,defaultFbo());
+        return false;
+    }
+    const Layout replacement=active;
+    active=old;
+    const auto api=scene::api;
+    scene::release();
+    scene::api=api;
+    target.release();
+    target=pending;
+    active=replacement;
+    if (defaultFbo()) target.bind(GL_FRAMEBUFFER,defaultFbo());
+    display=next;
+    const int dx=offset()-old.safe().x;
+    GLint v[4],s[4];
+    glGetIntegerv(GL_VIEWPORT,v);
+    glGetIntegerv(GL_SCISSOR_BOX,s);
+    glViewport(v[0]+dx,v[1],v[2],v[3]);
+    glScissor(s[0]+dx,s[1],s[2],s[3]);
+    preference=int(active.wide);
+    GlideMsg("Presentation aspect: %s\n",active.wide ? "16:9 widescreen" : "4:3 classic");
+    return true;
+}
+
+static void input(bool chord,bool click,bool focused) {
+    const bool change=(chord && !keyHeld) || (aspectHover && click && !buttonHeld);
+    keyHeld=chord;
+    buttonHeld=click;
+    aspectHover=false;
+    if (focused && change && !toggle()) GlideMsg("Presentation: aspect switch unavailable\n");
+}
+
+static void swap(HDC dc) {
+    resolve(dc);
+    flight=false;
+    if (!drawable) return;
+    DWORD process=0;
+    GetWindowThreadProcessId(GetForegroundWindow(),&process);
+    input((GetAsyncKeyState(VK_CONTROL)&GetAsyncKeyState('W')&0x8000)!=0,
+          (GetAsyncKeyState(VK_LBUTTON)&0x8000)!=0,process==GetCurrentProcessId());
+}
+
 static void close() {
+    flight=aspectHover=keyHeld=buttonHeld=false;
     target.release();
     display={};
     active={};
@@ -109,11 +220,7 @@ static HWND open(HWND owner, int width, int height) {
     const int screenW=GetSystemMetrics(SM_CXSCREEN), screenH=GetSystemMetrics(SM_CYSCREEN);
     if ((width!=2880 && width!=3840) || height!=2160 || screenW<640 || screenH<480)
         return nullptr;
-    const int w=MulDiv(screenH,width,height), h=MulDiv(screenW,height,width);
-    display.width=w<screenW ? w : screenW;
-    display.height=h<screenH ? h : screenH;
-    display.x=(screenW-display.width)/2;
-    display.y=(screenH-display.height)/2;
+    display=fit(screenW,screenH,width);
     WNDCLASSA wc = {};
     wc.style = CS_OWNDC;
     wc.hInstance = GetModuleHandleA(nullptr);
@@ -209,7 +316,7 @@ static bool tryContext(HWND owner, int width, HWND& window, HDC& dc, HGLRC& cont
 
 static bool tryWide(HWND owner, HWND& window, HDC& dc, HGLRC& context) {
     const DWORD flags=GetFileAttributesA("LabWidescreen.enabled");
-    return flags!=INVALID_FILE_ATTRIBUTES && !(flags&FILE_ATTRIBUTE_DIRECTORY) &&
+    return (preference>=0 ? preference!=0 : flags!=INVALID_FILE_ATTRIBUTES && !(flags&FILE_ATTRIBUTE_DIRECTORY)) &&
            tryContext(owner,3840,window,dc,context);
 }
 } // namespace presentation

@@ -11,6 +11,16 @@ namespace {
 using namespace terminal;
 constexpr Paint black{0,0,0};
 Sequence frame;
+bool loading=false;
+constexpr instruments::Rect aspect{16,432,266,26};
+
+// Top-left 256-square ARGB1555 uploads from GLOADING, ALOADING and LOADING.
+// The game owns the illustration, progress and actual mission strings.
+bool loadingTile(const materials::Key& k,const instruments::Rect& b) {
+    return k.width==256 && k.height==256 && b.at(0,0,256,256) &&
+        (k.tag==0x81451cd5be1688fcULL || k.tag==0xa9a04da4401d4a92ULL ||
+         k.tag==0x5bed6ca051548c76ULL);
+}
 
 // Coordinates are logical pixel boundaries. Keep open contours open where
 // the retail frame continues into a neighbouring panel or off the screen.
@@ -199,6 +209,14 @@ struct Console {
     }
 
     void options() const {
+        const auto& b=aspect;
+        gradient(b.left,b.top,b.right(),b.bottom(),p.field,p.edge,.95);
+        glowLine(b.left,b.top,b.right(),b.top,p.line,.85);
+        glowLine(b.left,b.bottom(),b.right(),b.bottom(),p.key,.85);
+        color(p.hot);
+        caption(presentation::active.wide ? "ASPECT: 16:9 WIDESCREEN  (CTRL+W)" :
+                                           "ASPECT: 4:3 CLASSIC  (CTRL+W)",
+                b.left+b.width*.5,b.top+b.height*.5,9,b.width-18);
         path({{216,38},{25,38},{25,65}},12);
         path({{216,65},{7,65},{7,412},{216,412}},12);
         path({{216,89},{216,21},{632,21},{632,423},{216,423},{216,387}},12);
@@ -239,28 +257,70 @@ void render(Screen screen,navigation::Theme theme) {
 }
 } // namespace
 
-void reset() { frame={}; }
+void reset() { frame={}; loading=false; }
+
+bool textScreen() {
+    return loading || frame.screen==Screen::Shipyard || frame.screen==Screen::Loadout ||
+           frame.screen==Screen::Inventory || frame.screen==Screen::Options;
+}
 
 bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
           const TTextureStruct* uv,long count) {
     instruments::Panel panel;
     constexpr double full=240./255;
-    if (!v || !c || !uv || count!=2 || k.palette || k.format!=11 ||
+    if (!v || !c || !uv || count<2 || k.palette ||
         Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT ||
-        OpenGL.DstBlend!=GL_ONE_MINUS_SRC_ALPHA || !plates::enabled()) {
+        !plates::enabled()) {
         frame.tiles.next=0;
         return false;
     }
-    if (frame.screen==Screen::Count) {
-        if (k.height!=256 || !panel.read(v,c) || !panel.signal.same(full,full,full)) {
+    if (k.format==2 && textScreen())
+        return lettering::draw(k,v,c,uv,count,{},false,lettering::Terminal);
+    if (count!=2 || k.format!=11 || (OpenGL.Blend && OpenGL.DstBlend!=GL_ONE_MINUS_SRC_ALPHA)) return false;
+    if (frame.screen==Screen::Options && k.width==32 && k.height==32 &&
+        (k.tag==0xf745085d9fee787bULL || k.tag==0x89556260e1598118ULL) &&
+        panel.read(v,c) && panel.box.width==22 && panel.box.height==22) {
+        const auto& b=panel.box;
+        presentation::aspectHover=b.left>=aspect.left && b.left<aspect.right() &&
+                                  b.top>=aspect.top && b.top<aspect.bottom();
+        return false; // Keep the original pointer above the button.
+    }
+    if (k.height==256) {
+        if (!(c->aa>=0 && c->aa<=1) || !panel.read(v,c,c->aa) ||
+            !panel.signal.same(c->ar,c->ar,c->ar)) {
             frame.tiles.next=0;
             return false;
         }
-        if (!frame.accept(k,panel.box)) return false;
-        render(frame.screen,frame.theme);
-        return true;
+        const auto& b=panel.box;
+        if (b.left==0 && b.top==0) {
+            loading=loadingTile(k,b);
+            frame={};
+        }
+        if (loading) return false;
+        // These tiles are unique across all 24 sheets. Replace the first
+        // exact tile immediately, then consume only matching continuations.
+        if (frame.screen==Screen::Count || frame.screen==Screen::Shipyard) {
+            const auto* sheet=frame.tiles.accept(k,b,sheets);
+            if (!sheet && !frame.tiles.next) return false;
+            const auto screen=static_cast<Screen>(frame.tiles.candidate%terminal_screens::count);
+            if (screen==Screen::Shipyard) {
+                if (frame.tiles.next!=1) return frame.screen==Screen::Shipyard;
+            } else if (!sheet || !panel.signal.same(full,full,full) || c->aa!=1) return false;
+            frame.screen=screen;
+            frame.theme=sheets[frame.tiles.candidate].theme;
+            render(screen,frame.theme);
+            const double fade=1-c->aa*std::fmin(1.,c->ar/full);
+            if (fade>.001) {
+                Draw state;
+                color(black,fade);
+                tile(0,0,640,480);
+            }
+            return true;
+        }
+        return false;
     }
+    if (frame.screen==Screen::Count) return false;
     // Only NAV4 pills and right-edge NAV3 returns share the known faces.
     // Leave all content, scroll controls and other sprites to the application.
     if (k.width!=256 || k.height!=32 || !panel.read(v,c,150./255,654) ||

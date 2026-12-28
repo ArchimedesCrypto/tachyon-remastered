@@ -7,7 +7,7 @@ struct TTextureStruct;
 namespace materials { struct Key; }
 namespace instruments { struct Offset; }
 namespace lettering {
-enum Context { Flight, Deck, SpanDeck, BoraDeck, Chart, Bindings, Offers, ExitPrompt, BoraFlight };
+enum Context { Flight, Deck, SpanDeck, BoraDeck, Chart, Bindings, Offers, ExitPrompt, BoraFlight, Terminal };
 bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
           const TTextureStruct* uv, long count, const instruments::Offset& offset, bool courier, Context context=Flight,
           navigation::Theme theme=navigation::Green);

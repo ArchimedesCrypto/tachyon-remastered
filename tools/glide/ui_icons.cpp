@@ -151,5 +151,11 @@ bool draw(const materials::Key& key, const TVertexStruct* vertices, long count,
     return false;
 }
 
+void warm() {
+    if (!plates::enabled()) return;
+    shipyard::views.open("LabShipyard.pack","SYV1");
+    cache.open("LabIcons.pack","ICN1");
+}
+
 void release() { cache.release(); shipyard::views.release(); widgets::cache.release(); }
 }

@@ -5,7 +5,7 @@
 #include "keychart.h"
 
 namespace lettering {
-enum Style { Small, Label, Speed, Weapon, Concourse, Readout, Heading, KeyTitle, ExitCell };
+enum Style { Small, Label, Speed, Weapon, Concourse, Readout, Heading, KeyTitle, ExitCell, TerminalCell };
 
 // Keep station text tied to the live item or button that owns it. The
 // preview, both scroll tracks and the footer have independent draw calls.
@@ -44,6 +44,9 @@ struct Page {
     }
     bool validBox(const instruments::Rect& box, bool courier=false, bool bora=false) const {
         if (box.width<1) return false;
+        if (style==TerminalCell)
+            return box.width<=28 && (box.height==10 || box.height==12 || box.height==14 ||
+                box.height==15 || box.height==16 || box.height==18 || box.height==20);
         if (style==ExitCell)
             return keychart::exitRole(box,false)!=keychart::Unused ||
                    keychart::exitRole(box,true)!=keychart::Unused;
@@ -250,6 +253,33 @@ inline const Page* offerPage(const materials::Key& key) {
     return detail && detail->style==Label ? detail : nullptr;
 }
 
+// A page may have different subsets of its eight columns recorded by
+// different screens. Merge only observed columns with the same upload key.
+inline Page terminalPage(const materials::Key& key,char (&chars)[9]) {
+    Page result{key.tag,key.width,TerminalCell,chars,{}};
+    if (key.format!=2 || key.palette || (key.height!=16 && key.height!=32)) return result;
+    unsigned used=0;
+    auto merge=[&](const auto& table) {
+        for (const Page& p:table) {
+            if (p.tag!=key.tag || p.width!=key.width || p.style==Speed || p.style==Weapon) continue;
+            for (unsigned i=0;i<8 && p.chars[i];++i) {
+                if (result.at(p.columns[i]) || used==8) continue;
+                result.columns[used]=p.columns[i];
+                chars[used++]=p.chars[i];
+            }
+        }
+    };
+    if (key.height==32) merge(stationPages);
+    else {
+        merge(offerPages);
+        merge(chartPages);
+        merge(bindingPages);
+        merge(exitPages);
+        merge(pages);
+    }
+    return result;
+}
+
 struct Glyph {
     instruments::Panel field;
     char code;
@@ -257,12 +287,12 @@ struct Glyph {
     unsigned copies=1;
     template<class Triangle, class Color, class Tex>
     bool read(const Page& p, const Triangle* tri, const Color* color, const Tex* uv,
-              instruments::Offset offset={}, bool courier=false, bool job=false, bool flight=false, bool bora=false) {
+              instruments::Offset offset={}, bool courier=false, bool job=false, bool flight=false, bool bora=false, unsigned pageHeight=16) {
         // Text is already emitted in the observed screen position. Only
         // the bounds check for the two number displays needs normalization.
         if (!uv || !color) return false;
         const bool chart=p.style==Heading || p.style==Readout;
-        opacity=chart || job ? color->aa : 1;
+        opacity=chart || job || p.style==TerminalCell ? color->aa : 1;
         // Names over distant contacts can straddle the view. The driver
         // clips the complete triangles in the same viewport as the world.
         // Never relax the bounds of counters, controls or menu captions.
@@ -277,7 +307,7 @@ struct Glyph {
             !field.signal.same(0,0,0) && !field.signal.same(.996,.996,.996)) return false;
         if (station && !field.signal.same(.220,.941,.055) && !field.signal.same(.996,.996,.996))
             return false;
-        const double rows=station ? 32 : 16;
+        const double rows=station ? 32 : pageHeight;
         double start = -1, end = -1, bottom = -1;
         for (int i = 0; i < 2; ++i) {
             const auto& t = uv[i];
@@ -300,13 +330,14 @@ struct Glyph {
         }
         // The W in the southeast region name spans 34 logical pixels
         // at full size and has an 18-wide source cell.
-        const bool wide=!job && p.style==Heading && b.top>=32 && b.bottom()<=413 && p.at(int(start+.5))=='W';
+        const bool wide=(p.style==TerminalCell || (!job && p.style==Heading && b.top>=32 && b.bottom()<=413)) &&
+                        p.at(int(start+.5))=='W';
         if ((b.width>28 && !wide) || std::fabs(start-std::round(start)) > .01 ||
             end <= start || end-start > (wide ? 18 : 16) ||
-            bottom < (p.style==Weapon ? 8 : station ? 16 : 10) || bottom > (station ? 17 : 16)) return false;
+            bottom < (p.style==Weapon ? 8 : station ? 16 : 10) || bottom > (station || rows==32 ? 17 : 16)) return false;
         code = p.at(int(start+.5));
         // The ellipsis arrives as one cell. Render three regular periods.
-        copies=job && p.tag==0x2ed114f197fe7defULL && code=='.' ? 3 : 1;
+        copies=(job || p.style==TerminalCell) && p.tag==0x2ed114f197fe7defULL && code=='.' ? 3 : 1;
         return code!=0 && (copies==1 || b.width==9);
     }
 };

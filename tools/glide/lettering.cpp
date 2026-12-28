@@ -190,6 +190,7 @@ void letter(const Glyph& glyph, Style style, bool shadow, Context context, navig
         default: p={.445,.465,.485}; break;
         }
     }
+    if (context==Terminal) p=glyph.field.signal;
     if (shadow) glColor4d(0,.004,.008,(region ? 0 : .94)*glyph.opacity);
     else glColor4d(p.r,p.g,p.b,glyph.opacity);
     for (unsigned i=0;i<glyph.copies;++i) {
@@ -205,7 +206,13 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
           navigation::Theme theme) {
     const bool bindings=context==Bindings;
     const bool deck=context==Deck || context==SpanDeck || context==BoraDeck;
-    const Page* p = context==ExitPrompt ? exitPage(key) :
+    char chars[9]{};
+    Page terminal{};
+    if (context==Terminal) {
+        terminal=terminalPage(key,chars);
+        if (!chars[0]) return false;
+    }
+    const Page* p = context==Terminal ? &terminal : context==ExitPrompt ? exitPage(key) :
                     bindings ? bindingPage(key) : deck ? stationPage(key) :
                     context==Chart ? chartPage(key) : context==Offers ? offerPage(key) : page(key);
     if (!p || !v || !c || !uv || count < 2 || count > 384 || count % 2) return false;
@@ -213,7 +220,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     uses += unsigned(count/2);
     for (int i = 0; i < count/2; ++i) {
         if (!run[i].read(*p,v+2*i,c+2*i,uv+2*i,offset,courier,context==Offers,context==Flight || context==BoraFlight,
-                         context==BoraFlight) ||
+                         context==BoraFlight,key.height) ||
             (bindings && keychart::role(run[i].field.box,run[i].field.signal.same(0,0,0))==keychart::Other) ||
             (context==ExitPrompt &&
              keychart::exitRole(run[i].field.box,run[i].field.signal.same(0,0,0))==keychart::Unused)) {
@@ -238,7 +245,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     glBindTexture(GL_TEXTURE_2D,face);
     glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
     glBegin(GL_QUADS);
-    for (int pass = 0; pass < 2; ++pass)
+    for (int pass = context==Terminal ? 1 : 0; pass < 2; ++pass)
         for (int i = 0; i < count/2; ++i) letter(run[i],p->style,pass == 0,context,theme);
     glEnd();
     glPopAttrib();

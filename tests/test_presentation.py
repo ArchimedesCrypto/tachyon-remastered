@@ -38,3 +38,21 @@ class PresentationTests(unittest.TestCase):
             (root / "LabShape.pack").write_bytes(model.pack("kite")[1])
             (root / ui_widgets.FILENAME).write_bytes(ui_widgets.pack())
             subprocess.run([exe], cwd=root, check=True, timeout=90)
+
+def compile_presentation(root, body):
+    """Reuse the real hidden child/context and simulated desktop from the WGL suite."""
+    cache = sources.ROOT / "sources" / sources.REVISION
+    if not (cache / sources.ARCHIVE.name).is_file():
+        raise unittest.SkipTest("OpenGLide cache not populated")
+    sources.prepare(root, False)
+    setup = (HERE / "renderer/presentation.cpp").read_text("utf8")
+    setup, sep, _ = setup.partition("static void inspectSwap(HDC dc) {")
+    if not sep:
+        raise RuntimeError("Missing WGL swap callback")
+    fixture = root / "exercise.cpp"
+    fixture.write_text(setup + body, encoding="utf8")
+    exe = root / "exercise.exe"
+    flags = f'/DWIN32 /D_WINDOWS /DCPPDLL /O2 /I"{root}" /I"{root}/platform/windows"'
+    with patch.dict(os.environ, {"CL": flags}):
+        compile_fixture(fixture, exe)
+    return exe

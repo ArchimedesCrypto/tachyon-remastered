@@ -294,6 +294,7 @@ def integrate(directory):
             )
         elif name == "GLRender.cpp":
             source = (
+                '#include "orbit.h"\n#include "sky_keys.h"\nnamespace terminal_screens { bool textScreen(); }\n'
                 '#include "rooms.h"\n#include "map_ui.h"\n#include "job_board.h"\n'
                 '#include "terminal_screens.h"\n#include "driver_effects.h"\n'
                 '#include "comm_portraits.h"\n#include "ui_icons.h"\n'
@@ -329,6 +330,13 @@ def integrate(directory):
         OGLRender.NumberOfTriangles = 0;
         return;
     }
+    const bool backdrop = presentation::active.wide && cabin == canopy::Original &&
+        OpenGL.Texture && !use_two_tex && !Glide.State.DepthBufferWritting &&
+        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
+        ((!OpenGL.Blend && (orbit::identify(material) >= orbit::Night || presentation::spaceMap(material))) ||
+         (OpenGL.Blend && sky::identify(material) == sky::Nebula && presentation::flight)) &&
+        presentation::dome(OGLRender.TVertex, OGLRender.NumberOfTriangles);
+    presentation::WorldView world(backdrop);
     if (cabin == canopy::Original && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
         placement::collectLight(material, OGLRender.TVertex, OGLRender.TColor,
@@ -386,16 +394,25 @@ def integrate(directory):
         OGLRender.NumberOfTriangles = 0;
         return;
     }
+    if (art && OpenGL.Texture && !use_two_tex && cabin == canopy::Original &&
+        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
+        ((!OpenGL.Blend && material.format == 11 && material.height == 256) ||
+         (OpenGL.Blend && OpenGL.SrcBlend == GL_SRC_ALPHA &&
+          (OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA || OpenGL.DstBlend == GL_ONE))) &&
+        terminal_screens::draw(material, OGLRender.TVertex, OGLRender.TColor,
+                               OGLRender.TTexture, OGLRender.NumberOfTriangles))
+    {
+        OGLRender.NumberOfTriangles = 0;
+        return;
+    }
     if (roomArt && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && OpenGL.SrcBlend == GL_SRC_ALPHA &&
         (OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA || OpenGL.DstBlend == GL_ONE) &&
         (navigation::draw(material, OGLRender.TVertex, OGLRender.TColor,
                           OGLRender.TTexture, OGLRender.NumberOfTriangles, Glide.State.DepthBufferWritting) ||
          (art && Glide.State.DepthBufferWritting &&
-          (terminal_screens::draw(material, OGLRender.TVertex, OGLRender.TColor,
-                                  OGLRender.TTexture, OGLRender.NumberOfTriangles) ||
            contracts::draw(material, OGLRender.TVertex, OGLRender.TColor,
-                           OGLRender.TTexture, OGLRender.NumberOfTriangles)))))
+                           OGLRender.TTexture, OGLRender.NumberOfTriangles))))
     {
         OGLRender.NumberOfTriangles = 0;
         return;
@@ -446,8 +463,25 @@ def integrate(directory):
                 + tail
             )
             verify_triangle_order(source.partition(sep)[0])
+            # Unsupported font columns retain their original ink. Isolate the
+            # filter changes from the driver's cached sampler and alpha test.
+            anchor = "    if( !OpenGL.Blend && Glide.State.ChromaKeyMode )"
+            source = substitute(source, anchor, """    const bool bitmapText = art && OpenGL.Texture &&
+        !use_two_tex && OpenGL.Blend && material.format == 2 && !material.palette &&
+        (material.width == 64 || material.width == 128) &&
+        (material.height == 16 || material.height == 32) && terminal_screens::textScreen();
+    if (bitmapText) {
+        glPushAttrib(GL_TEXTURE_BIT | GL_COLOR_BUFFER_BIT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glEnable(GL_ALPHA_TEST);
+        glAlphaFunc(GL_GREATER, 1.f/255);
+    }
+""" + anchor)
             anchor = "    if ( ! InternalConfig.EXT_secondary_color )"
-            source = substitute(source, anchor, "    if (shaded) driver_effects::end();\n" + anchor)
+            source = substitute(
+                source, anchor, "    if (bitmapText) glPopAttrib();\n    if (shaded) driver_effects::end();\n" + anchor
+            )
             anchor = "    OGLRender.NumberOfTriangles = 0;\n}"
             source = substitute(
                 source,
@@ -465,6 +499,9 @@ def integrate(directory):
                     )
                 source = substitute(source, anchor, before + anchor)
         elif name == "grguSstGlide.cpp":
+            source = '#include "plates.h"\nnamespace ui_icons { void warm(); }\n' + source
+            anchor = "        InternalConfig.NoSplash = true;\n    }"
+            source = substitute(source, anchor, anchor + "\n    plates::present();\n    ui_icons::warm();")
             anchor = "    Glide.State.OriginInformation = origin;"
             source = substitute(source, anchor, "    placement::flush();\n" + anchor)
             anchor = "    FinaliseOpenGLWindow( );"
@@ -497,4 +534,6 @@ def integrate(directory):
                 anchor,
                 "    if (Glide.State.DepthBufferMode != mode) placement::flush();\n" + anchor,
             )
+        # A buffer, clip or primitive change can flush a deferred SHP1 hull.
+        source = source.replace("placement::flush();", "{ presentation::WorldView view; placement::flush(); }")
         path.write_text(source, encoding="latin1", newline="\n")

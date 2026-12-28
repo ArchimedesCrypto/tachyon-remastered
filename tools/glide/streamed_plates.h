@@ -95,14 +95,18 @@ struct Cache {
         return name;
     }
 
-    // Call inside station::Draw to restore bindings even when the upload fails.
-    bool bind(unsigned slot, const char* path, const char* magic) {
+    void open(const char* path, const char* magic) {
         if (!tried) {
             tried = true;
             FILE* input = fopen(path,"rb");
             if (input && readTable(input,magic)) file = input;
             else if (input) fclose(input);
         }
+    }
+
+    // Call inside station::Draw to restore bindings even when the upload fails.
+    bool bind(unsigned slot, const char* path, const char* magic) {
+        open(path,magic);
         if (!file || !locations[slot].offset) return false;
         const GLuint name = texture(slot);
         if (!name) return false;

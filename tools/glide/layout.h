@@ -2,6 +2,7 @@
 // Logical coordinates are pixel edges. Only raster clips and clicks round to integers.
 #pragma once
 #include <cmath>
+#include <initializer_list>
 
 namespace presentation {
 enum class Pass { Safe, Wide };
@@ -84,6 +85,47 @@ struct Layout {
 // Glide keeps its safe buffer width and LFB stride in both UHD modes.
 extern Layout active;
 extern bool widePlate;
+// The game supplies the pointer in logical coordinates. Poll only the
+// button edge at swap, even when Options is not being displayed.
+extern bool aspectHover, flight;
+// Indexed SPACE03, 05 and 07..20 PAK level-zero signatures. Some of
+// these have no SKY1 replacement. Keep the original texture for those.
+template<class Key>
+bool spaceMap(const Key& k) {
+    if (k.format!=5 || k.width!=k.height) return false;
+    switch (k.tag) {
+    case 0xd876f7106b1c993eULL: return k.width==64;
+    case 0x8fad4fb62ad6388bULL: case 0x464cab0082c90b14ULL:
+    case 0x27a05165a8b13324ULL: case 0xbe95e6939bac1c89ULL:
+    case 0xb970956d0c285af8ULL: case 0x2fee449d1924fd55ULL:
+    case 0x184742ea92dd8ce2ULL: return k.width==128;
+    case 0x36b694f5d49af9e2ULL: case 0x552442db92d42ce8ULL:
+    case 0x3acd5f49b8225606ULL: case 0xd6f2d36db79311f3ULL:
+    case 0x099ba6243ef0b97bULL: case 0xe3aea9cd433f17d9ULL:
+    case 0xb92225e045a299ecULL: case 0x9059e2906aba7af7ULL: return k.width==256;
+    default: return false;
+    }
+}
+// The flight dome is often split across several uploads. A top or
+// bottom boundary distinguishes it from the inset launch/cinematic sky.
+template<class Vertex>
+bool dome(const Vertex* vertices,long count) {
+    if (!active.wide || !vertices || count<1) return false;
+    bool edge=false;
+    for (long i=0;i<count;++i) {
+        const auto& v=vertices[i];
+        if (v.az!=0 || v.bz!=0 || v.cz!=0) return false;
+        for (float y : {v.ay,v.by,v.cy}) edge|=y<=1.125f || y>=478.875f;
+    }
+    return flight || edge;
+}
+struct WorldView {
+    bool expanded=false;
+    explicit WorldView(bool sky=false);
+    ~WorldView();
+    WorldView(const WorldView&)=delete;
+    WorldView& operator=(const WorldView&)=delete;
+};
 inline unsigned defaultFbo() { return active.framebuffer; }
 inline int offset() { return active.safe().x; }
 inline int physicalWidth(int safeWidth) { return active.wide ? active.drawable().width : safeWidth; }
