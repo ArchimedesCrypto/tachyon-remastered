@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "id": "space_junk_08",
+  "revision": "r01",
+  "label": "Split Radiator",
+  "type": "scenery-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {
+    "up": "+Y",
+    "forward": "+Z"
+  },
+  "levels": [
+    {
+      "id": "near",
+      "min_height_px": 165,
+      "triangles": 120000
+    },
+    {
+      "id": "far",
+      "min_height_px": 0,
+      "triangles": 9000
+    }
+  ],
+  "bounds_m": [
+    18.0,
+    18.0,
+    19.0
+  ],
+  "max_texture": 1024,
+  "required_materials": [
+    "Titanium",
+    "Ceramic",
+    "Ink",
+    "Brass",
+    "Ochre"
+  ],
+  "anchors": {
+    "center": [
+      0,
+      0,
+      0
+    ]
+  },
+  "reference": "JNK08.PAK",
+  "ocf_units_per_m": 1
+}
