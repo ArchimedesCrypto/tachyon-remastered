@@ -42,7 +42,9 @@ constexpr Format formats[2][2]={
 };
 const Pillar* staging=nullptr;
 const Pillar* displayed=nullptr;
-unsigned lighting=0, layers=0, extra=0;
+unsigned layers=0, extra=0;
+uint64_t frameTag=0;
+bool borrowedFrame=false;
 Drift frame, glass;
 Courier courier;
 bool showingCourier=false, showingKite=false, wideShown=false;
@@ -53,6 +55,30 @@ unsigned matched = 0, restored = 0, unsupported = 0, completed = 0;
 unsigned moving = 0;
 unsigned interruptions = 0;
 unsigned reported = 0;
+
+enum Hull { Kite, Sable, Pillared };
+struct Plate {
+    const Bands* image=nullptr;
+    bool wide=false;
+    explicit operator bool() const { return image!=nullptr; }
+};
+
+// Save only a completed forward view. A partial frame may borrow its pose
+// twice, but cannot refresh the lease. An untagged frame clears it immediately.
+struct Continuity {
+    Plate plate;
+    Hull hull=Kite;
+    const Pillar* pillar=nullptr;
+    uint64_t frameTag=0, glassTag=0;
+    Motion motion;
+    Courier courier;
+    Drift frame, glass;
+    unsigned age=0;
+    bool drawn=false;
+    bool ready(Hull kind) const {
+        return plate && !drawn && age<2 && hull==kind;
+    }
+} last;
 
 bool load(FILE* file,GLuint& image,const Format& format) {
     const unsigned size=format.width*format.rows*4;
@@ -164,13 +190,6 @@ void composite(const presentation::Ortho& o,Drift upper,Drift lower) {
     }
 }
 
-enum Hull { Kite, Sable, Pillared };
-struct Plate {
-    const Bands* image=nullptr;
-    bool wide=false;
-    explicit operator bool() const { return image!=nullptr; }
-};
-
 // Launch masks and insets keep their logical bounds. The game may stop its
 // ordinary clip at 639 by 479, up to two logical units inside the safe area.
 bool fullView() {
@@ -218,7 +237,7 @@ struct WideView {
     }
 };
 
-// The world still ends at the safe area. Without this a transparent side window
+// If the world stops at the safe area, a transparent side window otherwise
 // shows the last room, and soft cabin edges build up over successive frames.
 void clearWings() {
     const auto safe=presentation::active.safe();
@@ -274,10 +293,43 @@ void display(const Plate& plate,Hull hull) {
         paint(plate,hull,pass.ortho);
         return;
     }
-    clearWings();
+    if (!presentation::widePlate) clearWings();
     WideView view(pass);
     paint(plate,hull,pass.ortho);
     wideShown=widePlate=true;
+}
+
+void complete(Plate plate,Hull hull,uint64_t glassTag) {
+    display(plate,hull);
+    last={plate,hull,staging,frameTag,glassTag,motion,courier,frame,glass,0,true};
+    showingKite=hull==Kite;
+    showingCourier=hull==Sable;
+    ++completed;
+}
+
+// Only called for an identified cockpit material in this frame. Revalidate
+// the texture and viewport before borrowing the last complete registration.
+bool resume(Hull hull) {
+    if (!last.ready(hull) || !plates::enabled() || !glIsTexture(last.plate.image->texture) ||
+        (last.plate.wide && (!presentation::active.wide || !fullView()))) return false;
+    motion=last.motion;
+    courier=last.courier;
+    frame=last.frame;
+    glass=last.glass;
+    staging=last.pillar;
+    display(last.plate,hull);
+    showingKite=hull==Kite;
+    showingCourier=hull==Sable;
+    displayed=staging;
+    extra=0;
+    staging=nullptr;
+    pending=NoLayer;
+    motion={};
+    courier={};
+    last.drawn=true;
+    ++last.age;
+    ++completed;
+    return true;
 }
 
 // The game ends a flight frame with one flat 639 by 479 quad which brightens the
@@ -314,18 +366,32 @@ bool courierView() { return showingCourier; }
 bool kiteView() { return showingKite; }
 
 Result submit(const materials::Key& key, const TVertexStruct* v, long count, bool textured) {
+    if (!textured && (pending || staging || courier.phase)) flush();
     if (tint(v,count)) return Displayed;
+    const bool state=textured && key.format==5 && plates::enabled() &&
+        Glide.WindowWidth==640 && Glide.WindowHeight==480 &&
+        Glide.State.DepthBufferMode==GR_DEPTHBUFFER_WBUFFER &&
+        Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT;
+    const bool write=Glide.State.DepthBufferWritting!=0, blend=OpenGL.Blend!=0;
+    const auto sable=state && write!=blend ? Courier::material(key,blend) : Courier::Empty;
+    const Layer kite=state ? material(key,write,blend) : NoLayer;
+    // A clipped first panel, or the remaining draws after recovery, still
+    // carry an unambiguous cabin tag. Never swallow an unrelated batch.
+    if (!staging && !pending && !courier.phase && last.plate &&
+        ((last.hull==Kite && kite && kite!=Overhead) ||
+         (last.hull==Sable && sable && sable!=Courier::Shelf)) && cockpitMesh(v,count)) {
+        if (last.drawn) return Displayed;
+        placement::flush();
+        if (resume(last.hull)) return Displayed;
+    }
     if (!pending && !courier.phase && (staging || displayed || (textured && key.format==5))) {
-        const bool mesh=textured && key.format==5 && plates::enabled() &&
-            Glide.WindowWidth==640 && Glide.WindowHeight==480 &&
-            Glide.State.DepthBufferMode==GR_DEPTHBUFFER_WBUFFER &&
-            Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT &&
-            cockpitMesh(v,count);
+        const bool mesh=state && cockpitMesh(v,count);
         const bool opaque=mesh && !OpenGL.Blend && Glide.State.DepthBufferWritting;
-        const bool pane=mesh && OpenGL.Blend && !Glide.State.DepthBufferWritting &&
-                        lighting==key.palette;
+        const bool pane=mesh && OpenGL.Blend && !Glide.State.DepthBufferWritting;
         if (displayed) {
-            if (pane && displayed->nextPane(extra,key.width,key.height)) {
+            // Edge clipping can remove the first of two smaller panes.
+            if (pane) for (;extra<2;++extra) {
+                if (!displayed->nextPane(extra,key.width,key.height)) continue;
                 ++extra;
                 return Displayed;
             }
@@ -333,48 +399,52 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
         }
         if (staging) {
             Plate plate;
-            if (pane && key.width==staging->gw && key.height==staging->gh &&
-                glass.fit(staging->glass,v,count) && std::fabs(frame.x-glass.x)<14 &&
-                std::fabs(frame.y-glass.y)<9 && (plate=pillared(*staging))) {
-                display(plate,Pillared);
+            if (!borrowedFrame && pane && key.width==staging->gw && key.height==staging->gh &&
+                glass.fit(staging->glass,v,count,true) && std::fabs(frame.x-glass.x)<36 &&
+                std::fabs(frame.y-glass.y)<28 && (plate=pillared(*staging))) {
+                complete(plate,Pillared,key.tag);
                 displayed=staging;
                 extra=0;
                 staging=nullptr;
-                ++completed;
                 return Displayed;
             }
-            if (opaque && lighting==key.palette && ++layers<=16 && scene::begin(false))
+            if (pane && last.pillar==staging && key.tag && key.tag==last.glassTag &&
+                key.width==staging->gw && key.height==staging->gh && resume(Pillared))
+                return Displayed;
+            if (opaque && ++layers<=32 && scene::begin(false))
                 return Staging;
             flush();
             return Original;
         }
-        if (opaque) for (unsigned i=0;i<pillarCount;++i) {
+        if (pane && last.ready(Pillared) && key.tag && key.tag==last.glassTag &&
+            last.pillar->gw==key.width && last.pillar->gh==key.height &&
+            glass.fit(last.pillar->glass,v,count,true)) {
+            placement::flush();
+            if (resume(Pillared)) return Displayed;
+        }
+        if (opaque && !sable && !kite) for (unsigned i=0;i<pillarCount;++i) {
             const auto& p=pillars[i];
-            if (key.width!=p.w || key.height!=p.h || !frame.fit(p.frame,v,count)) continue;
+            if (key.width!=p.w || key.height!=p.h) continue;
+            borrowedFrame=!frame.fit(p.frame,v,count,true);
+            if (borrowedFrame) {
+                if (!last.ready(Pillared) || last.pillar!=&p || !key.tag || key.tag!=last.frameTag) continue;
+                frame=last.frame;
+            }
             if (!pillared(p)) continue;
             placement::flush();
             if (!scene::begin(true)) return Original;
             staging=&p;
             layers=1;
-            lighting=key.palette;
+            frameTag=key.tag;
             ++matched;
             return Staging;
         }
     }
-    const bool secondary=courier.phase || (textured && !pending && key.tag==Courier::first);
-    if (!secondary && !pending && (!textured || key.tag!=parts[0].tag)) return Original;
-    const bool state = textured && plates::enabled() && (secondary || airframe::available()) &&
-        Glide.WindowWidth == 640 && Glide.WindowHeight == 480 &&
-        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
-        Glide.State.OriginInformation == GR_ORIGIN_UPPER_LEFT;
-    if (secondary) {
+    if (courier.phase || (!pending && sable==Courier::Shelf)) {
         const bool first=courier.phase==Courier::Empty;
-        const bool write=Glide.State.DepthBufferWritting!=0;
-        const bool blend=OpenGL.Blend!=0;
         if (courier.phase==Courier::Glass) {
-            // The final opaque lower plate rides on top of the glass. Only suppress it
-            // if the new glass has already been drawn and its position agrees.
-            const bool base=state && courier.match(key,v,count,write,blend);
+            // The final opaque base rides on top of the completed glass.
+            const bool base=sable==Courier::Base && cockpitMesh(v,count);
             courier={};
             if (!base) return Original;
             ++postGlass;
@@ -382,6 +452,10 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
         }
         Courier next=courier;
         if (!state || !next.match(key,v,count,write,blend)) {
+            if (sable && last.ready(Sable) && cockpitMesh(v,count)) {
+                if (first) placement::flush();
+                if (resume(Sable)) return Displayed;
+            }
             if (!first && interruptions<24 && GetFileAttributesA("LabSurvey.enabled")!=INVALID_FILE_ATTRIBUTES) {
                 ++interruptions;
                 GlideMsg("Courier interruption: after=%u tag=%016llx count=%ld movement=%.2f,%.2f\n",
@@ -402,10 +476,8 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
                 return Original;
             }
             courier=next;
-            display(plate,Sable);
-            showingCourier=true;
+            complete(plate,Sable,key.tag);
             if (courier.moving()) ++moving;
-            ++completed;
             return Displayed;
         }
         if (!scene::begin(first)) {
@@ -416,9 +488,14 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
         courier=next;
         return Staging;
     }
-    const Layer section = state ?
-        layer(key,v,count,Glide.State.DepthBufferWritting != 0,OpenGL.Blend != 0,&motion) : NoLayer;
-    if (!section || section != motion.next(pending)) {
+    if (!pending && kite!=Overhead) return Original;
+    const Layer section=kite && airframe::available() ? layer(key,v,count,write,blend,&motion) : NoLayer;
+    const bool optionalFoot=pending==Console && (section==Window || section==Foot);
+    if (!section || (section!=motion.next(pending) && !optionalFoot)) {
+        if (kite && last.ready(Kite) && cockpitMesh(v,count)) {
+            if (!pending) placement::flush();
+            if (resume(Kite)) return Displayed;
+        }
         if (pending && interruptions<64 &&
             GetFileAttributesA("LabSurvey.enabled")!=INVALID_FILE_ATTRIBUTES) {
             ++interruptions;
@@ -447,11 +524,9 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
             return Original;
         }
         pending = NoLayer;
-        display(plate,Kite);
-        showingKite=true;
+        complete(plate,Kite,key.tag);
         if (motion.moving()) ++moving;
         motion={};
-        ++completed;
         return Displayed;
     }
     if (!scene::begin(section == Overhead)) {
@@ -469,8 +544,11 @@ void end() {
 
 void flush() {
     const bool partial=courier.phase && courier.phase<Courier::Glass;
-    courier={};
     displayed=nullptr;
+    const bool samePillar=staging && staging==last.pillar && frameTag && frameTag==last.frameTag;
+    if ((pending && resume(Kite)) || (partial && resume(Sable)) ||
+        (samePillar && resume(Pillared))) return;
+    courier={};
     if (!staging && !pending && !partial) return;
     staging=nullptr;
     scene::restore();
@@ -480,8 +558,10 @@ void flush() {
 }
 
 void present() {
+    if (staging || pending || courier.phase) flush();
     displayed=nullptr;
-    if (staging) flush();
+    if (!last.drawn) last={};
+    last.drawn=false;
     showingCourier=showingKite=wideShown=false;
     courier={};
     if (matched != reported && (matched == 1 || matched % 240 == 0)) {
@@ -493,8 +573,11 @@ void present() {
 }
 
 void release() {
+    last={};
     staging=nullptr;
     displayed=nullptr;
+    borrowedFrame=false;
+    frameTag=0;
     discard(nullptr);
     // Try rejected files again in the next context.
     for (auto* bands : {&front,&cabin,&wideFront,&wideCabin}) bands->tried=false;

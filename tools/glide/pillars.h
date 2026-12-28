@@ -45,8 +45,9 @@ constexpr unsigned pillarCount=sizeof(pillars)/sizeof(*pillars);
 struct Drift {
     double x=0,y=0,roll=0;
     template<class Triangle>
-    bool fit(Pair ref,const Triangle* v,long count) {
-        double best[2]={500,500},dx[2]={},dy[2]={};
+    bool fit(Pair ref,const Triangle* v,long count,bool moving=false) {
+        const double radius2=moving ? 4096 : 500;
+        double best[2]={radius2,radius2},dx[2]={},dy[2]={};
         for (long i=0;i<count;++i) {
             const auto& t=v[i];
             const double px[]={t.ax,t.bx,t.cx}, py[]={t.ay,t.by,t.cy};
@@ -61,11 +62,18 @@ struct Drift {
                 }
             }
         }
-        if (best[0]>=500 || best[1]>=500 || std::fabs(dx[0]-dx[1])>4) return false;
+        if (best[0]>=radius2 || best[1]>=radius2) return false;
         x=(dx[0]+dx[1])*.5;
         y=(dy[0]+dy[1])*.5;
         roll=(dy[1]-dy[0])/(ref.right-ref.left);
-        return std::fabs(y)<=12 && std::fabs(roll)<.035;
+        if (!moving) return std::fabs(dx[0]-dx[1])<=4 && std::fabs(y)<=12 && std::fabs(roll)<.035;
+        // A tilted diagonal pillar rotates horizontally as well as vertically.
+        // At the screen edge one endpoint may stop before the other.
+        const bool clipped=ref.left+dx[0]<=2 || ref.right+dx[1]>=638;
+        const double skew=dx[1]-dx[0];
+        return std::fabs(x)<=48 && std::fabs(y)<=34 && std::fabs(roll)<.15 &&
+               (std::fabs(skew)<=(clipped ? 36 : 12) ||
+                std::fabs(skew+roll*(ref.bottom-ref.top))<=10);
     }
 };
 
@@ -75,9 +83,9 @@ bool cockpitMesh(const Triangle* v,long n) {
     for (long i=0;i<n;++i) {
         const auto& t=v[i];
         if (t.az!=1 || t.bz!=1 || t.cz!=1 ||
-            !(t.ax>=0 && t.ax<=640 && t.ay>=0 && t.ay<=480 &&
-              t.bx>=0 && t.bx<=640 && t.by>=0 && t.by<=480 &&
-              t.cx>=0 && t.cx<=640 && t.cy>=0 && t.cy<=480)) return false;
+            !(t.ax>=-32 && t.ax<=672 && t.ay>=-32 && t.ay<=512 &&
+              t.bx>=-32 && t.bx<=672 && t.by>=-32 && t.by<=512 &&
+              t.cx>=-32 && t.cx<=672 && t.cy>=-32 && t.cy<=512)) return false;
     }
     return true;
 }

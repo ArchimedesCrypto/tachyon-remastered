@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Original flight instruments in logical screen space. The application still owns all readings.
+#include <algorithm>
 #include <cmath>
 #include <initializer_list>
 #include "GlOgl.h"
@@ -207,22 +208,103 @@ Paint signal(Paint source) {
     return {.98*r+.05*g+.01*b, .02*r+.96*g+.08*b, .02*r+.09*g+.98*b};
 }
 
-// Mirrored, convex sections in a 60 x 40 design box. Leave open space
-// between the booms, engines and wings even at the smallest HUD scale.
-void planform(HullIcon icon,Rect b,Paint body,Paint shadow) {
+// Retail supplies the hull, fore and aft channels independently, including
+// fades. Preserve RGB ratios through shading and the later full-screen gain.
+bool instrument(Panel& panel,const TVertexStruct* v,const TColorStruct* c,bool health) {
+    return panel.read(v,c,health ? c->aa : 1);
+}
+
+struct Vertex { double x,y,z; };
+struct Face {
+    Point a,b,c;
+    double depth,light;
+};
+
+// A fixed three-quarter view keeps the bow legible while maneuvering.
+// Each convex section has a raised keel and deep side walls. Cull after
+// perspective division so even the narrow wingtip faces turn correctly.
+struct Hologram {
+    double x,y,scale;
+    // Three triangles per outline edge, at most 60 edges across both halves.
+    Face faces[192];
+    int count=0;
+
+    Vertex view(Point p,double h) const {
+        const double u=p.x, v=(p.y-20)*1.17;
+        const double aft=.96*v-.28*u;
+        return {.96*u+.28*v,.64*aft-.768375*h,.768375*aft+.64*h};
+    }
+    Point project(Vertex v) const {
+        const double zoom=scale/(1-v.z/110);
+        return {x+zoom*v.x,y+zoom*v.y};
+    }
+    void triangle(Vertex a,Vertex b,Vertex c) {
+        const Point p=project(a),q=project(b),r=project(c);
+        if ((q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x)<=0) return;
+        const Vertex u{b.x-a.x,b.y-a.y,b.z-a.z},v{c.x-a.x,c.y-a.y,c.z-a.z};
+        const double nx=u.y*v.z-u.z*v.y, ny=u.z*v.x-u.x*v.z, nz=u.x*v.y-u.y*v.x;
+        const double sun=(-.53*nx-.65*ny+.54*nz)/std::sqrt(nx*nx+ny*ny+nz*nz);
+        if (count==192) return;
+        faces[count++]={p,q,r,a.z+b.z+c.z,.22+.77*std::fmax(0.,sun)};
+    }
+    void section(std::initializer_list<Point> outline,int side,double height) {
+        Point center{};
+        for (auto p: outline) {
+            center.x+=p.x/outline.size();
+            center.y+=p.y/outline.size();
+        }
+        center.x*=side;
+        const Vertex ridge=view(center,height);
+        Point a=*(outline.end()-1);
+        a.x*=side;
+        for (auto p: outline) {
+            Point b{side*p.x,p.y};
+            const bool clockwise=(a.x-center.x)*(b.y-center.y)>(a.y-center.y)*(b.x-center.x);
+            const Point l=clockwise ? a : b, r=clockwise ? b : a;
+            const Vertex top=view(l,0), tip=view(r,0), bottom=view(l,-3), end=view(r,-3);
+            triangle(top,tip,ridge);
+            triangle(tip,top,bottom);
+            triangle(tip,bottom,end);
+            a=b;
+        }
+    }
+    void draw(const Panel& panel) {
+        std::sort(faces,faces+count,[](const Face& a,const Face& b){return a.depth<b.depth;});
+        const Paint tone=panel.signal;
+        for (int i=0;i<count;++i) {
+            const auto& f=faces[i];
+            glColor4d(tone.r*f.light,tone.g*f.light,tone.b*f.light,.94*panel.alpha);
+            facet({f.a,f.b,f.c});
+            glColor4d(tone.r,tone.g,tone.b,panel.alpha);
+            line(f.a.x,f.a.y,f.b.x,f.b.y,.36);
+        }
+    }
+};
+
+void hull(Hologram& mesh,HullIcon icon,bool mako) {
+    if (mako) {
+        for (int side : {-1,1}) {
+            mesh.section({{4,14},{24,15},{22,24},{15,33},{12,33},{5,23}},side,3);
+            mesh.section({{5,9},{10,12},{12,24},{7,29},{4,18}},side,5);
+        }
+        mesh.section({{-1,0},{1,0},{1,8},{-1,8}},1,2);
+        mesh.section({{-3,4},{3,4},{7,17},{8,33},{4,39},{-4,39},{-8,33},{-7,17}},1,9);
+        return;
+    }
+    if (icon==Orion) {
+        // Single port scythe and the opposing straight outrigger.
+        mesh.section({{4,15},{24,15},{24,23},{4,30}},1,3);
+        mesh.section({{24,6},{27,15},{27,25},{24,34},{22,26},{22,16}},1,4);
+        mesh.section({{-4,15},{-17,15},{-24,21},{-22,29},{-4,30}},1,4);
+        mesh.section({{-24,21},{-24,12},{-18,6},{-13,8},{-17,16}},1,3);
+        mesh.section({{-18,6},{-6,0},{-5,4},{-13,9}},1,2);
+        mesh.section({{-1,4},{1,4},{6,18},{5,32},{3,37},{-3,37},{-5,32},{-6,18}},1,8);
+        return;
+    }
     for (int side : {-1,1}) {
-        auto pt=[&](double u,double v) {
-            return Point{b.left+b.width*(.5+side*u/60),b.top+b.height*v/40};
-        };
         auto panel=[&](std::initializer_list<Point> points) {
-            glBegin(GL_TRIANGLE_FAN);
-            for (auto p:points) {
-                auto a=pt(p.x,p.y);
-                glVertex2d(a.x,a.y);
-            }
-            glEnd();
+            mesh.section(points,side,points.begin()->x==0 ? 7 : 3.5);
         };
-        color(body);
         switch (icon) {
         case Poseidon:
             panel({{0,0},{7,10},{14,13},{14,26},{7,32},{0,36}});
@@ -282,14 +364,73 @@ void planform(HullIcon icon,Rect b,Paint body,Paint shadow) {
             break;
         default: return;
         }
-        color(shadow,.92);
-        const double nose=icon==Pegasus ? 17 : icon==Archangel ? 10 : 6;
-        panel({{0,nose-2},{2.6,nose+3},{2,nose+6},{0,nose+7}});
-        panel({{0,nose+9},{.55,nose+9},{0,nose+14}});
-        const double wing=icon==Archangel || icon==Pegasus ? 23 :
-                          icon==Poseidon ? 19 : icon==Phoenix ? 14 : 10;
-        panel({{9,wing},{17,wing+1},{10,wing+2}});
     }
+}
+
+// Project a swept band on an ellipsoid. The two side quadrants on each
+// half share that half's live value. There are no separate side readings.
+void shell(const Panel& panel,double x,double y,double rx,double ry,int direction) {
+    const auto point=[&](double angle,double latitude) {
+        // Taper both halves into the equator at the lateral seams.
+        latitude*=std::sin(angle);
+        const double u=std::cos(angle)*std::cos(latitude);
+        const double v=direction*std::sin(angle)*std::cos(latitude);
+        const double h=std::sin(latitude), zoom=1/(1-.09*v-.06*h);
+        return Point{x+rx*u*zoom,y+ry*((.86*v-.53*h)*zoom-.08)};
+    };
+    const auto tint=[&](double strength) {
+        glColor4d(panel.signal.r,panel.signal.g,panel.signal.b,panel.alpha*strength);
+    };
+    for (int sector=0;sector<6;++sector) {
+        const auto sample=[&](int i,double latitude) {
+            return point((sector*30+1.5+2.25*i)*degree,direction*latitude);
+        };
+        glBegin(GL_TRIANGLE_STRIP);
+        for (int i=0;i<=12;++i) {
+            auto a=sample(i,-.54),b=sample(i,.43);
+            tint(.52); glVertex2d(a.x,a.y);
+            tint(.025); glVertex2d(b.x,b.y);
+        }
+        glEnd();
+        for (double latitude : {-.54,-.39,.43}) {
+            tint(latitude==-.54 ? 1 : .52);
+            Point a=sample(0,latitude);
+            for (int i=1;i<=12;++i) {
+                Point b=sample(i,latitude);
+                line(a.x,a.y,b.x,b.y,latitude==-.54 ? .96 : .29);
+                a=b;
+            }
+        }
+        tint(.36);
+        Point a=sample(0,-.54);
+        for (int i=1;i<=10;++i) {
+            Point b=sample(0,-.54+.097*i);
+            line(a.x,a.y,b.x,b.y,.25);
+            a=b;
+        }
+    }
+}
+
+void hologram(const Panel* p,HullIcon icon,double x,double y,double rx,double ry,bool mako=false) {
+    shell(p[1],x,y,rx,ry,-1);
+    Hologram mesh{x,y-1,rx/49,{}};
+    hull(mesh,icon,mako);
+    mesh.draw(p[0]);
+    // Inset the flight deck into the raised spine, ahead of the wing roots.
+    const double bow=icon==Pegasus ? 16 : icon==Archangel || mako ? 10 : 7;
+    const Point tip=mesh.project(mesh.view({0,bow},3));
+    const Point l=mesh.project(mesh.view({-2.4,bow+6},5));
+    const Point r=mesh.project(mesh.view({2.4,bow+6},5));
+    const Point base=mesh.project(mesh.view({0,bow+10},6));
+    const auto& tone=p[0].signal;
+    glColor4d(.08*tone.r,.08*tone.g,.08*tone.b,.9*p[0].alpha);
+    facet({tip,l,base,r});
+    glColor4d(tone.r,tone.g,tone.b,p[0].alpha);
+    line(tip.x,tip.y,l.x,l.y,.35);
+    line(l.x,l.y,base.x,base.y,.35);
+    line(base.x,base.y,r.x,r.y,.35);
+    line(r.x,r.y,tip.x,tip.y,.35);
+    shell(p[2],x,y,rx,ry,1);
 }
 
 void radar(const Theme& hue,double opacity,double x,double y,double rx,double ry) {
@@ -334,17 +475,7 @@ void boraPanel(double x,double y,double w,double h,double r) {
 }
 
 void boraShield(const Panel* p,HullIcon icon) {
-    for (int i : {1,2}) {
-        const double a=i==1 ? 180 : 0;
-        const auto tone=signal(p[i].signal);
-        color(orangeGlass.smoke,.85);
-        arc(576,403,46,31,a+3,a+177,5);
-        color(tone,.28);
-        arc(576,403,46,31,a+3,a+177,4);
-        color(tone);
-        for (int j=0;j<6;++j) arc(576,403,46,31,a+4+j*29,a+30+j*29,1.8);
-    }
-    planform(icon,p->box,signal(p->signal),orangeGlass.smoke);
+    hologram(p,icon,576,403,46,30);
 }
 
 void boraGauge(Gauge g,const Panel* p,long n,const Profile* ship) {
@@ -416,12 +547,13 @@ void boraGauge(Gauge g,const Panel* p,long n,const Profile* ship) {
 bool boraDraw(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c,long count) {
     if (count>28 || !bora::supported(key)) return false;
     Panel p[14];
+    const auto* ship=profile(key);
     const long n=count/2;
-    for (long i=0;i<n;++i) if (!p[i].read(v+2*i,c+2*i)) return false;
+    for (long i=0;i<n;++i) if (!instrument(p[i],v+2*i,c+2*i,ship!=nullptr)) return false;
     const Gauge g=bora::identify(key,p,n,offset,boraActive);
     if (!g || (g!=Meters && (seen&(1u<<g)))) return false;
     Drawing state;
-    boraGauge(g,p,n,profile(key));
+    boraGauge(g,p,n,ship);
     boraActive=true;
     if (g==Backing && offset.moved()) ++shifted;
     seen|=1u<<g;
@@ -430,48 +562,7 @@ bool boraDraw(const materials::Key& key,const TVertexStruct* v,const TColorStruc
 }
 
 void shields(const Panel* p,HullIcon icon) {
-    const double x = 463.5, y = 430;
-    const Paint body = signal(p[0].signal);
-    for (int i : {1,2}) {
-        const Paint ring = signal(p[i].signal);
-        const double offset = i == 1 ? 180 : 0;
-        color(violet.smoke,.88);
-        arc(x,y,38.5,22.5,offset+3,offset+177,5);
-        color(ring,.28);
-        arc(x,y,38.5,22.5,offset+4,offset+176,4.1);
-        for (int j = 0; j < 5; ++j) {
-            color(ring);
-            arc(x,y,38.5,22.5,offset+5+j*34,offset+37+j*34,1.6);
-        }
-        color(ring,.7);
-        arc(x,y,34.6,19.5,offset+45,offset+135,.48);
-    }
-    if (icon!=Orion) return planform(icon,p->box,body,violet.smoke);
-    // Asymmetric Orion planform: port forward-curving scythe wing, starboard delta & tip boom.
-    color(body,.92);
-    // Starboard delta wing + shoulder nacelle + pointed wingtip boom (screen right).
-    facet({{x+3.5,y-3},{x+17.5,y-3},{x+17.5,y+2.5},{x+4.5,y+7.5}});
-    color(violet.smoke);
-    facet({{x+6.5,y-1.2},{x+15.0,y-1.2},{x+7.5,y+4.2}});
-    color(body);
-    facet({{x+17.2,y-9.5},{x+19.2,y-4.5},{x+19.4,y+4.5},{x+17.8,y+10.5},{x+16.5,y+4.5},{x+16.7,y-4.5}});
-    // Port broad wing curving forward into the iconic crescent scythe blade (screen left).
-    facet({{x-3.5,y-3},{x-13.5,y-3},{x-17.5,y+1},{x-16.5,y+7.5},{x-4.5,y+8.5}});
-    facet({{x-13.5,y-3},{x-17.5,y+1},{x-17.0,y-6.5},{x-13.2,y-11.5},{x-9.8,y-10.2},{x-13.0,y-6.0}});
-    facet({{x-13.2,y-11.5},{x-9.8,y-10.2},{x-4.2,y-13.8},{x-5.8,y-15.4}});
-    facet({{x-5.8,y-15.4},{x-4.2,y-13.8},{x-3.2,y-18.8},{x-5.2,y-17.8}});
-    color(violet.smoke);
-    facet({{x-6.2,y-1.0},{x-14.2,y+0.5},{x-13.5,y+5.2},{x-6.0,y+5.2}});
-    // Central tapered fuselage, recessed dark canopy and stern exhausts.
-    color(body);
-    facet({{x-1.0,y-12.5},{x+1.0,y-12.5},{x+4.0,y-2},{x+4.2,y+9.5},
-           {x+2.6,y+12.8},{x-2.6,y+12.8},{x-4.2,y+9.5},{x-4.0,y-2}});
-    color(violet.smoke);
-    facet({{x,y-8.5},{x+1.9,y-2.5},{x+1.5,y+1.0},{x-1.5,y+1.0},{x-1.9,y-2.5}});
-    line(x,y+2.5,x,y+9.5,.9);
-    color(body);
-    line(x-2.4,y+14.0,x-0.4,y+14.0,1.2);
-    line(x+0.4,y+14.0,x+2.4,y+14.0,1.2);
+    hologram(p,icon,463.5,430,38.5,22.5);
 }
 
 void cut(double x, double y, double w, double h, double trim) {
@@ -684,45 +775,7 @@ void sableLegend() {
 }
 
 void sableHealth(const Panel* p) {
-    constexpr double x=334.8,y=402;
-    for (int i : {1,2}) {
-        double start=i==1 ? 180 : 0;
-        Paint tone=signal(p[i].signal);
-        color(phosphor.smoke,.95);
-        arc(x,y,46,25,start+3,start+177,5.5);
-        color(tone,.23);
-        arc(x,y,46,25,start+3,start+177,4.8);
-        for (int j=0;j<6;++j) {
-            color(tone,.97);
-            arc(x,y,46,25,start+4+29*j,start+30+29*j,1.95);
-        }
-        color(tone,.72);
-        arc(x,y,41,21.6,start+42,start+138,.5);
-    }
-    // Faithful Mako planform: narrow nose + chin gun, swept box-wing pods, tapered beaver tail.
-    Paint body=signal(p->signal);
-    for (int s : {-1,1}) {
-        auto pt=[&](double u,double v) { return Point{x+s*u,y+v}; };
-        color(body,.92);
-        // Swept anhedral wing-pod silhouette + shoulder cowling.
-        facet({pt(5.5,-3),pt(17.5,-3),pt(17.0,4),pt(12.0,11.5),pt(9.5,11.5),pt(5.5,4)});
-        color(phosphor.smoke);
-        facet({pt(8.5,-1.2),pt(15.0,-1.2),pt(14.0,3.5),pt(10.8,9.0),pt(8.5,4.0)});
-        color(body);
-        facet({pt(3.5,-9.5),pt(7.2,-6.5),pt(8.8,3.5),pt(5.5,7.5),pt(3.5,5.0)});
-    }
-    color(body);
-    // Central shark hull + tapered beaver-tail shroud + forward chin cannon.
-    facet({{x-2.8,y-14.5},{x+2.8,y-14.5},{x+5.2,y-4},{x+4.8,y+8.5},
-           {x+6.4,y+11.5},{x+2.8,y+17.0},{x-2.8,y+17.0},{x-6.4,y+11.5},
-           {x-4.8,y+8.5},{x-5.2,y-4}});
-    line(x,y-18.8,x,y-14.5,1.25);
-    color(phosphor.smoke);
-    facet({{x-1.8,y-12.8},{x+1.8,y-12.8},{x+2.4,y-7.8},{x-2.4,y-7.8}});
-    tile(x-2.4,y-4.5,4.8,6.0);
-    // Subtle dark bands across the beaver tail.
-    tile(x-5.0,y+12.0,10.0,1.2);
-    tile(x-3.8,y+14.5,7.6,1.2);
+    hologram(p,Orion,334.8,402,46,25,true);
 }
 
 void sableSight(const Rect& b) {
@@ -798,7 +851,7 @@ bool courierDraw(const materials::Key& key,const TVertexStruct* v,const TColorSt
     Panel p[14];
     long n=count/2;
     for (long i=0;i<n;++i) {
-        if (p[i].read(v+2*i,c+2*i)) continue;
+        if (instrument(p[i],v+2*i,c+2*i,key.tag==courier::profile)) continue;
         if (key.tag!=courier::display || i==0 || n>7 ||
             !offset.local(p[0].box).at(296,218,51,48) ||
             !courier::emptyBar(v+2*i,offset,p[i])) return false;
@@ -861,7 +914,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     if (id == None) return false;
     Panel p[10];
     for (long i = 0; i < count/2; ++i)
-        if (!p[i].read(v+2*i,c+2*i)) return false;
+        if (!instrument(p[i],v+2*i,c+2*i,ship!=nullptr)) return false;
     const Gauge g = offset.normalize(id,p,count/2,(seen & (1u << Backing))!=0);
     if (!g || (seen & (1u << g)) || (g != Backing && !(seen & (1u << Backing)))) return false;
     constexpr unsigned housingParts = (1u << Port) | (1u << Starboard);

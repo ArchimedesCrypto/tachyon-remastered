@@ -197,7 +197,7 @@ struct Extent {
             if (tri.az != 1 || tri.bz != 1 || tri.cz != 1) return false;
             const double x[]={tri.ax,tri.bx,tri.cx}, y[]={tri.ay,tri.by,tri.cy};
             for (int n=0;n<3;++n) {
-                if (!(x[n]>=0 && x[n]<=640 && y[n]>=0 && y[n]<=480)) return false;
+                if (!(x[n]>=-32 && x[n]<=672 && y[n]>=-32 && y[n]<=512)) return false;
                 if (x[n]<l) l=x[n];
                 if (x[n]>r) r=x[n];
                 if (y[n]<t) t=y[n];
@@ -208,23 +208,65 @@ struct Extent {
     }
 };
 
+inline Layer material(const materials::Key& k,bool write,bool blend) {
+    if (k.format!=5 || write==blend) return NoLayer;
+    for (unsigned i=0;i<sizeof(parts)/sizeof(*parts);++i) {
+        const View& p=parts[i];
+        if (k.tag==p.tag && k.width==p.width && k.height==p.height && blend==(i==3))
+            return Layer(i+1);
+    }
+    return NoLayer;
+}
+
 template<class Triangle>
 Layer layer(const materials::Key& k, const Triangle* v, long count, bool write, bool blend,
             Motion* active=nullptr) {
-    if (!v || k.format != 5 || k.palette != 0x4d118319 || write == blend) return NoLayer;
+    const Layer part=material(k,write,blend);
+    if (!part || (!active && k.palette!=0x4d118319)) return NoLayer;
     Motion still;
     Motion& motion=active ? *active : still;
-    for (unsigned i = 0; i < sizeof(parts)/sizeof(parts[0]); ++i) {
-        const View& p = parts[i];
-        if (k.tag != p.tag || k.width != p.width || k.height != p.height ||
-            blend != (i==3) || !motion.topology(Layer(i+1),p.triangles,count)) continue;
-        Extent e;
-        if (!e.measure(v,count) ||
-            !motion.observe(Layer(i+1),e.l-p.left,e.t-p.top,e.r-p.right,e.b-p.bottom))
-            return NoLayer;
-        return Layer(i+1);
+    const View& p=parts[part-1];
+    Extent e;
+    if (!e.measure(v,count)) return NoLayer;
+    const double l=e.l-p.left,t=e.t-p.top,r=e.r-p.right,b=e.b-p.bottom;
+    // Prefer the calibrated parallax fit. A failed fit may have mutated
+    // its provisional kick, so only commit a complete observation.
+    Motion fit=motion;
+    if (fit.topology(part,p.triangles,count) && fit.observe(part,l,t,r,b)) {
+        motion=fit;
+        return part;
     }
-    return NoLayer;
+    // Within a staged sequence the material identifies each panel even
+    // when clipping changes the triangulation or flash changes the palette.
+    if (!active || count>p.triangles+12) return NoLayer;
+    if (part==Foot)
+        return e.t>=440 && e.b>=454 && e.l>=140 && e.r<=495 ? Foot : NoLayer;
+    if (std::fabs(t)>34 || std::fabs(b)>38) return NoLayer;
+    if (part==Overhead) {
+        const double dx=(l+r)*.5, pitch=(r-l)/4.1;
+        if (std::fabs(dx)>48 || std::fabs(pitch)>28) return NoLayer;
+        motion={};
+        motion.x=dx;
+        motion.y=std::fabs(pitch-b)<6 ? pitch : b;
+        motion.upper=b-motion.y;
+    } else {
+        if (std::fabs(l)>48 || std::fabs(r)>48) return NoLayer;
+        if (part==Sill) {
+            motion.lower=.56*motion.y-t;
+            motion.extended=count>4;
+            motion.partial=count==6;
+        }
+        if (part==Console) {
+            // Use the measured lower center directly for large common
+            // impulses. Limit the tilt independently of the translation.
+            const double dx=(l+r)*.5;
+            motion.roll=std::fmax(-24.,std::fmin(24.,motion.x-1.91*dx));
+            motion.kick=true;
+            motion.kickX=(1.91*dx-motion.x+motion.roll)/.91;
+            motion.shiftY=(t-.53*motion.y)/.47;
+        }
+    }
+    return part;
 }
 
 bool courierView();

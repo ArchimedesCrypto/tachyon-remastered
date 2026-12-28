@@ -78,15 +78,18 @@ struct Paint {
 struct Panel {
     Rect box;
     Paint signal;
+    double alpha=1;
     template<class Triangle, class Color>
     bool read(const Triangle* vertices, const Color* colors, double opacity=1, int rightLimit=640, int margin=0) {
         if (!colors || !rectangle(vertices, box, rightLimit, margin)) return false;
+        alpha=colors->aa;
+        if (!(alpha>=0 && alpha<=1)) return false;
         signal = {colors->ar, colors->ag, colors->ab};
         if (!(signal.r >= 0 && signal.r <= 1 && signal.g >= 0 && signal.g <= 1 &&
               signal.b >= 0 && signal.b <= 1)) return false;
         for (int i = 0; i < 2; ++i) {
             const auto& c = colors[i];
-            if (!(std::fabs(c.aa-opacity)<1e-6) || c.ba!=c.aa || c.ca!=c.aa ||
+            if (c.aa!=alpha || !(std::fabs(c.aa-opacity)<1e-6) || c.ba!=c.aa || c.ca!=c.aa ||
                 c.ar != signal.r || c.ag != signal.g || c.ab != signal.b ||
                 c.br != signal.r || c.bg != signal.g || c.bb != signal.b ||
                 c.cr != signal.r || c.cg != signal.g || c.cb != signal.b) return false;
