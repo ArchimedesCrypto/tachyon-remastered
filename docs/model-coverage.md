@@ -47,8 +47,8 @@ The 78 candidates comprise 28 large hulls and transports and 50 small ships and 
 | [bora_frigate](../art/bora_frigate.json) | `BORA_FRIGATE` | 53,372 | 2,692 | 9 | 24,421,188 | 16 | 0 |
 | [bora_leviathan](../art/bora_leviathan.json) | `BORA_LEVIATHAN` | 59,640 | 3,704 | 9 | 21,610,052 | 1 | 0 |
 | [bora_minelayer](../art/bora_minelayer.json) | `BORA_MINELAYER` | 46,540 | 2,288 | 9 | 24,024,660 | 16 | 0 |
-| [bora_miner](../art/bora_miner.json) | — | 4,968 | 1,000 | 9 | 28,685,548 | 1 | 0 |
-| [cassitor_drone](../art/cassitor_drone.json) | `CASSITOR_ASSAULT_DRONE` | 3,924 | 924 | 9 | 28,620,396 | 1 | 0 |
+| [bora_miner](../art/bora_miner.json) | — | 6,744 | 1,956 | 9 | 21,479,604 | 1 | 0 |
+| [cassitor_drone](../art/cassitor_drone.json) | `CASSITOR_ASSAULT_DRONE` | 4,380 | 1,332 | 9 | 21,340,644 | 1 | 0 |
 | [claw_fighter](../art/claw_fighter.json) | `CLAW` | 66,378 | 5,794 | 8 | 19,314,156 | 1 | 0 |
 | [deliverance](../art/deliverance.json) | `DELIVERANCE_BC10_ONLY` | 50,512 | 4,980 | 9 | 22,669,316 | 16 | 0 |
 | [galspan_carrier](../art/galspan_carrier.json) | `GALSPAN_CARRIER` | 60,780 | 5,656 | 8 | 29,347,724 | 32 | 0 |
@@ -82,7 +82,7 @@ The 78 candidates comprise 28 large hulls and transports and 50 small ships and 
 | [tycho_brahe](../art/tycho_brahe.json) | `TYCHO_BRAHE` | 51,840 | 3,360 | 9 | 22,464,212 | 8 | 0 |
 | [valiant_fighter](../art/valiant_fighter.json) | `VALIANT` | 82,516 | 6,096 | 9 | 23,318,836 | 16 | 0 |
 | [void_pirate](../art/void_pirate.json) | `VOID_PIRATE_FIGHTER` | 70,802 | 5,674 | 8 | 19,545,100 | 1 | 0 |
-| [worker_drone](../art/worker_drone.json) | `DRONE_WORKER` | 6,752 | 1,556 | 9 | 28,815,900 | 1 | 0 |
+| [worker_drone](../art/worker_drone.json) | `DRONE_WORKER` | 6,116 | 1,624 | 9 | 21,423,988 | 1 | 0 |
 | [zeus_carrier](../art/zeus_carrier.json) | `ZEUS_GALSPAN_CARRIER` | 76,504 | 2,632 | 9 | 27,097,028 | 1 | 0 |
 
 ## E10 · Structures and gates (23)

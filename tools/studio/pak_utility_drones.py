@@ -182,21 +182,91 @@ class Utility(Industrial):
                         ],
                     )
 
+    def aperture(self, x, y, z, radius, light=None):
+        """Recess the glass and pilot light behind a stepped metal bezel."""
+        center = (x, y, z)
+        self.drum(DARK, center, radius, 0.08 * radius)
+        self.lathe(
+            TRIM,
+            center,
+            "z",
+            [
+                (0, radius),
+                (0.16 * radius, 0.92 * radius),
+                (0.16 * radius, 0.79 * radius),
+                (0, 0.68 * radius),
+            ],
+        )
+        self.ring(
+            "Brass",
+            (x, y, z + 0.11 * radius),
+            0.72 * radius,
+            0.51 * radius,
+            0.14 * radius,
+        )
+        self.drum("Glass", (x, y, z + 0.05 * radius), 0.5 * radius, 0.03 * radius)
+        if light:
+            self.drum(
+                "Signal", (x, y, z + 0.07 * radius), light * radius, 0.02 * radius
+            )
+        if self.fine:
+            for i in range(8):
+                angle = tau * i / 8
+                self.drum(
+                    DARK,
+                    (
+                        x + 0.85 * radius * cos(angle),
+                        y + 0.85 * radius * sin(angle),
+                        z + 0.16 * radius,
+                    ),
+                    0.036 * radius,
+                    0.015 * radius,
+                    count=8,
+                )
+
+    def grille(self, x, y, z, width, height, rows):
+        """Forward-facing intake with a deep shadow line and inset louvers."""
+        depth = width * 0.06
+        self.box("Brass", (x, y, z), (width, height, depth))
+        self.box(
+            DARK, (x, y, z + depth * 0.5), (width * 0.9, height * 0.91, depth * 0.25)
+        )
+        rows = rows if self.fine else 4
+        pitch = height * 0.84 / rows
+        for i in range(rows):
+            self.box(
+                STEEL,
+                (x, y - height * 0.42 + (i + 0.5) * pitch, z + depth * 0.75),
+                (width * 0.82, pitch * 0.33, depth * 0.5),
+            )
+        self.box(
+            "Brass", (x, y, z + depth), (width * 0.055, height * 0.93, depth * 0.35)
+        )
+
     def drone(self, lo, hi):
         self.spine(
-            DARK,
+            "Brass",
             [
                 (-1.06, 0.22, -0.31, 0.18),
                 (0.6, 0.22, -0.43, 0.18),
                 (1.38, 0.22, -0.33, 0.03),
             ],
         )
-        self.box(TRIM, (0, 0.18, 0.47), (0.43, 0.22, 0.39))
-        self.lens(0, -0.14, 1.38, 0.16)
+        self.grille(0, -0.14, 1.38, 0.34, 0.26, 10)
+        self.box(DARK, (0, 0.19, -0.18), (0.42, 0.04, 1.61))
+        for i in range(-2, 3):
+            u = i * 0.077
+            self.drum(TRIM if i % 2 else STEEL, (u, 0.224, -0.18), 0.032, 1.57)
+            if self.fine:
+                for z in (-0.76, -0.18, 0.39):
+                    self.drum("Brass", (u, 0.224, z), 0.038, 0.104)
+        for z in (-0.87, -0.41, 0.04, 0.56):
+            self.box(STEEL, (0, 0.25, z), (0.42, 0.064, 0.068))
+        self.drum("Signal", (0, 0.254, 0.596), 0.009, 0.012)
         for s in (-1, 1):
             x = 0.404 * s - 0.005
             self.spine(
-                "Ochre",
+                FACIA,
                 [
                     (-1.75, 0.13, -0.28, 0.24),
                     (-1.53, 0.2, -0.33, 0.295),
@@ -219,26 +289,41 @@ class Utility(Industrial):
                 ],
                 s * 0.765 - 0.005,
             )
-            self.lens(x, -0.25, 1.909, 0.179, "Signal")
+            self.box("Ochre", (x, -0.25, 1.911), (0.348, 0.38, 0.009))
+            self.aperture(x, -0.25, 1.916, 0.16)
             self.lens(x, -0.02, -1.74, 0.145, "Drive", -1)
-            self.box("Brass", (x, 0.296, -0.45), (0.31, 0.023, 2.16))
-            self.box(FACIA, (s * 0.76, 0.108, -0.63), (0.27, 0.019, 1.53))
+            self.box(STEEL, (x, 0.296, -0.45), (0.35, 0.023, 2.16))
+            for i in range(9):
+                z = -1.401 + i * 0.235
+                self.box(FACIA, (x, 0.31, z), (0.293, 0.018, 0.207))
+            # Follow the knuckles of the prongs with a continuous warning band.
+            self.spine(
+                "Ochre",
+                [
+                    (z, 0.17, h - 0.008, h + 0.012)
+                    for z, h in [
+                        (0.62, 0.295),
+                        (0.69, 0.295),
+                        (0.91, 0.25),
+                        (1.76, 0.08),
+                        (1.91, -0.04),
+                    ]
+                ],
+                x,
+            )
+            pod = s * 0.765 - 0.005
+            self.box("Ochre", (pod, 0.108, -0.63), (0.26, 0.019, 1.53))
+            self.grille(pod, -0.03, 0.27, 0.24, 0.119, 5)
             if self.fine:
                 for i in range(12):
-                    z = -1.401 + i * 0.17
-                    self.box("Ochre", (x, 0.31, z), (0.277, 0.018, 0.151))
-                    self.box(TRIM, (x + s * 0.107, 0.321, z), (0.023, 0.008, 0.09))
                     self.box(
-                        DARK, (s * 0.919, -0.035, z * 0.8 - 0.25), (0.024, 0.171, 0.097)
+                        "Brass",
+                        (s * 0.919 - 0.005, -0.035, -1.334 + i * 0.124),
+                        (0.024, 0.145, 0.077),
                     )
-                for j in range(6):
-                    z = 0.82 + j * 0.16
-                    self.beam(
-                        DARK,
-                        (x - 0.19, 0.296 - 0.203 * (z - 0.69), z),
-                        (x + 0.19, 0.273 - 0.203 * (z - 0.69), z + 0.11),
-                        0.018,
-                        0.081,
+                for side in (-1, 1):
+                    self.box(
+                        STEEL, (x + side * 0.181, -0.25, 1.913), (0.018, 0.375, 0.013)
                     )
 
     def sat1(self, lo, hi):
@@ -310,7 +395,7 @@ class Utility(Industrial):
             0.04,
         )
         self.spine(
-            "Ochre",
+            "Brass",
             [
                 (0.32, 0.26, 0.08, 0.35),
                 (0.46, 0.24, -0.145, 0.29),
@@ -319,11 +404,14 @@ class Utility(Industrial):
             ],
             0.008,
         )
-        self.lens(0.008, -0.096, 1.083, 0.084)
+        self.aperture(0.008, -0.096, 1.086, 0.072, 0.115)
+        self.grille(0.008, 0.291, 0.611, 0.396, 0.104, 5)
+        self.box("Brass", (0.008, 0.358, 0.03), (0.466, 0.015, 1.064))
+        self.box("Ochre", (0.008, 0.367, 0.03), (0.426, 0.012, 1.027))
         for s in (-1, 1):
             x = 0.008 + s * 0.36
             self.spine(
-                DARK,
+                STEEL,
                 [
                     (-0.83, 0.082, -0.27, -0.22),
                     (-0.78, 0.102, -0.27, -0.092),
@@ -351,9 +439,9 @@ class Utility(Industrial):
                     for z in (0.46, 0.818)
                 ],
             )
-            self.box(DARK, (x + s * 0.03, 0.218, 0.82), (0.293, 0.38, 0.021))
-            self.drum("Brass", (x + s * 0.04, 0.433, 0.64), 0.129, 0.023, "y")
-            self.drum(TRIM, (x + s * 0.04, 0.444, 0.64), 0.093, 0.015, "y")
+            self.grille(x + s * 0.03, 0.218, 0.823, 0.293, 0.38, 13)
+            self.ring("Brass", (x + s * 0.04, 0.445, 0.64), 0.129, 0.101, 0.013, "y")
+            self.drum(STEEL, (x + s * 0.04, 0.444, 0.64), 0.093, 0.015, "y")
             u = 0.644 if s > 0 else -0.664
             self.beam(STEEL, (s * 0.47, 0.047, 0.637), (u, -0.316, 0.637), 0.106, 0.157)
             if s > 0:
@@ -368,14 +456,14 @@ class Utility(Industrial):
                 )
                 for t in (-1, 1):
                     self.beam(
-                        TRIM,
+                        STEEL,
                         (u, -0.435, 1.292),
                         (u, -0.435 + t * 0.144, 1.42),
                         0.029,
                         0.043,
                     )
                     self.beam(
-                        TRIM,
+                        STEEL,
                         (u, -0.435 + t * 0.144, 1.42),
                         (u, -0.435 + t * 0.034, 1.65),
                         0.029,
@@ -388,40 +476,34 @@ class Utility(Industrial):
                     [(0.46, 0.157, -0.51, -0.25), (1.22, 0.09, -0.409, -0.25)],
                     u,
                 )
-                self.box(TRIM, (u, -0.323, 1.49), (0.04, 0.043, 0.57))
+                self.box(STEEL, (u, -0.323, 1.49), (0.04, 0.043, 0.57))
                 for t in (-1, 1):
                     self.beam(
-                        "Signal",
+                        STEEL,
                         (u, -0.323, 1.77),
                         (u, -0.323 + t * 0.065, 1.858),
                         0.017,
                         0.018,
                     )
             self.drum(DARK, (u, -0.372, 0.635), 0.099, 0.201, "x")
-            self.drum("Ochre", (u, -0.372, 0.635), 0.062, 0.211, "x")
-            for t in (-1, 1):
-                self.lens(x + s * 0.03 + 0.068 * t, 0.287, 0.833, 0.059, "Signal")
+            self.drum(TRIM, (u, -0.372, 0.635), 0.062, 0.245, "x")
+            self.drum(DARK, (u, -0.372, 0.635), 0.037, 0.253, "x", count=8)
             if self.fine:
-                for i in range(6):
-                    self.box(
-                        "Brass",
-                        (x + s * 0.03, 0.068 + i * 0.021, 0.836),
-                        (0.223, 0.012, 0.014),
-                    )
-                    self.box(
-                        TRIM,
-                        (s * 0.309, 0.361, -0.339 + i * 0.123),
-                        (0.288, 0.012, 0.105),
-                    )
-                    self.box(
-                        DARK,
-                        (s * 0.309, 0.369, -0.339 + i * 0.123),
-                        (0.225, 0.008, 0.068),
-                    )
-        self.box("Glass", (0, 0.356, -0.112), (0.261, 0.021, 1.01))
-        if self.fine:
-            for j in range(9):
-                self.box("Ochre", (0, 0.369, j * 0.096 - 0.49), (0.231, 0.012, 0.047))
+                # Telescoping tool cylinder, gland and hinge pins.
+                h = -0.435 if s > 0 else -0.323
+                for z, r, length, mat in [
+                    (1.166, 0.053, 0.099, "Brass"),
+                    (1.219, 0.048, 0.021, TRIM),
+                    (1.251, 0.033, 0.058, DARK),
+                ]:
+                    self.drum(mat, (u, h, z), r, length)
+                self.ring(
+                    TRIM, (0.008 + 0.58 * s, 0.255, 0.64), 0.137, 0.111, 0.014, "x"
+                )
+                self.drum("Brass", (0.008 + 0.58 * s, 0.255, 0.64), 0.107, 0.011, "x")
+                self.box(DARK, (x, 0.36, -0.028), (0.188, 0.012, 0.736))
+                for i in range(12):
+                    self.box(STEEL, (x, 0.368, -0.36 + i * 0.06), (0.162, 0.011, 0.026))
 
     def botb(self, lo, hi):
         self.spine(
@@ -456,7 +538,8 @@ class Utility(Industrial):
             cut=0.4,
         )
         self.drum(DARK, (0, 0.186, 2.91), 0.196, 0.125)
-        self.lens(0, 0.186, 2.972, 0.182, "Signal")
+        self.aperture(0, 0.186, 2.974, 0.182, 0.38)
+        self.grille(0, 0.581, 0.065, 0.43, 0.464, 12)
         self.spine(
             DARK, [(0.53, 0.116, -1.23, -0.67), (0.78, 0.119, -1.18, -0.69)], cut=0.17
         )
@@ -527,23 +610,46 @@ class Utility(Industrial):
                     ]
                 ],
             )
-            self.box("Ochre", (s * 0.546, -0.603, 1.135), (0.26, 0.177, 0.083))
+            self.box("Ochre", (s * 0.546, -0.603, 1.135), (0.26, 0.126, 0.083))
+            self.box("Brass", (s * 0.534, -0.332, 1.183), (0.26, 0.353, 0.18))
+            self.grille(s * 0.534, -0.332, 1.274, 0.257, 0.35, 10)
             self.beam(
                 TRIM, (s * 0.102, -1.26, 0.84), (s * 0.102, -1.285, 1.484), 0.057, 0.047
             )
-            self.box("Glass", (s * 0.91, 0.207, 0.41), (0.31, 0.041, 0.824))
+
+            # Seat the slats parallel to the sloping shoulder skin.
+            def shoulder(mat, z, length, width, h):
+                self.loft(
+                    mat,
+                    [
+                        [
+                            (
+                                s * u,
+                                0.37 - 0.262 * (u - 0.2) / (1.274 - 0.184 * d) + v,
+                                d,
+                            )
+                            for u, v in [
+                                (0.91 - width, -0.018),
+                                (0.91 + width, -0.018),
+                                (0.91 + width, h),
+                                (0.91 - width, h),
+                            ]
+                        ]
+                        for d in (z, z + length)
+                    ],
+                )
+
+            shoulder(DARK, 0.085, 0.76, 0.164, 0.012)
             if self.fine:
                 for j in range(9):
                     self.beam(
-                        TRIM if j % 3 else "Ochre",
+                        "Brass",
                         (s * 1.42, -0.285, -2.14 + j * 0.145),
                         (s * 1.864, -0.827, -2.14 + j * 0.145),
                         0.086,
                         0.113,
                     )
-                    self.box(
-                        TRIM, (s * 0.91, 0.23, 0.086 * j + 0.071), (0.31, 0.022, 0.035)
-                    )
+                    shoulder("Brass", 0.11 + j * 0.084, 0.034, 0.142, 0.026)
                     self.box(
                         DARK,
                         (s * 1.23, -0.03, 0.081 * j + 0.123),
@@ -555,8 +661,6 @@ class Utility(Industrial):
                         (s * 0.272, 0.603, -0.41 + 0.079 * j),
                         (0.03, 0.244, 0.034),
                     )
-                self.drum(TRIM, (s * 0.43, 0.06, 2.17), 0.175, 0.206, "x")
-                self.drum("Ochre", (s * 0.43, 0.06, 2.17), 0.125, 0.225, "x")
 
     def inquirer(self, lo, hi):
         self.spine(
@@ -700,8 +804,125 @@ class Utility(Industrial):
                     )
 
 
-def dress(materials):
-    base.dress(dict(materials, Lagoon=materials["Brass"]), "frontier_starbase")
+# Keep the flight-study material roles and give them craft-scale finishes.
+# Hull, raised armor, graphite machinery.
+DRONE_PALETTES = {
+    "worker_drone": ("56616b", "717b84", "40474d"),
+    "cassitor_drone": ("464f58", "606b76", "363d44"),
+    "bora_miner": ("676b65", "a5974b", "404541"),
+}
+
+
+def drone_finish(materials, name):
+    """Staggered plate joints, captive fasteners and scuffed safety enamel."""
+    import bpy
+    from tools.studio.finishes import freight_paint, linear, rgb, texture
+
+    hull, armor, graphite = DRONE_PALETTES[name]
+    combat = name == "cassitor_drone"
+    for key, tint, metal, rough in [
+        (DARK, "161b21", 0.53, 0.64),
+        (TRIM, "71797d", 0.8, 0.36),
+        ("Glass", "10171c", 0.42, 0.19),
+        ("Drive", "273843", 0.5, 0.41),
+        ("Signal", "d20b06" if combat else "875629", 0.24, 0.29),
+    ]:
+        mat = materials[key]
+        shader = mat.node_tree.nodes["Principled BSDF"]
+        mat.diffuse_color = (*linear(rgb(tint)), 1)
+        shader.inputs["Base Color"].default_value = mat.diffuse_color
+        shader.inputs["Metallic"].default_value = metal
+        shader.inputs["Roughness"].default_value = rough
+        if key in {"Drive", "Signal"}:
+            lamp = shader.inputs["Emission"].links[0].from_node
+            lamp.image = texture(key + " diode", np.full((32, 32, 3), rgb(tint)))
+            shader.inputs["Emission Strength"].default_value = (
+                1.25 if combat and key == "Signal" else 0.28
+            )
+
+    y, x = np.mgrid[:1024, :1024]
+    coat, wear = freight_paint("ffffff")
+    # Use the same scratches for the paint break-up and exposed bare metal.
+    chips = np.clip((wear[:, :, 2] - 0.43) / 0.48, 0, 1)
+    grain = coat[:, :, 0] + chips * 0.65
+    for key, tint, pitch, metal in [
+        (STEEL, hull, 256, 0.72),
+        (FACIA, armor, 256, 0.44 if name == "bora_miner" else 0.61),
+        ("Brass", graphite, 128, 0.69),
+        ("Ochre", "e5b832", 0, 0.28),
+    ]:
+        mat = materials[key]
+        nodes = mat.node_tree.nodes
+        links = mat.node_tree.links
+        shader = nodes["Principled BSDF"]
+        mat.diffuse_color = (*linear(rgb(tint)), 1)
+        tone = grain.copy()
+        if pitch:
+            row = (y + 47) // pitch
+            col = x + 93 + (row % 2) * pitch
+            u = col % (2 * pitch)
+            v = (y + 47) % pitch
+            dx, dy = np.minimum(u, 2 * pitch - u), np.minimum(v, pitch - v)
+            edge = np.minimum(dx, dy)
+            recess = (dx - 16) ** 2 + (dy - 16) ** 2
+            tone *= 0.92 + 0.045 * ((row + col // (2 * pitch)) % 4)
+            tone *= 1 - 0.32 * np.exp(-edge / 10)
+            tone[edge < 3] *= 0.34
+            tone[(edge >= 3) & (edge < 6)] *= 1.65
+            tone[recess < 46] *= 0.29
+            tone[recess < 21] *= 2.7
+            tone[(recess < 14) & (abs(dx - 16) < 2)] *= 0.32
+            paint = tone[:, :, None] * rgb(tint)
+        else:
+            # UV0 is planar on the dorsal plates. Fold across the miner's
+            # centerline to reverse the diagonal on the opposing boom.
+            across = np.minimum(x, 1024 - x) if name == "bora_miner" else x
+            stripe = ((across + y) * 5) % 1024 < 512
+            paint = tone[:, :, None] * np.where(
+                stripe[:, :, None], rgb(tint), rgb("202121")
+            )
+        albedo = paint * (1 - chips[:, :, None]) + chips[:, :, None] * rgb("81807a")
+        shader.inputs["Base Color"].links[0].from_node.image = texture(
+            key + " plates", albedo
+        )
+        roughness = 0.69 if name == "bora_miner" else 0.49
+        surface = np.stack(
+            [
+                np.ones_like(tone),
+                roughness + (wear[:, :, 1] - 0.414) * 0.83 + 0.13 * (1 - tone),
+                metal + (0.9 - metal) * chips + 0.09 * (tone - 1),
+            ],
+            axis=2,
+        )
+        # Blender 3.3 glTF only detects the packed G/B channels through
+        # Separate Color. Replace any legacy Separate RGB nodes from finishes.
+        if shader.inputs["Metallic"].is_linked:
+            old = shader.inputs["Metallic"].links[0].from_node
+            mr = old.inputs[0].links[0].from_node
+            nodes.remove(old)
+        else:
+            mr = nodes.new("ShaderNodeTexImage")
+            mr.location = (-850, -80)
+        split = nodes.new("ShaderNodeSeparateColor")
+        split.location = (-430, -60)
+        links.new(mr.outputs[0], split.inputs[0])
+        links.new(split.outputs[1], shader.inputs["Roughness"])
+        links.new(split.outputs[2], shader.inputs["Metallic"])
+        mr.image = texture(
+            key + " surface" if pitch else "Safety enamel MR",
+            surface[::2, ::2],
+            color=False,
+        )
+    for img in list(bpy.data.images):
+        if not img.users:
+            bpy.data.images.remove(img)
+
+
+def dress(materials, name):
+    if name in DRONE_PALETTES:
+        drone_finish(materials, name)
+    else:
+        base.dress(dict(materials, Lagoon=materials["Brass"]), "frontier_starbase")
 
 
 def worker(name, action):
@@ -729,11 +950,18 @@ def worker(name, action):
             )
         return
     measurements = list(measure(parts))
+    repeats = {m: 2.5 / max(spec["bounds_m"]) for m in spec["required_materials"]}
+    if name in DRONE_PALETTES:
+        repeats["Ochre"] = {
+            "worker_drone": 0.99,
+            "bora_miner": 0.52,
+            "cassitor_drone": 1.9,
+        }[name]
     author.make_source(
         spec,
         lambda fine: build(measurements, fine, scale),
-        {m: 2.5 / max(spec["bounds_m"]) for m in spec["required_materials"]},
-        dress,
+        repeats,
+        lambda materials: dress(materials, name),
     )
     scene = base.stage(ref / scale, (0.87, 0.55, 0.48), 3840, 128)
     bpy.context.preferences.filepaths.save_version = 0
@@ -743,14 +971,15 @@ def worker(name, action):
     base.render(scene, out / "review.png")
 
 
-def sheet():
+def sheet(*names):
     """Two rows per assembly, with matched cameras side by side."""
     from PIL import Image, ImageDraw, ImageFont
 
-    board = Image.new("RGB", (4 * 960, len(CRAFT) * 1220), "#0a1420")
+    selected = names or CRAFT
+    board = Image.new("RGB", (4 * 960, len(selected) * 1220), "#0a1420")
     draw = ImageDraw.Draw(board)
     font = ImageFont.load_default(size=28)
-    for row, name in enumerate(CRAFT):
+    for row, name in enumerate(selected):
         title = library.specification(name)["label"]
         for column, key in enumerate(probe.VIEWS):
             x = column % 2 * 1920
@@ -762,14 +991,22 @@ def sheet():
                 fill="#a5d8e6",
             )
             for index, (mode, label) in enumerate(
-                [("stock", "Decoded reference"), ("compare", "4K remaster")]
+                [
+                    ("stock", "Decoded Retail Reference"),
+                    ("compare", "New Polished 4K Remaster"),
+                ]
             ):
                 top = y + 70
                 left = x + index * 960
                 with Image.open(PRIVATE / f"{name}_{mode}_{key}.png") as frame:
                     board.paste(frame, (left, top))
-                draw.text((left + 618, y + 21), label, font=font, fill="#ffffff")
-    board.save(PRIVATE / "wave21f3_utility_drones_compare.png")
+                draw.text((left + 534, y + 21), label, font=font, fill="#ffffff")
+    filename = (
+        "wave27a_drones_polish_compare.png"
+        if names
+        else "wave21f3_utility_drones_compare.png"
+    )
+    board.save(PRIVATE / filename)
 
 
 def main(action, *names):
@@ -779,7 +1016,7 @@ def main(action, *names):
 
     PRIVATE.mkdir(parents=True, exist_ok=True)
     if action == "sheet":
-        return sheet()
+        return sheet(*names)
     for name in names or CRAFT:
         if name not in CRAFT or action not in ("stock", "compare", "build"):
             raise ValueError((name, action))

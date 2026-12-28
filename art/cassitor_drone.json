@@ -4,7 +4,7 @@
   "revision": "r01",
   "label": "Cassitor Assault Drone",
   "type": "flight-study",
-  "source": "Original procedural Kit geometry and PBR finishes using local envelope measurements",
+  "source": "Original procedural Kit geometry from local envelope measurements with procedural PBR finishes including charcoal and titanium-slate armor, recessed intakes and a red sensor",
   "units": "m",
   "axes": {
     "up": "+Y",

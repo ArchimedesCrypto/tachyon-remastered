@@ -4,7 +4,7 @@
   "revision": "r01",
   "label": "Worker Drone",
   "type": "flight-study",
-  "source": "Original procedural Kit geometry and PBR finishes using local envelope measurements",
+  "source": "Original procedural Kit geometry from local envelope measurements with procedural PBR finishes including riveted gunmetal, hydraulic tools and striped dorsal armor",
   "units": "m",
   "axes": {
     "up": "+Y",

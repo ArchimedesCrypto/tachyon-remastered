@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import unittest
 
+import numpy as np
 from PIL import Image
 
 from tachyon.inventory import locate
@@ -61,6 +62,45 @@ class UtilityDrones(unittest.TestCase):
                     ) as pixels:
                         for lo, hi in pixels.getextrema()[1:3]:
                             self.assertLess(lo, hi, image["name"])
+
+    def test_drone_finishes(self):
+        for name in ("worker_drone", "cassitor_drone", "bora_miner"):
+            for lod in ("near", "far"):
+                with self.subTest(study=name, lod=lod):
+                    doc, blob = unpack_glb(
+                        (directory(name) / f"{lod}.glb").read_bytes()
+                    )
+                    mats = {m["name"]: m for m in doc["materials"]}
+                    self.assertEqual(
+                        {k for k, m in mats.items() if "emissiveTexture" in m},
+                        {"Drive", "Signal"},
+                    )
+
+                    def pixels(slot):
+                        image = doc["images"][doc["textures"][slot["index"]]["source"]]
+                        view = doc["bufferViews"][image["bufferView"]]
+                        start = view.get("byteOffset", 0)
+                        with Image.open(
+                            BytesIO(blob[start : start + view["byteLength"]])
+                        ) as im:
+                            return np.asarray(im.convert("RGB"))
+
+                    for key in ("Titanium", "Ceramic", "Brass", "Ochre"):
+                        pbr = mats[key]["pbrMetallicRoughness"]
+                        surface = pixels(pbr["metallicRoughnessTexture"])
+                        for channel in (1, 2):
+                            self.assertGreater(np.ptp(surface[:, :, channel]), 0, key)
+
+                    # The warning paint should alternate in both directions.
+                    paint = pixels(
+                        mats["Ochre"]["pbrMetallicRoughness"]["baseColorTexture"]
+                    )
+                    for scan in (paint[0], paint[:, 0]):
+                        r, g, b = scan.T
+                        self.assertGreater(
+                            ((r > 140) & (g > 110) & (b < 90)).mean(), 0.33
+                        )
+                        self.assertGreater((scan.max(axis=1) < 65).mean(), 0.33)
 
     def test_cpp_packets(self):
         with tempfile.TemporaryDirectory() as tmp:
