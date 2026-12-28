@@ -229,6 +229,11 @@ def integrate(directory):
     else if ( UserConfig.InitFullScreen )""",
     )
     anchor = "    wglMakeCurrent( hDC, hRC );"
+    source = substitute(
+        source,
+        "    hRC = wglCreateContext( hDC );",
+        "    presentation::guardDriverStack();\n    hRC = wglCreateContext( hDC );\n    presentation::guardDriverStack();",
+    )
     source = substitute(source, anchor, anchor + "\ncontextReady:")
     source = substitute(source, "    SwapBuffers(hDC);", "    presentation::swap(hDC);")
     anchor = "    wglMakeCurrent( NULL, NULL );"

@@ -283,6 +283,77 @@ static bool initializeTarget() {
     return true;
 }
 
+static decltype(&CreateThread) driverCreateThread = nullptr;
+
+static HANDLE WINAPI paddedDriverThread(
+    LPSECURITY_ATTRIBUTES attrs, SIZE_T stack, LPTHREAD_START_ROUTINE start,
+    LPVOID param, DWORD flags, LPDWORD tid) {
+    constexpr SIZE_T floor = 2u * 1024u * 1024u;
+    if (stack < floor) {
+        stack = floor;
+        flags |= STACK_SIZE_PARAM_IS_A_RESERVATION;
+    }
+    auto fn = driverCreateThread ? driverCreateThread : &CreateThread;
+    return fn(attrs, stack, start, param, flags, tid);
+}
+
+static bool hostNeedsDriverStack() {
+    auto* base = reinterpret_cast<const BYTE*>(GetModuleHandleA(nullptr));
+    if (!base) return false;
+    auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return false;
+    auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE) return false;
+    return nt->OptionalHeader.SizeOfStackReserve < 1024u * 1024u;
+}
+
+static void patchModuleCreateThread(HMODULE mod) {
+    if (!mod) return;
+    auto* base = reinterpret_cast<BYTE*>(mod);
+    auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return;
+    auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE) return;
+    if (nt->OptionalHeader.NumberOfRvaAndSizes <= IMAGE_DIRECTORY_ENTRY_IMPORT) return;
+    const auto dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (!dir.VirtualAddress) return;
+    auto* imp = reinterpret_cast<const IMAGE_IMPORT_DESCRIPTOR*>(base + dir.VirtualAddress);
+    const ULONG_PTR target = reinterpret_cast<ULONG_PTR>(&paddedDriverThread);
+    for (; imp->Name; ++imp) {
+        const char* dll = reinterpret_cast<const char*>(base + imp->Name);
+        if (lstrcmpiA(dll, "KERNEL32.dll") != 0 && lstrcmpiA(dll, "KERNELBASE.dll") != 0) continue;
+        if (!imp->OriginalFirstThunk || !imp->FirstThunk) continue;
+        auto* oft = reinterpret_cast<const IMAGE_THUNK_DATA*>(base + imp->OriginalFirstThunk);
+        auto* iat = reinterpret_cast<IMAGE_THUNK_DATA*>(base + imp->FirstThunk);
+        for (; oft->u1.AddressOfData && iat->u1.Function; ++oft, ++iat) {
+            if (IMAGE_SNAP_BY_ORDINAL(oft->u1.Ordinal)) continue;
+            auto* byName = reinterpret_cast<const IMAGE_IMPORT_BY_NAME*>(base + oft->u1.AddressOfData);
+            if (lstrcmpA(reinterpret_cast<const char*>(byName->Name), "CreateThread") != 0) continue;
+            if (iat->u1.Function == target) return;
+            DWORD oldProt = 0;
+            if (VirtualProtect(&iat->u1.Function, sizeof(iat->u1.Function), PAGE_READWRITE, &oldProt)) {
+                if (!driverCreateThread) {
+                    driverCreateThread = reinterpret_cast<decltype(&CreateThread)>(iat->u1.Function);
+                }
+                iat->u1.Function = target;
+                VirtualProtect(&iat->u1.Function, sizeof(iat->u1.Function), oldProt, &oldProt);
+            }
+            return;
+        }
+    }
+}
+
+// Legacy x86 hosts like space.exe declare a 64 KiB PE stack reserve, which causes
+// modern OpenGL ICD worker threads (e.g. nvoglv32.dll) to hit STATUS_STACK_OVERFLOW.
+static void guardDriverStack() {
+    if (!hostNeedsDriverStack()) return;
+    static const char* const icds[] = {
+        "nvoglv32.dll", "atioglxx.dll", "ig7icd32.dll", "ig8icd32.dll",
+        "ig9icd32.dll", "ig11icd32.dll", "igxelpicd32.dll", "opengl32.dll",
+    };
+    for (const char* name : icds) patchModuleCreateThread(GetModuleHandleA(name));
+}
+
 static bool tryContext(HWND owner, int width, HWND& window, HDC& dc, HGLRC& context) {
     HWND child=open(owner,width,2160);
     if (!child) return false;
@@ -293,8 +364,13 @@ static bool tryContext(HWND owner, int width, HWND& window, HDC& dc, HGLRC& cont
     format.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER;
     format.iPixelType=PFD_TYPE_RGBA;
     format.cColorBits=format.cDepthBits=candidate ? GetDeviceCaps(candidate,BITSPIXEL) : 0;
+    guardDriverStack();
     const int id=candidate ? ChoosePixelFormat(candidate,&format) : 0;
-    HGLRC rc=id && SetPixelFormat(candidate,id,&format) ? wglCreateContext(candidate) : nullptr;
+    guardDriverStack();
+    const BOOL pixelOk=id && SetPixelFormat(candidate,id,&format);
+    guardDriverStack();
+    HGLRC rc=pixelOk ? wglCreateContext(candidate) : nullptr;
+    guardDriverStack();
     if (rc && wglMakeCurrent(candidate,rc)) {
         if (initializeTarget()) {
             GLint depth=0;

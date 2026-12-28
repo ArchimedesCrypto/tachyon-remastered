@@ -39,6 +39,24 @@ class PresentationTests(unittest.TestCase):
             (root / ui_widgets.FILENAME).write_bytes(ui_widgets.pack())
             subprocess.run([exe], cwd=root, check=True, timeout=90)
 
+    @unittest.skipUnless(os.name == "nt", "requires x86 MSVC and WGL")
+    def test_tiny_stack_host_wgl(self):
+        """Legacy hosts like space.exe declare a 64 KiB PE stack reserve; ICD worker threads must not overflow."""
+        cache = sources.ROOT / "sources" / sources.REVISION
+        if not (cache / sources.ARCHIVE.name).exists():
+            self.skipTest("OpenGLide cache not populated")
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            sources.prepare(root, False)
+            exe = root / "presentation_64k.exe"
+            flags = f'/DWIN32 /D_WINDOWS /DCPPDLL /O2 /I"{root}" /I"{root}/platform/windows"'
+            with patch.dict(os.environ, {"CL": flags, "LINK": "/STACK:65536,4096"}):
+                compile_fixture(HERE / "renderer/presentation.cpp", exe)
+            (root / "LabWidescreen.enabled").touch()
+            (root / "LabShape.pack").write_bytes(model.pack("kite")[1])
+            (root / ui_widgets.FILENAME).write_bytes(ui_widgets.pack())
+            subprocess.run([exe], cwd=root, check=True, timeout=90)
+
 def compile_presentation(root, body):
     """Reuse the real hidden child/context and simulated desktop from the WGL suite."""
     cache = sources.ROOT / "sources" / sources.REVISION
