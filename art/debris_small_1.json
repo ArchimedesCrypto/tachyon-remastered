@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "id": "debris_small_1",
+  "revision": "r01",
+  "label": "Debris Small 1",
+  "type": "scenery-study",
+  "source": "Original procedural fractured bulkhead truss with packed PBR maps",
+  "units": "m",
+  "axes": {
+    "up": "+Y",
+    "forward": "+Z"
+  },
+  "levels": [
+    {
+      "id": "near",
+      "min_height_px": 110,
+      "triangles": 64000
+    },
+    {
+      "id": "far",
+      "min_height_px": 0,
+      "triangles": 9000
+    }
+  ],
+  "bounds_m": [
+    0.085,
+    0.072,
+    0.088
+  ],
+  "max_texture": 1024,
+  "required_materials": [
+    "Ink",
+    "Titanium",
+    "Brass",
+    "Signal"
+  ],
+  "anchors": {
+    "spin": [
+      0,
+      0,
+      0
+    ]
+  },
+  "reference": "SDEBRIS1.PAK",
+  "ocf_units_per_m": 1
+}

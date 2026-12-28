@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "id": "debris_rock_2",
+  "revision": "r01",
+  "label": "Debris Rock 2",
+  "type": "scenery-study",
+  "source": "Original procedural fractured silicate and ore with packed PBR maps",
+  "units": "m",
+  "axes": {
+    "up": "+Y",
+    "forward": "+Z"
+  },
+  "levels": [
+    {
+      "id": "near",
+      "min_height_px": 110,
+      "triangles": 64000
+    },
+    {
+      "id": "far",
+      "min_height_px": 0,
+      "triangles": 9000
+    }
+  ],
+  "bounds_m": [
+    0.117,
+    0.114,
+    0.105
+  ],
+  "max_texture": 1024,
+  "required_materials": [
+    "Stone",
+    "Ore"
+  ],
+  "anchors": {
+    "spin": [
+      0,
+      0,
+      0
+    ]
+  },
+  "reference": "RDEBRIS2.PAK",
+  "ocf_units_per_m": 1
+}
