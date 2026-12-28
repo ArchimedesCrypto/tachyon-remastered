@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #pragma once
 #include <cstring>
+#include <limits>
+#include <vector>
 #include "depth_grid.h"
 #include "fleet_hulls.h"
 
@@ -43,14 +45,21 @@ inline int preference() {
     return -1;
 }
 
-struct Group {
-    Mask owners{};
-    unsigned triangles=0,distinct=0;
-    int preferred=-1;
-    uint64_t tags[3]{};
-    Box box;
-    Vec lo{1e10,1e10,1e10},hi{-1e10,-1e10,-1e10};
+// A small clip alone can also be a panel elsewhere on the HUD. Check
+// every vertex before declining the batch, independently of its material.
+template<class State,class Triangle>
+bool targetMfd(const State& clip,const Triangle* batch,long n) {
+    if (!batch || n<=0 || clip.ClipMaxX<=clip.ClipMinX || clip.ClipMaxY<=clip.ClipMinY ||
+        (clip.ClipMaxX-clip.ClipMinX>=320 && clip.ClipMaxY-clip.ClipMinY>=240)) return false;
+    auto inside=[](double x,double y) { return x>=0 && x<=170 && y>=315 && y<=480; };
+    for (long i=0;i<n;++i) {
+        const auto& t=batch[i];
+        if (!inside(t.ax,t.ay) || !inside(t.bx,t.by) || !inside(t.cx,t.cy)) return false;
+    }
+    return true;
+}
 
+struct Landmarks {
     struct Match { Vec local, camera; };
     Match matches[32]{};
     unsigned matched=0,seen=0;
@@ -72,42 +81,73 @@ struct Group {
         }
     }
 
-    bool orient(Frame& pose,double span) const {
-        if (matched<4) return false;
-        // Work in normalized units so probes and multi-kilometre assemblies
-        // have the same conditioning thresholds.
-        const auto& a=matches[0];
-        unsigned b=0,c=0;
-        double longest=0,widest=0;
-        for (unsigned i=1;i<matched;++i) {
-            const double d=(matches[i].local-a.local).length();
-            if (d>longest) { longest=d; b=i; }
-        }
-        const Vec axis=matches[b].local-a.local;
-        for (unsigned i=1;i<matched;++i) {
-            const double d=axis.cross(matches[i].local-a.local).length();
-            if (d>widest) { widest=d; c=i; }
-        }
+    unsigned orient(Frame& pose,double span) const {
+        if (matched<4) return 0;
+        // At most 32 landmarks. Prefer the largest-area triangle among
+        // poses with maximum support. Once all points agree only a wider
+        // triangle can improve conditioning. Never accept two competing hulls.
         const double k=1000/span;
-        fleet::Basis local,live;
-        if (!local.make(axis*k,(matches[c].local-a.local)*k) ||
-            !live.make((matches[b].camera-a.camera)*k,(matches[c].camera-a.camera)*k)) return false;
-        const fleet::Basis r{live.apply({local.x.x,local.y.x,local.z.x}),
-                             live.apply({local.x.y,local.y.y,local.z.y}),
-                             live.apply({local.x.z,local.y.z,local.z.z})};
-        const auto center=a.camera-r.apply(a.local);
-        for (unsigned i=0;i<matched;++i)
-            if (!((center+r.apply(matches[i].local)-matches[i].camera).length()<span*.002)) return false;
-        pose.origin=center;
-        pose.across=r.x;
-        pose.up=r.y;
-        pose.forward=r.z;
-        pose.worldExtent={0,0,span};
-        return true;
+        unsigned best=0;
+        double widest=0;
+        for (unsigned i=0;i+2<matched;++i) {
+            const auto& a=matches[i];
+            for (unsigned j=i+1;j+1<matched;++j) {
+                const Vec axis=(matches[j].local-a.local)*k;
+                for (unsigned l=j+1;l<matched;++l) {
+                    const Vec side=(matches[l].local-a.local)*k;
+                    const double area=axis.cross(side).length();
+                    if (best==matched && area<=widest) continue;
+                    fleet::Basis local,live;
+                    if (!local.make(axis,side) ||
+                        !live.make((matches[j].camera-a.camera)*k,(matches[l].camera-a.camera)*k)) continue;
+                    const fleet::Basis r{live.apply({local.x.x,local.y.x,local.z.x}),
+                                         live.apply({local.x.y,local.y.y,local.z.y}),
+                                         live.apply({local.x.z,local.y.z,local.z.z})};
+                    const auto center=a.camera-r.apply(a.local);
+                    unsigned inliers=0;
+                    for (unsigned m=0;m<matched;++m)
+                        if ((center+r.apply(matches[m].local)-matches[m].camera).length()<span*.002)
+                            ++inliers;
+                    if (inliers<4 || inliers+1<matched || inliers<best ||
+                        (inliers==best && area<=widest)) continue;
+                    best=inliers;
+                    widest=area;
+                    pose.origin=center;
+                    pose.across=r.x;
+                    pose.up=r.y;
+                    pose.forward=r.z;
+                    pose.worldExtent={0,0,span};
+                }
+            }
+        }
+        return best;
+    }
+};
+
+struct Group : Landmarks {
+    Mask owners{};
+    unsigned triangles=0,distinct=0;
+    int preferred=-1;
+    uint64_t tags[3]{};
+    Box box;
+    Vec lo{1e10,1e10,1e10},hi{-1e10,-1e10,-1e10};
+
+    struct Owner : Landmarks { unsigned index; };
+    std::vector<Owner> shared;
+
+    static bool interior(double x,double y) {
+        return x>2 && x<638 && y>2 && y<478;
     }
 
+    double nearest=0, farthest=1.e10;
     bool point(double x,double y,double q) {
-        if (!(x>1 && x<639 && y>1 && y<479 && q>1.e-7 && box.add(x,y,q))) return false;
+        if (!(std::isfinite(x) && std::isfinite(y) && std::isfinite(q) && q>1.e-7)) return false;
+        // DepthGrid bounds cover visible pixels only. Keep raw depths for
+        // the perspective test, even for vertices beyond the near plane.
+        nearest=std::fmax(nearest,q);
+        farthest=std::fmin(farthest,q);
+        box.add(std::fmax(0.,std::fmin(640.,x)),std::fmax(0.,std::fmin(480.,y)),
+                std::fmin(q,1.-std::numeric_limits<double>::epsilon()));
         const Vec v=camera(x,y,q);
         lo={std::fmin(lo.x,v.x),std::fmin(lo.y,v.y),std::fmin(lo.z,v.z)};
         hi={std::fmax(hi.x,v.x),std::fmax(hi.y,v.y),std::fmax(hi.z,v.z)};
@@ -122,11 +162,32 @@ struct Group {
         triangles+=n;
         if (distinct<3 && s.tag!=tags[0] && s.tag!=tags[1]) tags[distinct++]=s.tag;
         const int selected=resolve();
+        // The mask only narrows. Preserve early shared-kit landmarks
+        // when a later material finally identifies a single assembly.
+        if (selected<0) {
+            if (shared.empty()) {
+                for (unsigned i=0;i<count;++i) if (owners.has(i) && geometry[i].count) {
+                    shared.emplace_back();
+                    shared.back().index=i;
+                }
+            } else {
+                for (auto it=shared.begin();it!=shared.end();)
+                    if (!owners.has(it->index)) it=shared.erase(it);
+                    else ++it;
+            }
+        } else if (!shared.empty()) {
+            for (const auto& owner:shared) if (owner.index==unsigned(profiles[selected].source))
+                static_cast<Landmarks&>(*this)=owner;
+            shared.clear();
+        }
         const auto* g=selected<0 ? nullptr : &geometry[profiles[selected].source];
         for (long i=0;i<n;++i) {
             const auto& t=batch[i];
             if (!point(t.ax,t.ay,t.az) || !point(t.bx,t.by,t.bz) || !point(t.cx,t.cy,t.cz)) return false;
-            if (g && g->count) observe(*g,camera(t.ax,t.ay,t.az),camera(t.bx,t.by,t.bz),camera(t.cx,t.cy,t.cz));
+            if (!interior(t.ax,t.ay) || !interior(t.bx,t.by) || !interior(t.cx,t.cy)) continue;
+            const Vec a=camera(t.ax,t.ay,t.az),b=camera(t.bx,t.by,t.bz),c=camera(t.cx,t.cy,t.cz);
+            if (g && g->count) observe(*g,a,b,c);
+            for (auto& owner:shared) owner.observe(geometry[owner.index],a,b,c);
         }
         return owners.any();
     }
@@ -143,8 +204,28 @@ struct Group {
     }
 
     bool fit(Frame& pose) const {
+        if (!box.valid() || nearest>40*farthest ||
+            box.right-box.left<2 || box.bottom-box.top<2) return false;
         int selected=resolve();
         if (selected<0) {
+            // A unique rigid fit outranks a partial envelope. Shared modules
+            // can fit more than one kit, so require a unique best consensus.
+            unsigned best=0;
+            bool tied=false;
+            for (const auto& owner:shared) {
+                const auto& g=geometry[owner.index];
+                Frame trial{};
+                if (triangles>2*g.faces || owner.matched<best) continue;
+                const unsigned support=owner.orient(trial,g.span);
+                if (!support || support<best) continue;
+                tied=support==best;
+                best=support;
+                trial.hull=Hull::World;
+                trial.scale=profiles[owner.index].unit;
+                trial.worldIndex=owner.index;
+                pose=trial;
+            }
+            if (best && !tied) return true;
             // Shared station kits require both geometric and material evidence.
             // An incomplete or ambiguous assembly stays on the stock layer.
             const double measured=(hi-lo).length();
@@ -156,12 +237,10 @@ struct Group {
                 selected=int(i);
             }
         }
-        if (selected<0 || !box.valid() || box.nearQ>2.5*box.farQ ||
-            box.right-box.left<2 || box.bottom-box.top<2) return false;
+        if (selected<0) return false;
         const auto& p=profiles[selected];
         const auto& g=geometry[p.source];
-        if (triangles*10<g.faces || triangles>g.faces || triangles<2 ||
-            (distinct<2 && g.faces>100 && matched<4)) return false;
+        if (triangles>2*g.faces || triangles<2) return false;
         pose={(lo+hi)*.5,{1,0,0},{0,1,0},{0,0,1},double(p.unit),0,0,{},Hull::World};
         pose.worldIndex=selected;
         pose.worldExtent=hi-lo;
@@ -170,9 +249,13 @@ struct Group {
             pose.across={-1,0,0};
             pose.forward={0,0,-1};
         }
+        // Four agreeing landmarks determine the pose independently of
+        // clipping. Keep the conservative limits for envelope-only fits.
+        if (matched>=4) return triangles>=4 && orient(pose,g.span);
+        if (nearest>2.5*farthest || triangles*10<g.faces || triangles>g.faces ||
+            (distinct<2 && g.faces>100)) return false;
         // Repeated symmetric modules have no isolated landmarks.
         // Their envelope gives size and centre but cannot recover roll.
-        if (matched>=4) return orient(pose,g.span);
         return !g.count || distinct>=2;
     }
 };

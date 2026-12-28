@@ -92,6 +92,12 @@ bool staged = false, rejected = false;
 double worst = 0;
 enum Mode { Disabled, Marker, Roundtrip, Solid, Kite };
 
+bool targetMfd(const TVertexStruct* v,long count) {
+    return Glide.WindowWidth==640 && Glide.WindowHeight==480 &&
+           Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT &&
+           world_hulls::targetMfd(Glide.State,v,count);
+}
+
 Mode requested() {
     if (GetFileAttributesA("LabShape.roundtrip") != INVALID_FILE_ATTRIBUTES) return Roundtrip;
     if (GetFileAttributesA("LabShape.solid") != INVALID_FILE_ATTRIBUTES) return Solid;
@@ -273,7 +279,9 @@ bool collectLight(const materials::Key& key, const TVertexStruct* v, const TColo
     // When almost the entire ship has left the frame, a clipped drive
     // can outlast the final opaque region. Keep the two observations
     // distinct, including frames with no hull. Only the survey requests it.
-    if (exterior.palette || scenery.triangles) return false;
+    if (exterior.palette || targetMfd(v,count)) return false;
+    // Replay supported lights after the final hull depth is available.
+    if (scenery.triangles) return staged && aperture::hold(key,v,color,uv,count);
     if (transitLogs<64 && key.palette==sable::passage && !Glide.State.DepthBufferWritting &&
         (key.tag==0x54a4f32953fa5df2ULL || key.tag==0xe79f86553aef16c8ULL) &&
         count>0 && count<=24) {
@@ -390,19 +398,27 @@ bool collectLight(const materials::Key& key, const TVertexStruct* v, const TColo
 }
 
 void batch(const materials::Key& key, const TVertexStruct* v, long count, bool eligible) {
-    if (mode() == Disabled) return;
+    // grClipWindow flushes the previous camera before changing the clip.
+    // Leave miniature hulls and their effects entirely on the stock pass.
+    if (mode() == Disabled || targetMfd(v,count)) return;
     // World objects use the same scratch layer but have independent batch
     // boundaries. Never interrupt a pending fighter or its distant layer.
     const auto* surface=mode()==Kite && eligible && plates::enabled() && !candidate.batches &&
         !wing.batches && !exterior.palette && !filePanels && Glide.WindowWidth==640 &&
         Glide.WindowHeight==480 && Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT
         ? world_hulls::identify(key) : nullptr;
+    // scene::end has returned to the live buffer. A short sprite pass
+    // can draw there without splitting the opaque hull on the scratch layer.
+    if (scenery.triangles && !eligible && v && count>0 && count<=8 &&
+        OpenGL.Texture && OpenGL.Blend && !Glide.State.DepthBufferWritting &&
+        Glide.State.DepthBufferMode==GR_DEPTHBUFFER_WBUFFER && depthBatch(v,count)) return;
     if (scenery.triangles && (!surface || !scenery.owners.intersect(surface->owners).any())) flush();
     if (surface) {
         const bool first=!scenery.triangles;
         if (scenery.add(*surface,v,count) && scene::begin(first)) staged=true;
         else {
             if (staged) scene::restore();
+            aperture::finish();
             scenery={};
             staged=false;
         }
@@ -628,13 +644,14 @@ static bool engineEffect(const Frame& pose, unsigned palette, unsigned& used,
 }
 
 bool effect(const materials::Key& key, const TVertexStruct* v, const TColorStruct* color, long count) {
+    if (targetMfd(v,count)) return false;
     return engineEffect(live,livePalette,seen,key,v,color,count) ||
            engineEffect(wingPose,wingPalette,wingSeen,key,v,color,count);
 }
 
 bool glazingPass(const TVertexStruct* v, const TColorStruct* color, long count) {
     constexpr unsigned windshield=8;
-    if (!livePalette || live.hull!=Hull::Sable || (seen&windshield) ||
+    if (!livePalette || live.hull!=Hull::Sable || (seen&windshield) || targetMfd(v,count) ||
         !v || !color || count!=11 || !plates::enabled() ||
         OpenGL.SrcBlend!=GL_SRC_ALPHA || OpenGL.DstBlend!=GL_ONE) return false;
     glazing::Pane p;
@@ -671,6 +688,7 @@ void flush() {
         if (plates::enabled() && scenery.fit(pose) && background.behind(scenery.box) &&
             airframe::draw(pose,background)) ++replaced;
         else { scene::restore(); ++restored; }
+        aperture::finish();
         scenery={};
         staged=false;
         return;
