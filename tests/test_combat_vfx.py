@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 from tools.glide import combat_vfx_keys as kit
+from tools.studio import flight_vfx
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT/".local/vfx-preview/wave24c_combat_vfx_compare.png"
@@ -83,7 +84,7 @@ class CombatTests(unittest.TestCase):
         tags = {int(row[0], 16) for row in rows}
         self.assertEqual(len(tags), len(rows))
         self.assertFalse(tags & kit.blocked())
-        self.assertEqual({int(row[3]) for row in rows}, set(range(8)))
+        self.assertEqual({int(row[3]) for row in rows}, set(range(10)))
         self.assertTrue(all(0 <= float(row[4]) <= 1 for row in rows))
 
     @unittest.skipUnless(os.name == "nt", "requires WGL and MSVC")
@@ -92,8 +93,8 @@ class CombatTests(unittest.TestCase):
         from tools.studio.ocf_probe import retail
         try:
             with retail() as entries:
-                keys = kit.signatures(entries)
-                self.assertEqual((kit.HERE/"combat_vfx_keys.h").read_text(), kit.key_header(keys))
+                keys = flight_vfx.signatures(entries)
+                self.assertEqual((kit.HERE/"combat_vfx_keys.h").read_text(), flight_vfx.header(keys))
                 frames = list(samples(entries, keys))
             env = compiler_environment()
         except FileNotFoundError as exc:

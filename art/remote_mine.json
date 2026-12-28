@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "id": "remote_mine",
+  "revision": "r01",
+  "label": "Remote Mine",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "units": "m",
+  "axes": {
+    "up": "+Y",
+    "forward": "+Z"
+  },
+  "levels": [
+    {
+      "id": "near",
+      "min_height_px": 160,
+      "triangles": 120000
+    },
+    {
+      "id": "far",
+      "min_height_px": 0,
+      "triangles": 15000
+    }
+  ],
+  "bounds_m": [
+    4.6,
+    4.6,
+    4.6
+  ],
+  "max_texture": 1024,
+  "required_materials": [
+    "Drive",
+    "Glass",
+    "Ink",
+    "Ochre",
+    "Signal",
+    "Titanium",
+    "Vermilion"
+  ],
+  "anchors": {
+    "center": [
+      0,
+      0,
+      0
+    ]
+  }
+}

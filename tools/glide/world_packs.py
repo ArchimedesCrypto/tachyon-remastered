@@ -1,11 +1,18 @@
 """Local world pack inventory and read-only retail signature audit."""
 from pathlib import Path
 import re
-import struct
 
 from . import registry
 
 HERE = Path(__file__).resolve().parent
+DEPLOYED = {
+    "inertial_mine": "MINEINRT.PAK", "power_mine": "MINEPWER.PAK",
+    "remote_mine": "MINEREMT.PAK", "shield_mine": "MINESHLD.PAK",
+    "training_mine": "SGPOD.PAK",
+}
+# Publish independent packets, retaining the equipment studies for pickup draws.
+registry.GROUPS["ordnance"] = tuple(dict.fromkeys((*registry.GROUPS["ordnance"], *DEPLOYED)))
+registry.REGISTRY.update(dict.fromkeys(DEPLOYED, "ordnance"))
 HULL_FILES = {n: f"Lab_{n}.pack" for n, group in registry.REGISTRY.items() if group != "flyable"}
 # Shared exteriors have one default. Tern is an alternative freighter study.
 VARIANTS = {"zeus_carrier": "galspan_carrier", "manta_fighter": "pirate_manta",
@@ -103,19 +110,27 @@ SOURCES = {name: stem + ext for table, ext in ((ASSEMBLIES, ".OCF"), (PACKAGES, 
            for name, stem in map(str.split, table.strip().splitlines())}
 
 
+SOURCES.update(DEPLOYED)
+# Descriptor exterior PAK/PAL pairs. The runtime hashes the uploaded index
+# plane, so a palette substitution matters only when indices are translated.
+TRAINING = {"PIRANHA.PAK": "PIRANHA.PAL", "SGPOD.PAK": "SGPOD.PAL", "DRONE.PAK": "DRONE.PAL"}
+MINE_LIGHTS = (b"GPLAS_", b"MINEPZ", b"ESMRTD", b"REMTMT2", b"REMTL2")
+BEACONS = "BOUY BEACN2 BEACN3 BEACN4 BEACNBLU BEACNRED BEACNWHT BEACNYEL".split()
+
+
 def reserved():
     from . import media_pack, ui_icons
     tags = {tag for module in (media_pack, ui_icons) for _, tag, _ in module.SLOTS}
     tags.add(media_pack.FINA_CLEAR)
     for table in ("deck", "map_keys", "terminal_keys", "frontend_keys", "sky_keys",
-                  "portrait_keys", "encyclopedia_keys", "fleet_hulls", "sable", "registration"):
+                  "portrait_keys", "encyclopedia_keys", "fleet_hulls", "sable", "registration", "light"):
         tags.update(int(tag, 16) for tag in re.findall(r"0x([\da-f]+)ULL", (HERE/(table+".h")).read_text(), re.I))
     tags.update(int(line.split(",")[1], 16) for line in
                 (HERE.parents[1]/"art/surface-bindings.csv").read_text().splitlines()[1:])
     return tags
 
 
-def textures(entry):
+def textures(entry, palette=None):
     """Index hashes only. Include original indices and known reserved-colour remaps."""
     offset, = entry.fields(60, "I")
     if not offset:
@@ -135,6 +150,15 @@ def textures(entry):
                 for limit in (216, 218, 234):
                     d = rgb[limit:, None] - rgb[None, 1:limit]
                     tables.add(bytes(range(limit)) + bytes((1 + (d*d).sum(2).argmin(1)).tolist()))
+                if palette is not None:
+                    external = np.frombuffer(palette.read(palette.size-768, 768), "u1").astype("i4").reshape(256, 3)
+                    if not np.array_equal(rgb, external):
+                        for limit in (216, 218, 234, 256):
+                            d = rgb[1:, None] - external[None, 1:limit]
+                            tables.add(b"\0" + bytes((1 + (d*d).sum(2).argmin(1)).tolist()))
+                            if limit < 256:
+                                d = external[limit:, None] - external[None, 1:limit]
+                                tables.add(bytes(range(limit)) + bytes((1 + (d*d).sum(2).argmin(1)).tolist()))
             offset += 768
         pixels = bytearray()
         for value in runs:
@@ -155,6 +179,9 @@ def surfaces(entries):
     from tools.studio.ocf_probe import config
     table = {}
     blocked = reserved()
+    # Beacon cards are additive draws, even when included in station assemblies.
+    blocked.update(key[0] for stem in BEACONS for name, key in textures(entries[stem+".PAK"])
+                   if name.startswith(b"BCN"))
     cache = {}
     for study, source in SOURCES.items():
         files = [row[1].upper() for _, row in config(entries[source])["PAKS"]] if source.endswith(".OCF") else [source]
@@ -162,8 +189,10 @@ def surfaces(entries):
             files.append("TRENGN.PAK")  # Additional engine sockets on the Armon assembly.
         for path in files:
             if path not in cache:
-                cache[path] = list(textures(entries[path]))
+                cache[path] = list(textures(entries[path], entries.get(TRAINING.get(path))))
             for name, key in cache[path]:
+                if path in DEPLOYED.values() and name.startswith(MINE_LIGHTS):
+                    continue
                 if key[0] not in blocked:
                     table.setdefault(key, set()).add(study)
     return table
@@ -189,6 +218,11 @@ def reference(entries, source):
             entries = {**entries, "TRENG.PAK": entries["TRENGN.PAK"]}
         return probe.triangles(probe.assemble(entries, source))
     meshes, _, _ = probe.model(entries[source], {})
+    if source in TRAINING or source in DEPLOYED.values() or source == "BOUY.PAK":
+        # Additive engine cards and light billboards can extend far past
+        # the opaque hull, displacing the landmark origin and inflating scale.
+        return np.concatenate([v[f[np.array([not (flags & 0x6000) for _, _, _, flags in mats])[ids]]]
+                               for v, _, f, ids, mats in meshes])
     return np.concatenate([v[f] for v, _, f, _, _ in meshes])
 
 

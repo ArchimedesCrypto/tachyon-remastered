@@ -11,6 +11,7 @@ import bpy
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.studio import (
     accelerator_ring,
+    deployed_mines,
     archangel,
     asteroid_brown,
     asteroid_green,
@@ -259,6 +260,7 @@ def main(design_path, directory, mode="create", tiling="{}"):
             raise FileExistsError(folder / target)
     if mode == "create":
         recipes = {
+            **deployed_mines.RECIPES,
             **hero_capitals.STUDIES,
             **small_craft_extra.STUDIES,
             **specialty_stations.RECIPES,

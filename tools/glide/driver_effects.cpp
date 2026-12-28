@@ -134,11 +134,22 @@ bool begin(const materials::Key& key,const TVertexStruct* v,const TColorStruct* 
     if (count<1 || count>2048 || Glide.WindowWidth!=640 ||
         Glide.WindowHeight!=480 || Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return false;
     if (!ctx.initialized) ctx.init();
-    if (!ctx.disabled && count==2) {
-        if (const auto* s=combatKey(key)) {
+    if (!ctx.disabled) {
+        static constexpr combat_vfx::Key buoy={0,64,64,combat_vfx::Beacon,0,0};
+        const auto* s=light::berthLight(key,count) ? &buoy : combatKey(key);
+        if (s && (count==2 || s->effect==combat_vfx::Tractor || s->effect==combat_vfx::Beacon)) {
             light::Bounds box;
-            if (!box.collect(v,c,uv,count) || !aperture::billboard(box,v,uv,true) ||
-                box.a.hi<=0 || glIsEnabled(GL_FOG) || !scene::backBuffer()) return false;
+            if (!box.collect(v,c,uv,count) || box.a.hi<=0 || glIsEnabled(GL_FOG) ||
+                !scene::backBuffer()) return false;
+            if (s->effect==combat_vfx::Tractor) {
+                // The live strip is a pair of perspective cylinders. Clipping
+                // may split either shell into smaller batches with signed UVs.
+                if (box.u.lo<-.18 || box.u.hi>2.01 || box.v.lo< -1.01 || box.v.hi>1.01 ||
+                    box.u.width()<=0 || box.v.width()<=0) return false;
+            } else if (s->effect==combat_vfx::Beacon) {
+                if (box.u.lo<-.01 || box.u.hi>1.01 || box.v.lo<-.01 || box.v.hi>1.01 ||
+                    box.u.width()<=0 || box.v.width()<=0) return false;
+            } else if (!aperture::billboard(box,v,uv,true)) return false;
             return ctx.combat(*s);
         }
     }

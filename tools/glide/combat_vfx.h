@@ -4,13 +4,15 @@ namespace combat_vfx {
 // Only after validating the submitted pass. Unit UVs, s along the ribbon.
 // Straight alpha: SRC_ALPHA, ONE for light or ONE_MINUS_SRC_ALPHA for smoke.
 // Keep original depth test and scissor, disable depth writes.
-enum Effect { Beam, PlasmaBall, Tracer, RocketFlame, Explosion, Shockwave, ShieldHit, ArcSpark };
+enum Effect { Beam, PlasmaBall, Tracer, RocketFlame, Explosion, Shockwave, ShieldHit, ArcSpark, Beacon, Tractor };
 constexpr const char* vertex=R"glsl(#version 120
 varying vec4 tint;
 varying vec2 uv;
+varying vec3 projective;
 void main() {
     gl_Position=gl_ModelViewProjectionMatrix*gl_Vertex;
     tint=gl_Color;
+    projective=gl_MultiTexCoord0.stq;
     uv=gl_MultiTexCoord0.st/gl_MultiTexCoord0.q;
 }
 )glsl";
@@ -18,6 +20,7 @@ void main() {
 constexpr const char* fragment=R"glsl(#version 120
 varying vec4 tint;
 varying vec2 uv;
+varying vec3 projective;
 uniform int effect;
 uniform float u;
 uniform int layer; // 0 main, 1 debris streak, 2 decoy flare, 3 endpoint or engine cap
@@ -107,13 +110,52 @@ vec3 arc(float x,float y,float px) {
 
     return vec3(.24,.41,1.0)*bell(d,.124)+vec3(1.3,1.6,2.1)*bell(d,w)*(.017/w);
 }
+vec3 beacon(float r,float px) {
+    vec3 hue=vec3(.54,.81,1.0);
+    if (layer==1) hue=vec3(.12,.43,1.0);
+    if (layer==2) hue=vec3(1.0,.095,.046);
+    if (layer==3) hue=vec3(1.0,.64,.055);
+    float width=max(.048,.68*px);
+    float core=bell(r,width)*(.048/width);
+    float halo=.44*bell(r,.14)+.14*bell(r,.36)+.026*bell(r,.65);
+    return mix(hue,vec3(1.0),.69)*core*1.36+hue*halo;
+}
+
+// TSMK wraps twice around the outer shell. TSMG runs backwards down
+// the inner shell. Recover shared axial distance before moving the rings.
+vec3 tractor(vec2 st) {
+    float z=layer==0 ? st.y : .5-.5*st.y;
+    float a=6.2831853*(layer==0 ? st.x*.5 : st.x);
+    float cycle=7.0*z-u*2.0;
+    float wave=abs(fract(cycle+.5)-.5);
+    float w=max(.047,.6*fwidth(cycle));
+    float ring=bell(wave,w)*(.047/w)+.23*bell(wave,.16);
+    float shimmer=.87+.13*sin(9.0*a+12.56637*(z-u));
+    float spark=pow(max(0.0,cos(23.0*a+6.2831853*u)),24.0)*bell(wave,.067);
+    float fade=smoothstep(0.0,.075,z)*(1.0-smoothstep(.87,1.0,z));
+    vec3 mist=mix(vec3(.025,.31,.24),vec3(.03,.34,.54),z);
+    vec3 crest=mix(vec3(.24,1.0,.76),vec3(.44,.94,1.0),z);
+    float rim=pow(abs(sin(a)),6.0);
+    vec3 outer=mist*(.24+.53*rim)+crest*(.36*ring+.39*spark);
+    vec3 inner=mist*.36+crest*(.15*ring+.075*bell(wave,.27));
+    return (layer==0 ? outer : inner)*fade*shimmer;
+}
+
 void main() {
+    if (effect==9) {
+        vec3 energy=tractor(projective.xy/projective.z);
+        float gain=max(energy.r,max(energy.g,energy.b));
+        if (gain<=0.0 || tint.a<=0.0) discard;
+        gl_FragColor=vec4(energy*tint.rgb/gain,gain*tint.a);
+        return;
+    }
     vec2 p=uv*2.0-1.0;
     float r=length(p), x=uv.x, y=p.y, smoke=0.0;
     float px=fwidth(y);
     if (max(abs(p.x),abs(p.y))>=1.0 || tint.a<=0.0) discard;
     vec3 light;
-    if (layer==1 && effect==7) {
+    if (effect==8) light=beacon(r,max(fwidth(p.x),px));
+    else if (layer==1 && effect==7) {
         float streak=bell(y,.064-.046*x)*bell(x-.32,.32);
         light=vec3(2.2,1.05,.29)*streak+vec3(1.2,.8,.43)*bell(y,.19)*bell(x-.21,.08);
     } else if (layer==2 && effect==7) {
@@ -131,7 +173,7 @@ void main() {
     else if (effect==6) light=shield(r);
     else if (effect==7) light=arc(x,y,px);
     else discard;
-    bool ribbon=layer==1 || (layer==0 && (effect==0 || effect==2 || effect==3 || effect==7));
+    bool ribbon=(effect==7 && layer==1) || (layer==0 && (effect==0 || effect==2 || effect==3 || effect==7));
     float edge=ribbon ? max(abs(p.x),abs(p.y)) : r;
     float mask=1.0-smoothstep(.9,1.0,edge);
     float a=clamp(max(smoke,max(light.r,max(light.g,light.b))),0.0,1.0);
