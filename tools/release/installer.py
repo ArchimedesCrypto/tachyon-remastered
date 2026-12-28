@@ -33,6 +33,9 @@ MOVIE = "LabIntro.mp4"
 SKIP = "skipanim.txt"
 CD = "TACHYON.CD"
 INTRO = {PLAYER, MOVIE}
+PROXIES = {"Netsock.dll", "Ibrowse.dll"}
+SESSION = "LabMultiplayer.ini"
+PACKAGE_FILES = {*FILES, *INTRO, *PROXIES}
 STOCK = {DLL, PLAYER, SKIP, CD}
 LOCAL_CD = b".\0"
 RESERVED = {*FILES, MANIFEST, BACKUP, OFF}
@@ -158,7 +161,7 @@ def package(source):
     names = {p.name for p in source.iterdir()}
     require(
         DLL in names
-        and names <= {*FILES, *INTRO, MANIFEST}
+        and names <= PACKAGE_FILES | {MANIFEST}
         and (not names & INTRO or INTRO <= names),
         "Unexpected or missing package file",
     )
@@ -178,16 +181,18 @@ def package(source):
         maximum = STREAMS[name][0].MAX_BYTES if name in STREAMS else MAX_COMPONENT
         require(0 < path.stat().st_size <= maximum, f"Invalid size for {name}")
         data = path.read_bytes()
-        if name == PLAYER:
-            require(len(data) >= 64 and data.startswith(b"MZ"), "Invalid player")
+        if name == PLAYER or name in PROXIES:
+            player = name == PLAYER
+            message = "Expected x86 Windows GUI player" if player else f"Expected x86 PE32 DLL for {name}"
+            require(len(data) >= 64 and data.startswith(b"MZ"), message)
             pe = struct.unpack_from("<I", data, 60)[0]
             require(
                 64 <= pe <= len(data) - 96
                 and data[pe : pe + 6] == b"PE\0\0\x4c\x01"
-                and struct.unpack_from("<H", data, pe + 22)[0] & 0x2002 == 2
+                and struct.unpack_from("<H", data, pe + 22)[0] & 0x2002 == (2 if player else 0x2002)
                 and struct.unpack_from("<H", data, pe + 24)[0] == 0x10B
-                and struct.unpack_from("<H", data, pe + 92)[0] == 2,
-                "Expected x86 Windows GUI player",
+                and (not player or struct.unpack_from("<H", data, pe + 92)[0] == 2),
+                message,
             )
         elif name != DLL:
             check_pack(name, memoryview(data))
@@ -284,6 +289,8 @@ def operate(action, game, source=None):
 
 def present_files(game, reserved):
     present = set()
+    if not reserved:
+        return present
     folded = {n.lower() for n in reserved}
     for path in game.iterdir():
         if path.name.lower() in folded:
@@ -314,19 +321,30 @@ def check_saved(path, expected):
         require(digest(path) == expected, f"Checksum mismatch for {path.name}")
 
 
+def managed_extras(files):
+    """Additional live names owned by the installed optional components."""
+    names = PROXIES.intersection(files)
+    if names:
+        names.add(SESSION)
+    if PLAYER in files:
+        names.update(INTRO, STOCK - {DLL})
+    return names
+
+
 def installed_layout(files, backup, enabled):
     """Map package and original checksums to their live or saved locations."""
     expected = dict(files)
     if backup is not None:
         expected[BACKUP] = backup
-    if PLAYER in files:
+    extras = managed_extras(files)
+    if extras:
         require(
             isinstance(backup, dict)
-            and backup.keys() <= STOCK
+            and backup.keys() <= (extras - {MOVIE}) | {DLL}
             and all(isinstance(v, str) for v in backup.values()),
-            "Invalid intro backup",
+            "Invalid component backup",
         )
-        if enabled:
+        if enabled and PLAYER in files:
             # Steam 19321 (0x4048D0) skips on any readable skipanim.txt, even empty.
             # It writes NO ANIM itself, then requires a two-byte TACHYON.CD read
             # before looking up ANIM2's tachyon.bik and deleting the skip marker.
@@ -334,8 +352,8 @@ def installed_layout(files, backup, enabled):
             expected[CD] = backup.get(CD)
             if expected[CD] in (None, hashlib.sha256(b".").hexdigest()):
                 expected[CD] = hashlib.sha256(LOCAL_CD).hexdigest()
-        else:
-            expected[OFF] = {name: expected.pop(name) for name in (DLL, PLAYER, MOVIE)}
+        if not enabled:
+            expected[OFF] = {name: expected.pop(name) for name in ({DLL} | extras) & files.keys()}
             expected.update(backup)
     else:
         require(backup is None or isinstance(backup, str), "Invalid driver backup")
@@ -380,6 +398,7 @@ def apply_action(action, game, source, baseline):
     files = {}
     backup = None
     enabled = False
+    extras = set()
     if installed:
         state = json.loads((game / MANIFEST).read_bytes())
         require(
@@ -391,15 +410,17 @@ def apply_action(action, game, source, baseline):
         require(
             isinstance(files, dict)
             and DLL in files
-            and files.keys() <= {*FILES, *INTRO}
+            and files.keys() <= PACKAGE_FILES
             and (not files.keys() & INTRO or INTRO <= files.keys())
             and all(isinstance(v, str) for v in files.values())
             and isinstance(state["retail"], dict)
             and isinstance(enabled, bool),
             "Invalid installed files",
         )
-        if PLAYER in files:
-            present |= present_files(game, INTRO | STOCK)
+        extras = managed_extras(files)
+        # The companion rewrites its INI during play. Only the saved
+        # original is immutable while the proxies are enabled.
+        present |= present_files(game, extras - {SESSION} if enabled else extras)
         expected = installed_layout(files, backup, enabled)
         require(
             present == {*expected, MANIFEST}, "Unexpected or missing installation files"
@@ -413,12 +434,11 @@ def apply_action(action, game, source, baseline):
     if action == "verify":
         require(installed, "No installation")
         current = inventory(game, baseline)
-        if PLAYER in files:
-            # Compare retail inventory against the verified originals.
-            for name in (PLAYER, SKIP, CD, MOVIE):
-                current.pop(name, None)
-                if name in backup and name in state["retail"]:
-                    current[name] = backup[name]
+        # Compare retail inventory against the verified originals.
+        for name in extras:
+            current.pop(name, None)
+            if name in backup and name in state["retail"]:
+                current[name] = backup[name]
         require(current == state["retail"], "Retail files changed")
         return "verified"
 
@@ -439,21 +459,21 @@ def apply_action(action, game, source, baseline):
     new = package(source) if source is not None else files
     if action == "uninstall":
         new = {}
+    new_extras = managed_extras(new)
+    # Include the mutable INI in the transaction only when rolling back.
+    if enabled and SESSION in extras and (action == "disable" or SESSION not in new_extras):
+        if SESSION in present_files(game, {SESSION}):
+            expected[SESSION] = digest(game / SESSION)
     enabled = action in {"install", "enable"}
-    # Legacy packages use single files for BACKUP and OFF. Convert both ways
-    # on package changes, preserving the original driver across upgrades.
-    restored = {}
-    if PLAYER in new and PLAYER not in files:
-        stock = present_files(game, (STOCK | INTRO) - {DLL})
-        require(MOVIE not in stock, "Unmanaged intro movie")
-        originals = {name: digest(game / name) for name in stock}
-        expected.update(originals)
-        if backup is not None:
-            originals[DLL] = backup
-        backup = originals
-    elif PLAYER in files and PLAYER not in new:
-        restored = dict(backup)
-        backup = restored.pop(DLL, None)
+    # Older driver-only installs use a single file for BACKUP and OFF.
+    # Retain originals for shared components and restore only removed ones.
+    originals = dict(backup) if extras else ({DLL: backup} if backup else {})
+    added = present_files(game, new_extras - extras)
+    require(MOVIE not in added, "Unmanaged intro movie")
+    for name in added:
+        originals[name] = expected[name] = digest(game / name)
+    restored = {name: originals.pop(name) for name in extras - new_extras if name in originals}
+    backup = originals if new_extras else originals.get(DLL)
     if new:
         restored.update(installed_layout(new, backup, enabled))
     elif backup is not None:

@@ -17,6 +17,7 @@ from tools.probe import compiler_environment
 
 HARNESS = r"""
 #include <windows.h>
+#include <stdio.h>
 #include <string.h>
 int main(int argc, char** argv) {
     HMODULE dll = LoadLibraryA("Ibrowse.dll");
@@ -27,7 +28,10 @@ int main(int argc, char** argv) {
         if (i == 21) {
             using Open = const char* (__cdecl *)(const char*);
             auto open = reinterpret_cast<Open>(GetProcAddress(dll, "ibrowse_OpenURL"));
-            if (!open || strcmp(open(argv[1]), argv[2])) return i;
+            if (!open) return i;
+            const char* url = open(argv[1]);
+            if (strcmp(url, argv[2])) return i;
+            puts(url);
         } else {
             using Forward = int (__cdecl *)(int, int);
             auto call = reinterpret_cast<Forward>(proc);
@@ -48,13 +52,32 @@ extern "C" const char* __cdecl ibrowse_OpenURL(const char* url) {
 """
 
 
+def build_browser_harness(root, env, exports):
+    compiler = shutil.which("cl", path=env["PATH"])
+    mock = MOCK + "".join(
+        f'extern "C" int __cdecl {name}(int a, int b) {{ return {i} * 100 + a - b; }}\n'
+        for i, name in exports.items() if i != 21
+    )
+    (root / "mock.cpp").write_text(mock, encoding="ascii")
+    (root / "probe.cpp").write_text(HARNESS, encoding="ascii")
+    (root / "mock.def").write_text(
+        build_ibrowse.DEFINITION.read_text().replace("LIBRARY Ibrowse", ""), encoding="ascii"
+    )
+    for args in [
+        ["mock.cpp", "/LD", "/Fe:Ibrowse.original.dll", "/link",
+         "/DEF:mock.def"],
+        ["probe.cpp"],
+    ]:
+        subprocess.run([compiler, "/nologo", "/MT", *args], env=env,
+                       cwd=root, check=True, timeout=60)
+
+
 @unittest.skipUnless(os.name == "nt", "Requires x86 MSVC and Windows")
 class Proxy(unittest.TestCase):
     def test_proxy(self):
         from tools.studio.ocf_probe import locate
 
         env = compiler_environment()
-        compiler = shutil.which("cl", path=env["PATH"])
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
             dll = build_ibrowse.build(root, env)
@@ -66,25 +89,11 @@ class Proxy(unittest.TestCase):
             if retail and retail.is_file():
                 self.assertEqual(exports, build_ibrowse.exports(retail))
 
-            mock = MOCK + "".join(
-                f'extern "C" int __cdecl {name}(int a, int b) {{ return {i} * 100 + a - b; }}\n'
-                for i, name in exports.items() if i != 21
-            )
-            (root / "mock.cpp").write_text(mock, encoding="ascii")
-            (root / "probe.cpp").write_text(HARNESS, encoding="ascii")
-            (root / "mock.def").write_text(
-                build_ibrowse.DEFINITION.read_text().replace("LIBRARY Ibrowse", ""), encoding="ascii"
-            )
-            for args in [
-                ["mock.cpp", "/LD", "/Fe:Ibrowse.original.dll", "/link",
-                 "/DEF:mock.def"],
-                ["probe.cpp"],
-            ]:
-                subprocess.run([compiler, "/nologo", "/MT", *args], env=env,
-                               cwd=root, check=True, timeout=60)
+            build_browser_harness(root, env, exports)
 
             def check(url, expected):
-                subprocess.run([root / "probe.exe", url, expected], cwd=root, check=True, timeout=10)
+                subprocess.run([root / "probe.exe", url, expected], cwd=root, check=True, timeout=10,
+                               stdout=subprocess.PIPE)
 
             legacy = "http://www.novalogic.com/games/tachyon/index.html"
             local = "http://127.0.0.1:8767/novaworld"

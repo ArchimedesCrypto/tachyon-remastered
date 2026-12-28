@@ -15,6 +15,15 @@ def shape(body):
     return struct.pack("<4sII", b"SHP1", len(body), zlib.crc32(body)) + body
 
 
+def pe_image(*, machine=0x14C, flags=0x2002, magic=0x10B):
+    data = bytearray(512)
+    data[:2] = b"MZ"
+    struct.pack_into("<I4sH", data, 60, 64, b"PE\0\0", machine)
+    struct.pack_into("<HH", data, 64 + 22, flags, magic)
+    struct.pack_into("<H", data, 64 + 92, 2)
+    return bytes(data)
+
+
 class Installation(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
@@ -62,6 +71,113 @@ class Installation(unittest.TestCase):
         self.assertEqual(self.snapshot()[cli.DLL], b"MZ new driver")
         self.run_action("uninstall")
         self.assertEqual(self.snapshot(), original)
+
+    def add_proxies(self):
+        for name in ("Netsock.dll", "Ibrowse.dll"):
+            (self.game / name).write_bytes(b"retail " + name.encode())
+            (self.source / name).write_bytes(pe_image() + name.encode())
+
+    def test_multiplayer_roundtrip(self):
+        self.add_proxies()
+        ini = self.game / "LabMultiplayer.ini"
+        for existing in (False, True):
+            if existing:
+                ini.write_bytes(b"[multiplayer]\r\nmode=off\r\n; keep\r\n")
+            before = self.snapshot()
+            self.run_action("install", self.source)
+            state = json.loads((self.game / cli.MANIFEST).read_bytes())
+            self.assertEqual(self.run_action("verify"), "verified")
+            for name in cli.PROXIES:
+                backup = self.game / cli.BACKUP / name
+                self.assertEqual(backup.read_bytes(), before[name])
+                self.assertEqual(state["backup"][name], cli.digest(backup))
+                self.assertEqual(state["files"][name], cli.digest(self.source / name))
+                for path in (self.game / name, backup):
+                    saved = path.read_bytes()
+                    path.write_bytes(b"tampered")
+                    with self.assertRaisesRegex(ValueError, "Checksum mismatch"):
+                        self.run_action("verify")
+                    path.write_bytes(saved)
+            ini.write_bytes(b"[multiplayer]\nmode=host\n")
+            self.assertEqual(self.run_action("verify"), "verified")
+            self.run_action("disable")
+            self.assertEqual(self.run_action("verify"), "verified")
+            self.assertEqual(ini.exists(), existing)
+            for name, data in before.items():
+                self.assertEqual((self.game / name).read_bytes(), data)
+            for name in cli.PROXIES:
+                self.assertEqual((self.game / cli.OFF / name).read_bytes(),
+                                 (self.source / name).read_bytes())
+            self.run_action("enable")
+            self.assertEqual(self.run_action("verify"), "verified")
+            ini.write_bytes(b"[multiplayer]\nmode=client\n")
+            self.run_action("uninstall")
+            self.assertEqual(self.snapshot(), before)
+
+    def test_proxy_rollback_after_rename_failure(self):
+        self.add_proxies()
+        before = self.snapshot()
+        self.run_action("install", self.source)
+        ini = self.game / cli.SESSION
+        ini.write_bytes(b"mode=off")
+        replace = os.replace
+
+        def fail_manifest(src, dest):
+            if src.name == cli.MANIFEST and dest == self.game / cli.MANIFEST:
+                raise OSError("manifest locked")
+            replace(src, dest)
+
+        with patch.object(cli.os, "replace", side_effect=fail_manifest):
+            with self.assertRaisesRegex(OSError, "manifest locked"):
+                self.run_action("disable")
+        self.assertEqual(self.run_action("status"), "enabled")
+        self.assertEqual(self.run_action("verify"), "verified")
+        self.assertEqual(ini.read_bytes(), b"mode=off")
+        self.run_action("disable")
+        self.run_action("uninstall")
+        self.assertEqual(self.snapshot(), before)
+
+    def test_switch_optional_components(self):
+        self.add_proxies()
+        (self.game / cli.PLAYER).write_bytes(b"stock player")
+        (self.game / cli.SKIP).write_bytes(b"NO ANIM")
+        before = self.snapshot()
+        proxies = {name: (self.source / name).read_bytes() for name in cli.PROXIES}
+        for name in proxies:
+            (self.source / name).unlink()
+        self.run_action("install", self.source)
+        self.run_action("disable")
+        (self.source / "Netsock.dll").write_bytes(proxies["Netsock.dll"])
+        self.run_action("install", self.source)
+        self.assertEqual(self.run_action("verify"), "verified")
+        (self.source / cli.PLAYER).write_bytes(pe_image(flags=2))
+        (self.source / cli.MOVIE).write_bytes(struct.pack(">I4s8s", 16, b"ftyp", b"isom"))
+        (self.source / "Ibrowse.dll").write_bytes(proxies["Ibrowse.dll"])
+        self.run_action("install", self.source)
+        self.assertEqual(self.run_action("verify"), "verified")
+        self.run_action("disable")
+        (self.source / "Netsock.dll").unlink()
+        self.run_action("install", self.source)
+        self.assertEqual(self.run_action("verify"), "verified")
+        self.assertEqual((self.game / "Netsock.dll").read_bytes(), before["Netsock.dll"])
+        for name in (*cli.INTRO, "Ibrowse.dll"):
+            (self.source / name).unlink()
+        self.run_action("install", self.source)
+        self.assertEqual(self.run_action("verify"), "verified")
+        self.assertTrue((self.game / cli.BACKUP).is_file())
+        self.run_action("uninstall")
+        self.assertEqual(self.snapshot(), before)
+
+    def test_invalid_multiplayer_images(self):
+        before = self.snapshot()
+        for name in cli.PROXIES:
+            for invalid in (b"MZ", pe_image(machine=0x8664), pe_image(flags=2),
+                            pe_image(magic=0x20B), pe_image()[:80], pe_image().replace(b"PE", b"XX")):
+                (self.source / name).write_bytes(invalid)
+                with self.assertRaisesRegex(ValueError, "x86 PE32 DLL"):
+                    self.run_action("install", self.source)
+                self.assertEqual(self.snapshot(), before)
+            (self.source / name).unlink()
 
     def test_world_packet_limit_includes_header(self):
         packet = shape(b"world")

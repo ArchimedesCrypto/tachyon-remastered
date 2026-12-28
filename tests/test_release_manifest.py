@@ -72,6 +72,22 @@ class ReleaseManifest(unittest.TestCase):
             self.assertEqual(manifest.category("tools/glide/" + filename), "code")
         self.assertEqual(manifest.category("docs/steam-world-runtime.md"), "docs")
 
+    def test_multiplayer_inputs(self):
+        paths = subprocess.check_output(
+            ["git", "ls-files", "tools/multiplayer", "docs/multiplayer-guide.md"],
+            cwd=ROOT, text=True,
+        ).splitlines()
+        self.assertIn("tools/multiplayer/stage.py", paths)
+        self.assertIn("docs/multiplayer-guide.md", paths)
+        for name in paths:
+            self.write(name, (ROOT / name).read_bytes())
+        self.git("add", "-f", "tools/multiplayer", "docs/multiplayer-guide.md")
+        for sources in (False, True):
+            files = manifest.build(self.root, include_blend=sources)["files"]
+            for name in paths:
+                kind = "docs" if name.startswith("docs/") else "code"
+                self.assertEqual(files[name]["category"], kind, name)
+
     def test_runtime_inventory_and_determinism(self):
         self.write(".local/private.sav", b"excluded")
         self.write("tools/__pycache__/demo.pyc", b"cache")

@@ -1,61 +1,21 @@
 """Tachyon multiplayer session controller and optional Tk front end."""
 
 import asyncio
-import configparser
 from concurrent.futures import ThreadPoolExecutor
-from importlib import import_module
 import os
 from pathlib import Path
 import re
-import secrets
 import subprocess
 import sys
 from threading import Thread
 from urllib.parse import urlsplit
 
 from tachyon.inventory import APP, locate, manifest_location, steam_libraries
-from . import firewall
+from . import dplay_check, firewall, novaworld_html, p2p, protocol, signaling_server
+from .protocol import read_config, write_config
 
-
-def _optional(name):
-    try:
-        return import_module(f".{name}", __package__)
-    except ModuleNotFoundError as exc:
-        if exc.name != f"{__package__}.{name}":
-            raise
-        return None
-
-
-protocol = _optional("protocol")
-p2p = _optional("p2p")
-signaling_server = _optional("signaling_server")
-novaworld_html = _optional("novaworld_html")
-SIGNALING = "http://127.0.0.1:8766"
+SIGNALING = protocol.DEFAULTS["signaling_url"]
 INI = "LabMultiplayer.ini"
-DEFAULTS = dict(mode="off", room_code="", bridge_port=27660, game_port=2766,
-                host_virtual_ip="127.0.0.1", signaling_url=SIGNALING,
-                direct_host="", direct_port=2766,
-                browser_url="http://127.0.0.1:8767/novaworld", player_name="Pilot")
-
-
-def read_config(folder):
-    if protocol:
-        return protocol.read_config(folder)
-    ini = configparser.ConfigParser(interpolation=None)
-    ini.read(folder / INI, encoding="utf-8-sig")
-    values = {**DEFAULTS, **ini["multiplayer"]} if "multiplayer" in ini else DEFAULTS.copy()
-    for key in ("bridge_port", "game_port", "direct_port"):
-        values[key] = int(values[key])
-    return values
-
-
-def write_config(folder, **fields):
-    if protocol:
-        return protocol.write_config(folder, **fields)
-    ini = configparser.ConfigParser(interpolation=None)
-    ini["multiplayer"] = {**DEFAULTS, **fields}
-    with (folder / INI).open("w", encoding="utf-8") as stream:
-        ini.write(stream, space_around_delimiters=False)
 
 
 def game_directory(folder=None):
@@ -113,24 +73,9 @@ def endpoint(value):
     return host, int(port)
 
 
-def room_code(value):
-    if protocol:
-        return protocol.normalize_room_code(value)
-    match = re.fullmatch(r"([a-zA-Z]{2,12})[- ]?([0-9]{4})", value.strip())
-    if not match:
-        raise ValueError("Expected a room code like BORA-7492")
-    return f"{match[1].upper()}-{match[2]}"
-
-
-def _server(*args):
-    if not signaling_server:
-        raise RuntimeError("The signaling server module is not installed.")
-    return signaling_server.SignalingServer(*args)
-
-
 def run_server(host, port, relay_port):
     async def serve():
-        server = await _server(host, port, relay_port).start()
+        server = await signaling_server.SignalingServer(host, port, relay_port).start()
         try:
             print(f"Listening on {server.url}, UDP {server.relay_port}. Ctrl+C to stop.", flush=True)
             await server.http.serve_forever()
@@ -174,6 +119,7 @@ class MultiplayerController:
         path = game_directory(folder or self.game_dir)
         checks = check_game(path)
         lines = [("✓  " if ok else "×  ") + label for label, ok in checks.items()]
+        lines.extend(dplay_check.check() or ["Found 32-bit DirectPlay and TCP/IP provider."])
         return "\n".join(lines + [firewall.check(path)])
 
     def toggle_server(self):
@@ -181,7 +127,7 @@ class MultiplayerController:
             self._run(self.server.close())
             self.server = None
         else:
-            self.server = self._run(_server().start())
+            self.server = self._run(signaling_server.SignalingServer().start())
 
     def _prepare(self, folder, player_name):
         if self.mode != "off":
@@ -205,7 +151,7 @@ class MultiplayerController:
         if direct:
             self._activate("direct", upnp=upnp)
             return
-        code = protocol.generate_room_code() if protocol else f"BORA-{secrets.randbelow(10000):04d}"
+        code = protocol.generate_room_code()
         self._activate("host", code, signaling_url(signaling), name=name.strip(), game_type=mode,
                        max_players=int(max_players), public=public, upnp=upnp)
 
@@ -229,11 +175,9 @@ class MultiplayerController:
 
     def join(self, code, signaling=SIGNALING, *, folder=None, player_name="Pilot"):
         self._prepare(folder, player_name)
-        self._activate("client", room_code(code), signaling_url(signaling))
+        self._activate("client", protocol.normalize_room_code(code), signaling_url(signaling))
 
     def browser(self, signaling=SIGNALING, folder=None, player_name="Pilot"):
-        if not novaworld_html or not p2p:
-            raise RuntimeError("Install the NovaWorld and P2P modules to browse rooms.")
         self._prepare(folder, player_name)
         url = signaling_url(signaling)
 
@@ -261,15 +205,11 @@ class MultiplayerController:
 
     def _activate(self, mode, code="", url=SIGNALING, *, direct_host="", direct_port=2766, **options):
         proxy_mode = mode
-        if p2p and not direct_host:
+        if not direct_host:
             self._connect(mode, code, url, **options)
             # A raw UDP host bridge owns 2766. The DLL must use loopback to reach it.
             if mode == "direct":
                 proxy_mode = "host"
-        elif mode != "direct":
-            self.warning = "Configuration only. P2P module missing, no connection."
-        elif options.get("upnp"):
-            self.warning = "UPnP unavailable without the P2P module."
         self.mode, self.room_code = mode, code
         try:
             write_config(self.game_dir, mode=proxy_mode, room_code=code, signaling_url=url,
@@ -303,8 +243,6 @@ class MultiplayerController:
             return "Local signaling running on 127.0.0.1:8766" if self.server else "Offline"
         if self.mode == "direct":
             text = "Direct IP • Launch Tachyon and select TCPIP."
-        elif not self.bridge:
-            return self.warning
         else:
             state = self.bridge.snapshot()
             if state["error"]:
@@ -322,8 +260,6 @@ class MultiplayerController:
     def launch(self):
         if self.mode == "off":
             raise RuntimeError("Host, connect or start the browser first.")
-        if self.mode in ("host", "client") and not self.bridge:
-            raise RuntimeError(self.warning)
         exe = _files(self.game_dir).get("space.exe")
         if not exe:
             raise FileNotFoundError("space.exe missing in the selected game folder.")

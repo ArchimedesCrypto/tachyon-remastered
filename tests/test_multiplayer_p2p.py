@@ -304,9 +304,18 @@ class Network(unittest.IsolatedAsyncioTestCase):
             == client.snapshot()["transport"]
             == "direct"
         )
+        # Both probes go out in the same tick. A direct ACK can win the
+        # race while a relay probe or its ACK is still in flight.
+        await eventually(lambda: not any(
+            relayed for bridge in (host, client) for peer in bridge.peers.values()
+            for _, relayed in peer.probes.values()
+        ))
         count = server.forwarded
-        game.send(b"direct again", frame.peer_ip)
-        self.assertEqual((await proxy.receive()).payload, b"direct again")
+        for i in range(5):
+            proxy.send(bytes([i]))
+            self.assertEqual((await game.receive()).payload, bytes([i]))
+            game.send(bytes([i, 0]), frame.peer_ip)
+            self.assertEqual((await proxy.receive()).payload, bytes([i, 0]))
         self.assertEqual(server.forwarded, count)
 
     async def test_one_sided_ack_and_mixed_routes(self):

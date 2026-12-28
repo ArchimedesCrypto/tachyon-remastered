@@ -10,16 +10,11 @@ Close Tachyon. Run these commands from the repository root using Python 3.11 or 
 python -m tools.multiplayer
 ```
 
-Open **Setup / Diagnostics**. Choose the folder containing `space.exe` if Steam detection missed it. Check the player name and press **Refresh**. The checks look for the remaster’s `Glide2x.dll`, the multiplayer `Netsock.dll` proxy, the optional NovaWorld `Ibrowse.dll` proxy and the settings `HW_TYPE=1` and `PORT=2766` in `Tachyon.cfg`. These checks leave your installation alone.
+Open **Setup / Diagnostics**. Choose the folder containing `space.exe` if Steam detection missed it. Check the player name and press **Refresh**. The checks look for the remaster’s `Glide2x.dll`, the multiplayer `Netsock.dll` proxy, the optional NovaWorld `Ibrowse.dll` proxy and the settings `HW_TYPE=1` and `PORT=2766` in `Tachyon.cfg`. Refresh also checks 32-bit DirectPlay on Windows and reports firewall rules. These checks leave your installation alone.
 
-If building from source on Windows, install the MSVC x86 tools and Windows SDK and build both proxies into a staging folder.
+If either proxy is missing, use a remaster package that includes multiplayer. To build one on Windows, follow [Customize a private package](../README_DEV.md#customize-a-private-package). The command `python -m tools.multiplayer.stage "$variant"` adds both DLLs to the package before you generate its checksums. Stage outside the game folder.
 
-```sh
-python -m tools.multiplayer.build_netsock --out build/multiplayer
-python -m tools.multiplayer.build_ibrowse --out build/multiplayer
-```
-
-Keep the retail DLLs. Each proxy loads its original from the game’s `tachyon-remastered.original` subfolder or from `Netsock.original.dll` / `Ibrowse.original.dll` beside the game. For manual setup, first move the two original DLLs to those backup names, then copy the two staged DLLs alongside `space.exe`. Never overwrite an existing original backup. To undo manual setup, close the game and companion and restore the originals.
+Close the game and companion, then [install and verify](../README.md#install-and-play-in-three-steps). The installer saves the original DLLs and any existing `LabMultiplayer.ini` in `tachyon-remastered.original/`. Disable or uninstall restores those files byte for byte and removes a session INI if none existed before installation. Leave the backup folder in place while playing.
 
 **Choose a server before using codes.** Ask the organizer for the community server’s HTTPS address or run your own using the instructions below. The default `http://127.0.0.1:8766` reaches only your own machine. The setup button **Start Local Signaling Server** is for same-machine testing. For two PCs use the LAN command below.
 

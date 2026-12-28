@@ -1,6 +1,7 @@
 """Exercise the x86 proxy entirely in disposable directories on loopback."""
 
 from contextlib import contextmanager
+from functools import partial
 import os
 from pathlib import Path
 import shutil
@@ -10,7 +11,14 @@ import subprocess
 import tempfile
 import unittest
 
-from tools.multiplayer import build_netsock
+from unittest.mock import patch
+from urllib.parse import urljoin
+from urllib.request import urlopen
+
+from tests.test_ibrowse_novaworld import build_browser_harness
+from tests.test_multiplayer_p2p import eventually
+from tools.multiplayer import app, build_ibrowse, build_netsock, p2p, protocol, stage
+from tools.multiplayer.signaling_server import SignalingServer
 
 
 HARNESS = r"""
@@ -89,7 +97,7 @@ extern "C" __declspec(dllexport) int __cdecl netsock_Init(char role, int port) {
     CHECK(!bind(s, (sockaddr*)&a, size));
     CHECK(!getsockname(s, (sockaddr*)&a, &size));
     bool bridge = role == 'h' || role == 'c';
-    CHECK(bridge ? ntohs(a.sin_port) == 2766 : a.sin_port != 0);
+    CHECK(bridge ? ntohs(a.sin_port) == port : a.sin_port != 0);
     CHECK(a.sin_addr.s_addr == (bridge ? inet_addr("127.0.0.1") : INADDR_ANY));
     char buf[32];
     auto send = [&](const char* ip, const char* msg) {
@@ -160,7 +168,7 @@ class NetsockProxy(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(tmp.cleanup)
         cls.root = Path(tmp.name)
-        cls.dll = build_netsock.build(cls.root, cls.env)
+        cls.dll, cls.browser_dll = stage.stage(cls.root)
         compiler = shutil.which("cl", path=cls.env["PATH"])
         probes = "".join(
             f'extern "C" __declspec(dllexport) int __cdecl {name}(int v) {{ return v + {n}; }}\n'
@@ -208,7 +216,9 @@ class NetsockProxy(unittest.TestCase):
                 folder = cwd / "tachyon-remastered.original"
                 folder.mkdir()
                 shutil.copyfile(self.root / "Netsock.original.dll", folder / "Netsock.dll")
-            if ini:
+            if isinstance(ini, dict):
+                protocol.write_config(cwd, ini)
+            elif ini:
                 (cwd / "LabMultiplayer.ini").write_text("[multiplayer]\n" + ini, encoding="ascii")
             with subprocess.Popen([cwd / "harness.exe", role, str(port)], cwd=cwd) as proc:
                 try:
@@ -245,6 +255,54 @@ class NetsockProxy(unittest.TestCase):
                     relay(host, client, 1, HOST, CLIENT, b"found\0")
                     relay(client, host, 1, CLIENT, HOST, b"ping\0")
                     relay(host, client, 1, HOST, CLIENT, b"pong\0")
+
+    def test_novaworld_to_game(self):
+        # Use real proxies and bridges. Only the game's two retail libraries
+        # and the user clicking the HTML link are simulated.
+        build_browser_harness(self.root, self.env, build_ibrowse.validate(self.browser_dll))
+        controller = app.MultiplayerController(self.root)
+        self.addCleanup(controller.close)
+        server = controller._run(SignalingServer(port=0, relay_port=0).start())
+        self.addCleanup(lambda: controller._run(server.close()))
+        options = dict(bridge_port=0, stun_servers=(), bind_host=HOST)
+        host = p2p.HostBridge(room_code="BORA-7492", public=True, game_port=0,
+                              signaling_url=server.url, **options)
+        controller._run(host.start())
+        self.addCleanup(lambda: controller._run(host.close()))
+        self.addCleanup(controller.stop)
+
+        # Allocate separate loopback ports so two players can share one PC.
+        browser = partial(app.novaworld_html.make_server, port=0)
+        client = partial(p2p.ClientBridge, **options)
+        with (patch.object(app.novaworld_html, "make_server", browser),
+              patch.object(p2p, "ClientBridge", client)):
+            controller.browser(server.url)
+            url = f"http://{HOST}:{controller.web.server_port}/novaworld"
+            config = protocol.read_config(self.root)
+            protocol.write_config(self.root, config, browser_url=url)
+            redirected = subprocess.check_output(
+                [self.root / "probe.exe", "http://www.novaworld.com/", url],
+                cwd=self.root, timeout=10, text=True,
+            ).strip()
+            with urlopen(redirected, timeout=5) as page:
+                html = page.read().decode("ascii")
+            link = f"/join?code={host.room_code}"
+            self.assertIn(f'href="{link}"', html)
+            with urlopen(urljoin(redirected, link), timeout=5) as page:
+                self.assertIn(b"Connected to BORA-7492!", page.read())
+        config = protocol.read_config(self.root)
+        self.assertEqual(config["room_code"], host.room_code)
+        config["bridge_port"] = controller.bridge.bridge_port
+        controller._run(eventually(lambda: controller.badge() == "P2P Direct"
+                                   and host.snapshot()["transport"] == "direct"))
+        hosting = dict(mode="host", bridge_port=host.bridge_port, game_port=host.game_port)
+        with self.process("host", hosting, host.game_port):
+            controller._run(eventually(lambda: host.proxy is not None))
+            with self.process("client", config):
+                pass  # Harness checks discovery, session reply, ping and pong.
+        self.assertEqual(server.forwarded, 0)
+        controller.stop()
+        self.assertEqual(protocol.read_config(self.root)["mode"], "off")
 
     def test_raw_udp(self):
         for mode in ("absent", "off", "direct"):

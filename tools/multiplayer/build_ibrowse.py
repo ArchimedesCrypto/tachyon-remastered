@@ -30,6 +30,8 @@ def exports(path):
     signature, machine, sections, size, magic = read("4sHH12xH2xH", pe)
     if data[:2] != b"MZ" or (signature, machine, magic) != (b"PE\0\0", 0x14C, 0x10B):
         raise ValueError("Expected an x86 PE32 image")
+    if not read("H", pe + 22)[0] & 0x2000:
+        raise ValueError("Expected a DLL")
     table = [read("III", pe + 24 + size + i * 40 + 12) for i in range(sections)]
 
     def offset(rva):

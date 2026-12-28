@@ -53,9 +53,15 @@ The restorer reads the installed `tachyon.bik`, upscales 936 frames with Real-ES
 
 The [MFPlay shim](tools/intro/binkplay_shim.cpp) supports Esc, Space and mouse skip. Other BIKs, a missing replacement or `TACHYON_INTRO=0` route to the original player. With the player/movie pair installed, the [installer](tools/release/installer.py) saves originals, sets aside `skipanim.txt` (even an empty marker skips playback) and provides a two-byte dot plus NUL for a missing or single-dot `TACHYON.CD`. Disable and uninstall restore prior contents and prior absences.
 
+### Optional multiplayer
+
+The [companion](tools/multiplayer/app.py) runs a loopback UDP bridge for the x86 Netsock proxy. Room codes use [signaling and relay](tools/multiplayer/signaling_server.py) with direct peer discovery. The Ibrowse proxy redirects NovaWorld to a [local HTML room list](tools/multiplayer/novaworld_html.py). Selecting a room starts the client bridge. See the [multiplayer guide](docs/multiplayer-guide.md) for server and client setup.
+
+Use the MSVC x86 tools and Windows SDK for the staging step below. It checks 30 Netsock and 29 Ibrowse exports by name and ordinal. Each proxy forwards to its retail DLL in `tachyon-remastered.original/`. Close both the companion and game before changing the install.
+
 ### Customize a private package
 
-The full build ships with `LabWidescreen.enabled`. For centered 4:3 or a local intro, copy the verified build to a fresh directory. **Keep only the optional lines you want.** Leave the original package and installed files intact.
+The full build ships with `LabWidescreen.enabled`. For centered 4:3, multiplayer or a local intro, copy the verified build to a fresh directory. **Keep only the optional lines you want.** Leave the original package and installed files intact.
 
 ```powershell
 $variant = Join-Path (Resolve-Path .local) ("package-" + [guid]::NewGuid())
@@ -67,12 +73,14 @@ Get-ChildItem -LiteralPath $package -File |
     Copy-Item -Destination $variant -ErrorAction Stop
 # Optional for 4:3 only
 Remove-Item -LiteralPath (Join-Path $variant 'LabWidescreen.enabled')
+# Optional for multiplayer
+python -m tools.multiplayer.stage "$variant"
 # Optional for the restored intro only
 $movie = python -c "from tools.intro.build import main_root; print(main_root() / '.local/cinematics-v2/tachyon_intro_restored_60fps.mp4')"
 python -m tools.intro.build "$variant" --movie "$movie"
 ```
 
-Stop on errors. Confirm the desired flags and intro pair, then create a fresh manifest.
+Stop on errors. Confirm the desired flags, proxies and intro pair, then create a fresh manifest.
 
 ```powershell
 @"

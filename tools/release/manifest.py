@@ -23,6 +23,10 @@ CODE_EXTRAS = {
     "tools/play/.dockerignore",
     "tools/play/Dockerfile",
     "tools/play/requirements.txt",
+    "tools/multiplayer/ibrowse.def",
+    "tools/multiplayer/netsock.def",
+    "tools/multiplayer/deploy/Dockerfile",
+    "tools/multiplayer/deploy/fly.toml",
 }
 CATEGORIES = (
     "models",

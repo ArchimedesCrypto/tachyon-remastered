@@ -72,8 +72,6 @@ def main(argv=None):
                 controller.join(args.room_code, args.signaling)
             else:
                 controller.direct(args.endpoint)
-            if controller.room_code and not controller.bridge:
-                raise RuntimeError(controller.status())
             if controller.room_code:
                 print("Room code:", controller.room_code)
             print("Keep this window open while playing. Ctrl+C to stop.")

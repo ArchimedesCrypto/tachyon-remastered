@@ -41,6 +41,15 @@ You’ll need a legal **Windows Steam copy (build 19321)**, a modern OpenGL grap
 
 3. **Just click Play in Steam.** Select **3dfx Glide** in the game’s video setup so `Tachyon.cfg` uses that mode. Once you see `Steam 19321 verified`, you’re ready to fly.
 
+## Plug-and-Play P2P Multiplayer & Community NovaWorld Browser
+
+Ready for **Base Wars** or an **Arena Match**? Install a package with the optional multiplayer DLLs, then run `python -m tools.multiplayer` before launching Tachyon. Use the same community server address as your friends.
+
+- **Host** a room, share the code and create the matching game under **Multiplayer → TCPIP**.
+- **Join** with a code, or start the **NovaWorld browser** in **Setup / Diagnostics** and pick a public room in-game. Open **TCPIP → Join → Sessions Found** to fly.
+
+Keep the companion open. It tries a direct connection first and uses the server’s relay if needed. See the [multiplayer guide](docs/multiplayer-guide.md) for setup, LAN play and running your own server.
+
 ## Make it yours
 
 Close the game before changing settings. For the first three options, set the Windows user environment variable shown to `0`, then fully exit and restart Steam. Remove the variable to reset it.

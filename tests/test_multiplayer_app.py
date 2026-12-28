@@ -51,7 +51,10 @@ class Session(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.folder = Path(temp.name)
         self.ini = self.folder / app.INI
-        self.enterContext(patch.object(app, "p2p", None))
+        self.network = self.enterContext(patch.object(app, "p2p"))
+        for factory in (self.network.HostBridge, self.network.ClientBridge):
+            factory.return_value = Mock(start=AsyncMock(), close=AsyncMock())
+            factory.return_value.snapshot.return_value = dict(error="", peers=[])
         self.controller = app.MultiplayerController(self.folder)
         self.addCleanup(self.controller.close)
 
@@ -68,7 +71,7 @@ class Session(unittest.TestCase):
         self.assertEqual(config["signaling_url"], "https://example.org")
         self.assertEqual(config["bridge_port"], 27660)
         self.assertEqual(config["game_port"], 2766)
-        self.assertIn("no connection", self.controller.status())
+        self.assertIn("Hosting", self.controller.status())
         with self.assertRaises(RuntimeError):
             self.controller.direct("lan:2766")
         self.controller.stop()
@@ -76,13 +79,13 @@ class Session(unittest.TestCase):
         self.assertEqual(self.config()["room_code"], "")
         self.assertEqual(self.controller.badge(), "Offline")
 
-    def test_join_fallback(self):
-        with patch.object(app, "protocol", None):
-            self.controller.join(" bora 7492 ")
-            self.assertEqual(self.config()["mode"], "client")
-            self.assertEqual(self.config()["room_code"], "BORA-7492")
-            self.controller.close()
-            self.assertEqual(self.config()["mode"], "off")
+    def test_join_normalizes_code(self):
+        self.controller.join(" bora 7492 ")
+        self.assertEqual(self.config()["mode"], "client")
+        self.assertEqual(self.config()["room_code"], "BORA-7492")
+        self.assertEqual(self.network.ClientBridge.call_args.kwargs["room_code"], "BORA-7492")
+        self.controller.close()
+        self.assertEqual(self.config()["mode"], "off")
 
     def test_direct(self):
         self.controller.direct("192.168.1.20:7777")
@@ -152,7 +155,7 @@ class Session(unittest.TestCase):
     def test_local_server_outlives_session(self):
         server = Mock(close=AsyncMock())
         server.start = AsyncMock(return_value=server)
-        with patch.object(app, "_server", return_value=server):
+        with patch.object(app.signaling_server, "SignalingServer", return_value=server):
             self.controller.toggle_server()
             self.controller.direct("lan:2766")
             self.controller.stop()
@@ -199,9 +202,12 @@ class Session(unittest.TestCase):
         (self.folder / "IBrowse.dll").write_bytes(app.INI.encode())
         (self.folder / "TACHYON.cfg").write_text("[Video]\nhw_type = 1\nPORT=2766 ; UDP\n")
         self.assertTrue(all(app.check_game(self.folder).values()))
-        with patch.object(firewall, "check", return_value="checked"), redirect_stdout(StringIO()) as out:
+        with (patch.object(firewall, "check", return_value="checked"),
+              patch.object(app.dplay_check, "check", return_value=["DirectPlay missing"]),
+              redirect_stdout(StringIO()) as out):
             self.assertEqual(cli.main(["status", "--game-dir", str(self.folder)]), 0)
         self.assertIn("checked", out.getvalue())
+        self.assertIn("DirectPlay missing", out.getvalue())
         self.assertFalse(self.ini.exists())
 
     def test_launch(self):
