@@ -34,7 +34,47 @@ STERN = [
 # At this period the mirrored discs and their neighbors never overlap.
 BURN = 1.6
 BURNERS = ((0.375, 0.02, 0.2275), (0.675, -0.385, 0.119))
-TILING = {"Titanium": 0.4, "Lagoon": 0.4, "Signal": 1 / BURN}
+# Both shoulder covers fit in one repeat, with the centerline service plates between them.
+HATCH_X, HATCH_Y = 1.74, -0.53
+# Preserve the original SHP1 vertex budget at beveled UV seams.
+PERIOD = 2.504
+TILING = {"Titanium": 0.4, "Lagoon": 0.4, "Signal": 1 / BURN, "Ceramic": 1 / PERIOD}
+
+
+def shoulder_paint(steel, enamel, scuff):
+    """Turn the project's GalSpan crown and swept horns outward across both access covers."""
+    import numpy as np
+
+    size = len(steel)
+    v, u = (np.mgrid[:size, :size] + 0.5) / size * PERIOD
+    # Box projection wraps the positive-X hatch into the right quarter of the tile.
+    x = np.abs(v - (PERIOD + HATCH_Y)) / 0.39
+    y = (np.abs(u - PERIOD / 2) - (HATCH_X - PERIOD / 2)) / 0.34
+    radius = np.hypot(x, y)
+    # The short foot of the blue disc points toward the wingtip. Leave a bright
+    # strip of exposed metal between the disc and the two black return strokes.
+    disc = 0.53 - np.hypot(x, (y + 0.12) * 0.91)
+    foot = np.minimum(0.16 + 0.17 * (y - 0.4) - x, 0.70 - y)
+    crown = np.maximum(disc, np.minimum(foot, y))
+    wing = np.minimum.reduce(
+        (
+            1.045 - np.hypot(x, (y - 0.05) / 0.98),
+            np.hypot(x, (y + 0.14) / 1.12) - 0.69,
+            x - 0.21 - 0.30 * (y - 0.6),
+            y + 0.64 - 0.72 * (x - 0.7),
+        )
+    )
+
+    def coat(base, paint, distance):
+        opacity = np.clip(0.5 + distance * (size * 0.34 / PERIOD), 0, 1)[..., None]
+        return base + (paint - base) * opacity * (1 - 0.34 * scuff)
+
+    plate = coat(steel * 1.36, steel * 0.94, 1.04 - radius)
+    plate = coat(plate, steel * 0.055, wing)
+    plate = coat(plate, enamel * (0.84, 1.06, 1.28), crown)
+    plate = coat(plate, plate * 0.62, np.minimum(0.016 - x, 0.96 - abs(y)))
+    # Four subpixel samples per texel on the original 512-square ceramic map.
+    return plate.reshape(size // 2, 2, size // 2, 2, 3).mean(axis=(1, 3))
 
 
 def dress(paints):
@@ -80,23 +120,24 @@ def dress(paints):
     soot = step(0.55 * drift + 0.5 * mottle + 0.7 * streak, 0.2, 2.8)
     scuff = step(cloud(24, 1.05, 3.0) + 0.3 * grit, 1.8, 2.6)
 
-    # Blue-gray plate under smoke, with small rubbed marks. This hull has no rust.
-    steel = np.array(rgb("707b86")) * (1 + 0.06 * mottle + 0.06 * streak + 0.055 * grit)
-    steel = blend(blend(steel, "20262d", 0.38 * soot), "a9b4bd", 0.5 * scuff)
+    # Neutral rolled plate under smoke, with small rubbed marks. This hull has no rust.
+    steel = np.array(rgb("8c8b89")) * (1 + 0.06 * mottle + 0.06 * streak + 0.055 * grit)
+    steel = blend(blend(steel, "20262d", 0.38 * soot), "c9c9c5", 0.5 * scuff)
     swap("Titanium", "Base Color", steel)
     rough = 0.46 + 0.05 * grit + 0.03 * mottle + 0.15 * soot - 0.09 * scuff
-    metal = 0.7 - 0.2 * soot + 0.1 * scuff
+    metal = 0.62 - 0.2 * soot + 0.1 * scuff
     swap("Titanium", "Roughness", np.concatenate([grit * 0 + 1, rough, metal], axis=2), False)
 
-    # Deep teal enamel. A satin, tinted highlight keeps its color under the blue rim light.
-    enamel = np.array(rgb("08485d")) * (1 + 0.06 * mottle + 0.05 * streak + 0.035 * grit)
-    enamel = blend(blend(enamel, "0b1d26", 0.35 * soot), "71828c", 0.4 * scuff)
+    # Slate blue with the same rolled grain and edge wear as the exposed plate.
+    enamel = np.array(rgb("1a354a")) * (1 + 0.06 * mottle + 0.05 * streak + 0.035 * grit)
+    enamel = blend(blend(enamel, "101923", 0.35 * soot), "71828c", 0.4 * scuff)
     swap("Lagoon", "Base Color", enamel)
+    swap("Ceramic", "Base Color", shoulder_paint(steel, enamel, scuff))
     for name, code, metallic, roughness in (
-        ("Lagoon", None, 0.5, 0.7),
-        ("Ceramic", None, 0.25, 0.48),
+        ("Lagoon", None, 0.58, 0.76),
+        ("Ceramic", None, 0.43, 0.63),
         ("Pearl", "cfd3d3", 0.15, 0.48),
-        ("Ink", "1d242c", 0.7, 0.42),
+        ("Ink", "181a1e", 0.46, 0.58),
     ):
         if code:
             shader(name).inputs["Base Color"].default_value = (*linear(rgb(code)), 1)
@@ -120,6 +161,16 @@ class Assembly(Kit):
     """Skip edge radii below 5 mm. They are smaller than a pixel in the 4K review."""
 
     def raw(self, finish, vertices, faces, bevel=0):
+        # Keep the shared wing kit unchanged. Paint the lid, latch arcs, rim
+        # and center bar together so the insignia crosses their physical joints.
+        if self.group == "06 Shoulders":
+            if all((abs(x) - HATCH_X) ** 2 + (y - HATCH_Y) ** 2 < 0.39**2 for x, y, z in vertices):
+                finish = "Ceramic"
+            elif finish == "Titanium" and min(z for x, y, z in vertices) < 0:
+                finish = "Ink"
+        elif self.group in {"09 Port gun", "11 Shoulder nacelle", "19 Lower wings"}:
+            if finish == "Titanium":
+                finish = "Ink"
         super().raw(finish, vertices, faces, bevel if bevel >= 0.005 else 0)
 
 
@@ -150,7 +201,7 @@ def body(k):
     k.group = "01 Keel"
     hull(
         k,
-        "Titanium",
+        "Ink",
         [
             (y, [(a, 0.12), (b, z + (0.12 - z) * 0.45), (c, z)])
             for y, a, b, c, z in (
@@ -203,7 +254,7 @@ def body(k):
     k.box("Drive", (0, -6.473, 0.172), (0.034, 0.012, 0.022), 0.002)
 
     k.group = "03 Dorsal"
-    # Broad teal flanks widen from the bow to the full stern shoulder.
+    # Near armor leaves a blue reveal around each sheet. The far shell is bare steel.
     rows = []
     for y in (-6.18, *(r[0] for r in CHINE[1:-2]), 2.90):
         xt, zt, xc, zc = trace(CHINE, y)
@@ -212,7 +263,7 @@ def body(k):
     xt, zt, _, _ = trace(CHINE, 3.38)
     _, _, xc, zc = trace(CHINE, 2.93)
     rows.append((2.93, [(xt, zt, 0.45), (xc, zc), (xc * 0.97, zc - 0.10), (xc * 0.7, zc - 0.12, 0.25)]))
-    hull(k, "Lagoon", rows, 0.010)
+    hull(k, "Lagoon" if k.fine else "Titanium", rows, 0.010)
     # Steel after-rim, followed by a dark break before the stern block.
     hull(
         k,
@@ -242,13 +293,13 @@ def body(k):
                 (-0.58, 1.12),
                 (1.16, 2.90),
             ):
-                # Shallow separate teal sheets leave crisp joints between them.
+                # Shallow separate sheets leave crisp joints between them.
                 sheets = []
                 for i in range(9):
                     y = a + (b - a) * i / 8
                     xt, _, xc, _ = trace(CHINE, y)
                     sheets.append([(s * (xt + (xc - xt) * (0.10 + 0.14 * j)), y) for j in range(7)])
-                skin(k, "Lagoon", sheets, flank, 0.016, 0.05, 0.005)
+                skin(k, "Titanium", sheets, flank, 0.016, 0.05, 0.005)
             for y, n in ((-3.0, 1), (-1.45, 1), (0.15, 2), (2.1, 2)):
                 xt, _, xc, _ = trace(CHINE, y)
                 x = xt + (xc - xt) * 0.66
@@ -334,9 +385,9 @@ def cheeks(k):
             [(-1.87, 0.955, -0.27, 0.452), (-1.20, 1.010, -0.24, 0.452), (-0.55, 1.080, -0.2, 0.445)],
             0.006,
         )
-        # The teal paint starts on a slant, continuous with the shoulder marking.
+        # A dark fairing separates the shoulder from the keel.
         shell(
-            "Lagoon",
+            "Ink",
             [
                 (-0.62, 1.090, -0.18, 0.440, 0.45),
                 (0.30, 1.200, -0.16, 0.392, 0.20),
@@ -448,19 +499,20 @@ def spine(k):
         ],
         0.010,
     )
+    k.group = "14 Canopy frame"
     hull(
         k,
-        "Titanium",
+        "Ink",
         [
             (0.735, [(0.262, 1.300), (0.366, 1.125), (0.462, 0.82)]),
             (0.985, [(0.310, 1.292), (0.420, 1.110), (0.492, 0.82)]),
         ],
         0.010,
     )
-    k.beam("Titanium", (-0.30, -0.150, 0.880), (0.30, -0.150, 0.880), 0.055, 0.042, 0.008)
+    k.beam("Ink", (-0.30, -0.150, 0.880), (0.30, -0.150, 0.880), 0.055, 0.042, 0.008)
     for s in (-1, 1):
         k.beam("Ink", (s * 0.272, -0.13, 0.893), (s * 0.262, 0.74, 1.284), 0.030, 0.028, 0.005)
-        k.beam("Titanium", (s * 0.360, -0.13, 0.832), (s * 0.430, 0.74, 0.862), 0.034, 0.046, 0.007)
+        k.beam("Ink", (s * 0.360, -0.13, 0.832), (s * 0.430, 0.74, 0.862), 0.034, 0.046, 0.007)
     if k.fine:
         k.beam("Ink", (-0.262, 0.30, 1.092), (0.262, 0.30, 1.092), 0.020, 0.020, 0.004)
         for s in (-1, 1):
@@ -472,7 +524,7 @@ def spine(k):
         (2.0, 0.335, 1.205, 0.455, 1.05, 0.555, 0.84),
         (3.42, 0.395, 1.055, 0.515, 0.955, 0.600, 0.78),
     ]
-    hull(k, "Lagoon", [(y, [(a, b), (c, d), (e, f)]) for y, a, b, c, d, e, f in top], 0.012)
+    hull(k, "Ink", [(y, [(a, b), (c, d), (e, f)]) for y, a, b, c, d, e, f in top], 0.012)
     hull(
         k,
         "Titanium",
@@ -591,19 +643,21 @@ def stern(k):
         0.05,
         0.004,
     )
+    k.group = "17 Stern armor"
     skin(
         k,
-        "Lagoon",
+        "Titanium",
         quad((-0.528, 3.78), (0.528, 3.78), (0.452, 5.87), (-0.452, 5.87), 6 if k.fine else 2, 2),
         cowl,
         0.040,
         0.05,
         0.008,
     )
+    k.group = "17 Stern deck"
     # Pale recessed service hatch with a raised maintenance plate.
     skin(
         k,
-        "Titanium",
+        "Lagoon",
         quad((-0.325, 3.86), (0.325, 3.86), (0.305, 5.10), (-0.305, 5.10), 3),
         cowl,
         0.062,
