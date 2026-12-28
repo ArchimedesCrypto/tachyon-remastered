@@ -1,0 +1,19 @@
+# Use one Machine and a dedicated IPv4 (fly ips allocate-v4 -a APP).
+# From repo root, deploy an existing app with
+# fly deploy -a APP -c tools/multiplayer/deploy/fly.toml --ha=false
+[build]
+  dockerfile = "tools/multiplayer/deploy/Dockerfile"
+
+[processes]
+  app = "python -B -m tools.multiplayer.signaling_server --host 0.0.0.0 --relay-host fly-global-services"
+
+[http_service]
+  internal_port = 8766
+  force_https = true
+  auto_stop_machines = "off"
+
+[[services]]
+  protocol = "udp"
+  internal_port = 8767
+  [[services.ports]]
+    port = 8767
