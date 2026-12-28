@@ -31,10 +31,10 @@ GROUPS = {
     "structure": (
         "accelerator_ring", "alpha_starbase", "atlantic_casino", "baron_hajod_station",
         "bora_station", "cassitor_station", "colony_station", "frontier_starbase",
-        "galspan_station", "gun_platform", "halley_research", "mad_pirate_station",
-        "malkar_sistine_chapel", "medical_facility", "mega_gate", "mystery_starbase",
-        "orbital_shipyard", "redship_casino", "relay", "repair_platform", "singularity_array",
-        "sol_starbase", "starbase_tower",
+        "galspan_station", "ganymede_station", "gun_platform", "halley_research", "mad_pirate_station",
+        "malkar_sistine_chapel", "medical_facility", "mega_gate", "mira_vista_shipyard",
+        "mystery_starbase", "orbital_shipyard", "redship_casino", "relay", "repair_platform",
+        "singularity_array", "sol_starbase", "starbase_tower",
     ),
     "scenery": (
         "asteroid_brown", "asteroid_green", "asteroid_grey", "asteroid_ice", "space_junk",
@@ -44,7 +44,10 @@ GROUPS = {
         "boo_special_object", "cargo_crate", "cargo_medical", "comms_satellite", "credit_crystal",
         "credit_dropoff", "mars_billboard", "mission_core_crystal", "nav_buoy", "training_beacon",
     ),
-    "ordnance": ("laser_mine", "space_mine", "space_torpedo"),
+    "ordnance": (
+        "laser_mine", "space_mine", "space_torpedo",
+        "inertial_mine", "power_mine", "remote_mine", "shield_mine", "training_mine",
+    ),
     "pickup": ("powerup_core",),
 }
 REGISTRY = {name: group for group, studies in GROUPS.items() for name in studies}

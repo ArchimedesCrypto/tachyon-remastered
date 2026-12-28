@@ -40,6 +40,11 @@ def replay(entries, name):
             visible = probe.visible(mesh)
             for i, (texture, _, _, flags) in enumerate(materials):
                 key = tags[path].get(texture)
+                # Beacon and mine lights have their own pass. Other luminous
+                # materials can be the entire object (e.g. the powerup core).
+                if texture.startswith(b"BCN") or (path in world.DEPLOYED.values()
+                                                  and texture.startswith(world.MINE_LIGHTS)):
+                    continue
                 if not key or key[0] in blocked or flags & 0x2000:
                     continue
                 tris = points[faces[(slots == i) & visible]]
@@ -65,14 +70,14 @@ def replay(entries, name):
 
 class WorldRuntime(unittest.TestCase):
     def test_inventory(self):
-        self.assertEqual(len(world.HULL_FILES), 89)
+        self.assertEqual(len(world.HULL_FILES), 96)
         self.assertEqual(world.SOURCES.keys() | world.VARIANTS.keys(), world.HULL_FILES.keys())
         self.assertLessEqual(set(world.HULL_FILES.values()), set(installer.FILES))
         rows = (INCLUDE/"world_keys.h").read_text()
         tags = [int(t, 16) for t in re.findall(r"\{0x(\w+)ULL,\d+,\d+,", rows)]
         self.assertEqual(tags, sorted(set(tags)))
         effects = [int(t, 16) for t in re.findall(r"0x(\w+)ULL", (INCLUDE/"effect_keys.h").read_text())]
-        self.assertEqual((len(tags), len(effects)), (9214, 99))
+        self.assertEqual((len(tags), len(effects)), (9553, 99))
         self.assertEqual(len(set(tags+effects)), len(tags)+len(effects))
         self.assertFalse(set(tags+effects) & world.reserved())
         self.assertEqual(list(world.HULL_FILES.values()), re.findall(r'"(Lab_\w+.pack)"', rows))

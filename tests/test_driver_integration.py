@@ -11,7 +11,8 @@ import tempfile
 import unittest
 
 from tests.test_renderer import compile_fixture
-from tools.glide import extension, media_pack, sources, ui_icons
+from tools.glide import extension, media_pack, plates, sources, ui_icons
+from tools.lab import revisions
 
 
 class DriverIntegrationTests(unittest.TestCase):
@@ -42,9 +43,20 @@ class DriverIntegrationTests(unittest.TestCase):
         self.assertEqual(len(tables["icons"]), 171)
         self.assertEqual(len(tables["media"]), 291)
         self.assertEqual(len(set.union(*tables.values())), 1666)
+        art = revisions.steam_plates()
+        self.assertIn(plates.SHIPYARD[0], art)
+        self.assertIn(plates.SHIPYARD[1].tag, tables["icons"])
+        tables["plates"] = {p.tag for p in art} | {a[0] for p in art for a in p.aliases}
+        for name, count in (("world_keys", 9553), ("effect_keys", 99), ("ui_widgets_keys", 99)):
+            # Only the first word is a texture key. World ownership masks follow it.
+            source = (extension.HERE / (name + ".h")).read_text()
+            tags = re.findall(r"0x([0-9a-f]{16})ULL,\s*\d+,\s*\d+,", source)
+            tables[name] = {int(tag, 16) for tag in tags}
+            self.assertEqual(len(tables[name]), count, name)
         for name in ("shipyard_views_keys", "combat_vfx_keys"):
             tags = re.findall(r"0x([0-9a-f]+)ULL", (extension.HERE / (name + ".h")).read_text())
-            self.assertEqual(len(set(tags)), 566 if name.startswith("combat") else 16)
+            self.assertEqual(len(set(tags)), 608 if name.startswith("combat") else 16)
+            tables[name] = {int(tag, 16) for tag in tags}
             for path in extension.HERE.glob("*.h"):
                 if path.stem != name:
                     self.assertFalse(set(tags) & set(re.findall(r"0x([0-9a-f]+)ULL", path.read_text())), path)

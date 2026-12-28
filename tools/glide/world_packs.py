@@ -10,9 +10,6 @@ DEPLOYED = {
     "remote_mine": "MINEREMT.PAK", "shield_mine": "MINESHLD.PAK",
     "training_mine": "SGPOD.PAK",
 }
-# Publish independent packets, retaining the equipment studies for pickup draws.
-registry.GROUPS["ordnance"] = tuple(dict.fromkeys((*registry.GROUPS["ordnance"], *DEPLOYED)))
-registry.REGISTRY.update(dict.fromkeys(DEPLOYED, "ordnance"))
 HULL_FILES = {n: f"Lab_{n}.pack" for n, group in registry.REGISTRY.items() if group != "flyable"}
 # Shared exteriors have one default. Tern is an alternative freighter study.
 VARIANTS = {"zeus_carrier": "galspan_carrier", "manta_fighter": "pirate_manta",
@@ -47,10 +44,12 @@ cassitor_station CASSTAT
 colony_station COLONY1
 frontier_starbase SBASE_F
 galspan_station SBASE_G
+ganymede_station GANYMEDE
 gun_platform GUNPLAT1
 halley_research HALIRES
 mad_pirate_station MPIRATES
 medical_facility MEDICAL1
+mira_vista_shipyard MIRVISTA
 mystery_starbase SBASE_M
 orbital_shipyard SHIPYRD1
 redship_casino RCASINO
@@ -301,4 +300,4 @@ if __name__ == "__main__":
     from tools.studio.ocf_probe import retail
     with retail() as entries:
         for filename, rows in headers(entries):
-            (HERE/filename).write_text("\n".join(rows)+"\n", encoding="ascii")
+            (HERE/filename).write_text("\n".join(rows)+"\n", encoding="ascii", newline="\n")

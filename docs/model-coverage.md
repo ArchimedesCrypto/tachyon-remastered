@@ -1,16 +1,16 @@
 # Bundled model coverage
 
-The [registry](../tools/glide/registry.py) covers all **100 r01 studies** in the [art inventory](../art). Each has two GLBs and a 4K review frame. The tables cover 11 flyables, 46 other craft, 23 structures and gates, 16 scenery and prop studies, and four ordnance and pickup studies.
+The [registry](../tools/glide/registry.py) covers all **107 r01 studies** in the [art inventory](../art). Each has two GLBs and a 4K review frame. The tables cover 11 flyables, 46 other craft, 25 structures and gates, 16 scenery and prop studies, and nine ordnance and pickup studies.
 
 Run `python -m tools.glide.registry audit` from the repository root with Pillow and a C++17 compiler. On Windows the [fixture builder](../tests/test_renderer.py) uses MSVC x86 and the Windows SDK. The audit uses bundled exports only. The [fixture](../tests/renderer/shape.cpp) loads each packet through [shape.h](../tools/glide/shape.h), reports map count, threshold and both triangle counts, then tests rejection of a damaged copy. A pass establishes offline transport compatibility. Live placement, material appearance and gameplay still need their own evidence.
 
-All 100 packets passed. They total **2,381,470,092 bytes**, ranging from 7,918,696 to 33,212,116 bytes including the 12-byte header. Each packet is smaller than 32 MiB.
+All 107 packets passed. They total **2,493,818,272 bytes**, ranging from 7,918,696 to 33,212,116 bytes including the 12-byte header. Each packet is smaller than 32 MiB.
 
 ## Reading the tables
 
 - Near and far are triangle counts. Batches are material draws **per level**, equal across the pair. Study links open the corresponding design spec.
 - The m/unit column restores the source scale. Multiply packet positions by this value to obtain metres. SHP1 stores no scale field. For larger models the registry divides both levels by the same power of two to fit the reader’s ±32 limit. Source anchors stay in metres.
-- Half counts the 1024 px maps reduced to 512 px in memory. The [fleet rules](../tools/glide/fleet_packs.py) stay intact, including unchanged Kite and Sable packets. Other studies reduce only enough maps to fit, starting with wear and metallic/roughness data. Each reduction saves 3 MiB. The CLI names the affected maps. Review these finishes close up. All maps stay full size on 94 studies. Cutlass and Mace each halve Freight enamel MR, Rolled alloy MR and Rescue enamel MR. Claymore and Warhammer halve Vermilion base. Tern halves Brass base. Tunnel asteroid halves Basalt mineral wear and Brass base.
+- Half counts the 1024 px maps reduced to 512 px in memory. The [fleet rules](../tools/glide/fleet_packs.py) stay intact, including unchanged Kite and Sable packets. Other studies reduce only enough maps to fit, starting with wear and metallic/roughness data. Each reduction saves 3 MiB. The CLI names the affected maps. Review these finishes close up. All maps stay full size on 101 studies. Cutlass and Mace each halve Freight enamel MR, Rolled alloy MR and Rescue enamel MR. Claymore and Warhammer halve Vermilion base. Tern halves Brass base. Tunnel asteroid halves Basalt mineral wear and Brass base.
 - The [object register](../plan/objects.csv) has 239 candidates, all without asset or evidence assignments. The crosswalk proposes comparisons by role and [study recipe](../tools/studio). An asterisk groups related identifiers. A dash means there is no unambiguous object row. The [triage tables](npc-structure-triage.md) also include broader kit and variant comparisons. Shared designs leave individual variants open.
 - Passed and pending counts below refer to [coverage checks](../plan/coverage.csv), independently of packet counts. No tracker status changes follow from this audit.
 
@@ -64,7 +64,7 @@ The 78 candidates comprise 28 large hulls and transports and 50 small ships and 
 | [manta_fighter](../art/manta_fighter.json) | `MANTA` | 37,524 | 2,672 | 8 | 17,820,428 | 1 | 0 |
 | [merc_corvus](../art/merc_corvus.json) | `GALSPAN_MERC_CORVUS` | 77,156 | 5,388 | 8 | 19,967,580 | 1 | 0 |
 | [merc_dart](../art/merc_dart.json) | `INDEPENDENT_MERC_DART` | 21,334 | 2,456 | 8 | 16,984,964 | 1 | 0 |
-| [merc_piranha](../art/merc_piranha.json) | `INDEPENDENT_MERC_PIRANHA` | 35,592 | 2,996 | 9 | 22,968,692 | 1 | 0 |
+| [merc_piranha](../art/merc_piranha.json) | `INDEPENDENT_MERC_PIRANHA`, `TRAINING_FIGHTER` | 35,592 | 2,996 | 9 | 22,968,692 | 1 | 0 |
 | [minelayer_vessel](../art/minelayer_vessel.json) | `GENERIC_MINELAYER` | 3,624 | 1,072 | 9 | 28,645,580 | 1 | 0 |
 | [pirate_demon](../art/pirate_demon.json) | `DEMON_PIRATE_FIGHTER` | 63,114 | 5,458 | 8 | 19,148,076 | 1 | 0 |
 | [pirate_manta](../art/pirate_manta.json) | `SKAV_PIRATE_MANTA` | 60,534 | 5,242 | 8 | 19,058,684 | 1 | 0 |
@@ -85,7 +85,7 @@ The 78 candidates comprise 28 large hulls and transports and 50 small ships and 
 | [worker_drone](../art/worker_drone.json) | `DRONE_WORKER` | 6,116 | 1,624 | 9 | 21,423,988 | 1 | 0 |
 | [zeus_carrier](../art/zeus_carrier.json) | `ZEUS_GALSPAN_CARRIER` | 76,504 | 2,632 | 9 | 27,097,028 | 1 | 0 |
 
-## E10 · Structures and gates (23)
+## E10 · Structures and gates (25)
 
 There are 67 structure and gate candidates. Relay and Mega Gate have folding arms. The [gate tests](../tests/test_tcg_gates_faithful.py) check the closed and open assemblies. The starbase tower has no standalone register label. Five checks passed for gate visuals, guidance, hangar and station finishes. End-to-end hypergate passage and docking or launch clearance remain pending.
 
@@ -97,15 +97,17 @@ There are 67 structure and gate candidates. Relay and Mega Gate have folding arm
 | [baron_hajod_station](../art/baron_hajod_station.json) | `BARON_HAJOD_STATION` | 75,348 | 7,648 | 9 | 29,866,388 | 1 | 0 |
 | [bora_station](../art/bora_station.json) | `BORA_STARBASE`, `MP_BORA_BASE`, `BORA_INDEP_MINING_FACILITY` | 113,368 | 4,864 | 10 | 18,626,956 | 128 | 0 |
 | [cassitor_station](../art/cassitor_station.json) | `CASSITOR_MAIN_STATION` | 30,100 | 8,936 | 9 | 31,198,332 | 1 | 0 |
-| [colony_station](../art/colony_station.json) | `GENERIC_COLONY_STATION`, `GANYMEDE_STATION` | 39,964 | 5,588 | 9 | 27,328,804 | 1 | 0 |
+| [colony_station](../art/colony_station.json) | `GENERIC_COLONY_STATION` | 39,964 | 5,588 | 9 | 27,328,804 | 1 | 0 |
 | [frontier_starbase](../art/frontier_starbase.json) | `FRONTIER_STARBASE` | 75,360 | 8,970 | 9 | 26,940,444 | 1 | 0 |
 | [galspan_station](../art/galspan_station.json) | `GALSPAN_STARBASE`, `MP_GALSPAN_BASE`, `GALSPAN_SPACE_STATION`, `GALSPAN_OUTPOST` | 56,776 | 2,728 | 9 | 13,131,212 | 32 | 0 |
+| [ganymede_station](../art/ganymede_station.json) | `GANYMEDE_STATION` | 46,684 | 5,548 | 8 | 23,635,908 | 1 | 0 |
 | [gun_platform](../art/gun_platform.json) | `MAD_PIRATE_PLATFORM`, `MP_GUN_PLATFORM` | 72,656 | 4,924 | 9 | 25,217,332 | 1 | 0 |
 | [halley_research](../art/halley_research.json) | `HALLEY_RESEARCH_BASE` | 29,872 | 4,992 | 9 | 26,547,364 | 1 | 0 |
 | [mad_pirate_station](../art/mad_pirate_station.json) | `MAD_PIRATE_STATION` | 8,540 | 3,376 | 8 | 20,755,124 | 1 | 0 |
 | [malkar_sistine_chapel](../art/malkar_sistine_chapel.json) | `MALKAR_SISTINE_CHAPEL` | 22,898 | 1,424 | 12 | 32,592,724 | 4 | 0 |
 | [medical_facility](../art/medical_facility.json) | `MEDICAL_FACILITY` | 48,472 | 3,684 | 9 | 31,944,060 | 1 | 0 |
 | [mega_gate](../art/mega_gate.json) | `MEGA_GATE` | 79,188 | 4,224 | 8 | 19,913,196 | 4 | 0 |
+| [mira_vista_shipyard](../art/mira_vista_shipyard.json) | `MIRA_VISTA_SHIPYARD` | 33,684 | 6,952 | 8 | 22,831,924 | 1 | 0 |
 | [mystery_starbase](../art/mystery_starbase.json) | `OUTWORLDS_STARBASE` | 98,424 | 8,998 | 10 | 28,434,764 | 1 | 0 |
 | [orbital_shipyard](../art/orbital_shipyard.json) | `INDEPENDENT_SHIPYARD`, `GALSPAN_CONSTRUCTION_FACILITY`, `BORA_INDEP_CONSTRUC_FACILITY` | 20,588 | 3,500 | 9 | 30,022,220 | 1 | 0 |
 | [redship_casino](../art/redship_casino.json) | `REDSHIP_CASINO_STATION` | 53,148 | 3,712 | 8 | 23,896,692 | 1 | 0 |
@@ -138,24 +140,29 @@ There are 29 scenery and debris candidates and 52 prop, pickup and other candida
 | [nav_buoy](../art/nav_buoy.json) | `NAVIGATIONAL_BOUY` | 33,132 | 2,868 | 5 | 18,727,268 | 1 | 0 |
 | [training_beacon](../art/training_beacon.json) | `TRAINING_COMBAT_BEACON`, `ARENA_BOUY1` | 39,164 | 4,860 | 5 | 8,702,356 | 1 | 0 |
 
-## E12 · Ordnance and pickups (4)
+## E12 · Ordnance and pickups (9)
 
-The object register has no E12 rows. Mine and pickup comparisons use E11 candidates. The [effects inventory](effects-inventory.md) associates the heavy torpedo with TORPSECO. Six checks passed for drives, exhaust and laser fire. Weapon origins, impact timing and consecutive effects under heavy combat remain pending. Projectile mounts, mine behaviour and pickup tints need separate review.
+The four deployed mine studies use MINEINRT, MINEPWER, MINEREMT and MINESHLD. They have no separate object labels. The training mine uses SGPOD. The object register has no E12 rows. Mine and pickup comparisons use E11 candidates. The [effects inventory](effects-inventory.md) associates the heavy torpedo with TORPSECO. Six checks passed for drives, exhaust and laser fire. Weapon origins, impact timing and consecutive effects under heavy combat remain pending. Projectile mounts, mine behaviour and pickup tints need separate review.
 
 | Study | Candidate types | Near | Far | Batches | SHP1 bytes | m/unit | Half |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [laser_mine](../art/laser_mine.json) | `PIRATE_MINE_HVYLASER` | 52,460 | 6,052 | 10 | 29,526,092 | 1 | 0 |
-| [space_mine](../art/space_mine.json) | `PIRATE_MINE_TRG`, `TRAINING_MINE` | 24,228 | 3,012 | 8 | 18,203,836 | 1 | 0 |
+| [space_mine](../art/space_mine.json) | `PIRATE_MINE_TRG` | 24,228 | 3,012 | 8 | 18,203,836 | 1 | 0 |
 | [space_torpedo](../art/space_torpedo.json) | — | 22,088 | 3,112 | 8 | 18,100,764 | 1 | 0 |
+| [inertial_mine](../art/inertial_mine.json) | — | 20,604 | 1,884 | 8 | 18,139,196 | 1 | 0 |
+| [power_mine](../art/power_mine.json) | — | 14,838 | 1,564 | 8 | 17,646,100 | 1 | 0 |
+| [remote_mine](../art/remote_mine.json) | — | 8,668 | 1,520 | 8 | 17,351,372 | 1 | 0 |
+| [shield_mine](../art/shield_mine.json) | — | 9,976 | 1,304 | 8 | 17,390,652 | 1 | 0 |
+| [training_mine](../art/training_mine.json) | `TRAINING_MINE` | 7,664 | 652 | 8 | 17,230,636 | 1 | 0 |
 | [powerup_core](../art/powerup_core.json) | `MP_POWERUP_*`, `POWERUP_*` | 31,940 | 4,132 | 8 | 18,552,956 | 1 | 0 |
 
 ## Remaining retail work
 
-The comparison list includes 142 candidate identifiers. The remaining 97 have no study mapped here. All 239 still need individual assignment or an explicit decision to reuse or defer a variant. The following groups list every unmatched identifier.
+The comparison list includes 144 candidate identifiers. The remaining 95 have no study mapped here. All 239 still need individual assignment or an explicit decision to reuse or defer a variant. The following groups list every unmatched identifier.
 
-### Structures and gates (34)
+### Structures and gates (33)
 
-`AI_LANDING_PLATFORM`, `ARENA_STATION`, `BARON_HAJOD_SLAVE`, `BARON_ONRALD_STATION`, `BFLAT01_BC06_ONLY`, `BFLAT02_BC06_ONLY`, `BFLAT03_GC10_ONLY`, `BFLAT04_GC10_ONLY`, `BORA_BASE_MINE`, `BORA_FRONTIER_STATION`, `BORA_FRONTIER_STATION_PLTFORM`, `BORA_INDEP_RESEARCH_FACILITY`, `BORA_MINE`, `BORA_SPACE_STATION`, `CASSITOR_PRODUCTION_FACILITY`, `CASSITOR_SHIPYARD`, `CHAMPION_SHIPYARD`, `DISPUTB_STARBASE`, `DISPUTED_BORA_BASE_MINE`, `DISPUTG_STARBASE`, `GALSPAN_RESEARCH_FACILITY`, `GALSPAN_RESEARCH_FACILITY_2`, `GALSPAN_SING_PLATFORM_PIECE`, `GALSPAN_SING_PLTFRM_PIECE_HUSK`, `GEN_PIRATE_MERCENARY_STATION`, `GUN_PLATFORM1`, `GUN_PLATFORM2`, `INDEPENDENCE_BASE`, `MALKAR_STATION`, `MIRA_VISTA_SHIPYARD`, `RETRIBUTION_SHIPYARD`, `SOL_TRAINING_COURSE`, `STAR_PATROL_STATION`, `TRAINING_COURSE`
+`AI_LANDING_PLATFORM`, `ARENA_STATION`, `BARON_HAJOD_SLAVE`, `BARON_ONRALD_STATION`, `BFLAT01_BC06_ONLY`, `BFLAT02_BC06_ONLY`, `BFLAT03_GC10_ONLY`, `BFLAT04_GC10_ONLY`, `BORA_BASE_MINE`, `BORA_FRONTIER_STATION`, `BORA_FRONTIER_STATION_PLTFORM`, `BORA_INDEP_RESEARCH_FACILITY`, `BORA_MINE`, `BORA_SPACE_STATION`, `CASSITOR_PRODUCTION_FACILITY`, `CASSITOR_SHIPYARD`, `CHAMPION_SHIPYARD`, `DISPUTB_STARBASE`, `DISPUTED_BORA_BASE_MINE`, `DISPUTG_STARBASE`, `GALSPAN_RESEARCH_FACILITY`, `GALSPAN_RESEARCH_FACILITY_2`, `GALSPAN_SING_PLATFORM_PIECE`, `GALSPAN_SING_PLTFRM_PIECE_HUSK`, `GEN_PIRATE_MERCENARY_STATION`, `GUN_PLATFORM1`, `GUN_PLATFORM2`, `INDEPENDENCE_BASE`, `MALKAR_STATION`, `RETRIBUTION_SHIPYARD`, `SOL_TRAINING_COURSE`, `STAR_PATROL_STATION`, `TRAINING_COURSE`
 
 ### Large hulls and transports (7)
 
@@ -165,9 +172,9 @@ The comparison list includes 142 candidate identifiers. The remaining 97 have no
 
 `ARENA_BOUY2`, `CRATE_5`, `CRATE_5_SPECIAL_PLACEHOLD`, `CRATE_7`, `CRYSTAL_BLUE`, `CRYSTAL_GREEN`, `CRYSTAL_ORANGE`, `CRYSTAL_RED`, `CRYSTAL_VIOLET`, `CRYSTAL_WHITE_UNIQUE`, `KC2_CRYSTAL`, `LASER_CORE`, `SPCARGO_ART`, `SPCARGO_CONTRABAND`, `SPCARGO_FOOD`, `SPCARGO_GOODS`, `SPCARGO_MINING`, `SPCARGO_PARTS`, `VACUUM_TRANSLUCENCY_MODULE`
 
-### Small ships and drones (27)
+### Small ships and drones (26)
 
-`BARONESS_ONRALD_CHAMPION`, `BARON_MALKAR_CHAMPION`, `BIOLITH_DART`, `BORA_PIRATE_FIGHTER`, `BORA_SHUTTLE_MEDIUM`, `CASSITOR_ADVANCED_DRONE`, `CASSITOR_ADVANCED_DRONE_CARGO`, `CMI_DART`, `DART`, `DRONE_ATTACK`, `DRONE_CONTEST`, `DRONE_MULTIPURPOSE`, `EXILE_CLAW_MACE`, `EXILE_STAR_PATROL_ENFORCER`, `GALSPAN_SHUTTLE_MEDIUM`, `INDEPENDENT_MERC_GAR`, `LEOFF_COWARD_DESTRUCTABLE`, `LEOFF_COWARD_INDESTRUCTABLE`, `MALKAR_TREG`, `ONRALD_FLARE`, `REDSHIP_RORY`, `RED_PIRATE_FIGHTER_2`, `SOL_PATROL`, `SUSAN_BRADLEY_WARAXE`, `TRAINING_FIGHTER`, `WINGMAN_MISHKA`, `WINGMAN_RAMOS`
+`BARONESS_ONRALD_CHAMPION`, `BARON_MALKAR_CHAMPION`, `BIOLITH_DART`, `BORA_PIRATE_FIGHTER`, `BORA_SHUTTLE_MEDIUM`, `CASSITOR_ADVANCED_DRONE`, `CASSITOR_ADVANCED_DRONE_CARGO`, `CMI_DART`, `DART`, `DRONE_ATTACK`, `DRONE_CONTEST`, `DRONE_MULTIPURPOSE`, `EXILE_CLAW_MACE`, `EXILE_STAR_PATROL_ENFORCER`, `GALSPAN_SHUTTLE_MEDIUM`, `INDEPENDENT_MERC_GAR`, `LEOFF_COWARD_DESTRUCTABLE`, `LEOFF_COWARD_INDESTRUCTABLE`, `MALKAR_TREG`, `ONRALD_FLARE`, `REDSHIP_RORY`, `RED_PIRATE_FIGHTER_2`, `SOL_PATROL`, `SUSAN_BRADLEY_WARAXE`, `WINGMAN_MISHKA`, `WINGMAN_RAMOS`
 
 ### Space scenery and debris (10)
 

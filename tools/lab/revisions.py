@@ -16,13 +16,17 @@ STEAM_STREAMS = (*STREAMS, shipyard_views, ui_widgets)
 ROOM_FILES = {slot: f"LabRoom{slot}.pack" for slot in rooms.ROOMS}
 
 
+def steam_plates():
+    # SYV1 owns Orion/Mako loadouts and ICN1 owns WIRE_MAK. A missing
+    # stream must fall through to stock, never to a second replacement.
+    _, plan = plates.SHIPYARD
+    return tuple(p for p in plates.study("enamel") if p not in (plates.KITE, plates.SABLE, plan))
+
+
 def artwork(viewer, *, kite_revision=None, sable_revision=None, streamed_views=False):
     """Require every new input for an update. Never silently discard an existing map."""
     yield "Glide2x.dll", build.load_build(playback=viewer)[build.DRIVER]
-    art = plates.study("enamel")
-    if streamed_views:
-        # SYV1 owns these tags in Steam. A failed stream must reach stock.
-        art = tuple(p for p in art if p not in (plates.KITE, plates.SABLE))
+    art = steam_plates() if streamed_views else plates.study("enamel")
     yield "LabArt.pack", plates.pack(art)
     yield "LabShape.pack", model.pack("kite", kite_revision)[1]
     yield "LabSable.pack", model.pack("sable", sable_revision)[1]

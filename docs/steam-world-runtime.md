@@ -14,7 +14,7 @@ Use the game's Glide renderer. The package requests the 2880 × 2160 mode and in
 
 ## What the driver can identify
 
-The [crosswalk](../tools/glide/world_packs.py) assigns 85 retail sources to 89 world studies. The 11 flyable exteriors have their own existing registration paths. The game submits triangles, texture keys and depth values to Glide. These draws convey no mission object name.
+The [crosswalk](../tools/glide/world_packs.py) assigns 92 retail sources to 96 world studies. Ganymede Station uses `GANYMEDE.OCF` in EARTH01 and EARTH04. Mira Vista Shipyard uses `MIRVISTA.OCF` in EARTH02. The 11 flyable exteriors have their own existing registration paths. The game submits triangles, texture keys and depth values to Glide. These draws convey no mission object name.
 
 | Default exterior | Optional study | Reason |
 | --- | --- | --- |
@@ -35,12 +35,12 @@ The Steam build requires all six streamed indexes. It includes 171 ICN1 plates w
 
 `LabWidgets.pack` serves 31 sheet tiles and 68 distinct animation frames from [26 widget sheets](../assets/studies/ui_widgets/r01). The game controls frame timing and the source rectangle. The driver checks the index and each upload by CRC32. Missing or damaged entries leave the stock draw intact. Two cached textures use at most 8 MiB on the GPU, with up to 4 MiB more during replacement.
 
-`LabShipyard.pack` owns the Orion and Mako preview keys in place of the two legacy LabArt entries. Its 4096-pixel-high sources are filtered to four samples per logical pixel. The tallest upload is 1024 × 2048. The driver validates the index and each requested payload by CRC32, keeps four textures in LRU order and leaves invalid or absent views to the game. The installer tracks the pack for rollback. The x86 budget includes an 8 MiB upload buffer. GPU texture storage is separate.
+`LabShipyard.pack` owns the Orion and Mako preview keys in place of the two legacy LabArt entries. The ICN1 wireframe stream also owns the Mako plan key. The 4096-pixel-high shipyard sources are filtered to four samples per logical pixel. The tallest upload is 1024 × 2048. The driver validates the index and each requested payload by CRC32, keeps four textures in LRU order and leaves invalid or absent views to the game. The installer tracks the pack for rollback. The x86 budget includes an 8 MiB upload buffer. GPU texture storage is separate.
 
-The combat shader uses 566 indexed signatures and the original frame phase and layer. Only complete, unambiguous additive cards qualify. Clipped draws, failed shader preparation and unrecognized materials retain the original draw. The 35 volumetric sockets span all 11 flyables. Orion and Mako retain their measured power. The other nine use a fixed 55% cruise setting following a successful flight hull fit because their throttle passes have not been measured. Personnel views and world variants are excluded.
+The combat shader uses 608 indexed signatures and the original frame phase and layer. Billboards require complete additive cards. The beacon and tractor paths also accept clipped geometry with valid texture coordinates. Failed shader preparation and unrecognized materials retain the original draw. The 35 volumetric sockets span all 11 flyables. Orion and Mako retain their measured power. The other nine use a fixed 55% cruise setting following a successful flight hull fit because their throttle passes have not been measured. Personnel views and world variants are excluded.
 
 ## Verification limits
 
-The WGL test projects local high-detail retail faces at an oblique angle, groups them by material, and sends them through the x86 placement bridge in memory. It verifies selection, GPU submission, depth readback, stock restoration, cache eviction and reloading. The effect checks dispatch all 566 combat keys, read back all eight combat branches and the four legacy branches, and sample each nozzle with controlled poses. They do not replay a saved game.
+The WGL test projects local high-detail retail faces at an oblique angle, groups them by material, and sends them through the x86 placement bridge in memory. It verifies selection, GPU submission, depth readback, stock restoration, cache eviction and reloading. The effect checks dispatch all 608 combat keys, read back all ten combat branches and the four legacy branches, and sample each nozzle with controlled poses. They do not replay a saved game.
 
 The driver looks for contiguous opaque draws in the logical 640 × 480 scene. Clipping, different LODs, palette remaps, interleaved transparent draws or an unexpected camera may prevent recognition. Four consistent landmarks recover a rigid pose. Symmetric structures such as the gates and some partially observed models use a uniform fit to the observed envelope, which cannot recover arbitrary roll. Check those orientations and docking clearances during play. No gameplay, collisions or mission scripts are changed.

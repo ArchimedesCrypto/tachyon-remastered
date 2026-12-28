@@ -26,7 +26,11 @@ GROUPS = {
     "Space scenery and debris": (29, ("E11",), ("scenery",)),
     "Props, pickups and other": (52, ("E11",), ("prop", "ordnance", "pickup")),
 }
-UNASSIGNED = {"bora_miner", "galspan_miner", "space_torpedo", "starbase_tower"}
+# Deployed mine packages have no individual sector labels.
+UNASSIGNED = {
+    "bora_miner", "galspan_miner", "space_torpedo", "starbase_tower",
+    "inertial_mine", "power_mine", "remote_mine", "shield_mine",
+}
 POOLS = {
     "Roid pool": ["ROID" + suffix for suffix in "ABCDEFHIJ"],
     "Cargo pool": ["SPCARGO" + str(i) for i in range(1, 9)],
@@ -76,8 +80,8 @@ def register(name):
 
 
 def check_studies():
-    if len(REGISTRY) != 100:
-        raise ValueError("Expected 100 registered studies")
+    if len(REGISTRY) != 107:
+        raise ValueError("Expected 107 registered studies")
     for key in REGISTRY:
         folder = ROOT / "assets/studies" / key / "r01"
         for level in ("near", "far"):

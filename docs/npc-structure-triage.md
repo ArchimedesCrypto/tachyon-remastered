@@ -6,13 +6,13 @@ All 239 labels have at least one indexed entity in the base archive. Of 1,186 fi
 
 | Scope | Labels | Entities | Design | Compare | Retain | BW/DM only |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| E09.1 small | 50 | 1,029 | 15 | 19 | 16 | 0 |
+| E09.1 small | 50 | 1,029 | 15 | 20 | 15 | 0 |
 | E09.1 large | 28 | 225 | 13 | 13 | 2 | 0 |
-| E10.2 | 67 | 836 | 5 | 58 | 4 | 4 |
+| E10.2 | 67 | 836 | 7 | 56 | 4 | 4 |
 | E11.3 scenery | 29 | 10,007 | 0 | 22 | 7 | 6 |
-| E11.3 props | 52 | 1,106 | 6 | 44 | 2 | 20 |
+| E11.3 props | 52 | 1,106 | 7 | 43 | 2 | 20 |
 | E06–08 | 13 | 638 | 13 | 0 | 0 | 0 |
-| Total | 239 | 13,841 | 52 | 156 | 31 | 30 |
+| Total | 239 | 13,841 | 55 | 154 | 30 | 30 |
 
 ## How to read the tables
 
@@ -20,7 +20,7 @@ All 239 labels have at least one indexed entity in the base archive. Of 1,186 fi
 - **SPX** gives a sample sector. **Reach** is BW/DM only (MP), both (mixed) or outside those prefixes (other). **Entities** counts indexed records across all sectors. An MP-only row can still require a distinct mesh. The register has 13 pilot labels for 11 flyables, accounting for the two extra labels beyond 237.
 - **DES, OCF and PAK are search leads** in separate namespaces. Each listed stem exists. Commas can indicate alternatives or components. A dash means no specific lead. PAK parentheses count level-zero part records, with ? for the legacy layout. Roid pool denotes ROIDA–F and ROIDH–J. Cargo pool denotes SPCARGO1–8. Numbering alone cannot assign colors, sizes or contents.
 - The only DEF entries are FACE and SHIP. SHIP supplies multiplayer hull definitions. All 254 DES and 91 OCF entries have CBIN headers. The two sizes sum to the entry length. Their bodies remain opaque in this survey. **No parent-child OCF links or DES-to-PAK bindings are certified.** A matching name, shared role or common study cannot establish a shared retail model. The [baseline](baseline.md) also records possible loose overrides.
-- The [registry](../tools/glide/registry.py) contains 100 studies. The tables use 96. The standalone starbase tower has no separate register label. The two ore harvesters `bora_miner` and `galspan_miner` have no explicit faction miner labels. Keep `space_torpedo` with [E12 projectiles](effects-inventory.md). Tern is a cargo comparison without a proven retail class.
+- The [registry](../tools/glide/registry.py) contains 107 studies. The tables use 99. The deployed inertial, power, remote and shield mine packages have no separate sector labels. The standalone starbase tower has no separate register label. The two ore harvesters `bora_miner` and `galspan_miner` have no explicit faction miner labels. Keep `space_torpedo` with [E12 projectiles](effects-inventory.md). Tern is a cargo comparison without a proven retail class.
 
 Run `python -m tools.studio.triage` for register, fleet, resource, study and review-frame checks. Add `--archive "<installed TACHYON.PFF>"` to check the [reference digest](../data/baseline.json), counts and package evidence in memory. The [reader](../tachyon/archive.py) supplies the type table. From SPX offset 20 read count and start, then walk records by their second 16-bit field (byte size). The next 32-bit field indexes the zero-based type table. Skip the eight kind-zero records with index 0xffffffff. The referenced label set equals the type set in every file.
 
@@ -82,7 +82,7 @@ HAJOD1 and HAJOD2 have 510 and 922 level-zero triangles. SHUTTLE, BORASHUT and G
 | `REDSHIP_RORY` | NEUT06E | other | 1 | Retain | - | RORY | - | - | named pilot |
 | `RIPPER` | EARTH07A | other | 6 | Compare | ripper_fighter | RIPPERF | - | RIPPER(5) | check Shrike identity |
 | `SOL_PATROL` | EARTH07A | other | 8 | Compare | star_patrol_enforcer | SOLPATRL | - | SOLPATRL(16) | patrol encounter |
-| `TRAINING_FIGHTER` | EARTH08A | other | 2 | Retain | - | TRNGFITR | - | TSHIP(?) | training target |
+| `TRAINING_FIGHTER` | EARTH08A | other | 2 | Compare | merc_piranha | TRNGFITR | - | PIRANHA(3) | training target |
 | `VALIANT` | FRON06A | other | 1 | Compare | valiant_fighter | VALIANT | VALIANT | - | inspect composite |
 
 ### Large hulls and transports
@@ -161,7 +161,7 @@ Separate these verified package facts from the parent candidates in the table.
 | `GALSPAN_OUTPOST` | GALS02 | other | 2 | Compare | galspan_station | GSTATN1, GSTATN2 | GSTATN1, GSTATN2 | GALSTA00(1) | distinguish station layouts |
 | `GALSPAN_SINGULARITY_PLATFORM` | DISP07A | other | 2 | Compare | singularity_array | - | - | SINHED(1), SINMID(1), SINENG(1) | intact array |
 | `GALSPAN_SPACE_STATION` | FRON06 | other | 2 | Compare | galspan_station | GSTATN1, GSTATN2 | GSTATN1, GSTATN2 | GALSTA01(1), GALSTBAY(1) | bay layout |
-| `GANYMEDE_STATION` | EARTH01 | other | 2 | Compare | colony_station | GANYMEDF | GANYMEDE | GANYMEDE(1), IHABMAIN(1) | separate moon and habitat |
+| `GANYMEDE_STATION` | EARTH01 | other | 2 | Design | ganymede_station | GANYMEDF | GANYMEDE | GANYMEDE(1), IHABMAIN(1) | separate moon and habitat |
 | `INDEPENDENT_SHIPYARD` | EARTH01 | other | 2 | Compare | orbital_shipyard | SHIPYRD1, SHIPYRD2, SHIPYRD3 | SHIPYRD1, SHIPYRD2, SHIPYRD3 | IUMBIL(1), CRANE1(1) | resolve yard number |
 | `AI_LANDING_PLATFORM` | MYST05 | other | 1 | Compare | repair_platform | ILPLTFRM, IPLTFR3 | ILPLTFRM, ILPLTFR3 | ILPLTFRM(1), IPLTFR3(1) | AI approach |
 | `ATLANTIC_CASINO_STATION` | FRON01 | other | 1 | Compare | atlantic_casino | ATLCITY | ATLCITY | ASTRIP(1), ARING(1) | casino signage |
@@ -194,7 +194,7 @@ Separate these verified package facts from the parent candidates in the table.
 | `INDEPENDENCE_BASE` | NEUT07 | other | 1 | Compare | colony_station | INDPNDCE | INDPNDCE | IBDMAIN(1), IBDBAY(1), IBDOCK(1) | docks |
 | `MAD_PIRATE_STATION` | MYST07 | other | 1 | Compare | mad_pirate_station | MPIRATES | MPIRATES | PNODE1(1), PTURRET(3) | pirate defenses |
 | `MALKAR_STATION` | FRON10 | other | 1 | Compare | colony_station | MALKAR | MALKAR | MALKAR5(1), SISBRG(3) | bridge interface |
-| `MIRA_VISTA_SHIPYARD` | EARTH02 | other | 1 | Compare | orbital_shipyard | MIRVISTF | MIRVISTA | MIRAVIST(1), CRANE1(1) | yard silhouette |
+| `MIRA_VISTA_SHIPYARD` | EARTH02 | other | 1 | Design | mira_vista_shipyard | MIRVISTF | MIRVISTA | MIRAVIST(1), CRANE1(1) | yard silhouette |
 | `OUTWORLDS_STARBASE` | MYST01 | other | 1 | Compare | mystery_starbase | SBASE_N, SBASE_M | SBASE_N, SBASE_M | MYSTHANG(1) | check region |
 | `REDSHIP_CASINO_STATION` | FRON12 | other | 1 | Compare | redship_casino | RCASINO | RCASINO | RCFRNT(1), RCTHRS(1) | casino front |
 | `RETRIBUTION_SHIPYARD` | BORA06 | other | 1 | Compare | orbital_shipyard | SHIPYRD1, SHIPYRD2, SHIPYRD3 | SHIPYRD1, SHIPYRD2, SHIPYRD3 | IUMBIL(1) | resolve yard number |
@@ -294,7 +294,7 @@ Keep tunnel passages and gravity volumes separate from rock skins. ROCK01 and RO
 | `POWERUP_HULL` | BW01_01 | MP | 3 | Compare | powerup_core | PUP_HUL | - | PWRUPHUL(1) | pickup |
 | `POWERUP_LASERS` | BW01_01 | MP | 3 | Compare | powerup_core | PUP_LSR | - | PWRUPLSR(1) | pickup |
 | `POWERUP_SHIELDS` | BW01_01 | MP | 3 | Compare | powerup_core | PUP_SHLD | - | PWRUPSHL(1) | pickup |
-| `TRAINING_MINE` | EARTH08A | other | 31 | Compare | space_mine | TRNGMINE | - | INRTMINE(1), MINEINRT(1) | training hazard |
+| `TRAINING_MINE` | EARTH08A | other | 31 | Design | training_mine | TRNGMINE | - | SGPOD(7) | training hazard |
 | `VACUUM_TRANSLUCENCY_MODULE` | MYST07 | other | 1 | Retain | - | VACUUM | VACUUM | - | transparency test |
 
 ## E06–E08 · Fleet reconciliation

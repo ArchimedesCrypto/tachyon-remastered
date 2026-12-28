@@ -17,7 +17,7 @@ Starting from `4f5354c1`, the scan found 104 matches. We cleaned **73 Blender so
 
 - [x] Blender 3.3.1 reopened all 85 sources without linked libraries or unpacked textures. The 73 cleaned files retained their object transforms, mesh geometry, UVs, material assignments, material node inventories and all 653 packed texture hashes.
 - [x] The PNG cleaner removed only `tEXt`, `zTXt` and `iTXt` chunks. Pillow confirmed identical modes, sizes and decoded pixel bytes for every cleaned image.
-- [x] The integrated audit covered 1,984 tracked files, including 114 Blender sources, with zero findings.
+- [x] The integrated audit covered 2,142 tracked files, including 121 Blender sources, with zero findings.
 - [ ] Review earlier history separately before publication. Recheck each release after merging new art.
 
 Follow the [art workflow](art-workflow.md) and try a disposable copy first. Only clean trusted sources. Review external image provenance before packing and resolve linked libraries manually. PNG cleaning requires Pillow. Each file is replaced only after validation.
@@ -30,7 +30,7 @@ python -m tools.studio.scrub clean ./review-copy.blend
 ## E18.2 — Package and edition
 
 - [x] Both [manifest](../tools/release/manifest.py) modes passed with zero findings in `python -m tools.lab.acceptance --offline`. All ten offline gates passed. Regenerate byte totals and hashes from the working tree for each release.
-- [x] Reconcile all 957 study PNGs. [Waves 16–22](image-ownership.md#waves-1622) add 84 briefings for 172 total, 50 equipment icons, 16 other stills and 29 cinematic frames. The [model audit](model-coverage.md) covers all 100 studies. [Wave 12–14 coverage](image-ownership.md#wave-1214-coverage) includes 125/125 comm portraits, 22/22 wingmen, 35/35 cargo icons, 117/117 TNS News illustrations, eight Jake and related images and 88 faithful Job Board briefings (11 core and 77 extended). Live verification remains open.
+- [x] Reconcile all 1,041 study PNGs. [Waves 16–22](image-ownership.md#waves-1622) add 84 briefings for 172 total, 50 equipment icons, 16 other stills and 29 cinematic frames. The [model audit](model-coverage.md) covers all 107 studies. [Wave 12–14 coverage](image-ownership.md#wave-1214-coverage) includes 125/125 comm portraits, 22/22 wingmen, 35/35 cargo icons, 117/117 TNS News illustrations, eight Jake and related images and 88 faithful Job Board briefings (11 core and 77 extended). Live verification remains open.
 
 | Command | Files |
 | --- | ---: |

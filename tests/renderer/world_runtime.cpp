@@ -45,7 +45,9 @@ static void effects() {
         materials::Key key{s.tag,123,unsigned(s.width),unsigned(s.height),5};
         assert(driver_effects::begin(key,v,c,uv,2));
         ++dispatched;
-        if (!(seen&(1u<<s.effect)) && !s.layer && s.u>.2f && s.u<.8f) {
+        const bool beacon=s.effect==combat_vfx::Beacon;
+        const bool mesh=beacon || s.effect==combat_vfx::Tractor;
+        if (!(seen&(1u<<s.effect)) && (beacon || (!s.layer && s.u>.2f && s.u<.8f))) {
             glClear(GL_COLOR_BUFFER_BIT);
             glBegin(GL_QUADS);
             glTexCoord2f(0,0); glVertex2f(200,120);
@@ -63,12 +65,19 @@ static void effects() {
         }
         driver_effects::end();
         assert(glGetError()==GL_NO_ERROR);
-        v[0].ax=1;
-        assert(!driver_effects::begin(key,v,c,uv,2));
-        v[0].ax=200;
-        assert(!driver_effects::begin(key,v,c,uv,1));
+        if (mesh) {
+            // A clipped shell or light can arrive as one triangle.
+            assert(driver_effects::begin(key,v,c,uv,1));
+            driver_effects::end();
+            assert(!driver_effects::begin(key,v,c,uv,0));
+        } else {
+            v[0].ax=1;
+            assert(!driver_effects::begin(key,v,c,uv,2));
+            v[0].ax=200;
+            assert(!driver_effects::begin(key,v,c,uv,1));
+        }
     }
-    assert(seen==255 && dispatched==566);
+    assert(seen==1023 && dispatched==608);
     driver_effects::release();
     assert(SetEnvironmentVariableA("TACHYON_VFX","0"));
     const auto& s=combat_vfx::keys[0];

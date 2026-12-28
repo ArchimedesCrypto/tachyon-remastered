@@ -18,7 +18,7 @@ This complete, reversible visual remaster runs on your Steam copy of *Tachyon: T
 
 ## What’s upgraded?
 
-- **100 rebuilt 3D models** with 91–99.6% silhouette overlap. Fly all 11 ships, approach six major starbases with new launch bays and runways, and spot capital fleets, specialty casinos, TCG Hypergates and the Mega-Gate. Look up inside the Sistine Chapel for a full 4K ceiling fresco.
+- **107 rebuilt 3D models**. Fly all 11 ships, approach six major starbases with new launch bays and runways, and spot Ganymede Station, Mira Vista Shipyard, deployed mines, capital fleets, specialty casinos, TCG Hypergates and the Mega-Gate. Look up inside the Sistine Chapel for a full 4K ceiling fresco.
 - **11 cockpits and nine starbase rooms** in crisp original 4:3 or optional 16:9 widescreen.
 - **100% of the catalogued 2D art** — 172 Job Board briefings, 117 TNS News plates, 171 equipment and HUD icons including 35 cargo icons, 125 comm portraits with faction-accurate helmet logos, 64 encyclopedia pages, 26 animated widgets and 16 shipyard views.
 - **New skies and combat effects** — 4K procedural nebulae are on by default. Eight live effects bring lasers, plasma, shields, explosions and shockwaves to life. All 11 ships have volumetric exhaust, with 35 plumes across the fleet.
