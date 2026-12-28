@@ -41,12 +41,12 @@ CATEGORIES = (
 def study_files():
     """Exact approved design and export names. New studies require review."""
     files = {}
-    for name in REGISTRY:
+    for name, group in REGISTRY.items():
         files[f"art/{name}.json"] = "models"
         base = f"assets/studies/{name}/r01"
         for leaf in ("near.glb", "far.glb", "review.png", "source.blend"):
             files[f"{base}/{leaf}"] = "models"
-        if name in GROUPS["flyable"]:
+        if group == "flyable":
             for plate in ("catalog", "loadout", "plan"):
                 files[f"{base}/{plate}.png"] = "stills"
             cabin = "assets/studies/cabin/r01" if name == "kite" else f"{base}/cabin"

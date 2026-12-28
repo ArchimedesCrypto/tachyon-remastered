@@ -1,16 +1,16 @@
 # Bundled model coverage
 
-The [registry](../tools/glide/registry.py) covers all **107 r01 studies** in the [art inventory](../art). Each has two GLBs and a 4K review frame. The tables cover 11 flyables, 46 other craft, 25 structures and gates, 16 scenery and prop studies, and nine ordnance and pickup studies.
+The [registry](../tools/glide/registry.py) covers all **142 r01 studies** in the [art inventory](../art). Each has two GLBs and a 4K review frame. The tables cover 11 flyables, 46 other craft, 25 structures and gates, 40 scenery and prop studies, 11 debris studies, and nine ordnance and pickup studies.
 
 Run `python -m tools.glide.registry audit` from the repository root with Pillow and a C++17 compiler. On Windows the [fixture builder](../tests/test_renderer.py) uses MSVC x86 and the Windows SDK. The audit uses bundled exports only. The [fixture](../tests/renderer/shape.cpp) loads each packet through [shape.h](../tools/glide/shape.h), reports map count, threshold and both triangle counts, then tests rejection of a damaged copy. A pass establishes offline transport compatibility. Live placement, material appearance and gameplay still need their own evidence.
 
-All 107 packets passed. They total **2,493,818,272 bytes**, ranging from 7,918,696 to 33,212,116 bytes including the 12-byte header. Each packet is smaller than 32 MiB.
+All 142 packets passed. They total **3,080,498,668 bytes**, ranging from 7,918,696 to 33,212,116 bytes including the 12-byte header. Each packet is smaller than 32 MiB.
 
 ## Reading the tables
 
 - Near and far are triangle counts. Batches are material draws **per level**, equal across the pair. Study links open the corresponding design spec.
 - The m/unit column restores the source scale. Multiply packet positions by this value to obtain metres. SHP1 stores no scale field. For larger models the registry divides both levels by the same power of two to fit the reader’s ±32 limit. Source anchors stay in metres.
-- Half counts the 1024 px maps reduced to 512 px in memory. The [fleet rules](../tools/glide/fleet_packs.py) stay intact, including unchanged Kite and Sable packets. Other studies reduce only enough maps to fit, starting with wear and metallic/roughness data. Each reduction saves 3 MiB. The CLI names the affected maps. Review these finishes close up. All maps stay full size on 101 studies. Cutlass and Mace each halve Freight enamel MR, Rolled alloy MR and Rescue enamel MR. Claymore and Warhammer halve Vermilion base. Tern halves Brass base. Tunnel asteroid halves Basalt mineral wear and Brass base.
+- Half counts the 1024 px maps reduced to 512 px in memory. The [fleet rules](../tools/glide/fleet_packs.py) stay intact, including unchanged Kite and Sable packets. Other studies reduce only enough maps to fit, starting with wear and metallic/roughness data. Each reduction saves 3 MiB. The CLI names the affected maps. Review these finishes close up. All maps stay full size on 136 studies. Cutlass and Mace each halve Freight enamel MR, Rolled alloy MR and Rescue enamel MR. Claymore and Warhammer halve Vermilion base. Tern halves Brass base. Tunnel asteroid halves Basalt mineral wear and Brass base.
 - The [object register](../plan/objects.csv) has 239 candidates, all without asset or evidence assignments. The crosswalk proposes comparisons by role and [study recipe](../tools/studio). An asterisk groups related identifiers. A dash means there is no unambiguous object row. The [triage tables](npc-structure-triage.md) also include broader kit and variant comparisons. Shared designs leave individual variants open.
 - Passed and pending counts below refer to [coverage checks](../plan/coverage.csv), independently of packet counts. No tracker status changes follow from this audit.
 
@@ -117,7 +117,7 @@ There are 67 structure and gate candidates. Relay and Mega Gate have folding arm
 | [sol_starbase](../art/sol_starbase.json) | `EARTH_STARBASE` | 51,780 | 4,452 | 9 | 14,063,252 | 32 | 0 |
 | [starbase_tower](../art/starbase_tower.json) | — | 23,764 | 3,540 | 9 | 30,299,404 | 1 | 0 |
 
-## E11 · Scenery and props (16)
+## E11 · Scenery and props (40)
 
 There are 29 scenery and debris candidates and 52 prop, pickup and other candidates. Some pickups and mines appear under E12 below. Five checks passed for skies, worlds, the solar disk and asteroid views. Nebulae, dust, dense sectors, navigation props, pickups and training objects still need coverage.
 
@@ -126,9 +126,9 @@ There are 29 scenery and debris candidates and 52 prop, pickup and other candida
 | [asteroid_brown](../art/asteroid_brown.json) | `ROID_SM_BROWN`, `ROID_SM_BROWN2` | 32,768 | 8,192 | 1 | 10,159,108 | 1 | 0 |
 | [asteroid_green](../art/asteroid_green.json) | `ROID_XL_GREEN`, `ROID_MED_GREEN`, `ROID_MED_GREEN2` | 32,768 | 8,192 | 1 | 10,244,388 | 1 | 0 |
 | [asteroid_grey](../art/asteroid_grey.json) | `ROID_LRG_GREY`, `ROID_SM_GREY` | 49,808 | 8,064 | 3 | 15,346,068 | 1 | 0 |
-| [asteroid_ice](../art/asteroid_ice.json) | `ICE_ROID_1`, `ICE_ROID_2` | 36,172 | 8,432 | 5 | 17,041,732 | 1 | 0 |
-| [space_junk](../art/space_junk.json) | `JUNK_*` | 32,564 | 5,988 | 5 | 18,825,220 | 1 | 0 |
-| [tunnel_asteroid](../art/tunnel_asteroid.json) | `MP_TUNNEL_ROID`, `MP_TUNNEL_CITY_ROID` | 115,584 | 8,448 | 10 | 31,196,428 | 4 | 2 |
+| [asteroid_ice](../art/asteroid_ice.json) | `ICE_ROID_1` | 36,172 | 8,432 | 5 | 17,041,732 | 1 | 0 |
+| [space_junk](../art/space_junk.json) | `JUNK_06` | 32,564 | 5,988 | 5 | 18,825,220 | 1 | 0 |
+| [tunnel_asteroid](../art/tunnel_asteroid.json) | `MP_TUNNEL_ROID` | 115,584 | 8,448 | 10 | 31,196,428 | 4 | 2 |
 | [boo_special_object](../art/boo_special_object.json) | `BOO_SPECIAL_OBJECT` | 39,457 | 1,636 | 7 | 7,918,696 | 1 | 0 |
 | [cargo_crate](../art/cargo_crate.json) | `CRATE_6`, `SPCARGO_CREDITS` | 26,996 | 2,516 | 5 | 26,747,308 | 1 | 0 |
 | [cargo_medical](../art/cargo_medical.json) | `SPCARGO_MEDICAL` | 29,956 | 3,356 | 9 | 22,867,684 | 1 | 0 |
@@ -139,6 +139,55 @@ There are 29 scenery and debris candidates and 52 prop, pickup and other candida
 | [mission_core_crystal](../art/mission_core_crystal.json) | `COMPUTER_CORE` | 48,688 | 3,136 | 9 | 24,774,500 | 1 | 0 |
 | [nav_buoy](../art/nav_buoy.json) | `NAVIGATIONAL_BOUY` | 33,132 | 2,868 | 5 | 18,727,268 | 1 | 0 |
 | [training_beacon](../art/training_beacon.json) | `TRAINING_COMBAT_BEACON`, `ARENA_BOUY1` | 39,164 | 4,860 | 5 | 8,702,356 | 1 | 0 |
+
+### Wave 29 field, specialty and derelict packages (24)
+
+The [matcher](steam-world-runtime.md) separates shared rock textures by their measured triangles. ROIDK also matches the ROCK01 package. The two CROID packages are comparison candidates for the same mission label.
+
+| Study | Retail source | Candidate types | Near | Far | Batches | SHP1 bytes | m/unit | Half |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [asteroid_field_a](../art/asteroid_field_a.json) | `ROIDA.PAK` | — | 107,639 | 8,863 | 3 | 17,294,844 | 1 | 0 |
+| [asteroid_field_b](../art/asteroid_field_b.json) | `ROIDB.PAK` | — | 107,640 | 8,862 | 3 | 17,260,412 | 1 | 0 |
+| [asteroid_field_e](../art/asteroid_field_e.json) | `ROIDE.PAK` | — | 95,303 | 8,861 | 3 | 16,790,308 | 1 | 0 |
+| [asteroid_field_f](../art/asteroid_field_f.json) | `ROIDF.PAK` | — | 107,638 | 8,863 | 3 | 17,296,432 | 1 | 0 |
+| [asteroid_field_h](../art/asteroid_field_h.json) | `ROIDH.PAK` | — | 107,639 | 8,864 | 3 | 17,290,568 | 1 | 0 |
+| [asteroid_field_i](../art/asteroid_field_i.json) | `ROIDI.PAK` | — | 107,608 | 8,861 | 3 | 17,258,640 | 1 | 0 |
+| [asteroid_field_k](../art/asteroid_field_k.json) | `ROIDK.PAK` | `ASTEROID_1` | 107,640 | 8,864 | 3 | 17,249,332 | 1 | 0 |
+| [asteroid_field_n](../art/asteroid_field_n.json) | `ROIDN.PAK` | — | 92,645 | 8,863 | 3 | 16,735,748 | 1 | 0 |
+| [asteroid_ice_2](../art/asteroid_ice_2.json) | `ICEROID2.PAK` | `ICE_ROID_2` | 116,599 | 8,864 | 3 | 17,603,560 | 1 | 0 |
+| [asteroid_mover](../art/asteroid_mover.json) | `MOVEROID.PAK` | — | 86,539 | 8,864 | 3 | 16,331,384 | 1 | 0 |
+| [asteroid_belt_cluster](../art/asteroid_belt_cluster.json) | `ROIDBELT.PAK` | — | 25,872 | 4,752 | 1 | 10,706,660 | 1 | 0 |
+| [asteroid_crystal_7](../art/asteroid_crystal_7.json) | `CROID7.PAK` | `KC2_ASTEROID` | 27,760 | 7,652 | 3 | 13,988,548 | 1 | 0 |
+| [asteroid_crystal_8](../art/asteroid_crystal_8.json) | `CROID8.PAK` | `KC2_ASTEROID` | 32,559 | 8,612 | 3 | 14,324,984 | 1 | 0 |
+| [asteroid_gravity_1](../art/asteroid_gravity_1.json) | `MPGROID1.PAK` | `MP_GRAVITY_ROID_1` | 22,000 | 6,500 | 1 | 9,384,788 | 1 | 0 |
+| [asteroid_gravity_2](../art/asteroid_gravity_2.json) | `MPGROID2.PAK` | `MP_GRAVITY_ROID_2` | 22,000 | 6,500 | 1 | 9,368,596 | 1 | 0 |
+| [asteroid_gravity_3](../art/asteroid_gravity_3.json) | `MPGROID3.PAK` | `MP_GRAVITY_ROID_3` | 22,000 | 6,500 | 1 | 9,354,644 | 1 | 0 |
+| [asteroid_city_tunnel](../art/asteroid_city_tunnel.json) | `BGROID.OCF` | `MP_TUNNEL_CITY_ROID` | 38,987 | 7,616 | 6 | 16,641,728 | 1 | 0 |
+| [space_junk_03](../art/space_junk_03.json) | `JNK03.PAK` | `JUNK_03` | 12,312 | 1,944 | 5 | 17,576,452 | 1 | 0 |
+| [space_junk_04](../art/space_junk_04.json) | `JNK04.PAK` | `JUNK_04` | 8,772 | 1,624 | 5 | 17,535,188 | 1 | 0 |
+| [space_junk_05](../art/space_junk_05.json) | `JNK05.PAK` | `JUNK_05` | 24,752 | 4,388 | 5 | 18,925,492 | 1 | 0 |
+| [space_junk_07](../art/space_junk_07.json) | `JNK07.PAK` | `JUNK_07` | 17,588 | 3,136 | 5 | 18,304,180 | 1 | 0 |
+| [space_junk_08](../art/space_junk_08.json) | `JNK08.PAK` | `JUNK_08` | 22,612 | 3,476 | 5 | 18,489,060 | 1 | 0 |
+| [space_junk_09](../art/space_junk_09.json) | `JNK09.PAK` | `JUNK_09` | 24,896 | 8,409 | 5 | 18,747,248 | 1 | 0 |
+| [space_junk_10](../art/space_junk_10.json) | `JNK10.PAK` | `JUNK_10` | 23,392 | 4,368 | 5 | 18,758,660 | 1 | 0 |
+
+## E12 · Explosion debris (11)
+
+The three hull packages have identical opaque geometry. The default is `debris_hull_1`. Use the [variant selector](steam-world-runtime.md) for the other two. The four shards share a texture but have different triangle edges.
+
+| Study | Retail source | Candidate types | Near | Far | Batches | SHP1 bytes | m/unit | Half |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [debris_hull_1](../art/debris_hull_1.json) | `DEBRIS1.PAK` | — | 50,528 | 5,056 | 4 | 20,098,084 | 1 | 0 |
+| [debris_hull_2](../art/debris_hull_2.json) | `DEBRIS2.PAK` | — | 50,836 | 5,124 | 4 | 20,113,348 | 1 | 0 |
+| [debris_hull_3](../art/debris_hull_3.json) | `DEBRIS3.PAK` | — | 50,036 | 5,004 | 4 | 20,067,236 | 1 | 0 |
+| [debris_shard_1](../art/debris_shard_1.json) | `DBSHARD1.PAK` | — | 3,940 | 428 | 4 | 17,035,236 | 1 | 0 |
+| [debris_shard_2](../art/debris_shard_2.json) | `DBSHARD2.PAK` | — | 4,288 | 432 | 4 | 17,052,260 | 1 | 0 |
+| [debris_shard_3](../art/debris_shard_3.json) | `DBSHARD3.PAK` | — | 3,808 | 416 | 4 | 17,024,164 | 1 | 0 |
+| [debris_shard_4](../art/debris_shard_4.json) | `DBSHARD4.PAK` | — | 4,592 | 484 | 4 | 17,078,036 | 1 | 0 |
+| [debris_small_1](../art/debris_small_1.json) | `SDEBRIS1.PAK` | — | 48,064 | 4,276 | 4 | 19,896,980 | 1 | 0 |
+| [debris_small_2](../art/debris_small_2.json) | `SDEBRIS2.PAK` | — | 19,746 | 2,067 | 4 | 18,059,840 | 1 | 0 |
+| [debris_rock_1](../art/debris_rock_1.json) | `RDEBRIS1.PAK` | — | 35,326 | 2,208 | 2 | 18,567,380 | 1 | 0 |
+| [debris_rock_2](../art/debris_rock_2.json) | `RDEBRIS2.PAK` | — | 33,789 | 2,112 | 2 | 18,470,376 | 1 | 0 |
 
 ## E12 · Ordnance and pickups (9)
 
@@ -158,7 +207,7 @@ The four deployed mine studies use MINEINRT, MINEPWER, MINEREMT and MINESHLD. Th
 
 ## Remaining retail work
 
-The comparison list includes 144 candidate identifiers. The remaining 95 have no study mapped here. All 239 still need individual assignment or an explicit decision to reuse or defer a variant. The following groups list every unmatched identifier.
+The comparison list includes 149 candidate identifiers. The remaining 90 have no study mapped here. All 239 still need individual assignment or an explicit decision to reuse or defer a variant. The following groups list every unmatched identifier.
 
 ### Structures and gates (33)
 
@@ -176,6 +225,6 @@ The comparison list includes 144 candidate identifiers. The remaining 95 have no
 
 `BARONESS_ONRALD_CHAMPION`, `BARON_MALKAR_CHAMPION`, `BIOLITH_DART`, `BORA_PIRATE_FIGHTER`, `BORA_SHUTTLE_MEDIUM`, `CASSITOR_ADVANCED_DRONE`, `CASSITOR_ADVANCED_DRONE_CARGO`, `CMI_DART`, `DART`, `DRONE_ATTACK`, `DRONE_CONTEST`, `DRONE_MULTIPURPOSE`, `EXILE_CLAW_MACE`, `EXILE_STAR_PATROL_ENFORCER`, `GALSPAN_SHUTTLE_MEDIUM`, `INDEPENDENT_MERC_GAR`, `LEOFF_COWARD_DESTRUCTABLE`, `LEOFF_COWARD_INDESTRUCTABLE`, `MALKAR_TREG`, `ONRALD_FLARE`, `REDSHIP_RORY`, `RED_PIRATE_FIGHTER_2`, `SOL_PATROL`, `SUSAN_BRADLEY_WARAXE`, `WINGMAN_MISHKA`, `WINGMAN_RAMOS`
 
-### Space scenery and debris (10)
+### Space scenery and debris (5)
 
-`ASTEROID_1`, `ASTEROID_2`, `KC2_ASTEROID`, `MP_GRAVITY_ROID_1`, `MP_GRAVITY_ROID_2`, `MP_GRAVITY_ROID_3`, `RIPSTAR_GRAVITY`, `ROID_MED_BROWN`, `ROID_SM_GREY_POINTS`, `TUNNEL_ROID`
+`ASTEROID_2`, `RIPSTAR_GRAVITY`, `ROID_MED_BROWN`, `ROID_SM_GREY_POINTS`, `TUNNEL_ROID`

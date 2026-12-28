@@ -63,6 +63,12 @@ class Installation(unittest.TestCase):
         self.run_action("uninstall")
         self.assertEqual(self.snapshot(), original)
 
+    def test_world_packet_limit_includes_header(self):
+        packet = shape(b"world")
+        with patch.object(cli.model, "MAX_PAYLOAD", len(packet)):
+            with self.assertRaisesRegex(ValueError, "Bad shape header"):
+                cli.check_pack("Lab_debris_small_1.pack", packet)
+
     def test_world_flags_and_stream_rollback(self):
         original = self.snapshot()
         for name in cli.FLAGS:

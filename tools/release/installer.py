@@ -11,7 +11,7 @@ import struct
 import tempfile
 import zlib
 
-from tools.glide import briefings, cabin, fleet_packs, plates, rooms, worlds
+from tools.glide import briefings, cabin, fleet_packs, model, plates, rooms, worlds
 from tools.glide import ui_widgets, world_packs
 from tools.lab import revisions
 from tools.lab.revisions import MAX_COMPONENT
@@ -110,7 +110,7 @@ def check_pack(name, data):
     if name in ("LabShape.pack", "LabSable.pack", *fleet_packs.HULL_FILES.values(), *world_packs.HULL_FILES.values()):
         magic, length, checksum = struct.unpack_from("<4sII", data)
         payload = data[12:]
-        require(magic == b"SHP1" and length > 0, "Bad shape header")
+        require(magic == b"SHP1" and 0 < length and len(data) < model.MAX_PAYLOAD, "Bad shape header")
     elif name in (*cabin.FULL_PACKS, *cabin.WIDE_PACKS, *cabin.WIDE_FULL_PACKS) or name in ("LabCabin.pack", "LabSableCabin.pack"):
         magic, w, h, top, bottom, checksum = cabin.HEADER.unpack_from(data)
         wide = name in cabin.WIDE_FULL_PACKS or name in cabin.WIDE_PACKS

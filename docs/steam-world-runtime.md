@@ -14,7 +14,7 @@ Use the game's Glide renderer. The package requests the 2880 × 2160 mode and in
 
 ## What the driver can identify
 
-The [crosswalk](../tools/glide/world_packs.py) assigns 92 retail sources to 96 world studies. Ganymede Station uses `GANYMEDE.OCF` in EARTH01 and EARTH04. Mira Vista Shipyard uses `MIRVISTA.OCF` in EARTH02. The 11 flyable exteriors have their own existing registration paths. The game submits triangles, texture keys and depth values to Glide. These draws convey no mission object name.
+The [crosswalk](../tools/glide/world_packs.py) assigns 127 retail sources to 131 world studies. Ganymede Station uses `GANYMEDE.OCF` in EARTH01 and EARTH04. Mira Vista Shipyard uses `MIRVISTA.OCF` in EARTH02. The 11 flyable exteriors have their own existing registration paths. The game submits triangles, texture keys and depth values to Glide. These draws convey no mission object name.
 
 | Default exterior | Optional study | Reason |
 | --- | --- | --- |
@@ -22,8 +22,13 @@ The [crosswalk](../tools/glide/world_packs.py) assigns 92 retail sources to 96 w
 | Pirate Manta | `manta_fighter` | Both studies use MANTA.PAK |
 | Light freighter | `tern` | Tern is an optional freighter design without a dedicated retail identifier |
 | Poseidon | `claw_fighter` | CLAW.PAK is already the flyable Poseidon |
+| `debris_hull_1` | `debris_hull_2`, `debris_hull_3` | DEBRIS1–3 share their opaque mesh and texture. The combat renderer owns the spark and electrical overlays. |
 
 Set `TACHYON_WORLD_VARIANT` to one optional study in the game process environment before launch. This affects every matching exterior. Unset it for the default. The generic goods and medical cargo definitions both reference CRATE5.PAK, so both receive the medical study. CRATE6.PAK gets the generic crate. The asteroid and junk entries select representative packages, not every size or fragment. The Bora frigate and Valiant share a kit. The gun platform, Redship casino, colony and singularity array also reuse materials. Shared keys narrow a set of possible owners. The driver uses face count and measured span to resolve remaining candidates and retains stock when the result is ambiguous.
+
+The [35 Wave 29 studies](model-coverage.md#wave-29-field-specialty-and-derelict-packages-24) include 11 fragments, 17 asteroids and seven junk packages. The v2002 SDEBRIS pair shares the 128 × 128 DB3 index plane. Its encoded length includes a trailing PCX palette marker. Four agreeing landmarks can identify narrow fragments down to one logical pixel on the shorter axis. The DBSHARD cards require all one or two edge triples and the correct centroid separation for a pair. MOVEROID uses only the single opaque MOVROIDH triangle. Its two crossed effect triangles stay outside the matcher.
+
+The package has 222 components plus its checksum manifest. Four world studies can reside on the GPU at once. For the 32-bit process the budget includes the largest simultaneous encoded and decoded model, the streamed image scratch buffer and the scaled presentation attachments. The Wave 29 build leaves 1,275,854,240 bytes at 2880 × 2160 and 1,182,127,556 bytes at 3840 × 2160.
 
 Regenerate the compact measurements using `python -m tools.glide.world_packs` with the local retail installation available. The generator reads the archive without writing retail images or meshes. It emits index hashes, ownership masks, packet units, bounds and sparse rounded distance and centroid fingerprints. The automatic effect table excludes the existing 2D and flyable keys. Set `TACHYON_VFX=0` before launch to disable automatic gate and combat effects and the nine additional flight plumes.
 

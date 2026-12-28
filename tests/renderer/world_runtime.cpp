@@ -102,6 +102,24 @@ static void world(unsigned index,unsigned n,bool fallback) {
         b.triangles.resize(size);
         assert(fread(b.triangles.data(),sizeof(TVertexStruct),size,stdin)==size);
     }
+    // Texture alone cannot select a shard or the mover. Reject incomplete
+    // pairs and unrelated triangles with a valid upload key.
+    if (!claw && world_hulls::geometry[profile.source].faces<=2 &&
+        world_hulls::geometry[profile.source].count) {
+        assert(batches.size()==1);
+        const auto& b=batches.front();
+        const auto* surface=world_hulls::identify(b.key);
+        assert(surface && b.triangles.size()==world_hulls::geometry[profile.source].faces);
+        Frame pose{};
+        world_hulls::Group wrong{};
+        auto altered=b.triangles;
+        altered.front().ax+=10;
+        assert(wrong.add(*surface,altered.data(),long(altered.size())) && !wrong.fit(pose));
+        if (b.triangles.size()==2) {
+            world_hulls::Group partial{};
+            assert(partial.add(*surface,b.triangles.data(),1) && !partial.fit(pose));
+        }
+    }
     auto run=[&](bool expected) {
         glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
         const auto before=placement::replaced;

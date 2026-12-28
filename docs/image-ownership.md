@@ -49,7 +49,7 @@ These are committed studies and renderer entry points. Live verification still r
 
 ### Wave 25
 
-The [release manifest](../tools/release/manifest.py) lists 1,041 PNGs, including 107 [model reviews](model-coverage.md). The [26 widget sheets](../assets/studies/ui_widgets/r01) supply 31 sheet tiles and 68 distinct frame uploads in [the Steam renderer](steam-world-runtime.md).
+The [release manifest](../tools/release/manifest.py) lists 1,076 PNGs, including 142 [model reviews](model-coverage.md). The [26 widget sheets](../assets/studies/ui_widgets/r01) supply 31 sheet tiles and 68 distinct frame uploads in [the Steam renderer](steam-world-runtime.md).
 
 ### Waves 16–22
 

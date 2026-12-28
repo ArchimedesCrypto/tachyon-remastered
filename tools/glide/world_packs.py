@@ -13,7 +13,9 @@ DEPLOYED = {
 HULL_FILES = {n: f"Lab_{n}.pack" for n, group in registry.REGISTRY.items() if group != "flyable"}
 # Shared exteriors have one default. Tern is an alternative freighter study.
 VARIANTS = {"zeus_carrier": "galspan_carrier", "manta_fighter": "pirate_manta",
-            "tern": "light_freighter", "claw_fighter": "poseidon"}
+            "tern": "light_freighter", "claw_fighter": "poseidon",
+            # All three use the same opaque DB1_H mesh. Their overlays belong to combat VFX.
+            "debris_hull_2": "debris_hull_1", "debris_hull_3": "debris_hull_1"}
 ASSEMBLIES = """
 armon_patroli EDDIE
 bora_carrier BORCARRI
@@ -60,6 +62,7 @@ starbase_tower SPSTATN
 tunnel_asteroid ROIDHO1
 credit_dropoff GOAL
 mars_billboard MARSBB
+asteroid_city_tunnel BGROID
 """
 PACKAGES = """
 baronial_shuttle BARSHUT
@@ -104,6 +107,40 @@ laser_mine POWRMINE
 space_mine INRTMINE
 space_torpedo SECOTORP
 powerup_core PWRUPHUL
+debris_hull_1 DEBRIS1
+debris_hull_2 DEBRIS2
+debris_hull_3 DEBRIS3
+debris_shard_1 DBSHARD1
+debris_shard_2 DBSHARD2
+debris_shard_3 DBSHARD3
+debris_shard_4 DBSHARD4
+debris_small_1 SDEBRIS1
+debris_small_2 SDEBRIS2
+debris_rock_1 RDEBRIS1
+debris_rock_2 RDEBRIS2
+asteroid_field_a ROIDA
+asteroid_field_b ROIDB
+asteroid_field_e ROIDE
+asteroid_field_f ROIDF
+asteroid_field_h ROIDH
+asteroid_field_i ROIDI
+asteroid_field_k ROIDK
+asteroid_field_n ROIDN
+asteroid_ice_2 ICEROID2
+asteroid_mover MOVEROID
+asteroid_belt_cluster ROIDBELT
+asteroid_crystal_7 CROID7
+asteroid_crystal_8 CROID8
+asteroid_gravity_1 MPGROID1
+asteroid_gravity_2 MPGROID2
+asteroid_gravity_3 MPGROID3
+space_junk_03 JNK03
+space_junk_04 JNK04
+space_junk_05 JNK05
+space_junk_07 JNK07
+space_junk_08 JNK08
+space_junk_09 JNK09
+space_junk_10 JNK10
 """
 SOURCES = {name: stem + ext for table, ext in ((ASSEMBLIES, ".OCF"), (PACKAGES, ".PAK"))
            for name, stem in map(str.split, table.strip().splitlines())}
@@ -117,12 +154,16 @@ MINE_LIGHTS = (b"GPLAS_", b"MINEPZ", b"ESMRTD", b"REMTMT2", b"REMTL2")
 BEACONS = "BOUY BEACN2 BEACN3 BEACN4 BEACNBLU BEACNRED BEACNWHT BEACNYEL".split()
 
 
-def reserved():
+def reserved(*, combat=True):
     from . import media_pack, ui_icons
     tags = {tag for module in (media_pack, ui_icons) for _, tag, _ in module.SLOTS}
     tags.add(media_pack.FINA_CLEAR)
-    for table in ("deck", "map_keys", "terminal_keys", "frontend_keys", "sky_keys",
-                  "portrait_keys", "encyclopedia_keys", "fleet_hulls", "sable", "registration", "light"):
+    tables = ("deck", "map_keys", "terminal_keys", "frontend_keys", "sky_keys",
+              "shipyard_views_keys", "ui_widgets_keys",
+              "portrait_keys", "encyclopedia_keys", "fleet_hulls", "sable", "registration", "light")
+    if combat:
+        tables += ("combat_vfx_keys",)
+    for table in tables:
         tags.update(int(tag, 16) for tag in re.findall(r"0x([\da-f]+)ULL", (HERE/(table+".h")).read_text(), re.I))
     tags.update(int(line.split(",")[1], 16) for line in
                 (HERE.parents[1]/"art/surface-bindings.csv").read_text().splitlines()[1:])
@@ -165,13 +206,20 @@ def textures(entry, palette=None):
                 pixels.extend([next(runs)] * (value-192))
             else:
                 pixels.append(value)
+            if len(pixels) >= w*h:
+                break
+        # v2002 SDEBRIS counts a PCX palette marker in the encoded length.
+        # Check the trailer only after decoding the complete index plane.
+        trailer = bytes(runs)
+        if trailer and not (embedded and trailer == b"\x0c" and entry.fields(4, "I") == (0x2002,)):
+            continue
         if len(pixels) != w*h:
             continue  # Some animation descriptors contain no index plane.
         for data in {bytes(pixels.translate(t)) for t in tables}:
             tag = 14695981039346656037
             for value in data:
                 tag = ((tag ^ value) * 1099511628211) & 0xffffffffffffffff
-            yield name.rstrip(b"\0"), (tag, w, h)
+            yield name.split(b"\0", 1)[0], (tag, w, h)
 
 
 def surfaces(entries):
@@ -183,6 +231,7 @@ def surfaces(entries):
                    if name.startswith(b"BCN"))
     cache = {}
     for study, source in SOURCES.items():
+        owner = VARIANTS.get(study, study)
         files = [row[1].upper() for _, row in config(entries[source])["PAKS"]] if source.endswith(".OCF") else [source]
         if source == "EDDIE.OCF":
             files.append("TRENGN.PAK")  # Additional engine sockets on the Armon assembly.
@@ -192,8 +241,12 @@ def surfaces(entries):
             for name, key in cache[path]:
                 if path in DEPLOYED.values() and name.startswith(MINE_LIGHTS):
                     continue
+                if source.startswith("DEBRIS") and name != b"DB1_H.PCX":
+                    continue
+                if source == "MOVEROID.PAK" and name != b"MOVROIDH.PCX":
+                    continue
                 if key[0] not in blocked:
-                    table.setdefault(key, set()).add(study)
+                    table.setdefault(key, set()).add(owner)
     return table
 
 def effect_keys(entries):
@@ -217,7 +270,8 @@ def reference(entries, source):
             entries = {**entries, "TRENG.PAK": entries["TRENGN.PAK"]}
         return probe.triangles(probe.assemble(entries, source))
     meshes, _, _ = probe.model(entries[source], {})
-    if source in TRAINING or source in DEPLOYED.values() or source == "BOUY.PAK":
+    if (source in TRAINING or source in DEPLOYED.values() or source in ("BOUY.PAK", "MOVEROID.PAK")
+            or source.startswith("DEBRIS")):
         # Additive engine cards and light billboards can extend far past
         # the opaque hull, displacing the landmark origin and inflating scale.
         return np.concatenate([v[f[np.array([not (flags & 0x6000) for _, _, _, flags in mats])[ids]]]
@@ -283,10 +337,12 @@ def headers(entries):
         if (tag, width, height) in effects:
             continue
         mask = sum(1 << names.index(n) for n in owners)
-        rows.append(f"    {{0x{tag:016x}ULL,{width},{height},{{0x{mask & (2**64-1):x}ULL,0x{mask >> 64:x}ULL}}}},")
+        words = ",".join(f"0x{(mask >> bit) & (2**64-1):x}ULL"
+                         for bit in range(0, max(128, mask.bit_length()), 64))
+        rows.append(f"    {{0x{tag:016x}ULL,{width},{height},{{{words}}}}},")
     rows += ["};", "constexpr Geometry geometry[] = {"]
     for name in names:
-        if name not in SOURCES:
+        if name in VARIANTS:
             rows.append("    {},")
             continue
         faces, span, marks = landmarks(entries, SOURCES[name])

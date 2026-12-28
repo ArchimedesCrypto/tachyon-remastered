@@ -9,10 +9,10 @@ All 239 labels have at least one indexed entity in the base archive. Of 1,186 fi
 | E09.1 small | 50 | 1,029 | 15 | 20 | 15 | 0 |
 | E09.1 large | 28 | 225 | 13 | 13 | 2 | 0 |
 | E10.2 | 67 | 836 | 7 | 56 | 4 | 4 |
-| E11.3 scenery | 29 | 10,007 | 0 | 22 | 7 | 6 |
+| E11.3 scenery | 29 | 10,007 | 0 | 26 | 3 | 6 |
 | E11.3 props | 52 | 1,106 | 7 | 43 | 2 | 20 |
 | E06–08 | 13 | 638 | 13 | 0 | 0 | 0 |
-| Total | 239 | 13,841 | 55 | 154 | 30 | 30 |
+| Total | 239 | 13,841 | 55 | 158 | 26 | 30 |
 
 ## How to read the tables
 
@@ -20,7 +20,7 @@ All 239 labels have at least one indexed entity in the base archive. Of 1,186 fi
 - **SPX** gives a sample sector. **Reach** is BW/DM only (MP), both (mixed) or outside those prefixes (other). **Entities** counts indexed records across all sectors. An MP-only row can still require a distinct mesh. The register has 13 pilot labels for 11 flyables, accounting for the two extra labels beyond 237.
 - **DES, OCF and PAK are search leads** in separate namespaces. Each listed stem exists. Commas can indicate alternatives or components. A dash means no specific lead. PAK parentheses count level-zero part records, with ? for the legacy layout. Roid pool denotes ROIDA–F and ROIDH–J. Cargo pool denotes SPCARGO1–8. Numbering alone cannot assign colors, sizes or contents.
 - The only DEF entries are FACE and SHIP. SHIP supplies multiplayer hull definitions. All 254 DES and 91 OCF entries have CBIN headers. The two sizes sum to the entry length. Their bodies remain opaque in this survey. **No parent-child OCF links or DES-to-PAK bindings are certified.** A matching name, shared role or common study cannot establish a shared retail model. The [baseline](baseline.md) also records possible loose overrides.
-- The [registry](../tools/glide/registry.py) contains 107 studies. The tables use 99. The deployed inertial, power, remote and shield mine packages have no separate sector labels. The standalone starbase tower has no separate register label. The two ore harvesters `bora_miner` and `galspan_miner` have no explicit faction miner labels. Keep `space_torpedo` with [E12 projectiles](effects-inventory.md). Tern is a cargo comparison without a proven retail class.
+- The [registry](../tools/glide/registry.py) contains 142 studies. The tables use 112. Eleven debris studies and eleven asteroid packages lack individual comparisons here. The [runtime crosswalk](steam-world-runtime.md) tracks these separately. The deployed inertial, power, remote and shield mine packages have no separate sector labels. The standalone starbase tower has no separate register label. The two ore harvesters `bora_miner` and `galspan_miner` have no explicit faction miner labels. Keep `space_torpedo` with [E12 projectiles](effects-inventory.md). Tern is a cargo comparison without a proven retail class.
 
 Run `python -m tools.studio.triage` for register, fleet, resource, study and review-frame checks. Add `--archive "<installed TACHYON.PFF>"` to check the [reference digest](../data/baseline.json), counts and package evidence in memory. The [reader](../tachyon/archive.py) supplies the type table. From SPX offset 20 read count and start, then walk records by their second 16-bit field (byte size). The next 32-bit field indexes the zero-based type table. Skip the eight kind-zero records with index 0xffffffff. The referenced label set equals the type set in every file.
 
@@ -216,27 +216,27 @@ Keep tunnel passages and gravity volumes separate from rock skins. ROCK01 and RO
 | `ROID_SM_BROWN2` | BORA01 | mixed | 768 | Compare | asteroid_brown | Roid pool | - | Roid pool | check shape and radius |
 | `ROID_MED_GREEN` | BORA06 | mixed | 972 | Compare | asteroid_green | Roid pool | - | Roid pool | check shape and radius |
 | `ASTEROID_2` | BORA03 | other | 860 | Retain | - | ASTROID2 | - | ROCK02(1) | untyped rock |
-| `JUNK_10` | BW2A3_02 | mixed | 251 | Compare | space_junk | JNK10 | - | JNK10(1) | debris |
-| `JUNK_04` | BW2B3_03 | mixed | 92 | Compare | space_junk | JNK04 | - | JNK04(1) | debris |
+| `JUNK_10` | BW2A3_02 | mixed | 251 | Compare | space_junk_10 | JNK10 | - | JNK10(1) | debris |
+| `JUNK_04` | BW2B3_03 | mixed | 92 | Compare | space_junk_04 | JNK04 | - | JNK04(1) | debris |
 | `ROID_LRG_GREY` | BORA05B | mixed | 776 | Compare | asteroid_grey | Roid pool | - | Roid pool | check shape and radius |
-| `JUNK_03` | BW2A3_02 | mixed | 111 | Compare | space_junk | JNK03 | - | JNK03(1) | debris |
-| `JUNK_05` | BW2B3_03 | mixed | 106 | Compare | space_junk | JNK05 | - | JNK05(1) | debris |
-| `JUNK_07` | BW2A3_02 | mixed | 138 | Compare | space_junk | JNK07 | - | JNK07(1) | debris |
+| `JUNK_03` | BW2A3_02 | mixed | 111 | Compare | space_junk_03 | JNK03 | - | JNK03(1) | debris |
+| `JUNK_05` | BW2B3_03 | mixed | 106 | Compare | space_junk_05 | JNK05 | - | JNK05(1) | debris |
+| `JUNK_07` | BW2A3_02 | mixed | 138 | Compare | space_junk_07 | JNK07 | - | JNK07(1) | debris |
 | `ICE_ROID_1` | DM1A1_04 | mixed | 443 | Compare | asteroid_ice | ICEROID1 | - | ICEROID1(1) | ice shape |
-| `ICE_ROID_2` | DM1A1_02 | mixed | 458 | Compare | asteroid_ice | ICEROID2 | - | ICEROID2(1) | ice shape |
+| `ICE_ROID_2` | DM1A1_02 | mixed | 458 | Compare | asteroid_ice_2 | ICEROID2 | - | ICEROID2(1) | ice shape |
 | `JUNK_06` | BW2B3_03 | mixed | 70 | Compare | space_junk | JNK06 | - | JNK06(1) | debris |
 | `MP_TUNNEL_ROID` | BW2A3_04 | MP | 21 | Compare | tunnel_asteroid | TUNROID | ROIDHO1 | ROIDHO1(1) | tunnel clearance |
 | `ROID_SM_GREY` | BORA05B | mixed | 493 | Compare | asteroid_grey | Roid pool | - | Roid pool | check shape and radius |
-| `ASTEROID_1` | BORA06 | other | 95 | Retain | - | ASTROID1 | - | ROCK01(1), ROIDK(1) | untyped rock |
-| `JUNK_08` | DM1B1_02 | mixed | 98 | Compare | space_junk | JNK08 | - | JNK08(1) | debris |
-| `JUNK_09` | BW2A3_04 | mixed | 130 | Compare | space_junk | JNK09 | - | JNK09(1) | debris |
-| `MP_TUNNEL_CITY_ROID` | BW2A3_02 | MP | 9 | Compare | tunnel_asteroid | BGROID | BGROID | BGROIDA(1), BGROIDB(1) | city clearance |
+| `ASTEROID_1` | BORA06 | other | 95 | Compare | asteroid_field_k | ASTROID1 | - | ROCK01(1), ROIDK(1) | untyped rock |
+| `JUNK_08` | DM1B1_02 | mixed | 98 | Compare | space_junk_08 | JNK08 | - | JNK08(1) | debris |
+| `JUNK_09` | BW2A3_04 | mixed | 130 | Compare | space_junk_09 | JNK09 | - | JNK09(1) | debris |
+| `MP_TUNNEL_CITY_ROID` | BW2A3_02 | MP | 9 | Compare | asteroid_city_tunnel | BGROID | BGROID | BGROIDA(1), BGROIDB(1) | city clearance |
 | `ROID_SM_GREY_POINTS` | BORA05B | other | 275 | Compare | asteroid_grey | Roid pool | - | Roid pool | check shape and radius |
 | `ROID_MED_BROWN` | BW2A3_04 | mixed | 37 | Compare | asteroid_brown | Roid pool | - | Roid pool | check shape and radius |
 | `KC2_ASTEROID` | DISP03 | other | 300 | Retain | - | CROID7, CROID8 | - | CROID7(1), CROID8(2) | mission rock |
-| `MP_GRAVITY_ROID_1` | DM1A1_02 | MP | 2 | Retain | - | MPGROID1 | - | MPGROID1(1) | gravity rock |
-| `MP_GRAVITY_ROID_2` | DM1A1_02 | MP | 3 | Retain | - | MPGROID2 | - | MPGROID2(1) | gravity rock |
-| `MP_GRAVITY_ROID_3` | DM1A1_02 | MP | 14 | Retain | - | MPGROID3 | - | MPGROID3(1) | gravity rock |
+| `MP_GRAVITY_ROID_1` | DM1A1_02 | MP | 2 | Compare | asteroid_gravity_1 | MPGROID1 | - | MPGROID1(1) | gravity rock |
+| `MP_GRAVITY_ROID_2` | DM1A1_02 | MP | 3 | Compare | asteroid_gravity_2 | MPGROID2 | - | MPGROID2(1) | gravity rock |
+| `MP_GRAVITY_ROID_3` | DM1A1_02 | MP | 14 | Compare | asteroid_gravity_3 | MPGROID3 | - | MPGROID3(1) | gravity rock |
 | `RIPSTAR_GRAVITY` | DISP03A | other | 58 | Retain | - | RIPSTARG | - | RIPSTAR2(7) | gravity field |
 | `TUNNEL_ROID` | BW01_01 | MP | 1 | Compare | tunnel_asteroid | TUNROID | ROIDHO1 | ROIDHO1(1) | tunnel clearance |
 

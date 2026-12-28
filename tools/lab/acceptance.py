@@ -45,7 +45,7 @@ def studies():
             raise ValueError("Unexpected bundled revision")
     count = len(registry.REGISTRY)
     return result(
-        count == 107, f"{count}/107 SHP1 studies (spec, near/far GLBs, 4K review)", studies=count
+        count == 142, f"{count}/142 SHP1 studies (spec, near/far GLBs, 4K review)", studies=count
     )
 
 

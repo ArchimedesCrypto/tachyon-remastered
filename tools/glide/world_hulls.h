@@ -11,17 +11,20 @@ using namespace registration;
 
 struct Profile { const char *label, *path; unsigned unit; int source; double metres; };
 struct Mask {
-    uint64_t low, high;
-    bool has(unsigned i) const { return ((i<64 ? low : high)>>(i%64))&1; }
-    Mask intersect(Mask other) const { return {low&other.low, high&other.high}; }
-    bool any() const { return low || high; }
+    uint64_t words[3];
+    bool has(unsigned i) const { return (words[i/64]>>(i%64))&1; }
+    Mask intersect(Mask other) const {
+        for (unsigned i=0;i<3;++i) other.words[i]&=words[i];
+        return other;
+    }
+    bool any() const { return words[0] || words[1] || words[2]; }
 };
 struct Surface { uint64_t tag; unsigned width,height; Mask owners; };
 struct Mark { int shortest,middle,longest,x,y,z; };
 struct Geometry { unsigned faces; double span; unsigned count; Mark marks[32]; };
 #include "world_keys.h"
 constexpr unsigned count=sizeof(profiles)/sizeof(Profile);
-static_assert(count<=128,"World mask overflow");
+static_assert(count<=sizeof(Mask)*8,"World mask overflow");
 
 inline const Surface* identify(const materials::Key& key) {
     if (key.format!=5 || !key.palette) return nullptr;
@@ -79,6 +82,15 @@ struct Landmarks {
             matches[matched++]={{m.x/k,m.y/k,m.z/k},(a+b+c)*(1./3)};
             return;
         }
+    }
+
+    // The shard cards and mover have just one or two triangles. Require
+    // every isolated edge triple and, for a pair, its centroid separation.
+    bool completeCard(const Geometry& g,unsigned triangles) const {
+        if (g.faces>2 || !g.count || g.count!=g.faces || matched!=g.faces || triangles!=g.faces)
+            return false;
+        return matched==1 || std::fabs((matches[0].local-matches[1].local).length()-
+                                      (matches[0].camera-matches[1].camera).length())<g.span*.002;
     }
 
     unsigned orient(Frame& pose,double span) const {
@@ -204,9 +216,21 @@ struct Group : Landmarks {
     }
 
     bool fit(Frame& pose) const {
-        if (!box.valid() || nearest>40*farthest ||
-            box.right-box.left<2 || box.bottom-box.top<2) return false;
+        const auto width=box.right-box.left, height=box.bottom-box.top;
+        if (!box.valid() || nearest>40*farthest || width<1 || height<1) return false;
+        // A narrow fragment still needs a rigid landmark fit. Never extend
+        // envelope-only matching to such small projections.
+        const bool narrow=width<2 || height<2;
         int selected=resolve();
+        const Landmarks* card=this;
+        if (selected<0 && triangles<=2) {
+            for (const auto& owner:shared) if (owner.completeCard(geometry[owner.index],triangles)) {
+                if (selected>=0) return false;
+                selected=int(owner.index);
+                card=&owner;
+            }
+            if (selected<0) return false;
+        }
         if (selected<0) {
             // A unique rigid fit outranks a partial envelope. Shared modules
             // can fit more than one kit, so require a unique best consensus.
@@ -228,11 +252,14 @@ struct Group : Landmarks {
             if (best && !tied) return true;
             // Shared station kits require both geometric and material evidence.
             // An incomplete or ambiguous assembly stays on the stock layer.
+            // The frigate and Valiant can agree on every visible landmark.
+            // When rigid poses tie, require at least a third of the complete
+            // assembly before trusting its envelope and face count.
             const double measured=(hi-lo).length();
             for (unsigned i=0;i<count;++i) if (owners.has(i)) {
                 const auto& g=geometry[i];
                 if (measured<.65*g.span || measured>1.45*g.span ||
-                    triangles<.29*g.faces || triangles>.61*g.faces) continue;
+                    (tied ? 3*triangles<g.faces : triangles<.29*g.faces) || triangles>.61*g.faces) continue;
                 if (selected>=0) return false;
                 selected=int(i);
             }
@@ -240,10 +267,13 @@ struct Group : Landmarks {
         if (selected<0) return false;
         const auto& p=profiles[selected];
         const auto& g=geometry[p.source];
-        if (triangles>2*g.faces || triangles<2) return false;
+        if (triangles>2*g.faces) return false;
         pose={(lo+hi)*.5,{1,0,0},{0,1,0},{0,0,1},double(p.unit),0,0,{},Hull::World};
         pose.worldIndex=selected;
         pose.worldExtent=hi-lo;
+        if (g.faces<=2 && g.count)
+            return !narrow && nearest<=2.5*farthest && card->completeCard(g,triangles);
+        if (triangles<2) return false;
         if (g.faces==2) {
             // The authored Mars disc faces -Z.
             pose.across={-1,0,0};
@@ -252,7 +282,7 @@ struct Group : Landmarks {
         // Four agreeing landmarks determine the pose independently of
         // clipping. Keep the conservative limits for envelope-only fits.
         if (matched>=4) return triangles>=4 && orient(pose,g.span);
-        if (nearest>2.5*farthest || triangles*10<g.faces || triangles>g.faces ||
+        if (narrow || nearest>2.5*farthest || triangles*10<g.faces || triangles>g.faces ||
             (distinct<2 && g.faces>100)) return false;
         // Repeated symmetric modules have no isolated landmarks.
         // Their envelope gives size and centre but cannot recover roll.

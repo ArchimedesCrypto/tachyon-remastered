@@ -34,7 +34,7 @@ python -m tools.glide.budget
 $package = Read-Host "Paste the printed Steam package directory"
 ```
 
-The first build fetches missing [pinned dependencies](tools/glide/sources.py), verifies their digests and builds x86 OpenGLide. Repeat with `python -m tools.glide build --steam` to use the cache. For driver-only iteration use `python -m tools.glide build`. The [107 SHP1 studies](docs/model-coverage.md) include 11 flyables and 96 world models. Run `python -m tools.glide.registry audit` to check each packet with the C++ reader. The [builder](tools/glide/build.py) stages a flat directory under `.local/glide/`, validates its components, prints both memory budgets and writes package checksums. No build command installs into Steam.
+The first build fetches missing [pinned dependencies](tools/glide/sources.py), verifies their digests and builds x86 OpenGLide. Repeat with `python -m tools.glide build --steam` to use the cache. For driver-only iteration use `python -m tools.glide build`. The [142 SHP1 studies](docs/model-coverage.md) include 11 flyables and 131 world models. Run `python -m tools.glide.registry audit` to check each packet with the C++ reader. The [builder](tools/glide/build.py) stages a flat directory under `.local/glide/`, validates its components, prints both memory budgets and writes package checksums. No build command installs into Steam.
 
 Use that directory as `$package` for the [player install](README.md#install-and-play-in-three-steps) or make a private variant below. The [project manifest](tools/release/manifest.py) inventories tracked repository files for release review. Its JSON cannot serve as the installer's package manifest.
 

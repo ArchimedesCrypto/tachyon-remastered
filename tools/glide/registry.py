@@ -39,6 +39,14 @@ GROUPS = {
     "scenery": (
         "asteroid_brown", "asteroid_green", "asteroid_grey", "asteroid_ice", "space_junk",
         "tunnel_asteroid",
+        "asteroid_field_a", "asteroid_field_b", "asteroid_field_e",
+        "asteroid_field_f", "asteroid_field_h", "asteroid_field_i",
+        "asteroid_field_k", "asteroid_field_n", "asteroid_ice_2",
+        "asteroid_mover", "asteroid_belt_cluster", "asteroid_crystal_7",
+        "asteroid_crystal_8", "asteroid_gravity_1", "asteroid_gravity_2",
+        "asteroid_gravity_3", "asteroid_city_tunnel", "space_junk_03",
+        "space_junk_04", "space_junk_05", "space_junk_07",
+        "space_junk_08", "space_junk_09", "space_junk_10",
     ),
     "prop": (
         "boo_special_object", "cargo_crate", "cargo_medical", "comms_satellite", "credit_crystal",
@@ -47,6 +55,12 @@ GROUPS = {
     "ordnance": (
         "laser_mine", "space_mine", "space_torpedo",
         "inertial_mine", "power_mine", "remote_mine", "shield_mine", "training_mine",
+    ),
+    "debris": (
+        "debris_hull_1", "debris_hull_2", "debris_hull_3",
+        "debris_shard_1", "debris_shard_2", "debris_shard_3",
+        "debris_shard_4", "debris_small_1", "debris_small_2",
+        "debris_rock_1", "debris_rock_2",
     ),
     "pickup": ("powerup_core",),
 }

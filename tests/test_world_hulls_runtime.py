@@ -45,7 +45,7 @@ def replay(entries, name):
                 if texture.startswith(b"BCN") or (path in world.DEPLOYED.values()
                                                   and texture.startswith(world.MINE_LIGHTS)):
                     continue
-                if not key or key[0] in blocked or flags & 0x2000:
+                if not key or key[0] in blocked or flags & 0x2000 or (path.startswith("DEBRIS") and flags & 0x4000):
                     continue
                 tris = points[faces[(slots == i) & visible]]
                 if len(tris):
@@ -70,14 +70,16 @@ def replay(entries, name):
 
 class WorldRuntime(unittest.TestCase):
     def test_inventory(self):
-        self.assertEqual(len(world.HULL_FILES), 96)
+        self.assertEqual(len(world.HULL_FILES), 131)
+        self.assertEqual(len(installer.FILES), 222)
+        self.assertEqual(len(set(installer.FILES)), len(installer.FILES))
         self.assertEqual(world.SOURCES.keys() | world.VARIANTS.keys(), world.HULL_FILES.keys())
         self.assertLessEqual(set(world.HULL_FILES.values()), set(installer.FILES))
         rows = (INCLUDE/"world_keys.h").read_text()
         tags = [int(t, 16) for t in re.findall(r"\{0x(\w+)ULL,\d+,\d+,", rows)]
         self.assertEqual(tags, sorted(set(tags)))
         effects = [int(t, 16) for t in re.findall(r"0x(\w+)ULL", (INCLUDE/"effect_keys.h").read_text())]
-        self.assertEqual((len(tags), len(effects)), (9553, 99))
+        self.assertEqual((len(tags), len(effects)), (9843, 99))
         self.assertEqual(len(set(tags+effects)), len(tags)+len(effects))
         self.assertFalse(set(tags+effects) & world.reserved())
         self.assertEqual(list(world.HULL_FILES.values()), re.findall(r'"(Lab_\w+.pack)"', rows))
@@ -92,10 +94,22 @@ class WorldRuntime(unittest.TestCase):
     def test_signatures(self):
         from tools.studio.ocf_probe import retail
         with retail() as entries:
+            small = [set(world.textures(entries[f"SDEBRIS{i}.PAK"])) for i in (1, 2)]
+            self.assertEqual(small[0], small[1])
+            self.assertEqual(len(small[0]), 4)
+            self.assertEqual({(n, w, h) for n, (_, w, h) in small[0]}, {(b"DB3.PCX", 128, 128)})
+            # Verify the shared opaque hull independent of triangle ordering.
+            def faces(i):
+                return sorted(sorted(map(tuple, face)) for face in
+                              world.reference(entries, f"DEBRIS{i}.PAK"))
+            for i in (2, 3):
+                self.assertEqual(faces(1), faces(i))
             # Include the complete Orion and Mako high-detail exterior sets,
             # even where the original driver tests only a subset of the keys.
             art = (INCLUDE/"world_keys.h").read_text() + (INCLUDE/"effect_keys.h").read_text()
             keys = {int(t, 16) for t in re.findall(r"0x(\w+)ULL,\d+,\d+,", art)}
+            for name, (tag, _, _) in world.textures(entries["MOVEROID.PAK"]):
+                self.assertEqual(tag in keys, name == b"MOVROIDH.PCX")
             for pak, limit in (("ORION", 218), ("WASP", 234)):
                 self.assertFalse(keys & {k[0] for k in mesh(entries[pak+".PAK"], limit)})
             for filename, rows in world.headers(entries):
@@ -118,13 +132,13 @@ class WorldRuntime(unittest.TestCase):
             ], cwd=work, env=env, check=True, timeout=180)
             (work/"LabShape.kite").touch()
             records = []
-            for name in (*world.SOURCES, *world.VARIANTS):
+            for name in world.HULL_FILES:
                 packet, row, _ = registry._pack(name)
                 filename = world.HULL_FILES[name]
                 self.assertIn(f'"{filename}",{row.metres_per_unit},', (INCLUDE/"world_keys.h").read_text())
                 installer.check_pack(filename, memoryview(packet))
                 (work/filename).write_bytes(packet)
-                source = world.VARIANTS.get(name, name)
+                source = name if name in world.SOURCES else world.VARIANTS[name]
                 if source == "poseidon":
                     data = project(mesh(entries["CLAW.PAK"], 218))
                 else:

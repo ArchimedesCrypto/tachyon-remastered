@@ -14,7 +14,7 @@ class RegistryTests(unittest.TestCase):
 
     def test_registry_covers_every_spec_and_both_exports(self):
         names = list(registry.REGISTRY)
-        self.assertEqual(len(names), 107)
+        self.assertEqual(len(names), 142)
         self.assertCountEqual(names, [n for group in registry.GROUPS.values() for n in group])
         self.assertCountEqual(names, [p.stem for p in (library.ROOT / "art").glob("*.json")])
         self.assertCountEqual(registry.GROUPS["flyable"], library.FLYABLE)
@@ -35,7 +35,7 @@ class RegistryTests(unittest.TestCase):
     @unittest.skipUnless(find_spec("PIL"), "Embedded maps need Pillow")
     def test_cpp_reader_across_categories(self):
         names = ("kite", "galspan_carrier", "bora_station", "mega_gate",
-                 "tunnel_asteroid", "space_torpedo", "cargo_crate", "powerup_core")
+                 "tunnel_asteroid", "space_torpedo", "cargo_crate", "powerup_core", "debris_small_1")
         rows = registry.verify_all(names)
         coverage = (library.ROOT / "docs/model-coverage.md").read_text(encoding="utf-8")
         self.assertEqual([row.name for row in rows], list(names))

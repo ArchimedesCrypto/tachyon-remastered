@@ -21,9 +21,9 @@ class TriageTests(unittest.TestCase):
         self.assertEqual(len(set(labels)), 239)
         self.assertCountEqual(labels, [r["type"] for r in triage.register("objects.csv")])
         studies = {r.study for r in self.rows if r.study != "-"}
-        self.assertEqual(len(studies), 99)
+        self.assertEqual(len(studies), 112)
         self.assertEqual(studies | triage.UNASSIGNED, set(REGISTRY))
-        self.assertEqual(len(REGISTRY), 107)
+        self.assertEqual(len(REGISTRY), 142)
         pilots = [r.study for r in self.rows if r.group == triage.PILOTS]
         self.assertCountEqual(pilots, [s["revision"].removesuffix("-r01")
                                        for s in triage.register("fleet.csv")] + ["kite", "sable"])
@@ -39,7 +39,7 @@ class TriageTests(unittest.TestCase):
             "Small ships and drones": (50, 1029, 15, 20, 15, 0),
             "Large hulls and transports": (28, 225, 13, 13, 2, 0),
             "Structures and gates": (67, 836, 7, 56, 4, 4),
-            "Space scenery and debris": (29, 10007, 0, 22, 7, 6),
+            "Space scenery and debris": (29, 10007, 0, 26, 3, 6),
             "Props, pickups and other": (52, 1106, 7, 43, 2, 20),
             "Pilot hull or variant": (13, 638, 13, 0, 0, 0),
         }.items():

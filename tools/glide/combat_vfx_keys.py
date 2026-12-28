@@ -21,7 +21,7 @@ GROUPS = (
 
 
 def blocked():
-    tags = world_packs.reserved()
+    tags = world_packs.reserved(combat=False)
     for path in (*HERE.glob("*.h"), *HERE.glob("*.cpp")):
         if path.name != "combat_vfx_keys.h":
             tags.update(int(x, 16) for x in re.findall(r"0x([0-9a-f]{16})", path.read_text(), re.I))

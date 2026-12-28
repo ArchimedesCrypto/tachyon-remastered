@@ -15,7 +15,7 @@ The first two commands run the same checks. Exit 0 means every offline gate pass
 | Gate | Required evidence |
 | --- | --- |
 | plan | [Tracker](../tachyon/tracker.py) validates 18 epics, 13,536 hours, 11 ships, 239 objects, 4,825 resources and 105 coverage rows. See [actual outcomes](../plan/coverage.csv). |
-| studies | 107 bundled specs with near and far GLB headers and 3840 × 2160 reviews. For full packet round trips run `python -m tools.glide.registry audit` with a C++ compiler. |
+| studies | 142 bundled specs with near and far GLB headers and 3840 × 2160 reviews. For full packet round trips run `python -m tools.glide.registry audit` with a C++ compiler. |
 | plates | PNG headers for 11 cockpits and nine rooms, each at 2880 × 2160 and 3840 × 2160. Check rendering separately. |
 | ui | 54 signatures, zero unexpected tile collisions and at least 7:1 normal and highlighted CRT contrast. Two shared center tiles are intentional. |
 | register, campaign | [Reconcile](register-reconciliation.md) 239 labels and validate 93 JOB records against the [checkpoint ledger](campaign-checkpoints.md). Offers and endings need playthroughs. |

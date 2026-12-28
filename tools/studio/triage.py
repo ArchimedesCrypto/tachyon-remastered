@@ -11,7 +11,7 @@ import re
 import struct
 
 from tachyon.archive import Region, directory, label, package, sector
-from tools.glide.registry import REGISTRY
+from tools.glide.registry import GROUPS as STUDY_GROUPS, REGISTRY
 from tools.studio.library import ROOT
 
 
@@ -28,6 +28,11 @@ GROUPS = {
 }
 # Deployed mine packages have no individual sector labels.
 UNASSIGNED = {
+    # Runtime packages without one corresponding sector comparison.
+    *STUDY_GROUPS["debris"],
+    "asteroid_field_a", "asteroid_field_b", "asteroid_field_e", "asteroid_field_f",
+    "asteroid_field_h", "asteroid_field_i", "asteroid_field_n", "asteroid_belt_cluster",
+    "asteroid_crystal_7", "asteroid_crystal_8", "asteroid_mover",
     "bora_miner", "galspan_miner", "space_torpedo", "starbase_tower",
     "inertial_mine", "power_mine", "remote_mine", "shield_mine",
 }
@@ -80,8 +85,8 @@ def register(name):
 
 
 def check_studies():
-    if len(REGISTRY) != 107:
-        raise ValueError("Expected 107 registered studies")
+    if len(REGISTRY) != 142:
+        raise ValueError("Expected 142 registered studies")
     for key in REGISTRY:
         folder = ROOT / "assets/studies" / key / "r01"
         for level in ("near", "far"):
