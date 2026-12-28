@@ -93,8 +93,12 @@ struct Landmarks {
                                       (matches[0].camera-matches[1].camera).length())<g.span*.002;
     }
 
-    unsigned orient(Frame& pose,double span) const {
-        if (matched<4) return 0;
+    unsigned orient(Frame& pose,double span,bool unique=false) const {
+        // A clipped, independently identified hull can lose its fourth
+        // landmark. Three non-collinear centroids determine a rigid pose.
+        // Require a wide baseline and tighter agreement in this case.
+        const bool triple=unique && matched==3;
+        if (!triple && matched<4) return 0;
         // At most 32 landmarks. Prefer the largest-area triangle among
         // poses with maximum support. Once all points agree only a wider
         // triangle can improve conditioning. Never accept two competing hulls.
@@ -108,6 +112,7 @@ struct Landmarks {
                 for (unsigned l=j+1;l<matched;++l) {
                     const Vec side=(matches[l].local-a.local)*k;
                     const double area=axis.cross(side).length();
+                    if (triple && (axis.length()<10 || area<axis.length()*10)) continue;
                     if (best==matched && area<=widest) continue;
                     fleet::Basis local,live;
                     if (!local.make(axis,side) ||
@@ -118,9 +123,9 @@ struct Landmarks {
                     const auto center=a.camera-r.apply(a.local);
                     unsigned inliers=0;
                     for (unsigned m=0;m<matched;++m)
-                        if ((center+r.apply(matches[m].local)-matches[m].camera).length()<span*.002)
+                        if ((center+r.apply(matches[m].local)-matches[m].camera).length()<span*(triple ? .0002 : .002))
                             ++inliers;
-                    if (inliers<4 || inliers+1<matched || inliers<best ||
+                    if (inliers<(triple ? 3u : 4u) || inliers+1<matched || inliers<best ||
                         (inliers==best && area<=widest)) continue;
                     best=inliers;
                     widest=area;
@@ -279,9 +284,8 @@ struct Group : Landmarks {
             pose.across={-1,0,0};
             pose.forward={0,0,-1};
         }
-        // Four agreeing landmarks determine the pose independently of
-        // clipping. Keep the conservative limits for envelope-only fits.
         if (matched>=4) return triangles>=4 && orient(pose,g.span);
+        if (matched==3 && distinct>=2 && resolve()==selected && orient(pose,g.span,true)) return true;
         if (narrow || nearest>2.5*farthest || triangles*10<g.faces || triangles>g.faces ||
             (distinct<2 && g.faces>100)) return false;
         // Repeated symmetric modules have no isolated landmarks.

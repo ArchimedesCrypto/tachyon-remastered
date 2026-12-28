@@ -106,6 +106,10 @@ void upload(unsigned texture, unsigned width, unsigned height, int format,
     identifiers.emplace(texture, Key{tag, palette, width, height, format});
 }
 
+// Retire identifiers with TexDB records. GL names need not be recycled,
+// so counting historical uploads against the live limit loses later art.
+void forget(unsigned texture) { identifiers.erase(texture); }
+
 void select(unsigned texture) {
     if (!enabled() && !plates::requested() && !presentation::active.wide) return;
     const auto it = identifiers.find(texture);

@@ -53,7 +53,7 @@ def budget(sizes, mapped, width, *, scaled=False):
         raise ValueError("Expected a complete UHD staging inventory")
     attachments = (2 + int(scaled)) * width * UHD * (4 + 4)
     total = sum(sizes.values()) - sizes["Glide2x.dll"] + mapped + attachments
-    # Keep the original two-study allowance as a floor. The four-slot
+    # Keep the original two-study allowance as a floor. The twelve-slot
     # world LRU holds GPU objects. Only one CPU packet is parsed at a time.
     pinned = sizes["LabShape.pack"] + sizes["LabSable.pack"]
     additional = [sizes[name] for name in fleet_packs.HULL_FILES.values()]

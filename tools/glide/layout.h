@@ -29,6 +29,13 @@ struct Layout {
     Rect drawable() const { return {0, 0, wide ? 3840 : 2880, 2160}; }
     Rect safe() const { return {wide ? 480 : 0, 0, 2880, 2160}; }
 
+    // Retail can stop two logical pixels short of the full 640x480 clip.
+    bool coversSafe(const int* box) const {
+        const auto area=safe();
+        return box[0]<=area.x+9 && box[1]<=9 &&
+               box[0]+box[2]>=area.x+area.width-9 && box[1]+box[3]>=area.height-9;
+    }
+
     Point raster(double x, double y) const { return {safe().x + s*x, s*y}; }
 
     // Only call for producers that normalized the widened field back to 0..640.
@@ -109,7 +116,7 @@ bool spaceMap(const Key& k) {
 // The flight dome is often split across several uploads. A top or
 // bottom boundary distinguishes it from the inset launch/cinematic sky.
 template<class Vertex>
-bool dome(const Vertex* vertices,long count) {
+bool dome(const Vertex* vertices,long count,bool cockpit=false) {
     if (!active.wide || !vertices || count<1) return false;
     bool edge=false;
     for (long i=0;i<count;++i) {
@@ -117,11 +124,11 @@ bool dome(const Vertex* vertices,long count) {
         if (v.az!=0 || v.bz!=0 || v.cz!=0) return false;
         for (float y : {v.ay,v.by,v.cy}) edge|=y<=1.125f || y>=478.875f;
     }
-    return flight || edge;
+    return flight || cockpit || edge;
 }
 struct WorldView {
     bool expanded=false;
-    explicit WorldView(bool sky=false);
+    explicit WorldView(bool sky=false,bool spatial=false);
     ~WorldView();
     WorldView(const WorldView&)=delete;
     WorldView& operator=(const WorldView&)=delete;

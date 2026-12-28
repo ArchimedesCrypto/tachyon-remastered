@@ -269,6 +269,7 @@ Layer layer(const materials::Key& k, const Triangle* v, long count, bool write, 
     return part;
 }
 
+bool wideCockpit();
 bool courierView();
 bool kiteView();
 Result submit(const materials::Key& key, const TVertexStruct* v, long count, bool textured);

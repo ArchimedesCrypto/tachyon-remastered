@@ -12,7 +12,6 @@
 #include "scene.h"
 #include "GLRender.h"
 #include "placement.h"
-#include "airframe.h"
 #include "checksum.h"
 
 namespace canopy {
@@ -47,7 +46,7 @@ uint64_t frameTag=0;
 bool borrowedFrame=false;
 Drift frame, glass;
 Courier courier;
-bool showingCourier=false, showingKite=false, wideShown=false;
+bool showingCourier=false, showingKite=false, wideShown=false, previousWide=false;
 unsigned postGlass=0;
 Layer pending = NoLayer;
 Motion motion;
@@ -193,13 +192,13 @@ void composite(const presentation::Ortho& o,Drift upper,Drift lower) {
 // Launch masks and insets keep their logical bounds. The game may stop its
 // ordinary clip at 639 by 479, up to two logical units inside the safe area.
 bool fullView() {
-    if (glIsEnabled(GL_SCISSOR_TEST)) return false;
     GLint view[4]={};
     glGetIntegerv(GL_VIEWPORT,view);
-    const auto safe=presentation::active.safe();
-    constexpr int inset=9;
-    return view[0]>=safe.x && view[0]<=safe.x+inset && view[1]>=0 && view[1]<=inset &&
-           view[0]+view[2]>=safe.x+safe.width-inset && view[1]+view[3]>=safe.height-inset;
+    const auto& layout=presentation::active;
+    if (view[0]<layout.safe().x || view[1]<0 || !layout.coversSafe(view)) return false;
+    if (!glIsEnabled(GL_SCISSOR_TEST)) return true;
+    glGetIntegerv(GL_SCISSOR_BOX,view);
+    return layout.coversSafe(view);
 }
 
 Plate choose(Bands& centered,Bands& wide,bool whole=false) {
@@ -362,6 +361,9 @@ bool tint(const TVertexStruct* v,long count) {
 }
 } // namespace
 
+// The cockpit usually follows the world. Allow one frame of evidence for
+// a depth-bearing draw or dome, never for an arbitrary menu quad.
+bool wideCockpit() { return wideShown || previousWide; }
 bool courierView() { return showingCourier; }
 bool kiteView() { return showingKite; }
 
@@ -489,7 +491,7 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
         return Staging;
     }
     if (!pending && kite!=Overhead) return Original;
-    const Layer section=kite && airframe::available() ? layer(key,v,count,write,blend,&motion) : NoLayer;
+    const Layer section=kite ? layer(key,v,count,write,blend,&motion) : NoLayer;
     const bool optionalFoot=pending==Console && (section==Window || section==Foot);
     if (!section || (section!=motion.next(pending) && !optionalFoot)) {
         if (kite && last.ready(Kite) && cockpitMesh(v,count)) {
@@ -562,6 +564,7 @@ void present() {
     displayed=nullptr;
     if (!last.drawn) last={};
     last.drawn=false;
+    previousWide=wideShown;
     showingCourier=showingKite=wideShown=false;
     courier={};
     if (matched != reported && (matched == 1 || matched % 240 == 0)) {
@@ -573,6 +576,7 @@ void present() {
 }
 
 void release() {
+    previousWide=false;
     last={};
     staging=nullptr;
     displayed=nullptr;

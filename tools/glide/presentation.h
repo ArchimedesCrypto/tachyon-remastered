@@ -30,16 +30,21 @@ static Rect fit(int screenW,int screenH,int width) {
 
 // Geometry already arrives projected. Widen its clip volume at the original
 // pixel pitch. Only the zero-depth background mesh spans the old frustum.
-WorldView::WorldView(bool sky) {
-    if (!active.wide || (!sky && !flight) || glIsEnabled(GL_SCISSOR_TEST) ||
+WorldView::WorldView(bool sky,bool spatial) {
+    if (!active.wide || (!sky && !flight && !spatial) ||
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return;
     GLint view[4];
     glGetIntegerv(GL_VIEWPORT,view);
     const auto safe=active.safe();
-    if (view[0]<safe.x || view[0]>safe.x+9 || view[1]<0 || view[1]>9 ||
-        view[0]+view[2]<safe.x+safe.width-9 || view[1]+view[3]<safe.height-9) return;
+    if (view[0]<safe.x || view[1]<0 || !active.coversSafe(view)) return;
+    if (glIsEnabled(GL_SCISSOR_TEST)) {
+        GLint clip[4];
+        glGetIntegerv(GL_SCISSOR_BOX,clip);
+        if (!active.coversSafe(clip)) return;
+    }
     const auto pass=active.full(Pass::Wide);
-    glPushAttrib(GL_VIEWPORT_BIT|GL_TRANSFORM_BIT);
+    glPushAttrib(GL_VIEWPORT_BIT|GL_TRANSFORM_BIT|GL_SCISSOR_BIT);
+    glScissor(0,0,pass.viewport.width,pass.viewport.height);
     glViewport(0,0,pass.viewport.width,pass.viewport.height);
     glMatrixMode(GL_PROJECTION);
     glPushMatrix();
@@ -49,7 +54,7 @@ WorldView::WorldView(bool sky) {
     else glOrtho(o.left,o.right,o.bottom,o.top,OpenGL.ZNear,OpenGL.ZFar);
     glMatrixMode(GL_MODELVIEW);
     expanded=true;
-    if (sky && !flight) {
+    if (!flight) {
         // A 639x479 Glide clear misses the side strips. Do not inherit
         // depth from a previous scene or colour from the last room.
         glPushAttrib(GL_SCISSOR_BIT|GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);

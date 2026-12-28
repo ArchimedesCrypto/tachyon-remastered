@@ -142,7 +142,7 @@ static void world(unsigned index,unsigned n,bool fallback) {
         glReadPixels(30,30,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
         assert(pixel[0]==(expected ? 0 : 255));
         if (expected) {
-            assert(worldStudies[index].ready && worldRecent[0]==&worldStudies[index] && worldResidents<=4);
+            assert(worldStudies[index].ready && worldRecent[0]==&worldStudies[index] && worldResidents<=worldCapacity);
             std::vector<float> z(1024*1024);
             glReadPixels(928,568,1024,1024,GL_DEPTH_COMPONENT,GL_FLOAT,z.data());
             unsigned pixels=0;
@@ -166,6 +166,62 @@ static void world(unsigned index,unsigned n,bool fallback) {
     if (profile.source!=int(index)) assert(SetEnvironmentVariableA("TACHYON_WORLD_VARIANT",nullptr));
 }
 
+static void sector() {
+    struct Object { unsigned index; std::vector<Batch> batches; };
+    Object objects[12];
+    for (auto& obj:objects) {
+        unsigned n;
+        assert(fread(&obj.index,4,1,stdin)==1 && fread(&n,4,1,stdin)==1 && n && n<1000);
+        obj.batches.resize(n);
+        for (auto& b:obj.batches) {
+            unsigned size;
+            assert(fread(&b.key.tag,8,1,stdin)==1 && fread(&b.key.width,4,1,stdin)==1 &&
+                   fread(&b.key.height,4,1,stdin)==1 && fread(&size,4,1,stdin)==1 && size<=4096);
+            b.key.palette=0x4d118319;
+            b.key.format=5;
+            b.triangles.resize(size);
+            assert(fread(b.triangles.data(),sizeof(TVertexStruct),size,stdin)==size);
+        }
+    }
+    airframe::release();
+    const unsigned before=placement::replaced, original=placement::restored;
+    for (unsigned frame=0;frame<6;++frame) {
+        glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        for (auto& obj:objects) {
+            const bool fighter=obj.index>=world_hulls::count;
+            for (auto& b:obj.batches) {
+                placement::batch(b.key,b.triangles.data(),long(b.triangles.size()),true);
+                assert(placement::staged);
+                glColor3ub(255,0,0);
+                glRecti(0,0,640,480);
+                placement::end();
+                // Interleave a live, depth-tested detail every other frame.
+                if (!fighter && frame%2 && &b==&obj.batches.front()) {
+                    TVertexStruct detail{20,20,.01f,1,30,20,.01f,1,20,30,.01f,1};
+                    OpenGL.Texture=false;
+                    placement::batch({},&detail,1,false);
+                    placement::end();
+                    OpenGL.Texture=true;
+                    assert(placement::scenery.triangles==b.triangles.size());
+                }
+            }
+        }
+        placement::present();
+        assert(placement::replaced==before+12*(frame+1) && placement::restored==original);
+        assert(worldResidents==10 && residents==2);
+        for (const auto& obj:objects) {
+            const auto& study=obj.index<world_hulls::count ? worldStudies[obj.index] :
+                              airframe::fleet[obj.index-world_hulls::count];
+            // Retiring a model resets its samples, even if the same GL name is reused.
+            assert(study.ready && study.samples[0]+study.samples[1]==frame+1);
+        }
+        unsigned char pixel[4];
+        glReadPixels(30,30,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
+        assert(!pixel[0] && glGetError()==GL_NO_ERROR);
+    }
+    printf("Sector: 72 replacements, zero restores or reloads\n");
+}
+
 int main() {
     static_assert(sizeof(void*)==4,"x86 required");
     _setmode(_fileno(stdin),_O_BINARY);
@@ -180,7 +236,9 @@ int main() {
     fmt.cDepthBits=24;
     assert(SetPixelFormat(dc,ChoosePixelFormat(dc,&fmt),&fmt));
     HGLRC context=wglCreateContext(dc);
-    assert(context && wglMakeCurrent(dc,context) && scene::api.load());
+    assert(context);
+    assert(wglMakeCurrent(dc,context));
+    assert(scene::api.load());
     printf("x86 WGL %s / %s\n",glGetString(GL_RENDERER),glGetString(GL_VERSION));
     Glide.WindowWidth=640;
     Glide.WindowHeight=480;
@@ -217,13 +275,14 @@ int main() {
     }
     assert(sockets==35);
     unsigned index,n,total=0,first=0;
-    while (fread(&index,4,1,stdin)==1) {
+    while (total<=world_hulls::count && fread(&index,4,1,stdin)==1) {
         assert(fread(&n,4,1,stdin)==1 && n && index<world_hulls::count);
         if (!total) first=index;
-        if (total==5) assert(!worldStudies[first].ready && worldResidents==4);
+        if (total==worldCapacity+1) assert(!worldStudies[first].ready && worldResidents==worldCapacity);
         world(index,n,!total++);
     }
     assert(total==world_hulls::count+1 && index==first && worldStudies[first].ready);
+    sector();
     placement::release();
     assert(!worldResidents && glGetError()==GL_NO_ERROR);
     wglMakeCurrent(nullptr,nullptr);

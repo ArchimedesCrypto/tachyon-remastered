@@ -50,6 +50,7 @@ struct Slices {
     }
 };
 bool available();
+void endFrame();
 unsigned footprint(bool single);
 bool draw(const registration::Frame& pose, const registration::DepthGrid& background,
           bool distant=false);

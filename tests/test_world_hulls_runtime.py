@@ -10,7 +10,7 @@ import tempfile
 import unittest
 
 from tests.test_fleet_runtime import CACHE, HERE, INCLUDE, archive_path, mesh, project
-from tools.glide import budget, build, registry, sources, world_packs as world
+from tools.glide import budget, build, fleet_packs, registry, sources, world_packs as world
 from tools.lab import revisions
 from tools.probe import compiler_environment
 from tools.release import installer
@@ -123,7 +123,7 @@ class WorldRuntime(unittest.TestCase):
             work = Path(temp)
             sources.prepare(work, False)
             env = compiler_environment()
-            exe = work/"world.exe"
+            exe = work/"world_replay.exe"
             subprocess.run([
                 shutil.which("cl.exe", path=env["PATH"]), "/nologo", "/EHsc", "/O2", "/W2",
                 "/DCPPDLL", "/DWIN32", "/D_WINDOWS", "/D_CRT_SECURE_NO_WARNINGS", "/I.",
@@ -144,4 +144,14 @@ class WorldRuntime(unittest.TestCase):
                 else:
                     data = replay(entries, source)[4:]
                 records.append(struct.pack("<I", list(world.HULL_FILES).index(name)) + data)
-            subprocess.run([exe], cwd=work, input=b"".join(records+[records[0]]), check=True, timeout=180)
+            # One continuous camera, including direct fighter-to-world transitions.
+            sector = []
+            for i, (name, pak) in enumerate((("poseidon", "CLAW"), ("pegasus", "BLADE"))):
+                (work/fleet_packs.HULL_FILES[name]).write_bytes(fleet_packs.pack(name))
+                sector.append(struct.pack("<I", len(world.HULL_FILES)+i) + project(mesh(entries[pak+".PAK"], 218)))
+                sector.append(records[list(world.HULL_FILES).index(("sol_starbase", "ganymede_station")[i])])
+            for name in ("worker_drone", "asteroid_green", "laser_mine", "light_freighter",
+                         "nav_buoy", "asteroid_ice", "space_mine", "cargo_crate"):
+                sector.append(records[list(world.HULL_FILES).index(name)])
+            subprocess.run([exe], cwd=work, input=b"".join(records+[records[0]]+sector),
+                           check=True, timeout=180)

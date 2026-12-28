@@ -25,7 +25,7 @@ enum {
     GL_CLIENT_PIXEL_STORE_BIT=1,
     GL_ALPHA_TEST=1000, GL_BLEND, GL_CLAMP_TO_EDGE, GL_COLOR_SUM, GL_CULL_FACE, GL_DEPTH_TEST, GL_FOG,
     GL_GENERATE_MIPMAP, GL_LIGHTING, GL_LINEAR, GL_LINEAR_MIPMAP_LINEAR, GL_MODELVIEW, GL_MODULATE,
-    GL_ONE_MINUS_SRC_ALPHA, GL_PROJECTION, GL_QUADS, GL_RGBA, GL_RGBA8, GL_SCISSOR_TEST, GL_SRC_ALPHA,
+    GL_ONE_MINUS_SRC_ALPHA, GL_PROJECTION, GL_QUADS, GL_RGBA, GL_RGBA8, GL_SCISSOR_BOX, GL_SCISSOR_TEST, GL_SRC_ALPHA,
     GL_TEXTURE_2D, GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_TEXTURE_HEIGHT, GL_TEXTURE_MAG_FILTER,
     GL_TEXTURE_MIN_FILTER, GL_TEXTURE_WIDTH, GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T, GL_UNPACK_ALIGNMENT,
     GL_UNPACK_ROW_LENGTH, GL_UNPACK_SKIP_PIXELS, GL_UNPACK_SKIP_ROWS, GL_UNSIGNED_BYTE, GL_VIEWPORT
@@ -87,8 +87,8 @@ bool glIsEnabled(int k) { return now.enabled.count(k)!=0; }
 void glViewport(int x,int y,int w,int h) { now.viewport={{x,y,w,h}}; }
 void glScissor(int x,int y,int w,int h) { now.scissor={{x,y,w,h}}; }
 void glGetIntegerv(int k,int* out) {
-    assert(k==GL_VIEWPORT);
-    std::memcpy(out,now.viewport.v,sizeof(now.viewport.v));
+    assert(k==GL_VIEWPORT || k==GL_SCISSOR_BOX);
+    std::memcpy(out,k==GL_VIEWPORT ? now.viewport.v : now.scissor.v,sizeof(now.viewport.v));
 }
 void glMatrixMode(int mode) { now.mode=mode; }
 void glPushMatrix() {
@@ -292,6 +292,8 @@ int main(int argc,char** argv) {
             check(0,std::atoi(argv[3]) ? 2880 : 0);
             game(safeView());
             now.enabled.insert(GL_SCISSOR_TEST);
+            check(0,std::atoi(argv[3]));
+            now.scissor={{480,0,400,400}};
             check(0,std::atoi(argv[3]) ? 2880 : 0);
         } else assert(journal.find("Wide.pack")==std::string::npos);
         canopy::release();

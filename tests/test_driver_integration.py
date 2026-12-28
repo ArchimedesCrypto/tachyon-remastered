@@ -86,6 +86,13 @@ class DriverIntegrationTests(unittest.TestCase):
                          "if (overlay != frontend::Screen::Count) frontend::render(overlay)"):
                 _, found, source = source.partition(call)
                 self.assertTrue(found, call)
+            cache_source = (stage / "TexDB.cpp").read_text("latin1")
+            destructor = cache_source.split("TexDB::Record::~Record", 1)[1]
+            self.assertLess(destructor.index("materials::forget(texNum)"), destructor.index("glDeleteTextures"))
+            clip = (stage / "grguMisc.cpp").read_text("latin1").split("grClipWindow(", 1)[1]
+            for field in ("ClipMinX", "ClipMaxX", "ClipMinY", "ClipMaxY"):
+                self.assertIn("Glide.State." + field + " !=", clip.split("placement::flush();", 1)[0])
+            self.assertLess(clip.index("placement::flush();"), clip.index("Glide.State.ClipMinX = minx"))
             close = (stage / "grguSstGlide.cpp").read_text("latin1")
             self.assertLess(close.index("materials::release();"), close.index("FinaliseOpenGLWindow( );"))
             materials = (stage / "materials.cpp").read_text("utf8")
@@ -93,6 +100,48 @@ class DriverIntegrationTests(unittest.TestCase):
             self.assertIn("frontend_screens::release();", release)
             self.assertIn("driver_effects::release();", release)
             self.assertIn("frontend_screens::present();", present)
+
+    def test_material_names_retire_with_texture_records(self):
+        # Exercise the production upload and selection paths with monotonically
+        # increasing GL names. Only two names are live at any given time.
+        source = (extension.HERE / "materials.cpp").read_text("utf8")
+        functions = source[source.index("void upload("):source.index("void batch(")]
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            fixture = root / "churn.cpp"
+            fixture.write_text(r"""
+#include <cassert>
+#include <map>
+#include "layout.h"
+#include "plates.h"
+namespace presentation { Layout active{}; }
+bool plates::requested() { return true; }
+namespace materials {
+constexpr int GR_TEXFMT_16BIT=8;
+bool enabled() { return false; }
+std::map<unsigned,Key> identifiers;
+Key current{};
+""" + functions + r"""
+}
+int main() {
+    using namespace materials;
+    unsigned char data[]={42};
+    upload(1,1,1,5,123,data,1);
+    for (unsigned i=2;i<=20000;++i) {
+        upload(i,1,1,5,i,data,1);
+        select(i);
+        assert(current.palette==i && current.tag);
+        forget(i);
+        select(i);
+        assert(!current.tag);
+    }
+    select(1);
+    assert(current.palette==123 && current.tag);
+}
+""", encoding="ascii")
+            exe = root / ("churn.exe" if os.name == "nt" else "churn")
+            compile_fixture(fixture, exe)
+            subprocess.run([str(exe)], check=True, cwd=root, timeout=10)
 
     def test_driver_dispatch(self):
         with tempfile.TemporaryDirectory() as work:

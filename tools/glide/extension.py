@@ -182,6 +182,8 @@ def cache_sampling(directory):
     path = directory / "TexDB.cpp"
     source = substitute(path.read_text("latin1"), "GrTexInfo * TexDB::Find(", "TexDB::Record * TexDB::Find(")
     source = substitute(source, "return &r->info;", "return r;")
+    anchor = "glDeleteTextures( 1, &texNum );"
+    source = '#include "materials.h"\n' + substitute(source, anchor, "materials::forget(texNum);\n   " + anchor)
     path.write_text(source, encoding="latin1", newline="\n")
 
 
@@ -335,13 +337,17 @@ def integrate(directory):
         OGLRender.NumberOfTriangles = 0;
         return;
     }
-    const bool backdrop = presentation::active.wide && cabin == canopy::Original &&
-        OpenGL.Texture && !use_two_tex && !Glide.State.DepthBufferWritting &&
-        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
-        ((!OpenGL.Blend && (orbit::identify(material) >= orbit::Night || presentation::spaceMap(material))) ||
-         (OpenGL.Blend && sky::identify(material) == sky::Nebula && presentation::flight)) &&
-        presentation::dome(OGLRender.TVertex, OGLRender.NumberOfTriangles);
-    presentation::WorldView world(backdrop);
+    const bool spacePass = presentation::active.wide && cabin == canopy::Original &&
+        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER;
+    const bool cockpit = spacePass && canopy::wideCockpit();
+    const bool backdrop = spacePass && OpenGL.Texture && !use_two_tex &&
+        !Glide.State.DepthBufferWritting &&
+        ((!OpenGL.Blend && (orbit::identify(material) >= orbit::Night || presentation::spaceMap(material) ||
+          (cockpit && material.format == 5 && material.width == material.height))) ||
+         (OpenGL.Blend && sky::identify(material) == sky::Nebula)) &&
+        presentation::dome(OGLRender.TVertex, OGLRender.NumberOfTriangles, cockpit);
+    const float q = OGLRender.TVertex[0].az;
+    presentation::WorldView world(backdrop, cockpit && q > 0 && q < 1);
     if (cabin == canopy::Original && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
         placement::collectLight(material, OGLRender.TVertex, OGLRender.TColor,
@@ -450,7 +456,8 @@ def integrate(directory):
         OGLRender.NumberOfTriangles = 0;
         return;
     }
-    if (art && OpenGL.Texture && !use_two_tex && (placement::paint() || OpenGL.Blend))
+    if (art && cabin == canopy::Original && OpenGL.Texture && !use_two_tex &&
+        (OpenGL.Blend || placement::allowPlate(OGLRender.TVertex, OGLRender.NumberOfTriangles)))
         plates::begin(material, OGLRender.TVertex, OGLRender.TTexture,
             OGLRender.NumberOfTriangles, Glide.State.DepthBufferMode,
             Glide.State.DepthBufferWritting, OpenGL.Blend);
@@ -496,7 +503,7 @@ def integrate(directory):
             )
             for primitive in ("GL_LINES", "GL_POINTS"):
                 anchor = f"    glBegin( {primitive} );"
-                before = "    placement::flush();\n"
+                before = "    placement::flush();\n    presentation::WorldView world;\n"
                 if primitive == "GL_LINES":
                     before += (
                         "    if (!OpenGL.Texture && (navigation::connection(*pV,*pC) || "
@@ -531,7 +538,9 @@ def integrate(directory):
             source = substitute(source, anchor, anchor + "\n    placement::flush();")
         elif name == "grguMisc.cpp":
             anchor = "    Glide.State.ClipMinX = minx;"
-            source = substitute(source, anchor, "    placement::flush();\n" + anchor)
+            source = substitute(source, anchor,
+                "    if (Glide.State.ClipMinX != minx || Glide.State.ClipMaxX != maxx ||\n"
+                "        Glide.State.ClipMinY != miny || Glide.State.ClipMaxY != maxy) placement::flush();\n" + anchor)
         elif name == "grguDepth.cpp":
             anchor = "    Glide.State.DepthBufferMode = mode;"
             source = substitute(
@@ -539,6 +548,4 @@ def integrate(directory):
                 anchor,
                 "    if (Glide.State.DepthBufferMode != mode) placement::flush();\n" + anchor,
             )
-        # A buffer, clip or primitive change can flush a deferred SHP1 hull.
-        source = source.replace("placement::flush();", "{ presentation::WorldView view; placement::flush(); }")
         path.write_text(source, encoding="latin1", newline="\n")

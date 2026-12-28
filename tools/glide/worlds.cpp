@@ -8,7 +8,6 @@
 #include "atmosphere.h"
 #include "scene.h"
 #include "GLRender.h"
-#include "airframe.h"
 #include "rgb.h"
 
 namespace worlds {
@@ -180,12 +179,13 @@ bool sky(Kind kind, const TVertexStruct* v, const TTextureStruct* uv, long count
 bool draw(const materials::Key& k, const TVertexStruct* v, const TTextureStruct* t, long count) {
     const auto kind = orbit::identify(k);
     const bool backdrop=kind>=orbit::Night;
-    if (!kind || !plates::enabled() || !airframe::available() || !v || !t ||
+    if (!kind || !plates::enabled() || !v || !t ||
         Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT ||
         (Glide.State.DepthBufferWritting!=0)==backdrop)
         return false;
-    if (!scene::backBuffer()) return false;
+    // A sky can precede every hull upload, including on the first flight.
+    if ((!api.setMatrix && !api.load()) || !scene::backBuffer()) return false;
     orbit::Body b;
     orbit::Samples samples;
     const bool ok = backdrop ? sky(kind,v,t,count) :

@@ -4,7 +4,7 @@
 struct TColorStruct;
 
 namespace placement {
-bool paint();
+bool allowPlate(const TVertexStruct* v,long count);
 bool collectLight(const materials::Key& key, const TVertexStruct* v, const TColorStruct* color,
                   const TTextureStruct* uv, long count);
 bool glazingPass(const TVertexStruct* v, const TColorStruct* color, long count);

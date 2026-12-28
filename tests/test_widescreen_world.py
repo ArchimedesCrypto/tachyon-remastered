@@ -84,14 +84,19 @@ static void render(int w,int h) {
                        {1,479,0,1,639,1,0,1,639,479,0,1}};
     assert(dome(v,2));
     glEnable(GL_SCISSOR_TEST);
-    { WorldView inset(true); assert(!inset.expanded); }
-    glDisable(GL_SCISSOR_TEST);
+    glScissor(480,0,720,720);
+    { WorldView inset(true); assert(!inset.expanded && !flight); }
+    glScissor(offset(),0,2880,2160);
+    GLint clip[4];
     {
         WorldView skyPass(dome(v,2));
         assert(skyPass.expanded && widePlate);
+        glGetIntegerv(GL_SCISSOR_BOX,clip);
+        assert(clip[0]==0 && clip[2]==3840 && glIsEnabled(GL_SCISSOR_TEST));
         const TTextureStruct uv[]={{.09,.2,0,1,.91,.2,0,1,.09,.8,0,1},
                                    {.09,.8,0,1,.91,.2,0,1,.91,.8,0,1}};
-        assert(worlds::sky(orbit::Night,v,uv,2));
+        assert(!airframe::available());
+        assert(worlds::draw({0xf3d629e48f19fe88ULL,0x0273f3c2,128,128,5},v,uv,2));
     }
     {
         WorldView world;
@@ -104,21 +109,36 @@ static void render(int w,int h) {
         assert(scene::begin(true));
         static registration::DepthGrid empty;
         registration::Frame pose{{0,0,-32},{1,0,0},{0,1,0},{0,0,1},1,0,0};
+        // Move the SHP1 hull into the right wing and check actual depth coverage.
+        pose.origin.x=16;
         assert(airframe::draw(pose,empty));
         scene::end();
         scene::restore(false);
     }
+    glGetIntegerv(GL_SCISSOR_BOX,clip);
+    assert(clip[0]==480 && clip[2]==2880 && glIsEnabled(GL_SCISSOR_TEST));
+    std::vector<float> depth(480*2160);
+    glReadPixels(3360,0,480,2160,GL_DEPTH_COMPONENT,GL_FLOAT,depth.data());
+    unsigned covered=0;
+    for (auto d:depth) if (d<1) ++covered;
+    assert(covered>100);
     GLint vp[4];
     glGetIntegerv(GL_VIEWPORT,vp);
     assert(vp[0]==480 && vp[2]==2880);
     const auto plate=canopy::forward();
     assert(plate && plate.wide);
-    {
-        const auto pass=active.full(Pass::Wide);
-        canopy::WideView view(pass);
-        canopy::paint(plate,canopy::Kite,pass.ortho);
-    }
+    canopy::display(plate,canopy::Kite);
+    glDisable(GL_SCISSOR_TEST);
     resolve(dc);
+    canopy::present();
+    flight=false;
+    assert(canopy::wideCockpit());
+    { WorldView menu; assert(!menu.expanded); }
+    TVertexStruct fragment{100,160,0,1,200,160,0,1,200,240,0,1};
+    assert(!dome(&fragment,1) && dome(&fragment,1,canopy::wideCockpit()));
+    { WorldView ship(false,canopy::wideCockpit()); assert(ship.expanded); }
+    canopy::present();
+    assert(!canopy::wideCockpit());
     assert(glGetError()==GL_NO_ERROR);
     input(true,false,true);
     assert(!active.wide && scene::backBuffer());

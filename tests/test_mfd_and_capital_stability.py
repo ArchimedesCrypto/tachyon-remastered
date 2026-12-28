@@ -22,6 +22,8 @@ def close_pass(entries, name):
     faces, span, marks = world.landmarks(entries, source)
     depth = t[:, :, 2].max() * 13 / 11
     x = 320 * depth / 686.21
+    if name == "sol_starbase":
+        x, depth = 0, span * 2
 
     def screen(points):
         q = 1 / (depth - points[:, :, 2])
@@ -39,6 +41,15 @@ def close_pass(entries, name):
     sparse = screen(t[keep])
     assert len(sparse) >= 5
     full = sparse
+    if name == "sol_starbase":
+        from itertools import combinations
+        centers = t[keep].mean(1)
+
+        def area(indices):
+            a, b, c = centers[list(indices)]
+            return np.linalg.norm(np.cross(b-a, c-a))
+
+        sparse = full[list(max(combinations(range(len(full)), 3), key=area))]
     if name == "bora_carrier":
         assert .49 < (u > 640).mean() < .55
         assert abs(q.max() / q.min() - 12) < .001
@@ -75,7 +86,8 @@ class Stability(unittest.TestCase):
             for name in ("bora_carrier", "alpha_starbase"):
                 (work/world.HULL_FILES[name]).write_bytes(registry._pack(name)[0])
                 data.append(replay(entries, name)[4:])
-            for name in ("bora_carrier", "alpha_starbase"):
+            (work/world.HULL_FILES["sol_starbase"]).write_bytes(registry._pack("sol_starbase")[0])
+            for name in ("bora_carrier", "alpha_starbase", "sol_starbase"):
                 data.append(close_pass(entries, name))
             subprocess.run([exe], cwd=work, input=b"".join(data), check=True, timeout=90)
 
@@ -140,7 +152,7 @@ static void miniature() {
     assert(lit>100 && glGetError()==GL_NO_ERROR);
 }
 
-static void capital(bool station) {
+static void capital(bool station,bool sol=false) {
     const unsigned index=readValue<unsigned>();
     const double x=readValue<double>(), depth=readValue<double>();
     std::vector<TVertexStruct> full(readValue<unsigned>()), sparse(readValue<unsigned>());
@@ -185,7 +197,23 @@ static void capital(bool station) {
         }
         auto& group=placement::scenery;
         assert(group.triangles==v.size());
-        if (station) {
+        if (sol) {
+            assert(group.resolve()<0);
+            if (frame%2) {
+                Frame ambiguous{};
+                assert(!group.fit(ambiguous));
+            }
+            placement::batch(unique,v.data(),1,true);
+            placement::end();
+            assert(group.resolve()==int(index));
+            if (frame%2) {
+                assert(group.matched==3);
+                auto inconsistent=group;
+                inconsistent.matches[0].camera.x+=.1*g.span;
+                Frame invalid{};
+                assert(!inconsistent.fit(invalid));
+            }
+        } else if (station) {
             assert(group.resolve()<0 && (group.hi-group.lo).length()<.65*g.span);
             // A late, unambiguous texture must keep earlier landmarks.
             if (frame%2) {
@@ -254,6 +282,7 @@ int main() {
     Glide.State.ClipMaxX=640; Glide.State.ClipMinY=0; Glide.State.ClipMaxY=480;
     capital(false);
     capital(true);
+    capital(true,true);
     placement::release();
     wglMakeCurrent(nullptr,nullptr);
     wglDeleteContext(context);

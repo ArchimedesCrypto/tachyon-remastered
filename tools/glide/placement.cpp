@@ -25,6 +25,7 @@
 #include "GLRender.h"
 #include "scene.h"
 #include "world_hulls.h"
+#include "layout.h"
 
 namespace placement {
 namespace {
@@ -32,6 +33,9 @@ using namespace registration;
 Candidate candidate, wing;
 fleet::Group exterior;
 world_hulls::Group scenery;
+struct WorldStats {
+    unsigned groups=0, ambiguous=0, geometry=0, blocked=0, drawFailed=0, drawn=0, staging=0;
+} worldStats;
 bool wingOriginal=false;
 unsigned wingChecked=0, wingRestored=0, wingDrawn=0, doubleDrawn=0;
 unsigned interruptedPairs=0, sampledPairs=0;
@@ -272,7 +276,9 @@ bool intervening(const materials::Key& k, const TVertexStruct* v, long count) {
 }
 } // namespace
 
-bool paint() { return mode() == Disabled || mode() == Marker; }
+bool allowPlate(const TVertexStruct* v,long count) { return !targetMfd(v,count); }
+
+static bool paint() { return mode() == Disabled || mode() == Marker; }
 
 bool collectLight(const materials::Key& key, const TVertexStruct* v, const TColorStruct* color,
                   const TTextureStruct* uv, long count) {
@@ -404,19 +410,29 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
     // World objects use the same scratch layer but have independent batch
     // boundaries. Never interrupt a pending fighter or its distant layer.
     const auto* surface=mode()==Kite && eligible && plates::enabled() && !candidate.batches &&
-        !wing.batches && !exterior.palette && !filePanels && Glide.WindowWidth==640 &&
+        !wing.batches && !filePanels && Glide.WindowWidth==640 &&
         Glide.WindowHeight==480 && Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT
         ? world_hulls::identify(key) : nullptr;
+    // Finish the preceding fighter without dropping the first world material.
+    if (surface && exterior.palette) flush();
     // scene::end has returned to the live buffer. A short sprite pass
     // can draw there without splitting the opaque hull on the scratch layer.
     if (scenery.triangles && !eligible && v && count>0 && count<=8 &&
         OpenGL.Texture && OpenGL.Blend && !Glide.State.DepthBufferWritting &&
         Glide.State.DepthBufferMode==GR_DEPTHBUFFER_WBUFFER && depthBatch(v,count)) return;
+    // Small unclassified opaque details also have independent hardware
+    // depth. Keep their pixels on the live buffer and collect the remaining
+    // hull materials across them. Never bridge another known fighter.
+    if (scenery.triangles && !surface && Glide.State.DepthBufferWritting &&
+        Glide.State.DepthBufferMode==GR_DEPTHBUFFER_WBUFFER && !OpenGL.Blend &&
+        (!OpenGL.Texture || (eligible && !fleet::identify(key) && !plates::mapped(key) &&
+         !sable::family(key.palette))) && depthBatch(v,count) && scene::opaqueDepth()) return;
     if (scenery.triangles && (!surface || !scenery.owners.intersect(surface->owners).any())) flush();
     if (surface) {
         const bool first=!scenery.triangles;
         if (scenery.add(*surface,v,count) && scene::begin(first)) staged=true;
         else {
+            ++worldStats.staging;
             if (staged) scene::restore();
             aperture::finish();
             scenery={};
@@ -424,7 +440,6 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
         }
         return;
     }
-    if (rejected) return;
     nextMaterial = OpenGL.Texture ? key.tag : 0;
     if (!bars && !candidate.batches && mode()==Kite && v && count>=2 && count<=48 &&
         !OpenGL.Blend && !Glide.State.DepthBufferWritting &&
@@ -480,7 +495,7 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
             const bool first=!exterior.palette;
             if (filePanels==7) exterior.view=personnel;
             if (!exterior.add(*surface,key.palette,v,count) || !scene::begin(first)) {
-                rejected=true;
+                exterior.envelope.invalid=true;
                 flush();
                 return;
             }
@@ -492,6 +507,7 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
         flush();
         return;
     }
+    if (rejected) return;
     if (!eligible && intervening(key, v, count)) {
         ++effects;
         return;
@@ -682,11 +698,21 @@ static bool fitKite(Frame& result,bool preview) {
 
 void flush() {
     canopy::flush();
+    // Cabin submission can also flush a pending hull before GLRender has
+    // opened its per-batch projection. An already wide viewport is a no-op.
+    presentation::WorldView view;
     if (scenery.triangles) {
         end();
         Frame pose{};
-        if (plates::enabled() && scenery.fit(pose) && background.behind(scenery.box) &&
-            airframe::draw(pose,background)) ++replaced;
+        ++worldStats.groups;
+        bool drawn=false;
+        if (!plates::enabled()) ++worldStats.blocked;
+        else if (!scenery.fit(pose)) {
+            if (scenery.resolve()<0) ++worldStats.ambiguous;
+            else ++worldStats.geometry;
+        } else if (!background.behind(scenery.box)) ++worldStats.blocked;
+        else if (!(drawn=airframe::draw(pose,background))) ++worldStats.drawFailed;
+        if (drawn) { ++worldStats.drawn; ++replaced; }
         else { scene::restore(); ++restored; }
         aperture::finish();
         scenery={};
@@ -698,7 +724,7 @@ void flush() {
         Frame pose{};
         if (staged) {
             ++clusters;
-            const bool fittedHull=!rejected && plates::enabled() && exterior.fit(pose);
+            const bool fittedHull=plates::enabled() && exterior.fit(pose);
             const int variant=world_hulls::preference();
             if (fittedHull && pose.hull==Hull::Poseidon && variant>=0 &&
                 world_hulls::profiles[variant].source==-1) {
@@ -725,7 +751,6 @@ void flush() {
         }
         exterior={};
         staged=false;
-        rejected=true;
         background.reset();
         return;
     }
@@ -978,6 +1003,7 @@ void present() {
         livePalette && (zoomed || ((live.support&Chase) && !(live.support&Approach))));
     zoomed=false;
     canopy::present();
+    airframe::endFrame();
     if (traffic.distant) ++split;
     if (sawSweep) ++wideSeen;
     sawSweep=false;
@@ -987,6 +1013,10 @@ void present() {
     if (frameNumber == 1 || (appeared == 1 && clusters) || (accepted == 1 && fitted) || frameNumber % 120 == 0) {
         GlideMsg("Placement: frame=%u candidates=%u fitted=%u batches=%u gaps=%u effects=%u matches=%u error=%.4f restored=%u replaced=%u\n",
                  frameNumber, appeared, accepted, largest, interleaved, effects, fitted, worst, restored, replaced);
+        if (worldStats.groups || worldStats.staging)
+            GlideMsg("World hulls: groups=%u drawn=%u unresolved=%u geometry=%u blocked=%u drawFailed=%u staging=%u\n",
+                     worldStats.groups,worldStats.drawn,worldStats.ambiguous,worldStats.geometry,
+                     worldStats.blocked,worldStats.drawFailed,worldStats.staging);
         if (recovered[0] || recovered[1] || recovered[2] || recovered[3]) {
             GlideMsg("Support: through=%u drive=%u pod=%u close=%u edge=%u chase=%u\n",
                      frameNumber, recovered[0], recovered[1], recovered[2], recovered[3], recovered[4]);
@@ -1138,6 +1168,7 @@ void release() {
     restored = replaced = interleaved = effects = 0;
     staged = rejected = false;
     scenery={};
+    worldStats={};
     exterior={};
     traffic={};
     wing={};

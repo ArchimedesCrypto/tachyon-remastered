@@ -192,10 +192,12 @@ bool compile(Asset& asset) {
     return true;
 }
 
-constexpr unsigned worldCapacity=4;
+constexpr unsigned worldCapacity=12;
 Study worldStudies[world_hulls::count]{};
 Study* worldRecent[worldCapacity]{};
-unsigned worldResidents=0;
+// The MRU prefix touched since the last swap is pinned. An over-capacity
+// sector may retain a stock model, but cannot churn its visible hulls.
+unsigned worldResidents=0, worldPinned=0;
 
 Study* worldStudy(unsigned index) {
     if (index>=world_hulls::count) return nullptr;
@@ -227,6 +229,7 @@ void touch(Study& study) {
     if (study.world) {
         unsigned i=0;
         while (i<worldResidents && worldRecent[i]!=&study) ++i;
+        if (i>=worldPinned) ++worldPinned;
         if (i==worldResidents) ++worldResidents;
         for (;i;--i) worldRecent[i]=worldRecent[i-1];
         worldRecent[0]=&study;
@@ -379,7 +382,8 @@ double projectedHeight(const Asset& asset, const registration::Frame& at, Vec or
 }
 } // namespace
 
-bool available() { return kite.ready || sable.ready || residents; }
+void endFrame() { worldPinned=0; }
+bool available() { return kite.ready || sable.ready || residents || worldResidents; }
 unsigned footprint(bool single) {
     auto& study=single ? sable : kite;
     return study.ready ? study.asset.footprint : 0;
@@ -393,6 +397,7 @@ static bool submit(const registration::Frame& measured, const registration::Dept
     Study* selected = world ? worldStudy(at.worldIndex) : selectStudy(at.hull);
     if (!selected) return false;
     auto& study = *selected;
+    if (world && !study.tried && worldPinned==worldCapacity) return false;
     if (!study.tried) prepare(study);
     if (!study.ready) return false;
     touch(study);
@@ -502,6 +507,7 @@ void release() {
     retire(sable);
     for (auto& study : fleet) retire(study);
     for (auto& study : worldStudies) if (study.tried) retire(study);
+    worldPinned=0;
     while (worldResidents) worldRecent[--worldResidents]=nullptr;
     while (residents) recent[--residents] = nullptr;
     gpu = {};

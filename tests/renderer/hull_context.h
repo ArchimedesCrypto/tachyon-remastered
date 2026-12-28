@@ -12,7 +12,12 @@
 OpenGLStruct OpenGL{};
 GlideStruct Glide{};
 void GlideMsg(const char*,...) {}
-namespace presentation { Layout active{}; bool widePlate=false; }
+namespace presentation {
+Layout active{};
+bool widePlate=false;
+WorldView::WorldView(bool,bool) {}
+WorldView::~WorldView() {}
+}
 bool art=true;
 namespace plates {
 bool enabled() { return art; }
