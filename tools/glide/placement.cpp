@@ -948,7 +948,7 @@ static bool drawStation(const world_hulls::Group& group) {
         const bool valid=(primary || secondary) && group.exterior(kit,trial,stationPass.unstaged,coverage);
         const unsigned category=valid ? 2 : (primary || secondary ? 1 : 0);
         if (stationTrace.enabled)
-            stationTrace.fit(kit,group.triangles,primary,secondary,coverage,valid,boundary);
+            stationTrace.fit(kit,group.triangles,primary,secondary,coverage,valid,boundary,*marks,alt);
         auto& reports=stationStats.reports[&kit-world_hulls::stations][category];
         if (reports<6) {
             ++reports;
