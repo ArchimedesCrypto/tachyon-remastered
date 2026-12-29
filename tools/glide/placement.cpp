@@ -818,19 +818,30 @@ static bool drawWorld(const world_hulls::Group& group) {
     }
     Frame pose{};
     const bool fit=group.fit(pose);
-    if (!fit && !group.miniature && course.empty() &&
-        history.covered(Hull::World,group.box,frameNumber,&group.owners)) return true;
     int index=fit ? int(pose.worldIndex) : group.resolve();
     if (index<0 && !group.miniature) {
         if (auto* prior=history.shared(group,frameNumber)) index=int(prior->pose.worldIndex);
     }
+    // The launch corridor shares Sol exterior uploads. Keep the staged
+    // architecture pass when inside the bay, even with a previous lock or
+    // a rigid hub fit. The near-plane LOD shortcut cannot prove clearance.
+    if (!group.miniature && index>=0 && !std::strcmp(world_hulls::profiles[index].label,"sol_starbase") &&
+        (group.nearest>1./500 || (fit && -pose.origin.z<=.5*pose.worldExtent.length()+1))) {
+        ++worldStats.blocked;
+        return false;
+    }
+    if (!fit && !group.miniature && course.empty() &&
+        history.covered(Hull::World,group.box,frameNumber,&group.owners)) return true;
     if (index<0) { ++worldStats.ambiguous; return false; }
     const auto& g=world_hulls::geometry[world_hulls::profiles[index].source];
     const bool track=!group.miniature && g.faces>2;
     auto* lock=track ? history.find(Hull::World,index,group.box,frameNumber) : nullptr;
+    // A repeated module has no unique correspondence until the current
+    // separation vote succeeds. Never translate or replay an old yard.
+    if (g.repeated && !fit) { ++worldStats.landmarks; return false; }
     // Losing the last rigid landmarks can also produce a nominal fit
     // using the axes and size of a much smaller visible fragment.
-    const bool wobble=lock && fit && group.matched<3 &&
+    const bool wobble=lock && fit && !g.repeated && group.matched<3 &&
         (pose.worldExtent.length()<.7*lock->pose.worldExtent.length() ||
          pose.worldExtent.length()>1.4*lock->pose.worldExtent.length() ||
          (pose.forward-lock->pose.forward).length()>.5);
@@ -862,7 +873,7 @@ static bool drawWorld(const world_hulls::Group& group) {
     if (!drawStudy(pose,group.miniature ? &pane : nullptr)) {
         // The asset can still fail projection when its rotated bounds
         // touch the eye. Retry only a previously submitted matching pose.
-        if (!lock || held || !drawStudy(lock->pose)) {
+        if (!lock || held || g.repeated || !drawStudy(lock->pose)) {
             ++worldStats.drawFailed;
             return false;
         }

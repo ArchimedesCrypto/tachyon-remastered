@@ -299,6 +299,31 @@ def landmarks(entries, source):
     marks = []
     ordered = np.argsort(signatures[:, 0], kind="stable")
     by_short = signatures[ordered]
+    if source == "MIRVISTA.OCF":
+        # All eight isolated faces are on ILANDBAY, a shared, independently
+        # placeable kit. Keep *all* occurrences of a few repeated signatures
+        # on the towers, arrays and hubs. Runtime resolves them by separation.
+        from tools.studio import ocf_probe as probe
+        parts = probe.assemble(entries, source)
+        keys = np.concatenate([np.repeat(p["key"], len(probe.triangles({k: p})))
+                               for k, p in parts.items()])
+        for key, copies, limit in (("ICOMTWR.PAK", 3, 6), ("ICOMARAY.PAK", 4, 2),
+                                   ("INODE2.PAK", 2, 3)):
+            for i in ordered[::-1]:
+                if keys[i] != key:
+                    continue
+                a, b = np.searchsorted(by_short[:, 0], signatures[i, 0] + np.array([-3, 4]))
+                group = ordered[a:b][np.abs(by_short[a:b]-signatures[i]).max(1) <= 3]
+                if (len(group) != copies or i != group.min() or np.any(keys[group] != key)
+                        or np.any(signatures[group] != signatures[i])):
+                    continue
+                marks.extend((*signatures[j], *centers[j]) for j in group)
+                limit -= 1
+                if not limit:
+                    break
+            if limit:
+                raise ValueError(f"Missing Mira Vista signatures for {key}")
+        return len(faces), span, marks
     for i in ordered[::-1]:
         if signatures[i, 0] < 20:
             break
@@ -387,7 +412,7 @@ def headers(entries):
         faces, span, marks = landmarks(entries, SOURCES[name])
         rows.append(f"    {{{faces},{span:.9g},{len(marks)},{{ // {name}")
         rows.extend("        {" + ",".join(map(str, mark)) + "}," for mark in marks)
-        rows.append("    }},")
+        rows.append("    },true}," if name == "mira_vista_shipyard" else "    }},")
     yield "world_keys.h", rows + ["};"]
 
 
