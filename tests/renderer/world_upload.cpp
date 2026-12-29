@@ -25,7 +25,10 @@ namespace ui_icons { void release() {} }
 namespace encyclopedia_plates { void release() {} }
 namespace media_plates { void release() {} }
 namespace dials { void present() {} void release() {} }
-namespace rooms { void present() {} void release() {} }
+namespace rooms {
+void observe(const materials::Key&,const TVertexStruct*,const TColorStruct*,long) {}
+void present() {} void release() {}
+}
 namespace navigation { void present() {} void release() {} }
 namespace contracts { void present() {} void release() {} }
 namespace terminal_screens { void reset() {} }

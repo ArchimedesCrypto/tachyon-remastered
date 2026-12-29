@@ -110,6 +110,7 @@ inline void wings(Paint edge,Paint field,Paint lamp,double scan=.36,double fade=
     const auto& o=pass.ortho;
     const double width=-o.left;
     Draw state;
+    glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
     glViewport(0,0,pass.viewport.width,pass.viewport.height);
     glEnable(GL_SCISSOR_TEST);
     glMatrixMode(GL_PROJECTION);

@@ -7,6 +7,8 @@
 #include "GLRender.h"
 #include "terminal.h"
 #include "deck.h"
+#include "terminal_keys.h"
+#include "job_board.h"
 #include "rooms.h"
 
 namespace rooms {
@@ -746,7 +748,65 @@ bool menu(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     ++stats().cursors;
     return true;
 }
+
+// A replacement needs a fully validated panel. Framing only needs to know
+// which terminal owns the margins. The first (unpadded) tile identifies the
+// theme even when a later tile, tint, depth or cloud fails replacement.
+struct Margins {
+    const terminal::Tube* tube=nullptr;
+    double fade=0;
+
+    template<unsigned N>
+    bool sheet(uint64_t tag,const navigation::Sheet (&pages)[N]) {
+        for (const auto& page:pages) if (page.tags[0]==tag) {
+            tube=&terminal::tube(page.theme);
+            return true;
+        }
+        return false;
+    }
+} margins;
+
+// The moving hangar has no sheet. NAV3 also survives alternate uploads
+// and clipped right edges on the other terminals. Accept a flat W plane,
+// including nonzero W, without relaxing the replacement or input checks.
+bool returnKey(const TVertexStruct* v) {
+    TVertexStruct pair[]={v[0],v[1]};
+    for (auto& t:pair) {
+        if (t.az!=v->az || t.bz!=v->az || t.cz!=v->az) return false;
+        t.az=t.bz=t.cz=0;
+        t.ax=std::round(t.ax); t.bx=std::round(t.bx); t.cx=std::round(t.cx);
+        t.ay=std::round(t.ay); t.by=std::round(t.by); t.cy=std::round(t.cy);
+    }
+    instruments::Rect b;
+    return instruments::rectangle(pair,b,655) && b.top>=370 &&
+           std::abs(b.height-29)<=1 &&
+           (std::abs(b.left-500)<=1 || std::abs(b.left-514)<=1) &&
+           (std::abs(b.width-140)<=1 || std::abs(b.right()-640)<=1);
+}
 } // namespace
+
+void observe(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,long count) {
+    if (k.width==256 && k.height==256 && k.format==11) {
+        if (margins.sheet(k.tag,terminal_screens::sheets) ||
+            margins.sheet(k.tag,contracts::sheets) || margins.sheet(k.tag,navigation::sheets)) {
+            // Opaque Glide draws need not populate vertex alpha.
+            const double alpha=OpenGL.Blend && c && c->aa>=0 && c->aa<=1 ? c->aa : 1;
+            const double tone=c && c->ar>=0 ? std::fmin(1.,c->ar*255./240) : 1;
+            margins.fade=1-alpha*tone;
+        }
+        return;
+    }
+    if (margins.tube || Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
+        Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT ||
+        (k.tag && (k.width!=256 || k.height!=32 || k.format!=11))) return;
+    for (long i=0;i+1<count;i+=2) {
+        if (!returnKey(v+i)) continue;
+        margins.tube=&terminal::greenTube;
+        for (auto theme:{navigation::Green,navigation::Amber,navigation::Violet})
+            if (navigation::buttonFace(k,false,theme)) margins.tube=&terminal::tube(theme);
+        return;
+    }
+}
 
 bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
           const TTextureStruct* uv, long count) {
@@ -755,22 +815,6 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return false;
     if (frame.active && (key.format==2 || (key.width==32 && key.height==32)))
         return menu(key,v,c,uv,count);
-    // The moving hangar has no room sheet. Its NAV3 face sits two rows
-    // below the map's return key and extends 14 pixels past the safe edge.
-    if (presentation::active.wide && !presentation::widePlate && !frame.active &&
-        count==2 && key.width==256 && key.height==32 && key.format==11 && !key.palette &&
-        OpenGL.DstBlend==GL_ONE_MINUS_SRC_ALPHA) {
-        instruments::Rect box;
-        if (instruments::rectangle(v,box,654) && box.at(514,425,140,29)) {
-            for (auto theme : {navigation::Green,navigation::Amber,navigation::Violet}) {
-                if (!navigation::buttonFace(key,false,theme)) continue;
-                const auto& tube=terminal::tube(theme);
-                terminal::wings(tube.edge,tube.field,tube.line);
-                break;
-            }
-        }
-        return false; // The game still draws the button.
-    }
     const unsigned minWidth=!frame.active || frame.room==deck::Alpha ? 64u : frame.sevenControls() ? 16u : 32u;
     if (key.format!=11 || key.palette || key.width<minWidth || count!=2 ||
         OpenGL.DstBlend!=GL_ONE_MINUS_SRC_ALPHA) return false;
@@ -808,6 +852,14 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
 }
 
 void present() {
+    // After placement and all Glide clears, before the stale-side clear and
+    // resolve. A hangar or model preview can already have set flight and
+    // widePlate without ever painting the margins. Preserve finished UI art.
+    if (margins.tube && (!presentation::widePlate || presentation::flight)) {
+        const auto& p=*margins.tube;
+        terminal::wings(p.edge,mix(p.edge,p.field,.65),p.line,.36,margins.fade);
+    }
+    margins={};
     // Both back buffers can retain a previous room through fades and art toggles.
     if (presentation::active.wide && !presentation::widePlate) {
         const auto safe=presentation::active.safe();
@@ -839,6 +891,7 @@ void present() {
 }
 
 void release() {
+    margins={};
     frame={};
     for (auto& state : states) {
         state.image.release();
