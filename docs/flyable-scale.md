@@ -125,12 +125,13 @@ python -m tools.lab --session makoreplay start --gpu --glide --uhd --widescreen 
 Restore the desired pilot before launch. Include the ramp, settled F2,
 Insert and Page Up before steering, Delete, F1 and repeat F2 at 550.
 After normal game exit, save the log before stopping the desktop. Keep
-it private. For example, from an x86 Visual Studio developer PowerShell
-at the repo root, use a fresh scratch directory on D:
+it private. From an x86 Visual Studio developer PowerShell at the repo
+root, use a fresh temporary directory and the lab's working directory.
 
 ```powershell
-$work = New-Item -ItemType Directory -Path "D:\Temp\mako-$(New-Guid)"
-docker cp ttf-lab-makoreplay:/home/pilot/OpenGLid.log "$work/flight.log"
+$work = New-Item -ItemType Directory -Path (Join-Path $env:TEMP "mako-$(New-Guid)")
+$labDir = docker inspect --format '{{.Config.WorkingDir}}' ttf-lab-makoreplay
+docker cp "ttf-lab-makoreplay:$labDir/OpenGLid.log" "$work/flight.log"
 cl /nologo /EHsc /std:c++17 /O2 /Itools/glide tools/lab/mako_replay.cpp "/Fo$work/replay.obj" "/Fe$work/replay.exe"
 Get-Content "$work/flight.log" | & "$work/replay.exe" > "$work/replay.txt"
 $LASTEXITCODE
