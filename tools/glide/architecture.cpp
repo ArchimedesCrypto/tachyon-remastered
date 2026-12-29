@@ -25,7 +25,8 @@ unsigned drawn[capacity]={},failed[capacity]={};
 
 bool prepare(Pipeline& shader,const char* fragment,const char* setting="role") {
     if (shader.tried) return shader.program!=0;
-    if (!api.programInfo) return false;
+    // A launch can precede the first model submission and scene setup.
+    if (!api.setMatrix && !api.load()) return false;
     shader.tried=true;
     shader.program=api.program(foundry::vertex,fragment);
     if (!shader.program) return false;
@@ -38,14 +39,29 @@ bool prepare(Pipeline& shader,const char* fragment,const char* setting="role") {
     return true;
 }
 
-bool ready() {
-    if (!scene::backBuffer()) return false;
+bool depthReady() {
     GLint func=0;
     GLboolean depth=0;
     glGetIntegerv(GL_DEPTH_FUNC,&func);
     glGetBooleanv(GL_DEPTH_WRITEMASK,&depth);
     return depth && glIsEnabled(GL_DEPTH_TEST) &&
            (func==GL_LESS || func==GL_LEQUAL) && !glIsEnabled(GL_STENCIL_TEST);
+}
+
+// Placement has already collected these triangles. If the camera sees only
+// a few clipped walls, its world fit can fail and restore the opaque layer.
+// Shade that layer in place so a successful fit can still discard it.
+bool target(bool closeBay,bool& staged) {
+    if (scene::backBuffer()) return true;
+    if (!closeBay) return false;
+    GLint program=0;
+    glGetIntegerv(GL_CURRENT_PROGRAM,&program);
+    if (program) return false;
+    // Only scene::end on a bound scene layer can return us to the main
+    // buffer. Reopen without clearing, never paint an arbitrary FBO.
+    scene::end();
+    staged=scene::backBuffer() && scene::begin(false);
+    return staged;
 }
 
 void paint(const Pipeline& shader,int role,const TVertexStruct* v,const TColorStruct* c,
@@ -89,7 +105,9 @@ bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
     const Role housing=identify(k,count);
     const yard::Finish finish=housing ? yard::None : yard::identify(k,count);
     const course::Role gate=course::identify(k,count);
-    if ((!housing && !finish && !gate) || !plates::enabled() || !airframe::available() ||
+    const bool bay=finish==yard::Bridge || finish==yard::Deck || finish==yard::Bay || finish==yard::Lock;
+    if ((!housing && !finish && !gate) || !plates::enabled() ||
+        (!bay && !airframe::available()) ||
         Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return false;
     light::Bounds b;
@@ -99,9 +117,15 @@ bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
     const int ix=role+(gate ? trainingOffset : housing ? 0 : int(RoleCount));
     Pipeline& shader=gate ? training : housing ? casing : coating;
     const char* fragment=gate ? course::fragment : housing ? foundry::fragment : yard::fragment;
-    const bool ok=valid && ready() && prepare(shader,fragment);
+    // Sol departure batches reach q >= .00268 even at the exit. Leave
+    // distant station staging alone (the same materials at q ~ .0006).
+    bool staged=false;
+    const bool ok=valid && depthReady() && prepare(shader,fragment) &&
+        target(bay && b.q.hi>1./500,staged);
     if (ok) {
         paint(shader,role,v,c,uv,count);
+        // The driver's early return skips the normal placement::end().
+        if (staged) scene::end();
         ++drawn[ix];
     } else ++failed[ix];
     const unsigned seen=drawn[ix]+failed[ix];
