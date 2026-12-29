@@ -22,12 +22,119 @@ struct Trace {
         registration::Box box;
         registration::Vec center{};
     };
-    bool enabled=requested();
+    bool enabled=requested(),complete=false;
     unsigned seen[kits]{}, pending[kits]{}, skipped=0;
     std::vector<Event> events;
 
+    // The full batch dump is one-shot. Keep a separate small summary for
+    // the dominant group per kit so a long hold can still expose a swap.
+    using Group=world_hulls::Group;
+    enum Action { None, PriorStock, Repeat, Submit, Reject, DrawFailed, Blocked };
+    struct Summary {
+        unsigned frame=0,groups=0,faces=0,batches=0,tags=0,accepted=0,unstaged=0;
+        unsigned marks=0,alternate=0,medium=0,strideMask=0,draws=0;
+        Action action=None;
+        const char* end="-";
+        Group::StationFit fit{},other{};
+    };
+    struct Stream {
+        Summary last{},current{},candidate{};
+        unsigned lines=0,after=0,lastLine=~0u;
+    } streams[kits];
+    static constexpr unsigned lineLimit=2048;
+
+    void inspect(const Group& group,const Group::Alternate& alt,const world_hulls::Landmarks& marks,
+                 const Group::StationFit& fit,const Group::StationFit& other) {
+        auto& row=streams[alt.kit-world_hulls::stations].candidate;
+        row.marks=marks.matched;
+        row.alternate=alt.matched;
+        row.medium=alt.medium.matched;
+        row.fit=fit;
+        row.other=other;
+        // Compare the old sampling phase at this exact pose, even on failure.
+        const double span=world_hulls::geometry[alt.kit->index].span;
+        const auto& pose=fit.pose;
+        unsigned bit=1;
+        for (const auto& a:alt.kit->anchors) {
+            if (fit.coverage.expected&bit) {
+                const auto p=pose.origin+(pose.across*a.x+pose.up*a.y+pose.forward*a.z)*(.01*span);
+                for (size_t j=0;j<group.samples.size();j+=8)
+                    if ((group.samples[j]-p).length()<.055*span) { row.strideMask|=bit; break; }
+            }
+            bit<<=1;
+        }
+    }
+
+    void finish(const Group& group,Action action,const char* end,unsigned accepted,unsigned unstaged) {
+        for (unsigned i=0;i<kits;++i) if (group.owners.has(world_hulls::stations[i].index)) {
+            auto& stream=streams[i];
+            auto& row=stream.current;
+            ++row.groups;
+            // A shared group can submit a different kit. Attribute actual
+            // draws only to its one verified winner, including small groups.
+            if (action==Submit && stream.candidate.fit.valid) ++row.draws;
+            if (row.faces<group.triangles) {
+                stream.candidate.groups=row.groups;
+                stream.candidate.draws=row.draws;
+                row=stream.candidate;
+                row.faces=group.triangles;
+                row.batches=group.batches;
+                row.tags=group.distinct;
+                row.action=action;
+                row.end=end;
+                row.accepted=accepted;
+                row.unstaged=unstaged;
+            }
+            stream.candidate={};
+        }
+    }
+
+    void summary(unsigned i,unsigned frame) {
+        auto& stream=streams[i];
+        auto& row=stream.current;
+        const auto& last=stream.last;
+        row.frame=frame;
+        if (row.groups || last.groups) {
+            const auto emit=[&](const Summary& r) {
+                if (stream.lines>=lineLimit) return;
+                ++stream.lines;
+                stream.lastLine=r.frame;
+                const char* names[]={"none","prior-stock","repeat","submit","reject","draw-failed","blocked"};
+                const auto& f=r.fit;
+                const auto& c=f.coverage;
+                const auto& p=f.pose;
+                const auto& o=r.other;
+                const auto& kit=world_hulls::stations[i];
+                const auto clears=[&](const Group::StationFit& fit) {
+                    return (fit.primary || fit.secondary) && kit.clears(fit.pose,world_hulls::geometry[kit.index].span);
+                };
+                GlideMsg("ST decision frame=%u kit=%s groups=%u draws=%u end=%s action=%s accepted=%u "
+                         "faces=%u batches=%u tags=%u marks=%u/%u/%u rigid=%u/%u medium=%d "
+                         "xyz=%.1f,%.1f,%.1f reflected=%d ambiguous=%d modules=%u/%u "
+                         "mask=%06x/%06x stride8=%06x live=%u:%06x unstaged=%u valid=%d clear=%d "
+                         "otherRigid=%u otherMask=%06x/%06x otherLive=%06x otherClear=%d\n",
+                         r.frame,world_hulls::profiles[world_hulls::stations[i].index].label,
+                         r.groups,r.draws,r.end,names[r.action],r.accepted,r.faces,r.batches,r.tags,
+                         r.marks,r.alternate,r.medium,f.primary,f.secondary,int(f.medium),
+                         p.origin.x,p.origin.y,p.origin.z,int(p.reflected()),int(f.ambiguous),
+                         c.hits,c.visible,c.mask,c.expected,r.strideMask,c.live,c.liveMask,r.unstaged,int(f.valid),
+                         int(clears(f)),o.primary+o.secondary,o.coverage.mask,o.coverage.expected,
+                         o.coverage.liveMask,int(clears(o)));
+            };
+            if (row.draws!=last.draws || row.action!=last.action || row.fit.valid!=last.fit.valid) {
+                if (last.groups && last.frame!=stream.lastLine) emit(last);
+                stream.after=3;
+            }
+            if (stream.after || !(frame%120)) emit(row);
+            if (stream.after) --stream.after;
+        } else stream.after=0;
+        stream.last=row;
+        row={};
+    }
+
     void batch(const materials::Key& k,const TVertexStruct* v,long n,bool eligible,bool world,
                bool miniature,unsigned active,unsigned parked) {
+        if (complete) return;
         if (events.size()>=limit) { ++skipped; return; }
         const unsigned flags=(eligible ? 1u : 0u) | (world ? 2u : 0u) | (miniature ? 4u : 0u) |
             (OpenGL.Texture ? 8u : 0u) | (OpenGL.Blend ? 16u : 0u) |
@@ -71,8 +178,10 @@ struct Trace {
     }
 
     void present(unsigned frame) {
-        bool emit=false,complete=true;
+        bool emit=false;
+        complete=true;
         for (unsigned i=0;i<kits;++i) {
+            summary(i,frame);
             if (pending[i]) emit=true;
             seen[i]|=pending[i];
             pending[i]=0;
@@ -91,7 +200,6 @@ struct Trace {
         }
         events.clear();
         skipped=0;
-        if (complete) enabled=false;
     }
 };
 }

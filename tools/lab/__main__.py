@@ -34,6 +34,7 @@ def main(argv=None):
         "--mako-trace", action="store_true", help="Log bounded Mako fit records for offline replay"
     )
     start.add_argument("--shape", choices=SHAPES, help="Opt into the enamel placement test")
+    start.add_argument("--station-studies", action="store_true", help="Stage the three shared station kits")
     render = start.add_mutually_exclusive_group()
     render.add_argument("--software", action="store_true", help="Request the built-in software renderer")
     render.add_argument("--glide", action="store_true", help="Use the locally built OpenGLide driver")
@@ -56,6 +57,10 @@ def main(argv=None):
     restart = actions.add_parser(
         "relaunch", help="After a normal quit, reopen the same temporary pilot desktop"
     )
+    for command in (launch, restart):
+        command.add_argument(
+            "--station-trace", action="store_true", help="Log station decisions for this Glide flight only"
+        )
     for command in (start, restart):
         for study in ("kite", "sable"):
             command.add_argument(
@@ -155,6 +160,7 @@ def main(argv=None):
                 widescreen=args.widescreen,
                 survey=args.survey,
                 mako_trace=args.mako_trace,
+                station_studies=args.station_studies,
                 study=args.study,
                 shape=args.shape,
                 kite_revision=args.kite_revision,
@@ -165,7 +171,7 @@ def main(argv=None):
             return 0
         desk.connect()
         if args.action == "launch":
-            desk.launch(formats=args.formats)
+            desk.launch(formats=args.formats, station_trace=args.station_trace)
         elif args.action == "checkpoint":
             path = pilots.checkpoint(desk)
             print(f"Retained {path.name}" if path else "No occupied pilot slot to save.")
@@ -177,6 +183,7 @@ def main(argv=None):
         elif args.action == "relaunch":
             desk.launch(
                 resume=True,
+                station_trace=args.station_trace,
                 refresh_driver=args.refresh_driver,
                 refresh_art=args.refresh_art,
                 kite_revision=args.kite_revision,

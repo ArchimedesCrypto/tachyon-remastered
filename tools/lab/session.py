@@ -274,6 +274,7 @@ class Desktop:
         widescreen=False,
         survey=False,
         mako_trace=False,
+        station_studies=False,
         study=None,
         shape=None,
         kite_revision=None,
@@ -293,6 +294,7 @@ class Desktop:
             "The placement test requires --glide --study enamel",
         )
         require(not mako_trace or shape == "kite", "Mako replay needs --shape kite")
+        require(not station_studies or shape == "kite", "Station studies need --shape kite")
         if kite_revision is not None or sable_revision is not None:
             require(shape == "kite", "Choose --shape kite to test ship revisions")
         cfg = video_settings(hardware, resolution, glide, uhd)
@@ -382,6 +384,8 @@ class Desktop:
                             self.run("sh", "-ec", f"set -C; cat > {name}", input_data=full)
                         if widescreen:
                             self.stage_wide_cabins()
+                        if station_studies:
+                            self.stage_station_studies()
                         for index, material in briefings.available():
                             self.run(
                                 "sh", "-ec", f"set -C; cat > LabBrief{index}.pack", input_data=material
@@ -419,6 +423,13 @@ class Desktop:
         if widescreen:
             self.run("sh", "-ec", "set -C; : > LabWidescreen.enabled")
 
+    def stage_station_studies(self):
+        from tools.glide import registry, world_packs
+
+        for kit in world_packs.STATION_KITS:
+            self.run("sh", "-ec", 'set -C; cat > "$1"', "station", world_packs.HULL_FILES[kit],
+                     input_data=registry.pack_study(kit))
+
     def stage_wide_cabins(self):
         for name in cabin.wide_names():
             try:
@@ -453,6 +464,7 @@ class Desktop:
         refresh_driver=False,
         refresh_art=False,
         formats=False,
+        station_trace=False,
         kite_revision=None,
         sable_revision=None,
     ):
@@ -460,6 +472,9 @@ class Desktop:
         require(self.id, "Connect to the test desktop first")
         require(resume or not (refresh_driver or refresh_art), "Use relaunch to refresh the lab")
         require(not (refresh_driver and refresh_art), "An art refresh includes the driver")
+        if station_trace:
+            require(not formats and self.run("sh", "-c", "if test -f Glide2x.dll; then echo glide; fi").strip() == "glide",
+                    "Station tracing requires a Glide desktop")
         if kite_revision is not None or sable_revision is not None:
             require(refresh_art, "Ship revisions on relaunch require --refresh-art")
         if formats:
@@ -531,7 +546,8 @@ class Desktop:
             print(f"Refreshed lab OpenGLide SHA-256 {digest}")
         cmd = "trap 'rmdir /tmp/flight-active' EXIT; WINEDEBUG=+loaddll wine ./space.exe > /tmp/flight.log 2>&1"
         script = [draw_formats.COMMAND, "formats", draw_formats.SUMMARY] if formats else [cmd]
-        call([*self.docker, "exec", "-d", self.id, "sh", "-c", *script])
+        env = ["-e", "TACHYON_STATION_TRACE=1"] if station_trace else []
+        call([*self.docker, "exec", "-d", *env, self.id, "sh", "-c", *script])
         self.focus_input()
         if self.run("sh", "-c", "if test -f Glide2x.dll; then echo glide; fi").strip():
             self.check_glide()

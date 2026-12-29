@@ -1099,14 +1099,17 @@ static bool drawStation(const world_hulls::Group& group) {
         const auto& g=world_hulls::geometry[kit.index];
         const auto* marks=group.landmarks(kit.index);
         if (!marks || group.triangles>2*g.faces) continue;
-        const auto fit=group.stationFit(alt,*marks,stationPass.unstaged);
+        world_hulls::Group::StationFit other;
+        const auto fit=group.stationFit(alt,*marks,stationPass.unstaged,stationTrace.enabled ? &other : nullptr);
         const auto& trial=fit.pose;
         const auto& coverage=fit.coverage;
         const unsigned primary=fit.primary,secondary=fit.secondary;
         const bool valid=fit.valid;
         const unsigned category=valid ? 2 : (primary || secondary ? 1 : 0);
-        if (stationTrace.enabled)
+        if (stationTrace.enabled) {
+            stationTrace.inspect(group,alt,*marks,fit,other);
             stationTrace.fit(kit,group.triangles,primary,secondary,coverage,valid,boundary,*marks,alt);
+        }
         auto& reports=stationStats.reports[&kit-world_hulls::stations][category];
         if (reports<6) {
             ++reports;
@@ -1136,10 +1139,16 @@ static bool drawStation(const world_hulls::Group& group) {
                  frameNumber,stationPass.count,boundary,action[outcome],accepted,group.owners.words[0],
                  b.left,b.top,b.right,b.bottom,1/b.nearQ,1/b.farQ,group.triangles);
     }
-    if (decision==StationPass::Covered) { ++stationStats.covered; return true; }
-    if (decision==StationPass::Stock) { ++stationStats.stock; return false; }
-    if (accepted!=1) { ++stationStats.failed; return false; }
-    if (!drawStudy(chosen)) { ++worldStats.drawFailed; return false; }
+    using Trace=station_trace::Trace;
+    const auto report=[&](Trace::Action action) {
+        if (stationTrace.enabled)
+            stationTrace.finish(group,action,boundary,accepted,unsigned(stationPass.unstaged.size()));
+    };
+    if (decision==StationPass::Covered) { ++stationStats.covered; report(Trace::Repeat); return true; }
+    if (decision==StationPass::Stock) { ++stationStats.stock; report(Trace::PriorStock); return false; }
+    if (accepted!=1) { ++stationStats.failed; report(Trace::Reject); return false; }
+    if (!drawStudy(chosen)) { ++worldStats.drawFailed; report(Trace::DrawFailed); return false; }
+    report(Trace::Submit);
     stationPass.record(group,chosen.worldIndex,chosen.origin);
     ++stationStats.drawn;
     ++worldStats.drawn;
@@ -1150,6 +1159,8 @@ static bool drawStation(const world_hulls::Group& group) {
 static bool drawWorld(const world_hulls::Group& group) {
     ++worldStats.groups;
     if (!plates::enabled() || !background.behind(group.box)) {
+        if (stationTrace.enabled && !group.miniature && world_hulls::stationKit(group.owners))
+            stationTrace.finish(group,station_trace::Trace::Blocked,boundary,0,unsigned(stationPass.unstaged.size()));
         ++worldStats.blocked;
         return false;
     }

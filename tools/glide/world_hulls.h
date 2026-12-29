@@ -27,6 +27,7 @@ struct Station {
     Vec anchors[24];
     Geometry alternate;
     Vec half;
+    Geometry medium{};
 
     bool clears(const Frame& pose,double span) const {
         if (-pose.origin.z>.5*span+1) return true;
@@ -125,19 +126,19 @@ struct Landmarks {
     // A repeated edge triple identifies a set of modules, never a particular
     // copy. Assign the observed centroids by their distances to other modules
     // before solving rotation. This is independent of material and draw order.
-    unsigned rigid(Frame& pose,const Geometry& g,bool reflected=false) const {
+    unsigned rigid(Frame& pose,const Geometry& g,bool reflected=false,bool distributed=false) const {
         if (!g.repeated) return orient(pose,g.span,false,reflected);
         if (matched<4) return 0;
         auto same=[](const Mark& a,const Mark& b) {
             return a.shortest==b.shortest && a.middle==b.middle && a.longest==b.longest;
         };
         Vec local[32];
-        unsigned options[32][7],sizes[32]{};
+        unsigned options[32][8],sizes[32]{};
         for (unsigned i=0;i<g.count;++i) {
             const auto& m=g.marks[i];
             local[i]=Vec{double(m.x),double(m.y),double(m.z)}*(g.span/50000);
             for (unsigned j=0;j<matched;++j) if (same(m,g.marks[matches[j].mark])) {
-                if (sizes[j]==7) return 0;
+                if (sizes[j]==8) return 0;
                 options[j][sizes[j]++]=i;
             }
         }
@@ -166,7 +167,7 @@ struct Landmarks {
             resolved.seen|=1u<<selected;
             resolved.matches[resolved.matched++]={local[selected],matches[i].camera,selected};
         }
-        return resolved.orient(pose,g.span,false,reflected);
+        return resolved.orient(pose,g.span,false,reflected,distributed);
     }
 
     // The shard cards and mover have just one or two triangles. Require
@@ -178,7 +179,7 @@ struct Landmarks {
                                       (matches[0].camera-matches[1].camera).length())<g.span*.002;
     }
 
-    unsigned orient(Frame& pose,double span,bool unique=false,bool reflected=false) const {
+    unsigned orient(Frame& pose,double span,bool unique=false,bool reflected=false,bool distributed=false) const {
         // A clipped, independently identified hull can lose its fourth
         // landmark. Three non-collinear centroids determine a rigid pose.
         // Require a wide baseline and tighter agreement in this case.
@@ -198,6 +199,13 @@ struct Landmarks {
                     const Vec side=(matches[l].local-a.local)*k;
                     const double area=axis.cross(side).length();
                     if (triple && (axis.length()<10 || area<axis.length()*10)) continue;
+                    // A medium yard needs a broad triangle even after the
+                    // separation vote. Use its longest side for an order-
+                    // independent altitude test (units per thousand).
+                    if (distributed) {
+                        const double longest=std::fmax(axis.length(),std::fmax(side.length(),(side-axis).length()));
+                        if (longest<80 || area<longest*20) continue;
+                    }
                     if (best==matched && area<=widest) continue;
                     fleet::Basis local,live;
                     if (!local.make(axis,side) ||
@@ -210,6 +218,9 @@ struct Landmarks {
                                          live.apply({local.x.y,local.y.y,local.z.y}),
                                          live.apply({local.x.z,local.y.z,local.z.z})};
                     const auto center=a.camera-r.apply(a.local);
+                    if (distributed &&
+                        ((center+r.apply(matches[j].local)-matches[j].camera).length()>=span*.002 ||
+                         (center+r.apply(matches[l].local)-matches[l].camera).length()>=span*.002)) continue;
                     unsigned inliers=0;
                     for (unsigned m=0;m<matched;++m)
                         if ((center+r.apply(matches[m].local)-matches[m].camera).length()<span*(triple ? .0002 : .002))
@@ -241,7 +252,7 @@ struct Group : Landmarks {
 
     struct Owner : Landmarks { unsigned index; };
     std::vector<Owner> shared;
-    struct Alternate : Landmarks { const Station* kit; };
+    struct Alternate : Landmarks { const Station* kit; Landmarks medium; };
     std::vector<Alternate> alternate;
     std::vector<Vec> samples;
     unsigned batches=0;
@@ -301,21 +312,26 @@ struct Group : Landmarks {
         for (long i=0;i<n;++i) {
             const auto& t=batch[i];
             if (!point(t.ax,t.ay,t.az) || !point(t.bx,t.by,t.bz) || !point(t.cx,t.cy,t.cz)) return false;
-            if (sample && !((triangles-n+i)%8) && samples.size()<4096)
+            // A clipped module can contribute just one face. Striding across
+            // batches made its evidence depend on unrelated earlier culling.
+            // Bound storage above twice the largest station face count.
+            if (sample && samples.size()<32768)
                 samples.push_back((camera(t.ax,t.ay,t.az)+camera(t.bx,t.by,t.bz)+camera(t.cx,t.cy,t.cz))*(1./3));
             if (!interior(t.ax,t.ay) || !interior(t.bx,t.by) || !interior(t.cx,t.cy)) continue;
             const Vec a=camera(t.ax,t.ay,t.az),b=camera(t.bx,t.by,t.bz),c=camera(t.cx,t.cy,t.cz);
-            if (sample) for (auto& alt:alternate) if (owners.has(alt.kit->index))
+            if (sample) for (auto& alt:alternate) if (owners.has(alt.kit->index)) {
                 alt.observe(alt.kit->alternate,a,b,c);
+                if (alt.kit->medium.count) alt.medium.observe(alt.kit->medium,a,b,c);
+            }
             if (g && g->count) observe(*g,a,b,c);
             for (auto& owner:shared) owner.observe(geometry[owner.index],a,b,c);
         }
         return owners.any();
     }
 
-    int resolve() const {
+    int resolve(bool usePreference=true) const {
         int selected=-1;
-        if (preferred>=0 && profiles[preferred].source>=0 && owners.has(profiles[preferred].source))
+        if (usePreference && preferred>=0 && profiles[preferred].source>=0 && owners.has(profiles[preferred].source))
             selected=preferred;
         else for (unsigned i=0;i<count;++i) if (owners.has(i)) {
             if (selected>=0) return -1;
@@ -334,27 +350,30 @@ struct Group : Landmarks {
     // A platform can give a precise rigid fit for the wrong station. Check
     // independent modules in the original logical camera before submitting
     // the exterior. Count only centres actually inside the game's clip.
-    struct Coverage { unsigned visible=0,hits=0,live=0,mask=0,expected=0; };
+    struct Coverage { unsigned visible=0,hits=0,live=0,mask=0,expected=0,liveMask=0; };
     bool exterior(const Station& s,const Frame& pose,const std::vector<Vec>& unstaged,Coverage& coverage) const {
         const auto& g=geometry[s.index];
         if (pose.worldExtent.x || pose.worldExtent.y || pose.worldExtent.z!=g.span ||
             !s.clears(pose,g.span) || distinct<2) return false;
+        // The casino shares Earth kit pieces. Preserve its original
+        // acceptance and ambiguity tests, including the sampling phase.
+        const unsigned step=std::strcmp(profiles[s.index].label,"atlantic_casino")==0 ? 8 : 1;
         for (const auto& a:s.anchors) {
             const Vec p=pose.origin+(pose.across*a.x+pose.up*a.y+pose.forward*a.z)*(.01*g.span);
             if (!interior(centerX-focal*p.x/p.z,centerY+focal*p.y/p.z)) continue;
             ++coverage.visible;
             // Allow for module radius, quantization and back-face culling.
-            auto present=[&](const std::vector<Vec>& points) {
-                for (const auto& sample:points) {
-                    const Vec d=sample-p;
+            auto present=[&](const std::vector<Vec>& points,unsigned stride) {
+                for (size_t i=0;i<points.size();i+=stride) {
+                    const Vec d=points[i]-p;
                     if (d.x*d.x+d.y*d.y+d.z*d.z<.055*.055*g.span*g.span) return true;
                 }
                 return false;
             };
             const unsigned bit=1u<<(&a-s.anchors);
             coverage.expected|=bit;
-            if (present(samples)) { ++coverage.hits; coverage.mask|=bit; }
-            coverage.live+=present(unstaged);
+            if (present(samples,step)) { ++coverage.hits; coverage.mask|=bit; }
+            if (present(unstaged,1)) { ++coverage.live; coverage.liveMask|=bit; }
         }
         // A small detail can touch two nearby probes. Distributed kit
         // geometry already on the live buffer cannot be replaced safely.
@@ -365,10 +384,11 @@ struct Group : Landmarks {
         Frame pose{};
         Coverage coverage{};
         unsigned primary=0,secondary=0;
-        bool valid=false;
+        bool valid=false,medium=false,ambiguous=false;
     };
 
-    StationFit stationFit(const Alternate& alt,const Landmarks& marks,const std::vector<Vec>& unstaged) const {
+    StationFit stationFit(const Alternate& alt,const Landmarks& marks,const std::vector<Vec>& unstaged,
+                          StationFit* other=nullptr) const {
         const auto& kit=*alt.kit;
         const auto& g=geometry[kit.index];
         StationFit fits[2];
@@ -379,17 +399,30 @@ struct Group : Landmarks {
         if (!fits[0].primary && !fits[1].primary)
             for (unsigned i=0;i<2;++i)
                 fits[i].secondary=alt.rigid(fits[i].pose,kit.alternate,i!=0);
+        // Only an independently identified yard with no established pose
+        // may use the medium-detail family. Keep both normals in contention.
+        if (kit.medium.count && resolve(false)==int(kit.index) &&
+            !fits[0].primary && !fits[1].primary && !fits[0].secondary && !fits[1].secondary)
+            for (unsigned i=0;i<2;++i) {
+                fits[i].secondary=alt.medium.rigid(fits[i].pose,kit.medium,i!=0,true);
+                fits[i].medium=true;
+            }
         for (auto& fit:fits)
             fit.valid=(fit.primary || fit.secondary) && exterior(kit,fit.pose,unstaged,fit.coverage);
         // Off-plane landmark agreement takes precedence. Do not use a
         // weaker pose to bypass a clearance or live-geometry rejection.
         const unsigned a=fits[0].primary+fits[0].secondary,b=fits[1].primary+fits[1].secondary;
-        if (a!=b) return fits[b>a];
+        const auto select=[&](unsigned i) {
+            if (other) *other=fits[1-i];
+            return fits[i];
+        };
+        if (a!=b) return select(b>a);
         // A flat deck can fit both ways. Require the rest of the staged
         // assembly to distinguish the two normals, otherwise keep stock.
-        if (fits[0].valid!=fits[1].valid) return fits[fits[1].valid];
+        if (fits[0].valid!=fits[1].valid) return select(fits[1].valid);
+        fits[0].ambiguous=fits[0].valid;
         fits[0].valid=false;
-        return fits[0];
+        return select(0);
     }
 
     bool fit(Frame& pose) const {

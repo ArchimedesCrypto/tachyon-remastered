@@ -11,6 +11,7 @@ DEPLOYED = {
     "training_mine": "SGPOD.PAK",
 }
 HULL_FILES = {n: f"Lab_{n}.pack" for n, group in registry.REGISTRY.items() if group != "flyable"}
+STATION_KITS = ("mira_vista_shipyard", "atlantic_casino", "ganymede_station")
 # Shared exteriors have one default. Tern is an alternative freighter study.
 VARIANTS = {"zeus_carrier": "galspan_carrier", "manta_fighter": "pirate_manta",
             "tern": "light_freighter", "claw_fighter": "poseidon",
@@ -384,6 +385,45 @@ def station_marks(entries, source):
     return result
 
 
+def yard_medium_marks(entries):
+    """Mixed LOD Mira Vista. Require the same assignments at every matching detail level."""
+    import numpy as np
+    from tools.studio import ocf_probe as probe
+
+    parts = probe.assemble(entries, "MIRVISTA.OCF")
+    ref = probe.triangles(parts)
+    center = (ref.max((0, 1)) + ref.min((0, 1))) / 2
+    scale = 50000 / np.linalg.norm(np.ptp(ref, axis=(0, 1)))
+    chunks, names, levels = [], [], []
+    for key, part in parts.items():
+        name = part["key"]
+        for level in range(min(3, entries[name].fields(44, "I")[0])):
+            meshes = probe.model(entries[name], {}, level=level)[0]
+            faces = probe.triangles({key: dict(part, meshes=meshes)})
+            chunks.append(faces)
+            names.extend([name] * len(faces))
+            levels.extend([level] * len(faces))
+    faces, names, levels = np.concatenate(chunks), np.array(names), np.array(levels)
+    edges = np.linalg.norm(faces - np.roll(faces, 1, axis=1), axis=2)
+    edges = np.rint(np.sort(edges, axis=1) * scale).astype(int)
+    centers = np.rint((faces.mean(1) - center) * scale).astype(int)
+    for name, copies, limit in (("ICOMARAY.PAK", 4, 4), ("INODE3.PAK", 8, 2)):
+        indices = np.flatnonzero((names == name) & (levels == 1))
+        for i in indices[np.argsort(-edges[indices, 0], kind="stable")]:
+            near = np.flatnonzero(np.abs(edges - edges[i]).max(1) <= 3)
+            group = near[levels[near] == 1]
+            if (len(group) != copies or i != group[0] or np.any(names[near] != name)
+                    or np.any(edges[near] != edges[i]) or len(set(map(tuple, centers[group]))) != copies
+                    or len(set(map(tuple, centers[near]))) != copies):
+                continue
+            yield from ((*edges[j], *centers[j]) for j in group)
+            limit -= 1
+            if not limit:
+                break
+        if limit:
+            raise ValueError(f"Missing medium signatures for {name}")
+
+
 def station_anchors(entries, source):
     """Coarse module centres for an independent check of the entire projection."""
     import numpy as np
@@ -486,7 +526,7 @@ def headers(entries):
         rows.extend("        {" + ",".join(map(str, mark)) + "}," for mark in marks)
         rows.append("    },true}," if name == "mira_vista_shipyard" else "    }},")
     rows += ["};", "constexpr Station stations[] = {"]
-    for name in ("mira_vista_shipyard", "atlantic_casino", "ganymede_station"):
+    for name in STATION_KITS:
         rows.append(f"    {{{names.index(name)},{{ // {name}")
         anchors = ["{" + ",".join(map(str, point)) + "}" for point in station_anchors(entries, SOURCES[name])]
         rows.extend("        " + ",".join(anchors[i:i+4]) + "," for i in range(0, len(anchors), 4))
@@ -494,7 +534,12 @@ def headers(entries):
         rows.extend("        {" + ",".join(map(str, mark)) + "}," for mark in station_marks(entries, SOURCES[name]))
         # Round the retail half extents outwards for conservative near-plane tests.
         half = np.ceil(np.ptp(reference(entries, SOURCES[name]), axis=(0, 1)) / 2).astype(int)
-        rows.append("    },true},{" + ",".join(map(str, half)) + "}},")
+        row = "    },true},{" + ",".join(map(str, half)) + "}"
+        if name == "mira_vista_shipyard":
+            rows.append(row + ",{geometry[%d].faces,geometry[%d].span,32,{" % (names.index(name), names.index(name)))
+            rows.extend("        {" + ",".join(map(str, mark)) + "}," for mark in yard_medium_marks(entries))
+            row = "    },true}"
+        rows.append(row + "},")
     yield "world_keys.h", rows + ["};"]
 
 

@@ -194,6 +194,35 @@ class IsolationTests(unittest.TestCase):
             self.assertEqual(summary, session.draw_formats.SUMMARY)
 
     @patch("tools.lab.session.local_docker", return_value=["docker"])
+    def test_station_studies_require_placement_and_stage_every_competitor(self, _docker):
+        desk = session.Desktop("case")
+        with self.assertRaisesRegex(ValueError, "shape kite"):
+            desk.start(station_studies=True)
+        with patch.object(desk, "run") as run, patch("tools.glide.registry.pack_study", side_effect=str.encode):
+            desk.stage_station_studies()
+            names = ("mira_vista_shipyard", "atlantic_casino", "ganymede_station")
+            self.assertEqual([(c.args[-1], c.kwargs["input_data"]) for c in run.call_args_list],
+                             [(f"Lab_{name}.pack", name.encode()) for name in names])
+
+    @patch("tools.lab.session.local_docker", return_value=["docker"])
+    def test_station_trace_is_scoped_to_one_glide_launch(self, _docker):
+        desk = session.Desktop("case")
+        desk.id = "a" * 64
+        with patch.object(desk, "run", return_value="") as run, patch.object(session, "call") as spawn, \
+                patch.object(desk, "check_glide"):
+            with self.assertRaisesRegex(ValueError, "Glide"):
+                desk.launch(station_trace=True)
+            run.return_value = "glide"
+            with self.assertRaisesRegex(ValueError, "Glide"):
+                desk.launch(station_trace=True, formats=True)
+            spawn.assert_not_called()
+            for resume in (False, True):
+                desk.launch(station_trace=True, resume=resume)
+                self.assertEqual(spawn.call_args.args[0][3:6], ["-e", "TACHYON_STATION_TRACE=1", desk.id])
+            desk.launch(resume=True)
+            self.assertEqual(spawn.call_args.args[0][3], desk.id)
+
+    @patch("tools.lab.session.local_docker", return_value=["docker"])
     def test_startup_window_disappears_during_focus(self, _docker):
         desk = session.Desktop("case")
         with patch.object(desk, "run", side_effect=[RuntimeError("X Error: BadWindow"), ""]) as run:
