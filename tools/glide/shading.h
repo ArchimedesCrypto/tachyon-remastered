@@ -72,22 +72,22 @@ void main() {
     float edge = fifth(1.0-clamp(dot(n,v),0.0,1.0));
     // Low neutral skylight. Blur out the environment as the microsurface
     // gets rougher, retaining a grazing reflection on polished edges.
-    vec3 floorLight = vec3(0.035,0.039,0.045);
-    vec3 sky = vec3(0.145,0.16,0.18);
+    vec3 floorLight = vec3(0.018,0.020,0.024);
+    vec3 sky = vec3(0.065,0.073,0.085);
     vec3 ambient = mix(floorLight,sky,0.5+0.5*n.y);
     vec3 environment = mix(floorLight,sky,0.5+0.5*r.y*(1.0-rough));
     vec3 fresnel = mix(f0,max(f0,vec3(1.0-rough)),edge);
     vec3 lit = ambient*(1.0-fresnel)*diffuse + environment*fresnel*(1.0-0.65*rough);
     // Camera-space sun, aft rim and bounce for the compatibility pass.
-    lit += vec3(3.8,3.56,3.23)*illuminate(n,v,normalize(vec3(-0.66,0.72,0.33)),diffuse,f0,rough,0.10);
-    lit += vec3(2.3,3.4,4.2)*illuminate(n,v,normalize(vec3(0.45,0.8,-0.39)),diffuse,f0,rough,0.075);
-    lit += vec3(1.1,1.28,1.55)*illuminate(n,v,normalize(vec3(0.51,-0.18,0.84)),diffuse,f0,rough,0.30);
+    lit += vec3(2.35,2.20,2.00)*illuminate(n,v,normalize(vec3(-0.76,0.61,0.24)),diffuse,f0,rough,0.10);
+    lit += vec3(0.86,1.16,1.35)*illuminate(n,v,normalize(vec3(0.46,0.64,-0.62)),diffuse,f0,rough,0.075);
+    lit += vec3(0.12,0.14,0.17)*illuminate(n,v,normalize(vec3(0.51,-0.18,0.84)),diffuse,f0,rough,0.30);
 
     // Reduce saturation slightly on reflective paint before the per-channel
     // curve. Keep the authored lamp colors independent of the rig.
     lit = mix(lit,vec3(dot(lit,vec3(0.2126,0.7152,0.0722))),0.085);
     // ACES fitted curve in linear light, followed by the sRGB transfer.
-    vec3 x = max(vec3(0.0),1.15*lit + light);
+    vec3 x = max(vec3(0.0),0.92*lit + light);
     vec3 c = (x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14);
     c = mix(c*12.92,1.055*pow(c,vec3(1.0/2.4))-0.055,step(vec3(0.0031308),c));
     gl_FragColor = vec4(attributes.z * clamp(c,0.0,1.0), tint.a);

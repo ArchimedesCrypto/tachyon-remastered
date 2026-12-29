@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #pragma once
 #include "engine_bridge.h"
+#include "engine_catalog.h"
+#include <cstdio>
 #include "shape.h"
 #include <windows.h>
 #include <GL/gl.h>
@@ -16,6 +18,11 @@ struct Instance {
     Asset asset;
 };
 
+inline float determinant(const float* m) {
+    return m[0]*(m[4]*m[8]-m[5]*m[7])+m[1]*(m[5]*m[6]-m[3]*m[8])+
+           m[2]*(m[3]*m[7]-m[4]*m[6]);
+}
+
 inline bool valid(const Instance& i) {
     if (!i.objectPtr || !i.modelPtr || (!i.asset.mesh && !i.asset.list) || !(i.nearZ>0 && i.farZ>i.nearZ &&
         i.farZ<=32768 && i.focal>0 && i.focal<65536 && std::abs(i.cx)<640 && std::abs(i.cy)<480))
@@ -24,8 +31,7 @@ inline bool valid(const Instance& i) {
         if (!(std::abs(p[j])<=32768)) return false;
     for (auto m : {i.mat,i.asset.axes}) {
         for (int j=0;j<9;j++) if (!(std::abs(m[j])<=32768)) return false;
-        if (!(std::abs(m[0]*(m[4]*m[8]-m[5]*m[7])+m[1]*(m[5]*m[6]-m[3]*m[8])+
-                       m[2]*(m[3]*m[7]-m[4]*m[6]))>0)) return false;
+        if (!(std::abs(determinant(m))>0)) return false;
     }
     return true;
 }
@@ -81,6 +87,7 @@ static MeshApi gpu = {};
 struct Part {
     shape::Surface material;
     GLuint array, buffers[2];
+    bool reversed;
 };
 struct Level {
     Part parts[32];
@@ -154,6 +161,22 @@ void input(GLint slot, int width, size_t offset) {
 
 bool uploadPart(const Resident& asset, Part& part, const shape::Part& data) {
     part.material = data.surface;
+    // Some resolver meshes wind against their normals. Determine the sign
+    // once at upload, skipping degenerate faces.
+    part.reversed=false;
+    for (size_t j=0;j+2<data.indices.size();j+=3) {
+        const auto& a=data.vertices[data.indices[j]];
+        const auto& b=data.vertices[data.indices[j+1]];
+        const auto& c=data.vertices[data.indices[j+2]];
+        float frame[9];
+        for (int k=0;k<3;++k) {
+            frame[k]=b.position[k]-a.position[k];
+            frame[k+3]=c.position[k]-a.position[k];
+            frame[k+6]=a.normal[k]+b.normal[k]+c.normal[k];
+        }
+        float sign=determinant(frame);
+        if (std::abs(sign)>1e-10f) { part.reversed=sign<0; break; }
+    }
     gpu.arrays(1, &part.array);
     gpu.buffers(2, part.buffers);
     if (!part.array || !part.buffers[0] || !part.buffers[1]) return false;
@@ -201,7 +224,43 @@ struct PartMaps {
     }
 };
 
-void render(const Resident& asset, const Part& part, PartMaps& maps) {
+namespace {
+bool verified(); // engine_bridge.cpp checks the image base and full executable digest.
+}
+
+inline int liveBrightness() {
+    __try {
+        const unsigned value=*reinterpret_cast<const volatile unsigned*>(0x5B2C9C);
+        if (value<=255) return int(value);
+    } __except(EXCEPTION_EXECUTE_HANDLER) {}
+    return -1;
+}
+
+inline int savedBrightness() {
+    unsigned value=128;
+    if (FILE* file=fopen("space.sav","rb")) {
+        if (fseek(file,0xdc,SEEK_SET) || fread(&value,sizeof value,1,file)!=1 || value>255)
+            value=128;
+        fclose(file);
+    }
+    return int(value);
+}
+
+inline float brightness() {
+    static const bool pinned=uintptr_t(GetModuleHandleW(nullptr))==0x400000 && verified();
+    int value=pinned ? liveBrightness() : -1;
+    if (value<0) {
+        static const int saved=savedBrightness();
+        value=saved;
+    }
+    // Retail LUT evaluated at mid-grey (128 -> sqrt(255*128) ~= 181).
+    // Keep fractional shifts so a slider step cannot cause a visible jump.
+    return 1.f+(value*.5f-64.f)*53.f/(128.f*128.f);
+}
+
+void render(const Resident& asset, const Part& part, PartMaps& maps, float gain, bool reflected) {
+    // Positive camera Z reverses glTF winding. Lens and viewport Y flips cancel.
+    glFrontFace(reflected!=part.reversed ? GL_CCW : GL_CW);
     const shape::Surface& m = part.material;
     gpu.activate(part.array);
     maps.bind(asset, 0, m.colorMap);
@@ -210,7 +269,7 @@ void render(const Resident& asset, const Part& part, PartMaps& maps) {
     api.setVector(asset.enabled, float(m.colorMap != 0), float(m.metalMap != 0), float(m.lightMap != 0));
     api.setColor(asset.tint, m.tint[0], m.tint[1], m.tint[2], m.tint[3]);
     api.setVector(asset.emission, m.emission[0], m.emission[1], m.emission[2]);
-    api.setVector(asset.attributes, m.metallic, m.roughness, 1.0f);
+    api.setVector(asset.attributes, m.metallic, m.roughness, gain);
     glDrawElements(GL_TRIANGLES, m.indices, GL_UNSIGNED_INT, nullptr);
 }
 
@@ -266,11 +325,31 @@ inline int Resident::lod(float focal,float nearZ) const {
     return levels[1].count && (top-bottom)*focal*std::abs(projection[5])*viewport[3]*.5f<threshold;
 }
 
+// The bridge still supplies pre-loader assembly frames. Recognize only
+// catalogued scale/translation pairs, leaving arbitrary resolver poses intact.
+inline const engine_catalog::Assembly* legacyAssembly(const Asset& asset) {
+    const auto m=asset.axes;
+    if (m[1] || m[2] || m[3] || m[4] || m[6] || m[8]) return nullptr;
+    for (const auto& a:engine_catalog::assemblies)
+        if (m[0]==a.scale[0] && m[5]==a.scale[1] && m[7]==-a.scale[2] &&
+            std::abs(asset.offset[0]-a.offset[0])<1e-7f &&
+            std::abs(asset.offset[1]+a.offset[2])<1e-7f &&
+            std::abs(asset.offset[2]-a.offset[1])<1e-7f) return &a;
+    return nullptr;
+}
+
 // Keep the driver's pixel-space projection and depth range. After division
 // the third coordinate is exactly Glide's reciprocal W.
 inline void draw(const Instance& i) {
+    constexpr GLenum framebufferSRGB=0x8DB9;
+    const GLboolean srgb=glIsEnabled(framebufferSRGB);
     glPushAttrib(GL_ALL_ATTRIB_BITS);
-    glDisable(GL_CULL_FACE);
+    glDisable(GL_COLOR_SUM);
+    glDisable(framebufferSRGB); // GL_FRAMEBUFFER_SRGB: the shader already encodes sRGB.
+    glEnable(GL_CULL_FACE);
+    glCullFace(GL_BACK);
+    const bool reflected=(determinant(i.mat)<0)!=(determinant(i.asset.axes)<0);
+    glFrontFace(reflected ? GL_CCW : GL_CW);
     glDisable(GL_POLYGON_OFFSET_FILL);
     glDisable(GL_ALPHA_TEST);
     glDisable(GL_BLEND);
@@ -295,7 +374,10 @@ inline void draw(const Instance& i) {
         glMultMatrixf(a);
     };
     transform(i.mat,i.pos);
-    transform(i.asset.axes,i.asset.offset);
+    if (const auto* a=legacyAssembly(i.asset)) {
+        glTranslatef(a->offset[0],a->offset[1],a->offset[2]);
+        glScalef(a->scale[0],a->scale[1],a->scale[2]);
+    } else transform(i.asset.axes,i.asset.offset);
 
     if (i.asset.mesh) {
         const auto& mesh=*i.asset.mesh;
@@ -306,6 +388,7 @@ inline void draw(const Instance& i) {
         api.setVector(mesh.lens,i.cx,i.cy,i.focal);
         const Level& level=mesh.levels[mesh.lod(i.focal,i.nearZ)];
         PartMaps maps;
+        const float gain=brightness();
         for (unsigned pass=0;pass<2;++pass) {
             if (pass) {
                 glEnable(GL_BLEND);
@@ -313,12 +396,14 @@ inline void draw(const Instance& i) {
                 glDepthMask(GL_FALSE);
             }
             for (unsigned j=0;j<level.count;++j)
-                if (level.parts[j].material.blend==pass) render(mesh,level.parts[j],maps);
+                if (level.parts[j].material.blend==pass) render(mesh,level.parts[j],maps,gain,reflected);
         }
         gpu.activate(vao);
         api.use(previous);
     } else glCallList(i.asset.list);
     glPopMatrix();
+    if (api.activeTexture) api.activeTexture(GL_TEXTURE0);
     glPopAttrib();
+    if (srgb) glEnable(framebufferSRGB);
 }
 }

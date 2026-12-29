@@ -62,7 +62,7 @@ int main() {
         }
     }
     const auto& b=*find("ebeacon");
-    assert(fabs(b.basis[7]*5.066666603+b.offset[2]-b.retailMax[2])<.00001);
+    assert(fabs(b.basis[4]*5.066666603+b.offset[1]-b.retailMax[1])<.00001);
     for (const auto& a: assemblies) {
         assert(a.count>1 && parts[a.first].parent==-1);
         for (int i=a.first;i<a.first+a.count;++i) {
@@ -115,15 +115,14 @@ class Retail(unittest.TestCase):
                     ref = fleet.retail_hull(entries[pak])[0].reshape(-1, 3)*[-1, 1, 1]
                     if study in FLY:
                         self.assertIn(",SingleFlyable,", line)
-                        axes = np.array(fleet.axes(study, points)) @ m.T @ cat.RAW
+                        axes = np.array(fleet.axes(study, points)) @ m.T
                         angle = abs(fleet.angles(study, axes)-fleet.angles(study, fleet.axes(study, ref))).max()
                 else:
                     source = world.SOURCES.get(study) or world.SOURCES[world.VARIANTS[study]]
                     ref = world.reference(entries, source).reshape(-1, 3)
                     if source.endswith(".PAK"):
                         self.assertEqual(pak, source)
-                    np.testing.assert_allclose(cat.RAW.T @ m, np.diag(np.linalg.norm(m, axis=0)))
-                ref = ref[:, [0, 2, 1]] * [1, -1, 1]
+                    np.testing.assert_allclose(m, np.diag(np.linalg.norm(m, axis=0)))
                 np.testing.assert_allclose([low, high], [ref.min(0), ref.max(0)], atol=1e-6)
                 span = np.ptp(ref, axis=0)
                 valid = span > span.max()*.001
@@ -162,7 +161,7 @@ class Retail(unittest.TestCase):
                 seen.add(study)
                 self.assertEqual(pack, world.HULL_FILES[study])
                 self.assertEqual(ocf, world.SOURCES[world.VARIANTS.get(study, study)])
-                first, count = map(int, row.rstrip("},").split(",")[-2:])
+                first, count = map(int, row.split(",")[3:5])
                 data = {**entries, "TRENG.PAK": entries["TRENGN.PAK"]} if ocf == "EDDIE.OCF" else entries
                 assembled = probe.assemble(data, ocf)
                 keys = {key.upper(): pak.upper() for _, (key, pak, *_) in probe.config(entries[ocf])["PAKS"]}
@@ -172,12 +171,12 @@ class Retail(unittest.TestCase):
                     pak, parent = map(int, line.strip()[1:].split(",")[:2])
                     self.assertEqual(names[pak], keys[part["key"]])
                     origin, local = map(numbers, re.findall(r"\{([^{}]+)\}", line))
-                    np.testing.assert_allclose(origin, cat.RAW @ part["origin"], atol=1e-9)
+                    np.testing.assert_allclose(origin, part["origin"], atol=1e-9)
                     if "ATTACH" in part["fields"]:
                         base = part["fields"]["ATTACH"][0].upper()
                         self.assertEqual(parent, ids[base])
                         p = assembled[base]
-                        np.testing.assert_allclose(p["origin"]+p["matrix"] @ cat.RAW.T @ local,
+                        np.testing.assert_allclose(p["origin"]+p["matrix"] @ local,
                                                    part["origin"], atol=1e-9)
                     else:
                         self.assertEqual(parent, -1)
