@@ -78,7 +78,7 @@ bool draw(const Frame& at, Pass pass, double power) {
     if (!hull || at.view.units!=1) return false;
     const bool single=at.hull==registration::Hull::Sable;
     const Cluster engines = cluster(at);
-    const Vec aft = at.forward*(-1);
+    const Vec aft = engines.aft;
     const bool fleet=!single && at.hull!=registration::Hull::Kite;
     double length = (hull->idle+hull->travel*power)*(fleet ? at.scale : 1.);
     const double gain = (single ? .82 : ((at.support & registration::Chase) ? .82 : 1.15))*std::sqrt(power);

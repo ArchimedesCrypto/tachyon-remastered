@@ -94,10 +94,10 @@ class ModelBounds(unittest.TestCase):
                 axes = ref[:3] > .001 * max(ref[:3])
                 ratio = after[:3][axes] / ref[:3][axes]
                 if name in fleet.MIN_IOU:
-                    nominal = {"kite": .865, "sable": .802}.get(name, 1.)
-                    np.testing.assert_allclose(ratio, nominal, atol=.10)
-                    self.assertAlmostEqual(ratio[2], nominal, delta=.007)
-                    self.assertAlmostEqual(after[3] / ref[3], nominal, delta=.04)
+                    calibrated = name in ("kite", "sable")
+                    np.testing.assert_allclose(ratio, 1., atol=.002 if calibrated else .10)
+                    self.assertAlmostEqual(ratio[2], 1., delta=.001 if calibrated else .007)
+                    self.assertAlmostEqual(after[3] / ref[3], 1., delta=.003 if calibrated else .04)
                 else:
                     np.testing.assert_allclose(ratio, 1, atol=.101 if level == "near" else .15)
                     # AABB corners are not necessarily occupied on the new mesh.

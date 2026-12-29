@@ -14,19 +14,40 @@ using registration::Frame;
 
 enum Pass { None = 0, Halo = 1, Diffuser = 2, Jet = 4 };
 
-// The two primary nozzles in the authored Kite model, in tools/studio/wings.py.
-// Side zero is the reference point for the original game's own drive lights.
-constexpr double modelScale = .94;
-constexpr double kiteSpacing = .375;
-inline Vec socket(const Frame& at, double side) {
+// The original additive passes are measured against the original landmarks.
+// Never feed the replacement scale, pitch or center correction back into them.
+inline Vec reference(const Frame& at) {
     if (at.hull==registration::Hull::Sable) return at.world(0,sable::height,-sable::nozzle);
-    return at.world(0,0,-6.75) + at.across * (side * kiteSpacing * modelScale);
+    return at.world(0,0,-6.75);
 }
 
-// Every mouth that emits, with the clear radius inside its lip in game units.
-// Sable has three thrusters abreast, in tools/studio/sable.py. Their axes lie
-// slightly above the fitted reference socket, and the middle one is larger.
-constexpr double sablePitch = .62928, sableAxis = .1652;
+// Shared by both LODs and all emitting mouths. Offsets from the measured
+// drive landmark are in game units along the corrected rigid basis. Apply
+// the small cross-section correction about the nose-to-tail chord as in
+// fleet::study, so adjusting height doesn't change the measured pitch.
+inline Frame modelFrame(Frame at) {
+    const bool kite=at.hull==registration::Hull::Kite;
+    if (!kite && at.hull!=registration::Hull::Sable) return at;
+    const Vec pivot=reference(at);
+    if (kite) {
+        // Nose patch rise 2.069 degrees, authored probe .281, retail -2.366.
+        at.pitchDown(4.716);
+        at.scale=1.08656;
+        at.origin=pivot - at.across*.0053 + at.up*(.1425-.02*at.scale)
+                        + at.forward*(6.75*at.scale-.5254);
+    } else {
+        at.scale=.60488;
+        at.origin=pivot + at.across*.0101 - at.up*(.0854+sable::height*at.scale)
+                        + at.forward*(sable::nozzle*at.scale+.1078);
+    }
+    const double height=kite ? 1.016925 : .96404;
+    const double slope=kite ? .0049 : -.21171;
+    at.across=at.across*(kite ? .98865 : .99868);
+    at.forward=at.forward+at.up*((1-height)*slope);
+    at.up=at.up*height;
+    return at;
+}
+
 struct Nozzle { Vec mouth{}; double bore=0; };
 inline const fleet_drives::Hull* enginesFor(registration::Hull hull) {
     using registration::Hull;
@@ -46,13 +67,22 @@ inline const fleet_drives::Hull* enginesFor(registration::Hull hull) {
     default: return nullptr;
     }
 }
-struct Cluster { Nozzle nozzles[4]; unsigned count=0; };
-inline Cluster cluster(const Frame& at) {
+struct Cluster { Nozzle nozzles[4]; unsigned count=0; Vec aft{}; };
+inline Cluster cluster(const Frame& measured) {
+    const Frame at=modelFrame(measured);
     Cluster out;
+    out.aft=at.forward*(-1);
+    // The shader needs a unit direction and a circular bore that fits
+    // inside the narrower dimension of the transformed lip.
+    double radiusScale=at.scale;
+    if (at.hull==registration::Hull::Kite || at.hull==registration::Hull::Sable) {
+        out.aft=out.aft*(1/out.aft.length());
+        radiusScale*=std::fmin(at.across.length(),at.up.length());
+    }
     if (at.hull==registration::Hull::Sable) {
         for (int i=-1; i<=1; ++i)
-            out.nozzles[out.count++]={at.world(i*sablePitch,sableAxis,-sable::nozzle),
-                                      (i ? .195 : .233)*at.scale};
+            out.nozzles[out.count++]={at.world(i*.62928,.1652,-sable::nozzle),
+                                      (i ? .195 : .233)*radiusScale};
     } else if (at.hull!=registration::Hull::Kite) {
         if (const auto* hull=enginesFor(at.hull)) {
             for (unsigned i=0;i<hull->count;++i) {
@@ -62,7 +92,7 @@ inline Cluster cluster(const Frame& at) {
         }
     } else {
         for (int side=-1; side<=1; side+=2)
-            out.nozzles[out.count++]={socket(at,side),.286*modelScale};
+            out.nozzles[out.count++]={at.world(side*.375,.02,-6.75),.286*radiusScale};
     }
     return out;
 }
@@ -140,7 +170,7 @@ struct PendingHalo {
     }
     bool fits(const Frame& pose) const {
         return power>0 && pose.hull!=registration::Hull::Sable &&
-               (center-socket(pose,0)).length()<2.5;
+               (center-reference(pose)).length()<2.5;
     }
 };
 
@@ -154,7 +184,7 @@ inline bool orbitJet(const Frame& pose,unsigned palette,unsigned drawn,
         (pose.support & registration::Chase) || count<=32 || count>72 ||
         (drawn & (Halo|Diffuser|Jet))!=(Halo|Diffuser) ||
         identify(k,palette,count,true)!=Jet) return false;
-    const double d=-socket(pose,0).z;
+    const double d=-reference(pose).z;
     return d>6.5 && d<44 && pose.forward.z<-.42;
 }
 
@@ -174,7 +204,7 @@ struct Sample {
         const bool masked=at.support&Opening;
         if (masked && !(y>=235.91 && y<=244.09)) return false;
         const Vec p = {(x-centerX)/(focal*q), (centerY-y)/(focal*q), -1/q};
-        const Vec offset = p - socket(at,0);
+        const Vec offset = p - reference(at);
         const double d = offset.length();
         const double axial = -(offset.x*at.forward.x+offset.y*at.forward.y+offset.z*at.forward.z);
         const double side = offset.cross(at.forward).length();

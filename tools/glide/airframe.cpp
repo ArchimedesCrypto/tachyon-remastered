@@ -411,8 +411,10 @@ static void clipTarget() {
 
 static bool submit(const registration::Frame& measured, const registration::DepthGrid& background,
                    bool distant, bool survey, const registration::Box* miniature=nullptr) {
-    const auto at = measured.hull==registration::Hull::Kite
-        ? registration::kiteModel(measured,drive::modelScale) : measured;
+    // The Mako zoom limits were measured at the original fitted center.
+    // Keep that guard as well as the draw center and actual mesh checks.
+    if (measured.hull==registration::Hull::Sable && !centerDepth(measured,-measured.origin.z)) return false;
+    const auto at = drive::modelFrame(measured);
     const bool world=at.hull==registration::Hull::World;
     Study* selected = world ? worldStudy(at.worldIndex) : selectStudy(at.hull);
     if (!selected) return false;

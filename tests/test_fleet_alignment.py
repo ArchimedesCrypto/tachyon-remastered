@@ -64,14 +64,18 @@ int main() {
             c.envelope.q0=1./65;
             c.envelope.q1=1./55;
             assert(sable::fit(c,0x3fff,false,p));
-            report(p);
         } else {
             assert(c.fit(p));
-            auto at=kiteModel(p,drive::modelScale);
-            for (int side : {-1,1})
-                assert((at.world(side*.375,.02,-6.75)-drive::socket(p,side)).length()<1e-8);
-            report(at);
         }
+        const auto at=drive::modelFrame(p);
+        const auto engines=drive::cluster(p);
+        assert(engines.count==(mako ? 3 : 2));
+        for (unsigned i=0;i<engines.count;++i) {
+            const Vec mouth=mako ? at.world((int(i)-1)*.62928,.1652,-6.32)
+                                 : at.world(i ? .375 : -.375,.02,-6.75);
+            assert((mouth-engines.nozzles[i].mouth).length()<1e-8);
+        }
+        report(at);
     }
     for (auto& profile : fleet::profiles) {
         fleet::Group g{};
@@ -203,7 +207,7 @@ def audit(work):
 # Lower bounds for the two orthographic projections, with no independent
 # recentering or rescaling. Both LODs must clear the same floors.
 MIN_IOU = {
-    "kite": (.43, .63), "sable": (.51, .53), "poseidon": (.79, .81),
+    "kite": (.71, .83), "sable": (.83, .88), "poseidon": (.79, .81),
     "pegasus": (.37, .48), "phoenix": (.77, .80), "archangel": (.65, .70),
     "cutlass": (.77, .75), "battleaxe": (.69, .84), "mace": (.78, .86),
     "claymore": (.74, .81), "warhammer": (.68, .70),
@@ -227,11 +231,13 @@ class FleetAlignment(unittest.TestCase):
                     self.assertLess(abs(error).max(), .25, f"roll, pitch, yaw {error}")
                     length = np.ptp(ref[:, :, 2])
                     ratio = np.ptp(aligned[:, :, 2]) / length
-                    # The two drive-anchored studies use fixed presentation scales.
-                    nominal = {"kite": .865, "sable": .802}.get(name, 1.)
-                    self.assertAlmostEqual(ratio, nominal, delta=.007)
+                    calibrated = name in ("kite", "sable")
+                    self.assertAlmostEqual(ratio, 1., delta=.001 if calibrated else .007)
+                    if calibrated:
+                        shift = center(aligned.reshape(-1, 3)) - center(ref.reshape(-1, 3))
+                        self.assertLess(np.linalg.norm(shift) / length, .001)
                     distance = np.linalg.norm(centroid(aligned) - centroid(ref))
-                    self.assertLess(distance / length, .09 if name == "sable" else .04)
+                    self.assertLess(distance / length, .02 if calibrated else .04)
                     for direction, floor in zip(((0, 0, 1), (1, 0, 0)), MIN_IOU[name]):
                         camera = probe.frame(np.concatenate([ref, aligned]), direction)
                         a, b = (probe.mask(t, camera, 512) for t in (ref, aligned))

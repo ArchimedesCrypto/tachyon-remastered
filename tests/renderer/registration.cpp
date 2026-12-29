@@ -211,7 +211,7 @@ void formationDepth() {
     Frame other{};
     assert(c.fit(pose) && view.solve(c,trailing,other));
     assert(other.origin.z<pose.origin.z-95 && other.forward.x*pose.forward.x<0);
-    assert((drive::socket(pose,1)-drive::socket(other,1)).length()>90);
+    assert((drive::reference(pose)-drive::reference(other)).length()>90);
     auto partial=trailing;
     --partial.batches;
     assert(!view.solve(c,partial,other));
@@ -256,7 +256,7 @@ void orbitPlume() {
     assert(!drive::orbitJet(f,palette,lit,halo,48));
 
     drive::Sample jet;
-    const Vec base=drive::socket(f,0);
+    const Vec base=f.world(0,0,-6.75);
     // Solve the sight line at the top clip plane to get a real screen
     // intersection rather than setting the edge counter in the test.
     const double angle=(centerY-1)/focal;
@@ -286,9 +286,11 @@ void orbitPlume() {
 
 void exhaust(const Frame& pose) {
     const Vec base = pose.world(0, 0, -6.75);
-    const Vec port = drive::socket(pose, -1), starboard = drive::socket(pose, 1);
-    assert(((port+starboard)*.5-base).length() < 1e-9);
-    assert(std::fabs((port-starboard).length()-.75*drive::modelScale) < 1e-9);
+    assert((drive::reference(pose)-base).length()<1e-9);
+    const Frame model=drive::modelFrame(pose);
+    const Vec port=model.world(-.375,.02,-6.75), starboard=model.world(.375,.02,-6.75);
+    assert(((port+starboard)*.5-model.world(0,.02,-6.75)).length()<1e-9);
+    assert(std::fabs((port-starboard).length()-.75*1.08656*.98865)<1e-9);
     const auto engines = drive::cluster(pose);
     assert(engines.count==2 && (engines.nozzles[0].mouth-port).length()<1e-9 &&
            (engines.nozzles[1].mouth-starboard).length()<1e-9);
@@ -3119,16 +3121,22 @@ void singleDriveStudy() {
     view.palette=sable::flight;
     assert(sable::fit(view,mask,false,pose));
     assert(pose.hull==Hull::Sable && (pose.support&Chase));
-    assert((drive::socket(pose,-1)-drive::socket(pose,1)).length()==0);
+    const Vec socket=pose.world(0,.11,-6.32);
+    assert((drive::reference(pose)-socket).length()<1e-9);
+    const Frame model=drive::modelFrame(pose);
     const auto engines=drive::cluster(pose);
     assert(engines.count==3);
     for (int i=0;i<3;++i) {
         const auto& n=engines.nozzles[i];
-        const Vec expected=pose.world((i-1)*.62928,.1652,-6.32);
+        const Vec expected=model.world((i-1)*.62928,.1652,-6.32);
         assert((n.mouth-expected).length()<1e-9);
-        assert(n.bore>0 && n.bore<.5*.62928*pose.scale);
-        // The fitted reference stays inside the middle mouth.
-        if (i==1) assert((n.mouth-drive::socket(pose,0)).length()<.25*n.bore);
+        assert(n.bore>0 && n.bore<.5*.62928*model.scale);
+        if (i==1) {
+            assert((n.mouth-model.world(0,.11,-6.32)).length()<.25*n.bore);
+            // The original light stays on the central bell axis even
+            // though the new lip has moved along it.
+            assert((n.mouth-socket).cross(engines.aft).length()<.25*n.bore);
+        }
     }
     materials::Key flare{0x54a4f32953fa5df2ULL,sable::flight,32,32,5};
     assert(drive::identify(flare,sable::flight,12,true)==drive::Halo);
@@ -3142,11 +3150,11 @@ void singleDriveStudy() {
     assert(drive::identify(flare,sable::flight,12,true)==drive::Jet);
     assert(!drive::identify(flare,sable::flight,10,true));
     drive::Sample pass;
-    const Vec socket=drive::socket(pose,0);
     for (int i=0;i<36;++i) {
         auto p=socket+pose.across*(i%2 ? .45 : -.45) - pose.forward*(i%3 ? .12 : .01);
         assert(pass.add(pose,320-focal*p.x/p.z,240+focal*p.y/p.z,-1./p.z,.7,.7,.7,1));
     }
+    assert(std::fabs(pass.start-.01)<1e-8 && std::fabs(pass.end-.12)<1e-8);
     assert(pass.belongs(drive::Halo,true,true));
     assert(!pass.belongs(drive::Jet,true,true));
     assert(!pass.belongs(drive::Halo,true,false));
