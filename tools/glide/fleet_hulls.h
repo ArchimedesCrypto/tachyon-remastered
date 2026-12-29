@@ -138,9 +138,11 @@ constexpr Surface surfaces[] = {
 // (millimetres). No vertex lists, UVs, pixels or indices. Only isolated
 // triples of edge lengths on a given material qualify as landmarks.
 struct Landmark { unsigned surface; int shortest, middle, longest, x, y, z; };
-struct Profile { Hull hull; double scale, radius; Landmark marks[24]; };
+// Pitch is the authored minus retail nose-to-tail elevation in degrees,
+// averaged across LODs. Keep the landmark fit in the retail frame.
+struct Profile { Hull hull; double scale, radius, pitch; Landmark marks[24]; };
 constexpr Profile profiles[] = {
-    {Hull::Poseidon, 0.73609, 8.174, { // CLAW
+    {Hull::Poseidon, 0.73609, 8.174, 2.055, { // CLAW
         {2,1195,1238,1628,-155,-346,-5932},
         {6,590,1554,1557,2,-491,5557},
         {6,1065,2783,2783,0,-557,163},
@@ -166,7 +168,7 @@ constexpr Profile profiles[] = {
         {2,969,1156,1581,-199,810,-5567},
         {2,934,1238,1628,199,-439,-5532},
     }},
-    {Hull::Pegasus, 0.76479, 8.643, { // BLADE
+    {Hull::Pegasus, 0.76479, 8.643, 3.634, { // BLADE
         {22,881,2281,2437,-3231,-551,-2315},
         {22,825,2281,2419,3250,-551,-2315},
         {26,529,548,834,492,134,643},
@@ -192,7 +194,7 @@ constexpr Profile profiles[] = {
         {26,216,290,381,533,433,822},
         {19,251,476,487,-2815,-67,-3045},
     }},
-    {Hull::Phoenix, 1.57776, 15.266, { // PHOENIX
+    {Hull::Phoenix, 1.57776, 15.266, -0.857, { // PHOENIX
         {27,1099,1118,2173,-5363,-916,2432},
         {36,2169,2230,2762,6644,-1887,178},
         {33,1826,4841,6572,-911,443,-7677},
@@ -218,7 +220,7 @@ constexpr Profile profiles[] = {
         {33,1865,4805,6572,997,440,-7664},
         {31,895,1091,1305,1100,1257,4869},
     }},
-    {Hull::Archangel, 1.32425, 13.301, { // PEGASUS
+    {Hull::Archangel, 1.32425, 13.301, 2.007, { // PEGASUS
         {52,1439,5261,5263,12,-481,-4145},
         {60,754,1272,1928,82,817,5056},
         {58,850,3273,3346,105,831,1174},
@@ -244,7 +246,7 @@ constexpr Profile profiles[] = {
         {57,749,1634,2373,161,425,-5955},
         {57,321,439,448,-843,-184,-5898},
     }},
-    {Hull::Cutlass, 1.02621, 9.409, { // CUTLESS
+    {Hull::Cutlass, 1.02621, 9.409, -0.721, { // CUTLESS
         {70,1201,1570,1570,1397,1115,-2627},
         {71,928,1269,1298,431,-121,5186},
         {70,1576,2716,3873,-1004,1260,-4878},
@@ -270,7 +272,7 @@ constexpr Profile profiles[] = {
         {69,715,1414,1925,774,989,-1795},
         {69,649,927,1421,-933,597,-1889},
     }},
-    {Hull::Battleaxe, 1.22702, 11.320, { // MOHAWK
+    {Hull::Battleaxe, 1.22702, 11.320, -3.145, { // MOHAWK
         {65,1009,1282,2015,-1081,309,6264},
         {84,2633,3532,6115,827,-189,-4248},
         {89,1087,2155,3136,6268,-3287,1360},
@@ -296,7 +298,7 @@ constexpr Profile profiles[] = {
         {91,1297,4018,5026,2421,-1044,1908},
         {84,1717,3532,5072,965,-157,-1687},
     }},
-    {Hull::Mace, 0.91754, 8.409, { // MACE
+    {Hull::Mace, 0.91754, 8.409, 0.409, { // MACE
         {99,1006,1203,1914,-32,1053,-3055},
         {108,1139,1265,2401,635,490,3731},
         {102,1086,1577,1676,-2228,-94,2146},
@@ -322,7 +324,7 @@ constexpr Profile profiles[] = {
         {100,945,1092,1391,-1468,482,-4015},
         {104,670,931,1186,169,-515,4644},
     }},
-    {Hull::Claymore, 1.47976, 14.114, { // SCARAB
+    {Hull::Claymore, 1.47976, 14.114, -2.422, { // SCARAB
         {111,2299,2326,3567,-1338,-2553,3255},
         {112,1116,1619,2216,2220,-186,-10372},
         {112,1875,9819,10379,-2902,457,-3937},
@@ -348,7 +350,7 @@ constexpr Profile profiles[] = {
         {112,2422,7401,9819,-2892,102,-6593},
         {111,1305,1595,2462,2558,-1640,-2380},
     }},
-    {Hull::Warhammer, 1.25459, 12.561, { // WARHAMMR
+    {Hull::Warhammer, 1.25459, 12.561, -1.589, { // WARHAMMR
         {117,1022,2090,2240,-1132,-1024,3437},
         {117,1269,4135,4341,-229,388,-8627},
         {119,1343,1728,2150,193,779,-2250},
@@ -445,6 +447,7 @@ struct Group {
         if (!(farDepth < -origin.z+profile.radius && nearDepth > -origin.z-profile.radius &&
               nearDepth > 2 && farDepth > -origin.z && nearDepth < -origin.z)) return false;
         out={origin,rotation.x,rotation.y,rotation.z,profile.scale,0,0,view,profile.hull};
+        out.pitchDown(profile.pitch);
         return true;
     }
 

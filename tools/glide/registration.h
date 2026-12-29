@@ -81,6 +81,28 @@ struct Frame {
     double backdropQ = 0;
     unsigned worldIndex = 0;
     Vec worldExtent{};
+
+    Frame() = default;
+    Frame(Vec o, Vec x, Vec y, Vec z, double size, double residual, unsigned flags,
+          View camera={}, Hull type=Hull::Kite, float bias=0, double backdrop=0)
+        : origin(o), across(x), up(y), forward(z), scale(size), error(residual),
+          support(flags), view(camera), hull(type), biasUnits(bias), backdropQ(backdrop) {
+        // All Mako views share a slightly off-center ventral reference.
+        // Keep the hull and the three drive effects in the same basis.
+        if (type==Hull::Sable) unbank(.55);
+    }
+    void unbank(double degrees) {
+        const double a=degrees*3.141592653589793/180;
+        const Vec x=across*std::cos(a)-up*std::sin(a);
+        up=up*std::cos(a)+across*std::sin(a);
+        across=x;
+    }
+    void pitchDown(double degrees) {
+        const double a=degrees*3.141592653589793/180;
+        const Vec z=forward*std::cos(a)-up*std::sin(a);
+        up=up*std::cos(a)+forward*std::sin(a);
+        forward=z;
+    }
     bool clears(double farQ) const { return farQ>backdropQ; }
     Vec world(double x, double y, double z) const {
         return origin + (across*x + up*y + forward*z) * scale;
@@ -106,21 +128,13 @@ inline bool orient(Vec a, Vec b, Vec c, bool useBrace, Frame& out) {
     return true;
 }
 
-// Keep recognition in the measured material frame. Its nose patch sits
-// 2.069 degrees above the drive patch. Relative to their own local +Z,
-// the probe-to-main-nozzles axes are -2.366 degrees (Orion) and +0.281
-// (Kite). The pod banks this basis by about 8.9 degrees, so the 4.713
-// degree side-view error needs 4.77 degrees about the local across axis.
-// Keep the twin mouths fixed at drive::socket.
+// Nose patch rise 2.069 degrees, authored probe rise .281, retail
+// probe rise -2.366. Pivot about the corrected twin drive sockets.
 inline Frame kiteModel(Frame pose, double modelScale) {
-    constexpr double pitch = 4.77 * 3.141592653589793 / 180;
-    const double s = std::sin(pitch), c = std::cos(pitch);
     const Vec pivot = pose.world(0,0,-6.75);
-    const Vec forward = pose.forward*c - pose.up*s;
-    pose.up = pose.up*c + pose.forward*s;
-    pose.forward = forward;
+    pose.pitchDown(4.716);
     pose.scale = modelScale;
-    pose.origin = pivot + (forward*6.75 - pose.up*.02)*modelScale;
+    pose.origin = pivot + (pose.forward*6.75 - pose.up*.02)*modelScale;
     return pose;
 }
 
@@ -257,6 +271,10 @@ private:
         // F2 can settle just inside the general camera cutoff. Require a
         // centered view looking forward over the engines with both measured
         // supports, a visible nose, and a complete rear assembly.
+        // Pod and brace bank the material frame by 8.892 and 6.955
+        // degrees respectively (including orient's brace offset). Split
+        // the .314 degree difference between level and the retail rims.
+        double roll=(noPod ? 6.955 : 8.892)+.157;
         if (d<=13) {
             if (!(d>11.5 && supported && !noDrive && pose.forward.z<-.94 &&
                   std::fabs(pose.origin.x)<.46 && std::fabs(pose.origin.y)<.48 &&
@@ -270,9 +288,7 @@ private:
             // the current draw. Do not force a level horizon in another view.
             if (noPod && std::fabs(pose.forward.x)<.032 &&
                 std::fabs(pose.forward.y-.216)<.035) {
-                constexpr double slope=.1614;
-                pose.up=(pose.up+pose.across*slope)*(1/std::sqrt(1+slope*slope));
-                pose.across=pose.up.cross(pose.forward);
+                roll=9.169;
             }
             pose.support|=Chase;
         }
@@ -286,6 +302,10 @@ private:
         const double radius = 15*focal*(d > 16 ? 1/(d-15) : envelope.q1*(1+offAxis));
         if (!(envelope.x0 > x-radius && envelope.x1 < x+radius &&
               envelope.y0 > y-radius && envelope.y1 < y+radius)) return false;
+        // Keep all support tests in their original material basis. Apply
+        // calibration once, before both drive::socket and kiteModel.
+        if (palette==0x4d118319 || palette==0x031d2a4e || palette==0xa6e066fb)
+            pose.unbank(roll);
         out = pose;
         return true;
     }
