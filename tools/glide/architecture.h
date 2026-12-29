@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Material roles for the first gate study. No sampling of the old paint.
 #pragma once
-#include "plates.h"
+#include "yard.h"
 struct TColorStruct;
 
 namespace architecture {
@@ -37,7 +37,9 @@ inline Role identify(const materials::Key& k,long n) {
     return Unknown;
 }
 
-bool draw(const materials::Key&,const TVertexStruct*,const TColorStruct*,const TTextureStruct*,long);
+yard::Finish launchBay(const materials::Key&,const TVertexStruct*,long);
+bool draw(const materials::Key&,const TVertexStruct*,const TColorStruct*,const TTextureStruct*,long,
+          yard::Finish launch);
 bool shadow(const materials::Key&,const TVertexStruct*,const TColorStruct*,const TTextureStruct*,long);
 void release();
 } // namespace architecture

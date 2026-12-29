@@ -8,6 +8,41 @@ The display add-on paints new surface details on opaque draws submitted by the i
 * Accept a job at Europa and launch. Look at the deck and lock as they pass the camera, the bridge and frame as they reach the edge, then the habitat, trusses, panels, window strips and service recesses from outside. Check occlusion when the camera passes behind the gantries.
 * From the Kuiper side, return through the gate, dock at Europa and recheck the ship in Personnel File. Check translucent panels, surrounding sprites and the flight displays independently. Counts below include repeated presentations of paused views.
 
+## Sol takeoff regression (#37)
+
+The Sol assembly is `SBASE_E.OCF`. Its `AHUBC2.PAK` module uses `AGTBAY.PAL`.
+Comparing the index hashes from `tools.glide.world_packs.textures` with the
+Europa departure survey identifies `IARNW_H` (runway), `IALPLT_H` (platform),
+`IAGIRD_H` (light rail) and `IADOR_H` (door). The game supplies clipped triangles
+for these surfaces. The add-on uses the original procedural steel, safety
+markings, lamps and bulkheads in `yard_shader.h` at the active render resolution.
+`launchmask.h` and `tunnelview.h` fit the player craft.
+
+Two decisions in 98e36f5 could lose that finish. Placement recognized a
+station from the index hash and dimensions with any nonzero P8 palette.
+The yard required the exact survey palette and only one translation of
+each index plane. A miss returned before even counting a fallback. The
+62fc81f log records station groups and no yard submissions. It lacks the
+per-draw keys needed to distinguish a changed palette from a changed plane.
+Even a recognized finish went into the scratch layer, which a successful
+whole-station fit or history reuse could discard.
+
+The brief blue occlusion is consistent with the camera intersecting the
+replacement exterior. Before cockpit entry the renderer submitted Sol once
+and held it ten times. The reported 8.55 million pixels is the near-plane
+LOD estimate from `airframe::projectedHeight` when the bounding sphere
+reaches the eye. It is not a measured screen rectangle. Most other groups
+restored the scratch layer for lack of landmarks.
+
+The driver now excludes close, opaque bay draws from exterior fitting before
+placement collects landmarks. It still reports the batch boundary. Exact
+Sol index hashes and dimensions identify the finish independently of lighting.
+The main depth buffer preserves ship occlusion and the original opening mask.
+Check for `Yard` entries with nonzero `launch` and increasing `shown` on the
+next live departure. Repeat the camera cut and the runway pass with both
+Orion and Pegasus. Check exterior-only batches separately under #34, since
+those can still generate a station pose without any bay surfaces.
+
 ## Results at 3840 × 2160
 
 | Desktop | Observation | Change |

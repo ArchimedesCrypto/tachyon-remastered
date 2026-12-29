@@ -7,11 +7,23 @@ import subprocess
 import tempfile
 import unittest
 
-from tests.test_renderer import INCLUDE, compile_fixture
+from tests.test_renderer import HERE, INCLUDE, compile_fixture
+from tools.glide import build, extension, sources
+from tools.probe import compiler_environment
 
 
-# Exercise the actual architecture submission, including the early return that
-# skips placement::end. Only the GL driver and scene target are stand-ins.
+def trim_world_keys(root):
+    # Keep full ownership masks and geometry, skip unrelated surface hashes.
+    yard = (INCLUDE / "yard.h").read_text(encoding="ascii")
+    keys = (INCLUDE / "world_keys.h").read_text(encoding="ascii")
+    (root / "world_keys.h").write_text(
+        "".join(line for line in keys.splitlines(keepends=True)
+                if "ULL" not in line or line.split("ULL")[0].split("{")[-1] in yard),
+        encoding="ascii",
+    )
+
+
+# Portable cold-start replay with a recording GL driver.
 REPLAY = r"""
 #include <cassert>
 #include <cstring>
@@ -38,7 +50,7 @@ void glGetIntegerv(int k,int* v) { *v=k==GL_DEPTH_FUNC ? GL_LESS : program; }
 void glGetBooleanv(int,bool* v) { *v=write; }
 bool glIsEnabled(int k) { return k==GL_DEPTH_TEST; }
 void glVertex3f(float,float,float) {
-    assert(buffer==Layer && program && write);
+    assert(buffer==Main && program && write);
     ++vertices;
 }
 void glBegin(int) {} void glEnd() {} void glPushAttrib(int) {} void glPopAttrib() {}
@@ -57,8 +69,6 @@ namespace scene {
         void activeTexture(int) {} void deleteProgram(int) {}
     } api;
     bool backBuffer() { return buffer==Main && !program; }
-    void end() { if (buffer==Layer) buffer=Main; }
-    bool begin(bool clear) { assert(!clear && buffer==Main); buffer=Layer; return true; }
 }
 namespace airframe { bool available() { return false; } unsigned footprint(bool) { return 0; } }
 namespace plates { bool enabled() { return true; } }
@@ -76,7 +86,10 @@ int main() {
     TVertexStruct v{1,244,.018f,639,244,.018f,320,236,.007f};
     TColorStruct c{1,1,1,1,1,1,1,1,1,1,1,1};
     TTextureStruct uv{0,.2f,.018f,.018f,.2f,.018f,.0035f,.096f,.007f};
-    auto draw=[&](materials::Key k){return architecture::draw(k,&v,&c,&uv,1);};
+    auto draw=[&](materials::Key k) {
+        auto launch=architecture::launchBay(k,&v,1);
+        return architecture::draw(k,&v,&c,&uv,1,launch);
+    };
     auto replay=[&](materials::Key k,yard::Finish expected) {
         world_hulls::Group group;
         auto s=world_hulls::identify(k);
@@ -84,7 +97,7 @@ int main() {
         assert(group.resolve()>=0 && !std::strcmp(world_hulls::profiles[group.resolve()].label,"sol_starbase"));
         registration::Frame pose{};
         assert(!group.fit(pose));
-        buffer=Layer;
+        assert(architecture::launchBay(k,&v,1)==expected);
         int before=vertices;
         assert(draw(k) && role==expected && vertices==before+3);
         assert(buffer==Main && !program);
@@ -96,42 +109,82 @@ int main() {
     replay(wall,yard::Bay);
     replay(door,yard::Lock);
     replay(rail,yard::Bridge);
+    for (auto& key:yard::solVariants)
+        replay({key.tag,0x12345678,key.width,key.height,5},key.finish);
+    auto relit=runway;
+    relit.palette=0x12345678;
+    replay(relit,yard::Deck);
     buffer=Foreign;
     assert(!draw(deck) && buffer==Foreign);
-    buffer=Layer;
+    buffer=Main;
     auto wrong=deck;
-    wrong.palette^=1;
-    assert(!draw(wrong) && buffer==Layer);
+    wrong.palette=0;
+    assert(!draw(wrong));
+    wrong=deck; ++wrong.width;
+    assert(!draw(wrong));
+    wrong=deck; ++wrong.format;
+    assert(!draw(wrong));
+    wrong=deck; ++wrong.tag;
+    assert(!draw(wrong));
+    uv.aoow=0;
+    assert(!draw(deck));
+    uv.aoow=1;
     write=false;
-    assert(!draw(deck) && buffer==Layer);
+    assert(!draw(deck) && buffer==Main);
     write=true;
+    buffer=Layer;
     v.az=v.bz=v.cz=.0006f;
+    assert(!architecture::launchBay(deck,&v,1));
     assert(!draw(deck) && buffer==Layer);
 }
 """
 
 
 class SolLaunchBay(unittest.TestCase):
-    def test_staged_launch_without_resident_models(self):
+    def test_launch_without_resident_models(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
             for header in ("GLRender.h", "scene.h"):
                 (root / header).touch()
             shutil.copyfile(INCLUDE / "architecture.cpp", root / "architecture.cpp")
-            # Keep production profiles, geometry and ownership, but avoid
-            # compiling thousands of unrelated texture keys for five draws.
             shutil.copyfile(INCLUDE / "world_hulls.h", root / "world_hulls.h")
-            keys = (INCLUDE / "world_keys.h").read_text(encoding="ascii")
-            (root / "world_keys.h").write_text(
-                "".join(line for line in keys.splitlines(keepends=True)
-                        if "ULL" not in line or line.split("ULL")[0].split("{")[-1] in REPLAY),
-                encoding="ascii",
-            )
+            trim_world_keys(root)
             source = root / "launch.cpp"
             source.write_text(REPLAY, encoding="ascii")
             exe = root / ("launch.exe" if os.name == "nt" else "launch")
             compile_fixture(source, exe)
             subprocess.run([str(exe)], cwd=root, check=True, timeout=10)
+
+    @unittest.skipUnless(os.name == "nt", "Requires WGL")
+    def test_driver_launch_routing(self):
+        if not (sources.ROOT / "sources" / sources.REVISION / sources.ARCHIVE.name).exists():
+            self.skipTest("Requires cached Glide headers")
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            sources.prepare(work, False)
+            extension.integrate(work)
+            trim_world_keys(work)
+            # Execute the injected dispatch with real placement, scene and shader code.
+            driver = (work / "GLRender.cpp").read_text("latin1")
+            start = driver.index("    const bool opaqueWorld")
+            end = driver.index("    // Preserve placement", start)
+            paint = driver.index("    if (art && opaqueWorld", end)
+            done = driver.index("    }", paint) + 5
+            context = (HERE / "renderer/hull_context.h").read_text()
+            context = context.replace("namespace architecture { void release() {} }", "")
+            fixture = (HERE / "renderer/launch_bay.cpp").read_text()
+            (work / "launch.cpp").write_text(context + fixture.replace(
+                "// DRIVER", driver[start:end] + driver[paint:done]))
+            env = compiler_environment()
+            exe = work / "launch.exe"
+            subprocess.run([
+                shutil.which("cl.exe", path=env["PATH"]), "/nologo", "/EHsc", "/O2", "/W2",
+                "/DCPPDLL", "/DWIN32", "/D_WINDOWS", "/D_CRT_SECURE_NO_WARNINGS", "/I.",
+                "/Iplatform/windows", "launch.cpp", "architecture.cpp", "drive.cpp", "scene.cpp",
+                f"/Fe:{exe}", "/link", *build.LIBRARIES,
+            ], cwd=work, env=env, check=True, timeout=180)
+            (work / "LabShape.kite").touch()
+            subprocess.run([exe], cwd=work, check=True, timeout=30)
 
     def test_uhd_runway_to_open_space(self):
         try:
@@ -187,3 +240,16 @@ class SolLaunchBay(unittest.TestCase):
             self.assertGreater(lit.sum(), 500)
             self.assertGreater(np.ptp(pixels[row, lit, 0]), 20)
         self.assertGreater(pixels[350, :, 3].sum(), pixels[950, :, 3].sum())
+
+        # The bridge has six recessed light wells across one UV repeat.
+        gl.glUniform1i(gl.glGetUniformLocation(program, "role"), 6)
+        gl.glBegin(gl.GL_TRIANGLE_STRIP)
+        for v in (0, 1):
+            for u in (0, 1):
+                gl.glTexCoord4f(u, v, 0, 1)
+                gl.glVertex3f(640*u, 480*v, .01)
+        gl.glEnd()
+        data = gl.glReadPixels(0, height//2, width, 1, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE)
+        red = np.frombuffer(data, dtype=np.uint8)[::4].reshape(6, -1)
+        for well in red:
+            self.assertGreater(int(well[320]), int(well[0]) + 35)

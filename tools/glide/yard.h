@@ -445,6 +445,33 @@ inline Finish match(const materials::Key& k,const Key (&keys)[N],Light light=Bas
             (light==Base || (key.lights&light))) return key.finish;
     return None;
 }
+// AHUBC2.PAK in SBASE_E.OCF. The P8 index plane can change when the game
+// translates reserved colours. These additional planes have the same sole
+// owner in world_keys.h. Keep the blended lamp overlays out of this list.
+constexpr Key solVariants[]={
+    {0xb2d792e829ce15eeULL,128,128,Deck},
+    {0x4957c140b30c6bb2ULL,128,128,Deck},
+    {0x10b02f42144dcc7fULL,128,64,Bridge},
+    {0xcef2f15a7171f996ULL,64,64,Bay},
+    {0x00bbca85d8b27252ULL,256,256,Lock},
+    {0x1628adec3ceb6995ULL,256,256,Lock},
+    {0x95837294e6f965c7ULL,128,256,Lock},
+    {0xbb5d6341e9065a36ULL,128,256,Lock},
+    {0x0786dc2f9f49b2cbULL,128,256,Lock},
+    {0x6559d7f6c8cf3974ULL,128,256,Lock},
+    {0x86fd2cb4a61492f8ULL,128,256,Lock},
+    {0x1d18b0abbdeff25bULL,256,256,Lock},
+    {0x80f087ca6ccef193ULL,256,256,Lock},
+    {0x600642ab607994fdULL,256,256,Lock},
+    {0xcab32acc4ff8255fULL,256,256,Lock},
+    {0x7f1db7fd8b1f5ea1ULL,256,256,Lock},
+};
+inline Finish launchFinish(const materials::Key& k,long n) {
+    if (k.format!=5 || !k.palette || n<1 || n>512) return None;
+    const Finish f=match(k,set_1ca01373);
+    if (f==Bridge || f==Deck || f==Bay || f==Lock) return f;
+    return match(k,solVariants);
+}
 inline Finish identify(const materials::Key& k,long n) {
     if (k.format!=5 || n<1 || n>512) return None;
     switch(k.palette) {
