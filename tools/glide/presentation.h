@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // A presentation surface for the local OpenGLide build. Input stays with the game.
 #pragma once
+#include <algorithm>
 #include "layout.h"
 #include "scene.h"
 
@@ -37,10 +38,18 @@ WorldView::WorldView(bool sky,bool spatial) {
     glGetIntegerv(GL_VIEWPORT,view);
     const auto safe=active.safe();
     if (view[0]<safe.x || view[1]<0 || !active.coversSafe(view)) return;
+    // grBufferClear disables scissoring after a clipped clear. The viewport
+    // still holds grClipWindow's integer raster edges (1..639 -> 484..3355).
+    int left=view[0], right=(std::min)(view[0]+view[2],safe.x+safe.width);
+    int bottom=view[1], top=(std::min)(view[1]+view[3],safe.height);
     if (glIsEnabled(GL_SCISSOR_TEST)) {
         GLint clip[4];
         glGetIntegerv(GL_SCISSOR_BOX,clip);
         if (!active.coversSafe(clip)) return;
+        left=(std::max)(left,clip[0]);
+        right=(std::min)(right,clip[0]+clip[2]);
+        bottom=(std::max)(bottom,clip[1]);
+        top=(std::min)(top,clip[1]+clip[3]);
     }
     const auto pass=active.full(Pass::Wide);
     glPushAttrib(GL_VIEWPORT_BIT|GL_TRANSFORM_BIT|GL_SCISSOR_BIT);
@@ -55,16 +64,20 @@ WorldView::WorldView(bool sky,bool spatial) {
     glMatrixMode(GL_MODELVIEW);
     expanded=true;
     if (!flight) {
-        // A 639x479 Glide clear misses the side strips. Do not inherit
-        // depth from a previous scene or colour from the last room.
+        // Clear the complement of the actual Glide clip once. Stale depth
+        // even just inside the nominal safe area can reject the entire dome.
         glPushAttrib(GL_SCISSOR_BIT|GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
         glEnable(GL_SCISSOR_TEST);
         glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
         glDepthMask(GL_TRUE);
-        for (int x : {0,safe.x+safe.width}) {
-            glScissor(x,0,safe.x,safe.height);
+        const auto clear=[](int x,int y,int w,int h) {
+            glScissor(x,y,w,h);
             glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
-        }
+        };
+        clear(0,0,left,safe.height);
+        clear(right,0,pass.viewport.width-right,safe.height);
+        if (bottom>0) clear(left,0,right-left,bottom);
+        if (top<safe.height) clear(left,top,right-left,safe.height-top);
         glPopAttrib();
         flight=widePlate=true;
     }
