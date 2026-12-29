@@ -945,10 +945,12 @@ static bool engineEffect(const Frame& pose, unsigned palette, unsigned& used,
     if (!palette || !v || !color) return false;
     const bool chase=(pose.support & registration::Chase)!=0;
     const bool tip=drive::orbitJet(pose,palette,used,key,count);
+    const bool side=drive::sideJet(pose,palette,used,key,count,departure.budget!=0) &&
+                    !bars && !filePanels && sky.full() && presentation::active.wide;
     const bool masked=(pose.support&Opening)!=0;
     const auto cropped=drive::croppedBell(pose,key,palette,count);
     const auto pass = cropped!=drive::None ? cropped : masked ? drive::openingPass(key,palette,count) :
-                      (tip ? drive::Jet : drive::identify(key,palette,count,chase));
+                      (tip || side ? drive::Jet : drive::identify(key,palette,count,chase));
     if (!pass || (used & pass)) return false;
     drive::Sample s;
     for (long i = 0; i < count; ++i) {
@@ -969,10 +971,10 @@ static bool engineEffect(const Frame& pose, unsigned palette, unsigned& used,
             s.closest, s.farthest, s.start, s.end, s.radius, mean.x, mean.y, mean.z, s.alpha/s.points);
     }
     const bool rearView=(pose.support&RearZoom)!=0;
-    const bool valid=(rearView && s.edges) ? s.clippedBell(pass) :
+    const bool valid=side ? s.clippedSideJet() : (rearView && s.edges) ? s.clippedBell(pass) :
         cropped!=drive::None ? false : masked ? s.opening(pass) :
         (tip ? s.clippedOrbitJet() : s.belongs(pass,chase,pose.hull==Hull::Sable));
-    if (!valid || !drive::draw(pose,pass,s.power())) {
+    if (!valid || !drive::draw(pose,pass,s.power(),side)) {
         if (tip) ++clippedMisses;
         if (rearView) ++rearMisses;
         return false;
@@ -986,6 +988,8 @@ static bool engineEffect(const Frame& pose, unsigned palette, unsigned& used,
         if (pass==drive::Jet) ++turnJets;
         else ++turnLights;
     }
+    if (pass==drive::Halo && pose.hull==Hull::Sable && palette==sable::flight &&
+        key.width==32 && !s.edges) used|=drive::fullSableHalo;
     used |= pass;
     return true;
 }
