@@ -19,7 +19,7 @@ All 239 labels have at least one indexed entity in the base archive. Of 1,186 fi
 - **Design** identifies a built r01 study for the named design or role. **Compare** selects a kit or variant for side-by-side review only. **Retain** means keep the original with no confident study match. Every row still uses original behavior. No label merges or runtime approvals follow from this audit.
 - **SPX** gives a sample sector. **Reach** is BW/DM only (MP), both (mixed) or outside those prefixes (other). **Entities** counts indexed records across all sectors. An MP-only row can still require a distinct mesh. The register has 13 pilot labels for 11 flyables, accounting for the two extra labels beyond 237.
 - **DES, OCF and PAK are search leads** in separate namespaces. Each listed stem exists. Commas can indicate alternatives or components. A dash means no specific lead. PAK parentheses count level-zero part records, with ? for the legacy layout. Roid pool denotes ROIDA–F and ROIDH–J. Cargo pool denotes SPCARGO1–8. Numbering alone cannot assign colors, sizes or contents.
-- The only DEF entries are FACE and SHIP. SHIP supplies multiplayer hull definitions. All 254 DES and 91 OCF entries have CBIN headers. The two sizes sum to the entry length. Their bodies remain opaque in this survey. **No parent-child OCF links or DES-to-PAK bindings are certified.** A matching name, shared role or common study cannot establish a shared retail model. The [baseline](baseline.md) also records possible loose overrides.
+- The only DEF entries are FACE and SHIP. SHIP supplies multiplayer hull definitions. All 254 DES and 91 OCF entries have CBIN headers. The two sizes sum to the entry length. The six station rows discussed below have additional DES and OCF checks. Other rows retain their candidate status. A matching name, shared role or common study cannot establish a shared retail model. The [baseline](baseline.md) also records possible loose overrides.
 - The [registry](../tools/glide/registry.py) contains 142 studies. The tables use 112. Eleven debris studies and eleven asteroid packages lack individual comparisons here. The [runtime crosswalk](steam-world-runtime.md) tracks these separately. The deployed inertial, power, remote and shield mine packages have no separate sector labels. The standalone starbase tower has no separate register label. The two ore harvesters `bora_miner` and `galspan_miner` have no explicit faction miner labels. Keep `space_torpedo` with [E12 projectiles](effects-inventory.md). Tern is a cargo comparison without a proven retail class.
 
 Run `python -m tools.studio.triage` for register, fleet, resource, study and review-frame checks. Add `--archive "<installed TACHYON.PFF>"` to check the [reference digest](../data/baseline.json), counts and package evidence in memory. The [reader](../tachyon/archive.py) supplies the type table. From SPX offset 20 read count and start, then walk records by their second 16-bit field (byte size). The next 32-bit field indexes the zero-based type table. Skip the eight kind-zero records with index 0xffffffff. The referenced label set equals the type set in every file.
@@ -128,7 +128,18 @@ Separate these verified package facts from the parent candidates in the table.
 - **Station parts.** Check hub, joint, deck, habitat, generator, panel, arm and attachment transforms separately. BJOINT45 and PJOINT45 are byte-identical, as are IUMBIL and XUMBIL. Each pair can share package review. Construction and damaged states still need distinct placements.
 - **Turrets.** BTURRET and PTURRET are byte-identical. ITURRET and XTURRET form a second identical pair. Each package has three parts and two hardpoints at level zero. Preserve aiming axes, muzzle origin and independent destruction. Check PWRGEN and WEAPGEN as separate OCF candidates for base systems.
 - **Docking.** BLANDBAY, ILANDBAY, GALSTBAY, IBDBAY and IBDOCK are separate single-part packages. HANGER has six parts. Check BAYOPEN and BAYCLSD against approach and launch state. Keep doors, guidance and landing pads independent of station skins.
-- **Exceptions.** BFLAT01, 02 and 04 each have two triangles. BFLAT03 has 69. Keep these mission surfaces separate. SHIPTEXT calls MAD_PIRATE_PLATFORM a landing pad. Verify its function before adding weapons. The three numbered shipyards, two faction station pairs and hub region alternatives need positive identification. Do not infer a layout from sequence.
+- **Exceptions.** BFLAT01, 02 and 04 each have two triangles. BFLAT03 has 69. Keep these mission surfaces separate. SHIPTEXT calls MAD_PIRATE_PLATFORM a landing pad. Verify its function before adding weapons. The two faction station pairs and hub region alternatives need positive identification. Do not infer a layout from sequence.
+
+#### Sol station identity checks
+
+The archive validator matches the six rows for the three numbered yards, Mira Vista, Ganymede and Atlantic to `MAIN.OBJECT_NAME`, follows `MAIN.OCF_FILE`, then checks the listed packages against the assembly's `PAKS` section. The numbered yards have different layouts. Using `NAME_ID` instead would confuse Champion with Retribution.
+
+- `EARTH02` contains four gates and Mira Vista. Its yard uses `MIRVISTA.OCF`.
+- `EARTH01` contains Ganymede Station and the Independent Shipyard. The latter uses `SHIPYRD3.OCF`. The current `orbital_shipyard` reference uses Champion's `SHIPYRD1.OCF`, so a visual comparison alone cannot identify the Independent yard.
+- Atlantic Casino occurs in `FRON01`. Its assembly and Ganymede share `ROIDMINE`, three node packages and several habitat parts. A partial match on these modules can explain an Atlantic candidate over Earth. Confirm with spatially separated modules before submitting a replacement.
+
+These checks identify base sector records. Mission changes, draw visibility and scanner availability require separate evidence. During the Windows flight on `471745c`, target cycling at Luna showed gates and at Earth showed gates and ships. No named station appeared.
+
 
 ### Structures and gates
 
@@ -161,10 +172,10 @@ Separate these verified package facts from the parent candidates in the table.
 | `GALSPAN_OUTPOST` | GALS02 | other | 2 | Compare | galspan_station | GSTATN1, GSTATN2 | GSTATN1, GSTATN2 | GALSTA00(1) | distinguish station layouts |
 | `GALSPAN_SINGULARITY_PLATFORM` | DISP07A | other | 2 | Compare | singularity_array | - | - | SINHED(1), SINMID(1), SINENG(1) | intact array |
 | `GALSPAN_SPACE_STATION` | FRON06 | other | 2 | Compare | galspan_station | GSTATN1, GSTATN2 | GSTATN1, GSTATN2 | GALSTA01(1), GALSTBAY(1) | bay layout |
-| `GANYMEDE_STATION` | EARTH01 | other | 2 | Design | ganymede_station | GANYMEDF | GANYMEDE | GANYMEDE(1), IHABMAIN(1) | separate moon and habitat |
-| `INDEPENDENT_SHIPYARD` | EARTH01 | other | 2 | Compare | orbital_shipyard | SHIPYRD1, SHIPYRD2, SHIPYRD3 | SHIPYRD1, SHIPYRD2, SHIPYRD3 | IUMBIL(1), CRANE1(1) | resolve yard number |
+| `GANYMEDE_STATION` | EARTH01 | other | 2 | Design | ganymede_station | GANYMEDF | GANYMEDE | ROIDMINE(1), IHABMAIN(1) | separate moon and habitat |
+| `INDEPENDENT_SHIPYARD` | EARTH01 | other | 2 | Compare | orbital_shipyard | SHIPYRD3 | SHIPYRD3 | IDECK(1), IHABMAIN(1) | independent deck |
 | `AI_LANDING_PLATFORM` | MYST05 | other | 1 | Compare | repair_platform | ILPLTFRM, IPLTFR3 | ILPLTFRM, ILPLTFR3 | ILPLTFRM(1), IPLTFR3(1) | AI approach |
-| `ATLANTIC_CASINO_STATION` | FRON01 | other | 1 | Compare | atlantic_casino | ATLCITY | ATLCITY | ASTRIP(1), ARING(1) | casino signage |
+| `ATLANTIC_CASINO_STATION` | FRON01 | other | 1 | Compare | atlantic_casino | ATLCITY | ATLCITY | ASTRIP(1), ROIDMINE(1) | casino signage |
 | `BARON_HAJOD_SLAVE` | FRON08 | other | 1 | Compare | colony_station | HSLAVE | HSLAVE | HSMAIN(1), HSROID(1), HSBLD1(1) | rock and buildings |
 | `BARON_ONRALD_STATION` | FRON07 | other | 1 | Compare | colony_station | ONRALD | ONRALD | HABMAIN(1) | baronial silhouette |
 | `BFLAT01_BC06_ONLY` | BORA04A | other | 1 | Retain | - | BFLAT01 | BFLAT01 | BFLAT01(1) | mission surface |
@@ -178,7 +189,7 @@ Separate these verified package facts from the parent candidates in the table.
 | `BORA_STARBASE` | BORA01 | other | 1 | Compare | bora_station | SBASE_B | SBASE_B | SBASECB(1), BHANGA(1) | base approach |
 | `CASSITOR_MAIN_STATION` | MYST05 | other | 1 | Compare | cassitor_station | CASSTAT | CASSTAT | XHABMAIN(1), XTURRET(3) | habitat and defenses |
 | `CASSITOR_SHIPYARD` | MYST04A | other | 1 | Compare | orbital_shipyard | CASSHPYD | CASSHPYD | XUMBIL(1), XUMBILCH(1) | arm and coupler |
-| `CHAMPION_SHIPYARD` | BORA02 | other | 1 | Compare | orbital_shipyard | SHIPYRD1, SHIPYRD2, SHIPYRD3 | SHIPYRD1, SHIPYRD2, SHIPYRD3 | CRANE1(1) | resolve yard number |
+| `CHAMPION_SHIPYARD` | BORA02 | other | 1 | Compare | orbital_shipyard | SHIPYRD1 | SHIPYRD1 | BDECK(1), BHABMAIN(1) | Champion deck |
 | `DISPUTB_STARBASE` | DISP01 | other | 1 | Compare | bora_station | SBASE_DB | SBASE_DB | SBASECDB(1) | contested base |
 | `DISPUTED_BORA_BASE_MINE` | DISP01 | other | 1 | Compare | bora_station | DBMINE | DBMINE | BDISB(1), BDISM(1) | contested mine |
 | `DISPUTG_STARBASE` | DISP08 | other | 1 | Compare | galspan_station | SBASE_DG | SBASE_DG | SBASECDG(1) | contested base |
@@ -194,10 +205,10 @@ Separate these verified package facts from the parent candidates in the table.
 | `INDEPENDENCE_BASE` | NEUT07 | other | 1 | Compare | colony_station | INDPNDCE | INDPNDCE | IBDMAIN(1), IBDBAY(1), IBDOCK(1) | docks |
 | `MAD_PIRATE_STATION` | MYST07 | other | 1 | Compare | mad_pirate_station | MPIRATES | MPIRATES | PNODE1(1), PTURRET(3) | pirate defenses |
 | `MALKAR_STATION` | FRON10 | other | 1 | Compare | colony_station | MALKAR | MALKAR | MALKAR5(1), SISBRG(3) | bridge interface |
-| `MIRA_VISTA_SHIPYARD` | EARTH02 | other | 1 | Design | mira_vista_shipyard | MIRVISTF | MIRVISTA | MIRAVIST(1), CRANE1(1) | yard silhouette |
+| `MIRA_VISTA_SHIPYARD` | EARTH02 | other | 1 | Design | mira_vista_shipyard | MIRVISTF | MIRVISTA | IUMBIL(1), ILANDBAY(1) | yard silhouette |
 | `OUTWORLDS_STARBASE` | MYST01 | other | 1 | Compare | mystery_starbase | SBASE_N, SBASE_M | SBASE_N, SBASE_M | MYSTHANG(1) | check region |
 | `REDSHIP_CASINO_STATION` | FRON12 | other | 1 | Compare | redship_casino | RCASINO | RCASINO | RCFRNT(1), RCTHRS(1) | casino front |
-| `RETRIBUTION_SHIPYARD` | BORA06 | other | 1 | Compare | orbital_shipyard | SHIPYRD1, SHIPYRD2, SHIPYRD3 | SHIPYRD1, SHIPYRD2, SHIPYRD3 | IUMBIL(1) | resolve yard number |
+| `RETRIBUTION_SHIPYARD` | BORA06 | other | 1 | Compare | orbital_shipyard | SHIPYRD2 | SHIPYRD2 | BDECK(1), ILPLTFRM(1) | Retribution platform |
 | `SOL_TRAINING_COURSE` | EARTH10G | other | 1 | Compare | accelerator_ring | SOLCORSE | - | TRING(1), TRAROWS(11) | Sol markers |
 | `STAR_PATROL_STATION` | NEUT05 | other | 1 | Compare | colony_station | SPSTATN | SPSTATN | SPLOGO(1), SPLOGO2S(1) | insignia |
 | `TRAINING_COURSE` | NEUT09A | other | 1 | Compare | accelerator_ring | COURSE | - | TRING(1), TRAROWS(11) | course markers |
