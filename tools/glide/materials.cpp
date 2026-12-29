@@ -119,6 +119,9 @@ void select(unsigned texture) {
 void batch(const TVertexStruct* triangles, const TColorStruct* colors, const TTextureStruct* uv,
            long count, bool textured, int depthMode,
            bool depthWrite, bool blended) {
+    // Observe the original batch before survey, art and replacement gates.
+    if (textured && presentation::active.wide && triangles && count>=2)
+        rooms::observe(current,triangles,colors,count);
     if (!collecting || !triangles || count < 1) return;
     const Key key = textured ? current : Key{};
     unsigned i = 0;
