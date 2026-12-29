@@ -34,6 +34,7 @@ namespace {
 using namespace registration;
 Candidate candidate, wing, parkedBrace;
 bool splitMako=false;
+unsigned candidateSourcePalette=0;
 fleet::Group exterior;
 world_hulls::Group scenery, parkedStation;
 station_trace::Trace stationTrace;
@@ -396,14 +397,56 @@ bool allowPlate(const TVertexStruct* v,long count) { return !targetMfd(v,count);
 
 static bool paint() { return mode() == Disabled || mode() == Marker; }
 
-bool collectLight(const materials::Key& key, const TVertexStruct* v, const TColorStruct* color,
+// Windows departure and F2 reuse the cockpit palette. Only translate
+// surveyed exterior signatures, and only for placement. Survey, canopy
+// dispatch and the original draw must still see the uploaded key.
+static materials::Key flightKey(const materials::Key& raw,long count,bool opaque) {
+    if (raw.palette!=0x52ce5c3b || raw.format!=5 || mode()!=Kite || !plates::enabled() ||
+        filePanels || plates::shipyardFrame() || Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
+        Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return raw;
+    auto key=raw;
+    key.palette=0x4d118319;
+    if (!opaque) {
+        if (!OpenGL.Texture || !OpenGL.Blend || Glide.State.DepthBufferWritting ||
+            Glide.State.DepthBufferMode!=GR_DEPTHBUFFER_WBUFFER ||
+            (key.tag!=0x79babb1c74271c2eULL && key.tag!=0x36b58b65c19a3e25ULL &&
+             key.tag!=0x8d91e5450354201cULL)) return raw;
+        // The final pass still validates pose, clipping, blend and power.
+        return drive::identify(key,key.palette,count,true) || drive::openingPass(key,key.palette,count)
+            ? key : raw;
+    }
+    static constexpr struct { uint64_t tag; unsigned width,height; } surfaces[] = {
+        {0x0e5d12471648bf95ULL,128,256}, {0x11dde3335d26d562ULL,128, 32},
+        {0x2261e699987dfbc5ULL,128, 64}, {0x2af5fa5d51e8f2eaULL,128, 64},
+        {0x2bf3e6d51ff9ed13ULL, 16, 16}, {0x567074d460099229ULL,128, 64},
+        {0x5766048ec317e13eULL, 64,128}, {0x5e8d0d20f063ceadULL, 32, 16},
+        {0x6b2d59c002cddcb9ULL,256,128}, {0x78fc2876d4907f3bULL,  8, 32},
+        {0x7e477c88ce53bda3ULL, 16, 32}, {0x8777f86bd2239893ULL, 64,128},
+        {0x95e8e2f2a2f2db2aULL, 64,128}, {0x98526882b910e360ULL, 64, 32},
+        {0x9a4a0beca1c36518ULL,128, 64}, {0xab6d1f82ebb034f5ULL, 64,128},
+        {0xb7777635340881c3ULL, 32, 32}, {0xbad4fcc14fc2245aULL, 32,  8},
+        {0xbd50ce5f03e9e2c7ULL, 32,128}, {0xc3dfa748604f1401ULL,128, 16},
+        {0xc5aff3a0c8907177ULL,128,128}, {0xc880afa422f0b0d2ULL, 32,  8},
+        {0xd112e98dbb0896e2ULL, 64, 32}, {0xeb6837404713fdaaULL, 64, 32},
+        {0xed7d990deab0f086ULL, 32,  8}, {0xf5690d030f7bb0c6ULL, 16, 32},
+        {0xf6ddca9943f41eabULL, 16, 16}, {0xf9253a3d03b07774ULL, 32, 64},
+        {0xf999d9de015f294dULL,128,256}, {0xff0bd792818904d0ULL, 64, 64},
+    };
+    for (const auto& s:surfaces)
+        if (s.tag==key.tag && s.width==key.width && s.height==key.height && plates::mapped(key))
+            return key;
+    return raw;
+}
+
+bool collectLight(const materials::Key& raw, const TVertexStruct* v, const TColorStruct* color,
                   const TTextureStruct* uv, long count) {
     // When almost the entire ship has left the frame, a clipped drive
     // can outlast the final opaque region. Keep the two observations
     // distinct, including frames with no hull. Only the survey requests it.
     if (exterior.palette || targetMfd(v,count)) return false;
     // Replay supported lights after the final hull depth is available.
-    if (scenery.triangles) return staged && aperture::hold(key,v,color,uv,count);
+    if (scenery.triangles) return staged && aperture::hold(raw,v,color,uv,count);
+    const auto key=flightKey(raw,count,false);
     if (transitLogs<64 && key.palette==sable::passage && !Glide.State.DepthBufferWritting &&
         (key.tag==0x54a4f32953fa5df2ULL || key.tag==0xe79f86553aef16c8ULL) &&
         count>0 && count<=24) {
@@ -562,14 +605,15 @@ static void flushAll(const char* reason) {
 
 void flush() { flushAll("flush"); }
 
-void batch(const materials::Key& key, const TVertexStruct* v, long count, bool eligible) {
+void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool eligible) {
     if (mode()==Disabled) return;
     const bool miniature=targetMfd(v,count);
     if (scenery.triangles && scenery.miniature!=miniature) flushAll("camera");
     // World objects and fighters normally share the scratch layer.
     const bool worldPass=mode()==Kite && eligible && plates::enabled() && !filePanels && Glide.WindowWidth==640 &&
         Glide.WindowHeight==480 && Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT;
-    const auto* surface=worldPass ? world_hulls::identify(key) : nullptr;
+    const auto key=flightKey(raw,count,eligible);
+    const auto* surface=worldPass ? world_hulls::identify(raw) : nullptr;
     const bool station=surface && world_hulls::stationKit(surface->owners);
     const bool depthWrite=!miniature && !OpenGL.Blend && Glide.State.DepthBufferWritting &&
         Glide.State.DepthBufferMode==GR_DEPTHBUFFER_WBUFFER;
@@ -594,7 +638,7 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
         staged=false;
     }
     if (stationTrace.enabled)
-        stationTrace.batch(key,v,count,eligible,worldPass,miniature,scenery.triangles,parkedStation.triangles);
+        stationTrace.batch(raw,v,count,eligible,worldPass,miniature,scenery.triangles,parkedStation.triangles);
     const bool unknown=worldPass && !surface && !fleet::identify(key) && !plates::mapped(key) &&
         !sable::family(key.palette);
     if (unknown) {
@@ -717,7 +761,7 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
     // A drive-only prefix is already staged by Kite. Adopt it only after
     // a specific Poseidon or Pegasus material arrives on the same palette.
     const bool driveOnly=candidate.batches && candidate.drive.batches==candidate.batches &&
-        candidate.palette==key.palette && !sablePatches && staged;
+        candidateSourcePalette==raw.palette && !sablePatches && staged;
     const auto* fleetSurface=eligible ? fleet::identify(key) : nullptr;
     // Preserve the mixed-owner veto inside fleet::Group::add. Only a
     // different pass can close the group before handling its first key.
@@ -730,13 +774,13 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
         if (surface && (exterior.palette || key.tag!=0xb7777635340881c3ULL) &&
             (!driveOnly || surface->owners==1 || surface->owners==2)) {
             if (driveOnly) {
-                exterior.palette=candidate.palette;
+                exterior.palette=candidateSourcePalette;
                 exterior.envelope=candidate.envelope;
                 candidate={};
             }
             const bool first=!exterior.palette;
             if (filePanels==7) exterior.view=personnel;
-            if (!exterior.add(*surface,key.palette,v,count) || !scene::begin(first)) {
+            if (!exterior.add(*surface,raw.palette,v,count) || !scene::begin(first)) {
                 exterior.envelope.invalid=true;
                 flush();
                 return;
@@ -842,13 +886,18 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
             return;
         }
     }
-    if (!known || (candidate.batches && candidate.palette != key.palette) ||
+    // Two uploads that normalize to the same flight palette can still
+    // belong to different ships. Only group an exact source match.
+    if (!known || (candidate.batches && (candidate.palette!=key.palette ||
+                                        candidateSourcePalette!=raw.palette)) ||
         (!paint() && !scene::begin(!candidate.batches))) {
         rejected = true;
         flush();
         return;
     }
     if (!candidate.batches) {
+        // Fleet adoption of the shared drive requires the actual upload palette.
+        candidateSourcePalette=raw.palette;
         shotBias=0;
         if ((bars || key.palette==sable::passage) && second && key.palette!=sable::berth &&
             glIsEnabled(GL_POLYGON_OFFSET_FILL))
@@ -922,8 +971,9 @@ static bool engineEffect(const Frame& pose, unsigned palette, unsigned& used,
     return true;
 }
 
-bool effect(const materials::Key& key, const TVertexStruct* v, const TColorStruct* color, long count) {
+bool effect(const materials::Key& raw, const TVertexStruct* v, const TColorStruct* color, long count) {
     if (targetMfd(v,count)) return false;
+    const auto key=flightKey(raw,count,false);
     return engineEffect(live,livePalette,seen,key,v,color,count) ||
            engineEffect(wingPose,wingPalette,wingSeen,key,v,color,count);
 }

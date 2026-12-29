@@ -107,6 +107,120 @@ template<class T> T readValue() {
     return value;
 }
 
+static void windowsFlight(const std::vector<Batch>& batches) {
+    constexpr unsigned windows=0x52ce5c3b, flight=0x4d118319;
+    const materials::Key nose{0x7e477c88ce53bda3ULL,windows,16,32,5};
+    const materials::Key motor{0xb7777635340881c3ULL,windows,32,32,5};
+    TVertexStruct t{30,360,.02f,1,50,360,.02f,1,30,380,.02f,1};
+    auto send=[&](materials::Key k) {
+        placement::batch(k,&t,1,true);
+        placement::end();
+    };
+    const auto before=placement::replaced;
+    for (auto k:{materials::Key{nose.tag,0x7399935c,16,32,5},
+                 materials::Key{nose.tag,windows+1,16,32,5},
+                 materials::Key{nose.tag,windows,32,16,5},
+                 materials::Key{nose.tag,windows,16,32,11},
+                 materials::Key{1,windows,16,32,5},
+                 materials::Key{0x1dede9ff6a2433dfULL,windows,64,128,5},
+                 materials::Key{0xeb18788d1ed4c0abULL,windows,16,16,5}}) {
+        send(k);
+        assert(!placement::candidate.batches && !placement::staged);
+    }
+    for (const auto& part:canopy::parts) {
+        send({part.tag,windows,part.width,part.height,5});
+        assert(!placement::candidate.batches);
+    }
+    for (auto tag:{0x2bf3e6d51ff9ed13ULL,0xf6ddca9943f41eabULL})
+        assert(placement::flightKey({tag,windows,16,16,5},1,true).palette==flight);
+    plates::shipyardFrame()=true;
+    send(nose);
+    plates::shipyardFrame()=false;
+    assert(!placement::candidate.batches);
+    canopy::inCockpit=true;
+    send(nose);
+    canopy::inCockpit=false;
+    assert(!placement::candidate.batches && !placement::staged);
+    placement::present();
+
+    // The shared engine alone cannot identify a fighter. The fleet
+    // material can arrive before or after it on the same raw palette.
+    const materials::Key fleetKey{0x57d6a27ff3a02014ULL,windows,64,16,5};
+    for (bool first:{true,false}) {
+        send(first ? motor : fleetKey);
+        send(first ? fleetKey : motor);
+        assert(!placement::candidate.batches && placement::exterior.palette==windows &&
+               placement::exterior.owners==1 && placement::exterior.envelope.points==6);
+        placement::present();
+    }
+    send(motor);
+    send({fleetKey.tag,flight,64,16,5});
+    assert(!placement::exterior.palette);
+    placement::present();
+    // Distinct flight uploads cannot donate landmarks to one another.
+    for (bool windowsFirst:{true,false}) {
+        send({nose.tag,windowsFirst ? windows : flight,16,32,5});
+        assert(placement::candidate.batches==1);
+        send({motor.tag,windowsFirst ? flight : windows,32,32,5});
+        assert(placement::rejected && !placement::candidate.batches && !placement::staged);
+        placement::present();
+    }
+    assert(placement::replaced==before);
+
+    glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+    unsigned staged=0;
+    for (const auto& b:batches) {
+        auto k=b.key;
+        // Two canonical bindings were absent from the Windows survey.
+        if (k.tag==0x1dede9ff6a2433dfULL || k.tag==0xeb18788d1ed4c0abULL) continue;
+        k.palette=windows;
+        placement::batch(k,b.triangles.data(),long(b.triangles.size()),true);
+        assert(k.palette==windows && !plates::mapped(k));
+        assert(placement::staged && placement::candidate.palette==flight);
+        placement::end();
+        ++staged;
+    }
+    assert(placement::candidate.batches==staged);
+    placement::flush();
+    assert(placement::replaced==before+1 && placement::live.hull==Hull::Kite &&
+           placement::livePalette==flight);
+
+    // Exercise the actual effect path with synthetic points at the fitted
+    // drive. The alternate campaign halo and malformed passes stay retail.
+    OpenGL.Blend=true;
+    Glide.State.DepthBufferWritting=false;
+    const auto src=OpenGL.SrcBlend, dst=OpenGL.DstBlend;
+    OpenGL.SrcBlend=GL_SRC_ALPHA;
+    OpenGL.DstBlend=GL_ONE;
+    const auto& pose=placement::live;
+    auto light=[&](uint64_t tag,unsigned size,long n,double length) {
+        materials::Key key{tag,windows,size,size,5};
+        const Vec a=drive::reference(pose), b=a+pose.across*1.4, c=a-pose.forward*length;
+        auto x=[](Vec p) { return float(centerX-focal*p.x/p.z); };
+        auto y=[](Vec p) { return float(centerY+focal*p.y/p.z); };
+        TVertexStruct tri{x(a),y(a),float(-1/a.z),1,x(b),y(b),float(-1/b.z),1,
+                          x(c),y(c),float(-1/c.z),1};
+        std::vector<TVertexStruct> v(n,tri);
+        const TColorStruct white{1,1,1,1,1,1,1,1,1,1,1,1};
+        std::vector<TColorStruct> colors(n,white);
+        return placement::effect(key,v.data(),colors.data(),n);
+    };
+    assert(!light(0x3a4c1538bcc4cddeULL,64,16,1));
+    assert(!light(0x79babb1c74271c2eULL,32,16,1));
+    assert(!light(0x79babb1c74271c2eULL,64,15,1));
+    assert(light(0x79babb1c74271c2eULL,64,16,1));
+    assert(light(0x36b58b65c19a3e25ULL,32,24,1));
+    assert(!light(0x8d91e5450354201cULL,64,32,1));
+    assert(light(0x8d91e5450354201cULL,64,32,5));
+    OpenGL.SrcBlend=src;
+    OpenGL.DstBlend=dst;
+    Glide.State.DepthBufferWritting=true;
+    OpenGL.Blend=false;
+    placement::present();
+    placement::present();
+    assert(glGetError()==GL_NO_ERROR);
+}
+
 static unsigned exercise(bool orion) {
     std::vector<Batch> batches(readValue<unsigned>());
     Batch* tail=nullptr;
@@ -117,6 +231,7 @@ static unsigned exercise(bool orion) {
         if (!orion || b.key.tag==0x7e477c88ce53bda3ULL) tail=&b;
     }
     assert(tail);
+    if (orion) windowsFlight(batches);
     unsigned failures=0;
     auto send=[&](Batch& b,bool fragment) {
         auto* v=b.triangles.data();

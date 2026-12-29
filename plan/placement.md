@@ -2,6 +2,14 @@
 
 **Status** — E02 remains open. This is a private, opt-in renderer experiment for the installed edition. It works from screen-space observations. It has no identifier for the player, no game camera matrix and no direct evidence from Direct3D about instance identity. Keep the [feasibility gate](epics.md#e02) open even when a still looks convincing.
 
+## Windows Orion flight palette (#42)
+
+All 26 Windows departure and F2 surveys used P8 palette `52ce5c3b`. The exterior tags and dimensions matched existing bindings under `4d118319`, but the palette check skipped them before the Kite fit. The cockpit shares the Windows palette and has distinct tags. Placement translates only the 30 observed opaque signatures with active bindings and three drive materials. Canopy dispatch, survey records and retail paint retain the uploaded key. Hangar palette `7399935c` remains separate.
+
+With the flight palette translated, the existing pose solver accepted all 26 sets of observed bounds and triangle counts, including a clipped rear zoom. That experiment used frame summaries, so it could not reproduce draw order or occlusion. The renderer checks that the original palettes match before combining hull regions or assigning a shared engine to another fighter.
+
+Replay the projected Orion with both palettes and verify one Kite submission per complete frame. Check the three drive passes against the fitted pose. In a live review, compare departure, F1 to F2, zoom and throttle for duplicate hulls and nozzle alignment. Material counts alone cannot establish the fit or indicate thrust.
+
 ## Estimating a view
 
 The [lab measurements](../tools/lab/optics.py) use three small, recognizable material regions. Each contributes a center in 640 × 480 coordinates and a positive camera distance estimated from the mean of its two reciprocal depth limits. A material region changes shape under rotation and occlusion. Its projected bounding box is an approximation. Reject clipped, repeated, flat, wrong-palette or blended observations and duplicates.
