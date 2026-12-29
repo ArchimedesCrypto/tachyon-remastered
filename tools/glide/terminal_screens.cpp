@@ -304,13 +304,13 @@ void paintScreen(Screen screen,navigation::Theme theme,double fade,const Canvas&
 } // namespace
 
 void reset() {
-    previewBackdrop=nullptr;
+    previewBackdrop()=nullptr;
     if (presentation::active.wide && (frame.screen==Screen::Shipyard || frame.screen==Screen::Loadout)) {
         static Screen screen;
         static navigation::Theme theme;
         screen=frame.screen;
         theme=frame.theme;
-        previewBackdrop=[](const Canvas& canvas,double fade) { paintScreen(screen,theme,fade,canvas); };
+        previewBackdrop()=[](const Canvas& canvas,double fade) { paintScreen(screen,theme,fade,canvas); };
     }
     // All six original tiles (including the bottom right) have now landed.
     if (presentation::active.wide && !presentation::widePlate) {

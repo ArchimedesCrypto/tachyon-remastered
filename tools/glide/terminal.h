@@ -217,20 +217,24 @@ inline void extend(Paint edge,Paint field,Paint lamp,double scan,double fade,boo
 
 // A 3D preview can clear the backdrop after the terminal was drawn.
 // The pre-swap room hook can replay the same canvas outside the inset.
-inline void (*previewBackdrop)(const Canvas&,double)=nullptr;
+using PreviewBackdrop = void (*)(const Canvas&,double);
+inline PreviewBackdrop& previewBackdrop() {
+    static PreviewBackdrop fn=nullptr;
+    return fn;
+}
 
 // Compatibility path for partial sheets and late room preview clears.
 inline void wings(Paint edge,Paint field,Paint lamp,double scan=.36,double fade=0) {
-    if (presentation::active.wide && presentation::widePlate && previewBackdrop) {
+    if (presentation::active.wide && presentation::widePlate && previewBackdrop()) {
         Draw state;
         Canvas canvas;
         const auto safe=presentation::active.safe();
         glEnable(GL_SCISSOR_TEST);
         for (int x:{0,safe.x+safe.width}) {
             glScissor(x,0,safe.x,safe.height);
-            previewBackdrop(canvas,fade);
+            previewBackdrop()(canvas,fade);
         }
-        previewBackdrop=nullptr;
+        previewBackdrop()=nullptr;
         return;
     }
     extend(edge,field,lamp,scan,fade,false,false);
