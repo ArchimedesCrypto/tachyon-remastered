@@ -31,6 +31,34 @@ void placement::flush() {}
 static bool reference, cockpit;
 static unsigned failures;
 
+static void border() {
+    using namespace presentation;
+    const TColorStruct black{0,0,0,1,0,0,0,1}, color{0,0,0,1,0,.5f,0,1};
+    const TVertexStruct edges[]={
+        {0,0,0,1,0,479,0,1}, {639,479,0,1,639,0,0,1},
+        {0,479,0,1,639,479,0,1}, {639,0,0,1,0,0,0,1}};
+    WorldView world;
+    assert(world.expanded);
+    glPushAttrib(GL_ENABLE_BIT|GL_CURRENT_BIT);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_TEXTURE_2D);
+    glDisable(GL_BLEND);
+    for (const auto& v : edges) {
+        assert(!world.frameLine(v,color,black) && !world.frameLine(v,black,color));
+        if (world.frameLine(v,black,black)) continue;
+        glBegin(GL_LINES);
+        glColor4fv(&black.ar); glVertex3fv(&v.ax);
+        glColor4fv(&black.br); glVertex3fv(&v.bx);
+        glEnd();
+    }
+    // Keep dark HUD strokes and lines crossing the old frame.
+    for (const auto& v : {TVertexStruct{0,100,0,1,0,479,0,1},
+                          TVertexStruct{1,0,0,1,1,479,0,1},
+                          TVertexStruct{-2,100,0,1,642,100,0,1}})
+        assert(!world.frameLine(v,black,black));
+    glPopAttrib();
+}
+
 static void inspectSwap(HDC dc) {
     const int w=desktopWidth,h=desktopHeight;
     scene::api.bindFramebuffer(GL_READ_FRAMEBUFFER,0);
@@ -97,6 +125,9 @@ static void frame(HDC dc,int left,int right,bool scissor) {
         assert(plate && plate.wide);
         canopy::display(plate,canopy::Kite);
     }
+    // The reference omits the frame entirely. Compare every RGB sample
+    // after resolve, including partially attenuated and naturally dark pixels.
+    if (!reference) border();
     GLint vp[4],clip[4];
     glGetIntegerv(GL_VIEWPORT,vp);
     glGetIntegerv(GL_SCISSOR_BOX,clip);
@@ -116,7 +147,13 @@ static void render(int w,int h) {
     assert(tryContext(nullptr,3840,child,dc,rc) && scene::api.load());
     printf("x86 %s %dx%d\n",glGetString(GL_RENDERER),w,h);
     glViewport(offset(),0,720,720);
-    { WorldView mfd(true); assert(!mfd.expanded && !flight); }
+    const TVertexStruct edge{0,0,0,1,0,479,0,1};
+    const TColorStruct black{};
+    { WorldView mfd(true); assert(!mfd.expanded && !flight && !mfd.frameLine(edge,black,black)); }
+    active.wide=false;
+    glViewport(0,0,2880,2160);
+    { WorldView classic(true); assert(!classic.frameLine(edge,black,black)); }
+    active.wide=true;
     for (bool cabin : {false,true}) {
         cockpit=cabin;
         frame(dc,0,640,false);
