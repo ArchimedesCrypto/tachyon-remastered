@@ -38,10 +38,10 @@ int main() {
         assert(scanf("%lf%lf%lf",&v->x,&v->y,&v->z)==3);
     Frame pose{};
     assert(orient(nose,drivePatch,pod,false,pose));
-    auto aligned=kiteModel(pose,drive::modelScale);
+    auto aligned=drive::modelFrame(pose);
     for (int side : {-1,1}) {
         Vec mouth=aligned.world(side*.375,.02,-6.75);
-        assert((mouth-drive::socket(pose,side)).length()<1e-8);
+        assert((mouth-drive::cluster(pose).nozzles[side>0].mouth).length()<1e-8);
     }
     auto axis=aligned.world(tip.x,tip.y,tip.z)-aligned.world(tail.x,tail.y,tail.z);
     printf("%.9f %.9f\n",axis.y,axis.z);
@@ -52,6 +52,7 @@ int main() {
 WGL = r"""
 #include <cassert>
 #include "airframe.cpp"
+#include "drive.cpp"
 #include "layout.h"
 OpenGLStruct OpenGL{};
 GlideStruct Glide{};
@@ -61,6 +62,7 @@ using namespace registration;
 using namespace airframe;
 
 int main() {
+    static_assert(sizeof(void*)==4,"x86 Glide");
     constexpr int W=1024,H=768;
     HWND window=CreateWindowA("STATIC","",WS_POPUP,0,0,W,H,nullptr,nullptr,nullptr,nullptr);
     HDC dc=GetDC(window);
@@ -96,9 +98,54 @@ int main() {
     };
     for (int side : {-1,1}) {
         Vec mouth{point(0,side),point(1,side),point(2,side)};
-        assert((mouth-drive::socket(pose,side)).length()<1e-5);
+        assert((mouth-drive::cluster(pose).nozzles[side>0].mouth).length()<1e-5);
     }
-    assert(std::fabs(transform[9]-kiteModel(pose,drive::modelScale).forward.y*drive::modelScale)<1e-6);
+    assert(std::fabs(transform[9]-drive::modelFrame(pose).forward.y*1.08656)<1e-6);
+
+    // Compare every nozzle against the actual matrix on both sides of
+    // the LOD switch. Check the linked plasma uniforms after the last bell.
+    for (bool mako : {false,true}) {
+        auto& study=mako ? airframe::sable : kite;
+        for (int level : {0,1}) {
+            Frame view{{0,0,level ? -500. : -21.},{-1,0,0},{0,1,0},{0,0,-1},
+                       mako ? .485 : .7,0,0,{},mako ? Hull::Sable : Hull::Kite};
+            glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+            assert(draw(view,empty) && study.previous[0]==level);
+            get(study.asset.program,study.asset.transform,transform);
+            const auto engines=drive::cluster(view);
+            assert(engines.count==(mako ? 3 : 2));
+            for (unsigned i=0;i<engines.count;++i) {
+                const Vec p=mako ? Vec{(int(i)-1)*.62928,.1652,-6.32}
+                                 : Vec{i ? .375 : -.375,.02,-6.75};
+                auto row=[&](int k) {
+                    return transform[k]*p.x+transform[k+4]*p.y+transform[k+8]*p.z+transform[k+12];
+                };
+                assert((Vec{row(0),row(1),row(2)}-engines.nozzles[i].mouth).length()<3e-5);
+            }
+            for (auto pass : {drive::Halo,drive::Jet}) {
+                assert(drive::draw(view,pass,.55));
+                GLfloat xyz[3], radius;
+                get(drive::program,drive::source,xyz);
+                const auto& last=engines.nozzles[engines.count-1];
+                assert((Vec{xyz[0],xyz[1],xyz[2]}-last.mouth).length()<3e-5);
+                get(drive::program,drive::bore,&radius);
+                assert(std::fabs(radius-last.bore)<1e-6);
+                get(drive::program,drive::axis,xyz);
+                const Vec aft{xyz[0],xyz[1],xyz[2]};
+                assert(std::fabs(aft.length()-1)<1e-6);
+                assert((aft+Vec{transform[8],transform[9],transform[10]}*
+                        (1/(mako ? .60488 : 1.08656))).length()<.0001);
+                assert(glGetError()==GL_NO_ERROR);
+            }
+        }
+    }
+    // The closest tracked Mako rear zoom from registration.cpp.
+    const double z=1/std::sqrt(1+.17*.17);
+    Frame rear{{0,.22,-6.1},{-1,0,0},{0,z,.17*z},{0,.17*z,-z},.485,0,RearZoom|Chase,{},Hull::Sable};
+    assert(draw(rear,empty) && drive::draw(rear,drive::Halo,.55) && drive::draw(rear,drive::Jet,.55));
+    rear.origin.z=-5.96;
+    assert(!draw(rear,empty));
+    drive::release();
 
     // The same box crossing the eye is legal for scenery only.
     pose.origin.z=-2;
@@ -202,5 +249,6 @@ class ShadingAndOrionTests(unittest.TestCase):
             work = Path(tmp)
             sources.prepare(work, False)
             (work/"LabShape.pack").write_bytes(fleet_packs.pack("kite"))
+            (work/"LabSable.pack").write_bytes(fleet_packs.pack("sable"))
             exe = compile_wgl(work, WGL)
             subprocess.run([exe], cwd=work, check=True, timeout=30)

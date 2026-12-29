@@ -128,16 +128,6 @@ inline bool orient(Vec a, Vec b, Vec c, bool useBrace, Frame& out) {
     return true;
 }
 
-// Nose patch rise 2.069 degrees, authored probe rise .281, retail
-// probe rise -2.366. Pivot about the corrected twin drive sockets.
-inline Frame kiteModel(Frame pose, double modelScale) {
-    const Vec pivot = pose.world(0,0,-6.75);
-    pose.pitchDown(4.716);
-    pose.scale = modelScale;
-    pose.origin = pivot + (pose.forward*6.75 - pose.up*.02)*modelScale;
-    return pose;
-}
-
 struct Candidate {
     Region nose, drive, pod, brace, post, envelope;
     Region spine, chin, crown;
@@ -303,7 +293,7 @@ private:
         if (!(envelope.x0 > x-radius && envelope.x1 < x+radius &&
               envelope.y0 > y-radius && envelope.y1 < y+radius)) return false;
         // Keep all support tests in their original material basis. Apply
-        // calibration once, before both drive::socket and kiteModel.
+        // calibration once, before drive recognition and model placement.
         if (palette==0x4d118319 || palette==0x031d2a4e || palette==0xa6e066fb)
             pose.unbank(roll);
         out = pose;
