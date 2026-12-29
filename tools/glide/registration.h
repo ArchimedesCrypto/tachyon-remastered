@@ -91,6 +91,10 @@ struct Frame {
         // Keep the hull and the three drive effects in the same basis.
         if (type==Hull::Sable) unbank(.55);
     }
+    bool reflected() const {
+        const auto normal=across.cross(up);
+        return normal.x*forward.x+normal.y*forward.y+normal.z*forward.z<0;
+    }
     void unbank(double degrees) {
         const double a=degrees*3.141592653589793/180;
         const Vec x=across*std::cos(a)-up*std::sin(a);

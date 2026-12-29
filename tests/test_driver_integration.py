@@ -47,7 +47,7 @@ class DriverIntegrationTests(unittest.TestCase):
         self.assertIn(plates.SHIPYARD[0], art)
         self.assertIn(plates.SHIPYARD[1].tag, tables["icons"])
         tables["plates"] = {p.tag for p in art} | {a[0] for p in art for a in p.aliases}
-        for name, count in (("world_keys", 23278), ("effect_keys", 107), ("ui_widgets_keys", 99)):
+        for name, count in (("world_keys", 23457), ("effect_keys", 107), ("ui_widgets_keys", 99)):
             # Only the first word is a texture key. World ownership masks follow it.
             source = (extension.HERE / (name + ".h")).read_text()
             tags = re.findall(r"0x([0-9a-f]{16})ULL,\s*\d+,\s*\d+,", source)

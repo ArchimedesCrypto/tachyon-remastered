@@ -15,7 +15,7 @@ from tools.lab import revisions
 from tools.probe import compiler_environment
 from tools.release import installer
 
-def replay(entries, name, *, source=None, by_module=False):
+def replay(entries, name, *, source=None, by_module=False, view=None, levels=None):
     import numpy as np
     from tools.studio import ocf_probe as probe
     source = source or world.SOURCES[name]
@@ -29,13 +29,19 @@ def replay(entries, name, *, source=None, by_module=False):
                               matrix=np.eye(3), origin=np.zeros(3))}
         files = {source: source}
     tags = {}
+    details = {}
     groups = defaultdict(list)
     blocked = world.reserved()
     for module, part in enumerate(parts.values()):
         path = files[part["key"]]
         if path not in tags:
             tags[path] = dict(sorted(world.textures(entries[path])))
-        for mesh in part["meshes"]:
+        meshes = part["meshes"]
+        if levels and path in levels:
+            if path not in details:
+                details[path] = probe.model(entries[path], {}, level=levels[path])[0]
+            meshes = details[path]
+        for mesh in meshes:
             points, _, faces, slots, materials = mesh
             visible = probe.visible(mesh)
             for i, (texture, _, _, flags) in enumerate(materials):
@@ -55,12 +61,25 @@ def replay(entries, name, *, source=None, by_module=False):
     depth = max(20, np.linalg.norm(np.ptp(t, axis=(0, 1)))*2.6)
     records = []
     for (_, key), chunks in groups.items():
-        x, y, z = (np.concatenate(chunks)-center).transpose(2, 0, 1)
-        if name == "mars_billboard":  # Its two triangles face the other way.
-            x, z = -x, -z
-        q = 1/(depth + .6*x - .8*z)
-        u, v = 320+686.21*(.8*x+.6*z)*q, 240-686.21*y*q
-        keep = (u[:, 1]-u[:, 0])*(v[:, 2]-v[:, 0]) > (v[:, 1]-v[:, 0])*(u[:, 2]-u[:, 0])
+        points = np.concatenate(chunks)-center
+        if view is None:
+            x, y, z = points.transpose(2, 0, 1)
+            if name == "mars_billboard":  # Its two triangles face the other way.
+                x, z = -x, -z
+            q = 1/(depth + .6*x - .8*z)
+            u, v = 320+686.21*(.8*x+.6*z)*q, 240-686.21*y*q
+        else:
+            axes, origin = view
+            x, y, z = (points @ axes + origin).transpose(2, 0, 1)
+            q = -1/z
+            u, v = 320+686.21*x*q, 240-686.21*y*q
+        area = (u[:, 1]-u[:, 0])*(v[:, 2]-v[:, 0]) - (v[:, 1]-v[:, 0])*(u[:, 2]-u[:, 0])
+        keep = area > 0
+        if view is not None:
+            if np.linalg.det(axes) < 0:
+                keep = area < 0
+            keep &= ((u > 2) & (u < 638) & (v > 2) & (v < 478)).all(1)
+            u, v = np.rint(u*16)/16, np.rint(v*16)/16
         batch = np.stack((u, v, q, np.ones_like(q)), axis=-1)[keep].astype("<f4")
         for i in range(0, len(batch), 1000):
             chunk = batch[i:i+1000]
@@ -120,7 +139,7 @@ class WorldRuntime(unittest.TestCase):
         tags = [int(t, 16) for t in re.findall(r"\{0x(\w+)ULL,\d+,\d+,", rows)]
         self.assertEqual(tags, sorted(set(tags)))
         effects = [int(t, 16) for t in re.findall(r"0x(\w+)ULL", (INCLUDE/"effect_keys.h").read_text())]
-        self.assertEqual((len(tags), len(effects)), (23278, 107))
+        self.assertEqual((len(tags), len(effects)), (23457, 107))
         self.assertEqual(len(set(tags+effects)), len(tags)+len(effects))
         self.assertFalse(set(tags+effects) & world.reserved())
         self.assertEqual(list(world.HULL_FILES.values()), re.findall(r'"(Lab_\w+.pack)"', rows))
@@ -154,6 +173,19 @@ class WorldRuntime(unittest.TestCase):
                 translated = set(world.textures(entries[path], entries[palette])) - original
                 self.assertTrue(translated)
                 self.assertLessEqual({k[0] for _, k in translated} - world.reserved(), keys)
+            # Palette reuse must retain the correct station owner, not
+            # just a matching hash belonging to the previous assembly.
+            owners = {int(tag, 16): int(mask, 16) for tag, mask in re.findall(
+                r"\{0x(\w+)ULL,\d+,\d+,\{0x(\w+)ULL,", art)}
+            for path, palette, per_image in (("INODE2", "MIRVISTA", False),
+                                             ("INODE3", "MIRVISTA", True),
+                                             ("IGENTOP", "SHIPYRD3", False)):
+                pak, pal = entries[path+".PAK"], entries[palette+".PAL"]
+                translated = set(world.textures(pak, pal, per_texture=per_image))
+                extra = translated - set(world.textures(pak, pal if per_image else entries["INDEPEND.PAL"]))
+                self.assertTrue(extra)
+                for _, (tag, _, _) in extra:
+                    self.assertTrue(owners[tag] & (1 << list(world.HULL_FILES).index("ganymede_station")))
             for name, (tag, _, _) in world.textures(entries["MOVEROID.PAK"]):
                 self.assertEqual(tag in keys, name == b"MOVROIDH.PCX")
             for pak, limit in (("ORION", 218), ("WASP", 234)):

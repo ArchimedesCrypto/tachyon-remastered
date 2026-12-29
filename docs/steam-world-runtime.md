@@ -217,6 +217,70 @@ Zero depth range indicates no usable depth samples. Check `skipped` before
 assuming the end of a frame is present. No vertex arrays or image data
 are logged.
 
+### Handedness, palette reuse and the parked freighter
+
+The a09b8b6 flight submitted no stations in 6,716 rejected groups. Seven
+complete diagnostic frames on 057f11f separated three causes.
+
+* At Luna the roughly 840-face view was a clipped outer section, including
+  racks, decks, a tower and umbilicals at several detail levels. The two
+  early groups in the new sample provided zero and one landmark. The
+  state change came from an unknown opaque relay material after the yard.
+  There was no second yard fragment to join. These views still need four
+  consistent landmarks. Their stock fallback spans 343 and 416 logical
+  pixels, large enough to see at UHD.
+* The roughly 2,250-face view was a larger portion of the same assembly.
+  Its pass ended on nearby blended geometry. A three-point basis fixes a
+  plane but always choosing the positive normal can turn the rest of the
+  structure away from the observed modules. The reflected solutions in
+  the two larger diagnostic views agreed with five primary or five
+  alternate landmarks. The old fits agreed with four and put the yard
+  at a different orientation.
+* At Earth the first 289 identified faces were 67 platform faces and 222
+  low-detail joint faces. The platform alone can fit either Atlantic or
+  Ganymede. Its separately drawn eight-face deck even projects within
+  one logical pixel of the first fit in the earlier flight. An unknown
+  opaque texture inside the light freighter committed both scratch layers.
+  Generator caps, landing bays and the hub came afterwards. The freighter
+  detail now stays on the live buffer with the normal depth and live-sample
+  checks. A compatible station can resume after the freighter. The late
+  deck and beacon passes do not authorize the main draw. The 48-face animated 8 × 8
+  platform light upload still draws live and counts toward the veto.
+
+The archive reproduces the observed generator-cap uploads with the
+Independent Shipyard palette and shared Ganymede modules with the Mira
+Vista palette. INODE3 and ARENAANT also need the embedded palette of each
+image when translating indices. This recovers all 28 missing batches
+(162 faces) in each larger Luna sample. The table retains the original
+bindings. Only matching module packages get alternate owners. A palette
+or sector never selects a station. Independent Shipyard has no study.
+
+Both orientations must pass the same rigid fit and coverage checks.
+When landmark counts tie, exactly one orientation must pass coverage. Reflected submissions reverse the GL
+front face for the duration of the model draw. A long yard's bounding
+sphere can reach the camera while the actual structure is in front.
+Inside that sphere a reflected fit needs clearance for the oriented
+retail box, rounded outwards, and all eight transformed packet corners.
+The live-geometry veto, six-hit minimum and 80% coverage requirement remain.
+
+A private x86 WGL check replayed the opaque batch order, material keys
+and counts with the recorded landmarks. It used each batch's camera mean
+as a proxy for the unavailable triangle samples. Both larger Luna views
+hit 13 of 13 projected probes and submitted once. All three Earth samples
+resumed after the freighter. The one with six Ganymede marks staged 1,766
+faces, hit 10 of 11 probes and submitted once. A separate Atlantic fit
+failed coverage. The other two Earth samples logged only Atlantic marks
+or three Ganymede marks. They lack any landmarks from the resumed group.
+This check cannot establish sustained installed draws.
+
+The x86 WGL regression projects mixed-detail modules, culls in the reflected
+view and rounds screen coordinates to sixteenths of a pixel. Eight moving
+frames per kit check the recovered axes and origin, one submission per
+frame and restoration of GL winding. Controls cover ambiguous deck fits,
+unrecognized live geometry, near-plane crossings and an opaque unrecognized
+draw inside the interrupting object. Installed pans and stationary holds
+remain necessary to inspect model alignment, late lights and continuity.
+
 ## Verification limits
 
 The WGL test projects local high-detail retail faces at an oblique angle, groups them by material, and sends them through the x86 placement bridge in memory. It verifies selection, GPU submission, depth readback, stock restoration, cache eviction and reloading. The effect checks dispatch all 608 combat keys, read back all ten combat branches and the four legacy branches, and sample each nozzle with controlled poses. They do not replay a saved game.

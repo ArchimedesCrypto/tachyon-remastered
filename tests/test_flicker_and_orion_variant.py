@@ -73,6 +73,26 @@ class HullContinuity(unittest.TestCase):
             for name in ("mira_vista_shipyard", "ganymede_station", "atlantic_casino"):
                 data.append(replay(entries, name, by_module=True))
             data.append(replay(entries, "atlantic_casino", source="SHIPYRD3.OCF", by_module=True))
+            # The logical flight camera can reverse handedness. Cull in
+            # screen space after transforming the complete retail assembly.
+            for name, origin, up, forward in (
+                ("mira_vista_shipyard", (-560, 115, -2800), (0, 1, 0), (-.825, 0, -.565)),
+                ("ganymede_station", (-300, 780, -2350), (0, .875, .484), (-.428, -.437, .791)),
+            ):
+                across = np.cross(forward, up)
+                across /= np.linalg.norm(across)
+                up = np.array(up) / np.linalg.norm(up)
+                axes = np.array([across, up, np.cross(up, across)])
+                data.append(np.array([origin, *axes], "<f8").tobytes())
+                # Keep the deck and landing bays at full detail, the hub
+                # at middle detail and the smaller modules at far detail.
+                levels = {path.upper(): 2 for _, (_, path, *_) in
+                          probe.config(entries[world_packs.SOURCES[name]])["PAKS"]
+                          if entries[path.upper()].fields(44, "I")[0] >= 3}
+                levels["INODE2.PAK"] = 1
+                levels.pop("ILANDBAY.PAK")
+                levels.pop("ILPLTFR2.PAK", None)
+                data.append(replay(entries, name, by_module=True, view=(axes, origin), levels=levels))
             packet = b"".join(data)
             for setting in ("0", "1"):
                 subprocess.run([exe], cwd=work, input=packet, check=True, timeout=90,
@@ -475,6 +495,15 @@ static void interrupted(bool independent) {
                 glColor3ub(0,255,0); glRecti(30,30,50,50);
                 placement::end();
                 if (frame==4) {
+                    // A freighter material missing from the world table
+                    // stays visible and must not drain the parked station.
+                    std::vector<TVertexStruct> detail(28,other);
+                    materials::Key unknown{0x123456789abcdef0ULL,123,16,8,5};
+                    placement::batch(unknown,detail.data(),long(detail.size()),true);
+                    assert(scene::backBuffer() && placement::scenery.triangles==1);
+                    assert(placement::stationPass.unstaged.size()==2);
+                    glColor3ub(255,255,0); glRecti(75,75,90,90);
+                    placement::end();
                     OpenGL.Texture=false;
                     placement::batch({},&other,1,false);
                     assert(scene::backBuffer() && placement::scenery.triangles==1);
@@ -513,9 +542,106 @@ static void interrupted(bool independent) {
         if (frame==4) {
             glReadPixels(60,420,1,1,GL_RGBA,GL_UNSIGNED_BYTE,other);
             assert(other[2]==255);
+            glReadPixels(80,400,1,1,GL_RGBA,GL_UNSIGNED_BYTE,other);
+            assert(other[0]==255 && other[1]==255);
         }
         assert(placement::stationStats.bridged==bridges+!fallback);
         assert(glGetError()==GL_NO_ERROR);
+    }
+}
+
+static void reflectedStation() {
+    const auto origin=readValue<Vec>(),across=readValue<Vec>(),up=readValue<Vec>(),forward=readValue<Vec>();
+    const unsigned index=readValue<unsigned>();
+    const auto& g=world_hulls::geometry[index];
+    std::vector<Batch> batches(readValue<unsigned>());
+    for (auto& b:batches) {
+        b.key={readValue<uint64_t>(),123,readValue<unsigned>(),readValue<unsigned>(),5};
+        b.triangles.resize(readValue<unsigned>());
+        assert(fread(b.triangles.data(),sizeof(TVertexStruct),b.triangles.size(),stdin)==b.triangles.size());
+    }
+    for (int frame=0;frame<8;++frame) {
+        glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        const auto before=placement::stationStats.drawn;
+        const double dx=3*(frame-4);
+        for (unsigned i=0;i<batches.size();++i) {
+            const auto& b=batches[frame%2 ? batches.size()-1-i : i];
+            auto v=b.triangles;
+            for (auto& t:v) {
+                t.ax+=float(dx*focal*t.az); t.bx+=float(dx*focal*t.bz); t.cx+=float(dx*focal*t.cz);
+            }
+            placement::batch(b.key,v.data(),long(v.size()),true);
+            glColor3ub(255,0,0); glRecti(0,0,25,25);
+            placement::end();
+        }
+        const auto& group=placement::scenery;
+        const auto* marks=group.landmarks(index);
+        assert(marks);
+        bool checked=false;
+        for (const auto& alt:group.alternate) if (alt.kit->index==index) {
+            checked=true;
+            const auto fit=group.stationFit(alt,*marks,{});
+            const auto& pose=fit.pose;
+            printf("reflected %s frame=%d faces=%u matched=%u/%u rigid=%u/%u hits=%u/%u valid=%d error=%.3f up=%.3f\n",
+                   world_hulls::profiles[index].label,frame,group.triangles,marks->matched,alt.matched,
+                   fit.primary,fit.secondary,fit.coverage.hits,fit.coverage.visible,int(fit.valid),
+                   (pose.origin-origin-Vec{dx,0,0}).length(),(pose.up-up).length());
+            assert(fit.valid && (pose.origin-origin-Vec{dx,0,0}).length()<.002*g.span);
+            assert((pose.up-up).length()<.005 && (pose.across-across).length()<.005 &&
+                   (pose.forward-forward).length()<.005);
+            if (frame==0) {
+                // Straddling the bounding sphere is safe only with positive
+                // clearance for both the retail box and the packet corners.
+                auto test=pose;
+                const auto& kit=*alt.kit;
+                const auto h=kit.half;
+                const double reach=std::fabs(test.across.z)*h.x+std::fabs(test.up.z)*h.y+
+                                   std::fabs(test.forward.z)*h.z;
+                test.origin.z=-reach-1.1;
+                assert(kit.clears(test,g.span));
+                test.origin.z=-reach-.9;
+                assert(!kit.clears(test,g.span));
+                test.hull=Hull::World;
+                test.origin={0,0,-20};
+                test.across={-1,0,0}; test.up={0,1,0}; test.forward={0,0,1};
+                Asset packet{};
+                for (int axis=0;axis<3;++axis) {
+                    packet.minimum[axis]=-5;
+                    packet.maximum[axis]=5;
+                }
+                packet.maximum[2]=18.9f;
+                assert(projectedHeight(packet,test,test.origin,1,{})>0);
+                packet.maximum[2]=19.1f;
+                assert(projectedHeight(packet,test,test.origin,1,{})==0);
+            }
+            // The same geometry on the live layer still vetoes replacement.
+            assert(!group.stationFit(alt,*marks,group.samples).valid);
+            if (g.repeated) {
+                assert(!fit.primary && fit.secondary>=4);
+            } else {
+                // Keep only top-deck marks. Either normal fits the plane,
+                // but only one predicts the surrounding modules.
+                world_hulls::Landmarks deck;
+                for (unsigned j=0;j<marks->matched;++j) {
+                    auto& m=marks->matches[j];
+                    if (g.marks[m.mark].y==g.marks[2].y) deck.matches[deck.matched++]=m;
+                }
+                Frame wrong{};
+                assert(deck.rigid(wrong,g)>=4 && (wrong.up-up).length()>1.9);
+                const auto verified=group.stationFit(alt,deck,{});
+                assert(verified.valid && (verified.pose.up-up).length()<.005);
+                auto ambiguous=group;
+                for (const auto& a:alt.kit->anchors)
+                    ambiguous.samples.push_back(wrong.origin+
+                        (wrong.across*a.x+wrong.up*a.y+wrong.forward*a.z)*(.01*g.span));
+                assert(!ambiguous.stationFit(alt,deck,{}).valid);
+            }
+        }
+        assert(checked);
+        placement::present();
+        GLint winding=0;
+        glGetIntegerv(GL_FRONT_FACE,&winding);
+        assert(placement::stationStats.drawn==before+1 && winding==GL_CCW && glGetError()==GL_NO_ERROR);
     }
 }
 
@@ -558,6 +684,7 @@ int main() {
     shipyardPan();
     for (unsigned i=0;i<3;++i) splitStation();
     for (unsigned i=0;i<4;++i) interrupted(i==3);
+    reflectedStation(); reflectedStation();
     const auto& trace=placement::stationTrace;
     assert(trace.events.empty() && !trace.skipped);
     for (unsigned seen:trace.seen)

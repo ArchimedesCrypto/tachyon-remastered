@@ -363,7 +363,9 @@ double projectedHeight(const Asset& asset, const registration::Frame& at, Vec or
         const double span = at.worldExtent.length();
         // Only fall back when the bounding sphere reaches the near plane.
         // Keep the tighter projected LOD and clearance tests at distance.
-        if (-at.origin.z - .5*span <= 1.0)
+        // A reflected station must also clear the near plane with the
+        // actual packet corners, even if its retail oriented box cleared.
+        if (-at.origin.z - .5*span <= 1.0 && !at.reflected())
             return span*registration::focal * OpenGL.WindowHeight/480.0;
     }
     if ((at.support&registration::Corridor) ||
@@ -502,7 +504,9 @@ static bool submit(const registration::Frame& measured, const registration::Dept
     glDepthFunc(survey ? GL_EQUAL : GL_LEQUAL);
     glDepthMask(survey ? GL_FALSE : GL_TRUE);
     glEnable(GL_CULL_FACE);
-    glFrontFace(GL_CCW);
+    // A reflected station frame reverses triangle winding. The shader
+    // transforms vertex normals with the same orthogonal frame.
+    glFrontFace(world && at.reflected() ? GL_CW : GL_CCW);
     glCullFace(GL_BACK);
     api.use(asset.program);
     api.setVector(asset.lens, float(x), float(y), float(lens));
