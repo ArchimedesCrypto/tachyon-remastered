@@ -10,7 +10,13 @@
 #include "terminal_keys.h"
 #include "job_board.h"
 #include "rooms.h"
+#include "map_ui.h"
 #include "scene.h"
+
+namespace presentation {
+extern DWORD aspectStarted;
+extern bool aspectNotice;
+}
 
 namespace rooms {
 namespace {
@@ -752,7 +758,7 @@ bool menu(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
 
 // A replacement needs a fully validated panel. Framing only needs to know
 // which terminal owns the margins. The top row has no variable padding.
-enum class Evidence { None, Sheet, Return, Yard, Loadout, Stack, UnkeyedStack, Europa, Directory };
+enum class Evidence { None, Sheet, Return, Yard, Loadout, Stack, UnkeyedStack, Physical };
 struct Margins {
     const terminal::Tube* tube=nullptr;
     double fade=0;
@@ -760,12 +766,9 @@ struct Margins {
     bool wall=false;
 
     bool repaint() const {
-        // The previews can clear glass drawn earlier in this frame without
-        // resetting widePlate. Never cover a completed wide room backdrop.
-        return tube && !frame.active && (!presentation::widePlate || presentation::flight ||
-               source==Evidence::Yard || source==Evidence::Loadout ||
-               source==Evidence::Stack || source==Evidence::UnkeyedStack ||
-               source==Evidence::Europa || source==Evidence::Directory);
+        return tube && !frame.active && !presentation::flight && source!=Evidence::Physical &&
+               (!presentation::widePlate || source==Evidence::Yard || source==Evidence::Loadout ||
+                source==Evidence::Stack || source==Evidence::UnkeyedStack);
     }
 
     template<unsigned N>
@@ -784,18 +787,9 @@ struct Margins {
     }
 } margins;
 
-// The moving hangar has no sheet. NAV3 also survives alternate uploads
-// and clipped right edges on the other terminals. Accept a flat W plane,
-// including nonzero W, without relaxing the replacement or input checks.
 bool flatBox(const TVertexStruct* v,instruments::Rect& b) {
-    TVertexStruct pair[]={v[0],v[1]};
-    for (auto& t:pair) {
-        if (t.az!=v->az || t.bz!=v->az || t.cz!=v->az) return false;
-        t.az=t.bz=t.cz=0;
-        t.ax=std::round(t.ax); t.bx=std::round(t.bx); t.cx=std::round(t.cx);
-        t.ay=std::round(t.ay); t.by=std::round(t.by); t.cy=std::round(t.cy);
-    }
-    return instruments::rectangle(pair,b,655);
+    TVertexStruct pair[2];
+    return instruments::stationPair(v,pair) && instruments::rectangle(pair,b,655);
 }
 
 bool returnKey(const instruments::Rect& b) {
@@ -813,21 +807,8 @@ bool fittingKey(const instruments::Rect& b) {
 }
 
 void paintMargins() {
-    // Resolve reads the presentation attachment, irrespective of the draw
-    // target left by the last preview. Leave the read binding alone.
-    auto bind=scene::api.bindFramebuffer;
-    if (!bind) scene::entry(bind,"glBindFramebuffer");
-    GLint previous=0;
-    const GLuint target=presentation::defaultFbo();
-    if (bind) glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&previous);
-    const bool redirect=bind && GLuint(previous)!=target;
-    if (redirect) bind(GL_DRAW_FRAMEBUFFER,target);
-    glPushAttrib(GL_COLOR_BUFFER_BIT);
-    glDrawBuffer(target ? GL_COLOR_ATTACHMENT0 : GL_BACK);
     const auto& p=*margins.tube;
     terminal::wings(p.edge,mix(p.edge,p.field,.65),p.line,.36,margins.fade);
-    glPopAttrib();
-    if (redirect) bind(GL_DRAW_FRAMEBUFFER,previous);
 }
 
 void reportMargins(bool paint) {
@@ -838,7 +819,7 @@ void reportMargins(bool paint) {
     if (reports>=32 || (!margins.tube && !margins.wall) || (reports && last==margins.source)) return;
     ++reports;
     last=margins.source;
-    const char* names[]={"unknown","sheet","return","yard","loadout","nav498","nav498-unkeyed","europa","directory"};
+    const char* names[]={"unknown","sheet","return","yard","loadout","nav498","nav498-unkeyed","physical"};
     GLint draw=0;
     if (presentation::defaultFbo() || scene::api.bindFramebuffer) glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&draw);
     GlideMsg("Menu margins: %s paint=%d draw=%d target=%u widePlate=%d flight=%d fade=%.3f\n",
@@ -863,21 +844,22 @@ void observe(const materials::Key& k,const TVertexStruct* v,const TColorStruct* 
             return;
         }
     }
-    if (margins.tube || (k.tag && (k.width!=256 || (k.height!=32 && k.height!=256)))) return;
+    if (margins.source==Evidence::Physical || margins.tube || (k.tag && (k.width!=256 || (k.height!=32 && k.height!=256)))) return;
     // Known 256-square wall/directory uploads are single quads. Avoid
     // walking large batches of unrelated world triangles.
     if (k.height==256 && count!=2) return;
     for (long i=0;i+1<count;i+=2) {
         instruments::Rect b;
         if (!flatBox(v+i,b)) continue;
-        // A missing cache key is common to unrelated draws. Pair the
-        // mirrored directory with a wall tile before trusting geometry alone.
+        // A room directory is never evidence for terminal glass.
         if (b.at(0,0,256,256)) {
             margins.wall=true;
-            if (k.tag!=deck::europa[deck::Wall1].tag[0]) continue;
-            margins.source=Evidence::Europa;
+            for (unsigned room=0;room<sizeof(deck::layouts)/sizeof(*deck::layouts);++room)
+                if (deck::wallMatches(room,deck::Wall1,k,b)) margins.source=Evidence::Physical;
+            return;
         } else if (b.at(384,0,256,180) && (margins.wall || k.tag==0xeffbd7744341d725ULL)) {
-            margins.source=Evidence::Directory;
+            margins.source=Evidence::Physical;
+            return;
         } else if (fittingKey(b)) {
             margins.source=k.tag ? Evidence::Stack : Evidence::UnkeyedStack;
         } else if ((!k.tag || (k.height==32 && k.format==11)) && returnKey(b)) {
@@ -890,29 +872,43 @@ void observe(const materials::Key& k,const TVertexStruct* v,const TColorStruct* 
     }
 }
 
+// With blending disabled Glide need not populate alpha. Never modify the
+// submitted colors, since the game still draws the first five tiles.
+static const TColorStruct* wallColors(const TColorStruct* c,TColorStruct (&opaque)[2]) {
+    if (OpenGL.Blend || !c) return c;
+    for (int i=0;i<2;++i) {
+        opaque[i]=c[i];
+        opaque[i].aa=opaque[i].ba=opaque[i].ca=1;
+    }
+    return opaque;
+}
+
 bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
           const TTextureStruct* uv, long count) {
     if (!v || !c || !uv || count<2 || count%2 ||
         Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return false;
+    TVertexStruct pair[2];
+    if (count==2 && instruments::stationPair(v,pair)) v=pair;
     if (frame.active && (key.format==2 || (key.width==32 && key.height==32)))
         return menu(key,v,c,uv,count);
     const unsigned minWidth=!frame.active || frame.room==deck::Alpha ? 64u : frame.sevenControls() ? 16u : 32u;
     if (key.format!=11 || key.palette || key.width<minWidth || count!=2 ||
-        OpenGL.DstBlend!=GL_ONE_MINUS_SRC_ALPHA) return false;
+        (OpenGL.Blend && OpenGL.DstBlend!=GL_ONE_MINUS_SRC_ALPHA)) return false;
     instruments::Panel panel;
-    // The game submits 240/255 white at rest. Fades stay entirely with the game.
+    // Accept either retail white level on walls. Preserve fades and gradients.
     constexpr double full=240.0/255;
     const bool lamp=frame.active && frame.room==deck::Alpha && key.tag==deck::alpha[deck::Lamp].tag[0];
-    if (!panel.read(v,c,lamp ? 200.0/255 : 1) || !panel.signal.same(full,full,full)) {
+    TColorStruct opaque[2];
+    if (!frame.active) c=wallColors(c,opaque);
+    if (!panel.read(v,c,lamp ? 200.0/255 : 1) ||
+        (!panel.signal.same(full,full,full) && (frame.active || !panel.signal.same(1,1,1)))) {
         frame.next=0;
         return false;
     }
     if (!frame.active) {
         if (!frame.background(key,panel.box)) return false;
         frame.active=backdrop(states[frame.room].image,frame.layout().slot);
-        if (frame.active && presentation::active.wide && !presentation::widePlate)
-            terminal::wings(theme().bed,theme().glow,theme().ink);
         return frame.active;
     }
     int phase=-1;
@@ -933,27 +929,89 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     return true;
 }
 
+// Chart tiles and clouds share the retail screen plane. Keep all other
+// navigation batches on their original depth, blend and geometry checks.
+bool chart(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c,
+           const TTextureStruct* uv,long count,bool write) {
+    TVertexStruct pair[2];
+    if (count==2 && key.format==11 && key.height>=128 && instruments::stationPair(v,pair)) {
+        instruments::Rect box;
+        if (instruments::rectangle(pair,box)) {
+            if (OpenGL.Blend && navigation::cloud(key,box)>=0)
+                return navigation::draw(key,pair,c,uv,count,true);
+            for (const auto& sheet:navigation::sheets)
+                for (auto tag:sheet.tags) if (key.tag==tag) {
+                    TColorStruct opaque[2];
+                    return navigation::draw(key,pair,wallColors(c,opaque),uv,count,true);
+                }
+        }
+    }
+    return OpenGL.Blend && navigation::draw(key,v,c,uv,count,write);
+}
+
+static void aspectIndicator(DWORD now) {
+    using namespace presentation;
+    if (!aspectNotice) return;
+    const DWORD age=now-aspectStarted;
+    if (age>=1500) { aspectNotice=false; return; }
+    const double opacity=age<1300 ? 1 : (1500-age)/200.;
+    Draw state;
+    glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+    glViewport(offset(),0,2880,2160);
+    glMatrixMode(GL_PROJECTION);
+    glPushMatrix();
+    glLoadIdentity();
+    glOrtho(0,640,480,0,-1,1);
+    glMatrixMode(GL_MODELVIEW);
+    glPushMatrix();
+    glLoadIdentity();
+    color(midnight,.94*opacity);
+    tile(254,16,132,23);
+    color(ice,opacity);
+    tile(254,16,132,.75);
+    color(white,opacity);
+    caption(active.wide ? "16:9 WIDESCREEN" : "4:3 CLASSIC",320,27.5,8,116);
+    glPopMatrix();
+    glMatrixMode(GL_PROJECTION);
+    glPopMatrix();
+}
+
 void present() {
-    // After placement and all Glide clears, before the stale-side clear and
-    // resolve. A hangar or model preview can already have set flight and
-    // widePlate without ever painting the margins. Preserve finished UI art.
+    // Resolve physical scenes intact. Only flat terminals can repaint glass.
     const bool paint=margins.repaint();
     reportMargins(paint);
-    if (paint) paintMargins();
-    margins={};
-    // Both back buffers can retain a previous room through fades and art toggles.
-    if (presentation::active.wide && !presentation::widePlate) {
-        const auto safe=presentation::active.safe();
-        glPushAttrib(GL_SCISSOR_BIT|GL_COLOR_BUFFER_BIT);
-        glEnable(GL_SCISSOR_TEST);
-        glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
-        glClearColor(0,0,0,1);
-        for (int x : {0,safe.x+safe.width}) {
-            glScissor(x,0,safe.x,safe.height);
-            glClear(GL_COLOR_BUFFER_BIT);
+    const bool clear=presentation::active.wide && !presentation::widePlate && !paint;
+    if (paint || clear || presentation::aspectNotice) {
+        // Resolve reads the presentation attachment, irrespective of the draw
+        // target left by the last preview. Leave the read binding alone.
+        auto bind=scene::api.bindFramebuffer;
+        if (!bind) scene::entry(bind,"glBindFramebuffer");
+        GLint previous=0;
+        const GLuint target=presentation::defaultFbo();
+        if (bind) glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&previous);
+        const bool redirect=bind && GLuint(previous)!=target;
+        if (redirect) bind(GL_DRAW_FRAMEBUFFER,target);
+        glPushAttrib(GL_COLOR_BUFFER_BIT);
+        glDrawBuffer(target ? GL_COLOR_ATTACHMENT0 : GL_BACK);
+        if (paint) paintMargins();
+        if (clear) {
+            const auto safe=presentation::active.safe();
+            glPushAttrib(GL_SCISSOR_BIT);
+            glEnable(GL_SCISSOR_TEST);
+            glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+            glClearColor(0,0,0,1);
+            for (int x : {0,safe.x+safe.width}) {
+                glScissor(x,0,safe.x,safe.height);
+                glClear(GL_COLOR_BUFFER_BIT);
+            }
+            glPopAttrib();
         }
+        aspectIndicator(GetTickCount());
         glPopAttrib();
+        if (redirect) bind(GL_DRAW_FRAMEBUFFER,previous);
     }
+    margins={};
     presentation::widePlate=false;
     if (frame.active) {
         auto& r=stats();

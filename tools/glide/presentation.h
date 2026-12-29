@@ -26,7 +26,10 @@ static LRESULT CALLBACK surfaceProc(HWND window, UINT message, WPARAM wp, LPARAM
 
 static Rect display{};
 static int preference=-1;
-static bool keyHeld=false, buttonHeld=false;
+static bool keyHeld=false, buttonHeld=false, debouncing=false;
+static DWORD lastKey=0;
+DWORD aspectStarted=0;
+bool aspectNotice=false;
 
 static Rect fit(int screenW,int screenH,int width) {
     const int w=MulDiv(screenH,width,2160), h=MulDiv(screenW,2160,width);
@@ -39,12 +42,113 @@ static Rect fit(int screenW,int screenH,int width) {
 static bool cameraBatch=false, cameraFrame=false;
 bool fullFlight() { return active.wide && flight && !cameraFrame; }
 
+// The moving berth is CPU-clipped to the legacy raster. Identify its
+// indexed level-zero textures before choosing a projection for the frame.
+static bool hangarFrame=false, hangarBatch=false, interfaceBatch=false;
+static bool hangarMaterial(const materials::Key& k) {
+    if (k.format!=5 || !k.palette) return false;
+    switch (k.tag) {
+    // AGTHANG.PAK
+    case 0x12eedd36de9508e1ULL: case 0x2e45109004eae845ULL: case 0xa44b7ac47305c944ULL:
+    case 0x7fc108d6cf4ca9f9ULL: case 0x5cad2254046f6bfdULL: case 0x32a59fa4675c8a1cULL:
+    case 0xd68cdd016c68ff3dULL: case 0xebe5a1f0e33e6a02ULL: case 0x089f4ba349f46bc4ULL:
+    case 0xa0731daa7e04319aULL: case 0xdf4368a5ec5f1e69ULL: case 0x34a6b808766f5334ULL:
+    case 0xf28b45b563618c3dULL: case 0x044572a36dd2a408ULL: case 0x42d4412a6a4d95feULL:
+    case 0xf27d195e7731fd87ULL: case 0x13c28eb42c30cf05ULL: case 0xfa7e9e728138b208ULL:
+    case 0xfe5740cbd64efc05ULL: case 0x64f91bc8843c7916ULL: case 0xf94f9d93253347d3ULL:
+    case 0x329740cd8509d5c3ULL: case 0xe4972ac0bda7b29aULL: case 0x04d2cabb016ed025ULL:
+    case 0x2e3b3c348a481bbcULL: case 0xb39146ae8cd61b75ULL: case 0x013f5e3bfc7dacf3ULL:
+    case 0xb36f66c6af1d0f61ULL: case 0xbc05c3a2d5392a3eULL: case 0x563fc1e69e85ed42ULL:
+    case 0x991c3ca4233ad556ULL: case 0x7e5dde396d794390ULL: case 0xd2c81de95319985bULL:
+    case 0xddb9e16b451326c9ULL: case 0xe732e8b4a74e96adULL:
+    // HUBHANG.PAK
+    case 0xd4eec5be6be805beULL: case 0x1982bfd6616bcb6fULL: case 0x041b7459b7a5171dULL:
+    case 0xe5d6ca93e2c14f35ULL: case 0xf6bcd101b0ae295aULL: case 0x4bade00e2b20d3ccULL:
+    case 0x2c75f583a1cf27ebULL: case 0xb46799767eee43feULL: case 0xbcd34042ae7056b4ULL:
+    case 0x91ed54e80923e4a8ULL: case 0x830a20a8405352eaULL: case 0x9326e95accc47850ULL:
+    case 0xa815b2566cb3b62aULL: case 0x49416a2d7160d17aULL: case 0x4a6c2b1323a9f1f9ULL:
+    case 0x75e3b722059651a5ULL: case 0x836011000b1cc580ULL: case 0x2e35afb72a8cdd4aULL:
+    case 0xf9a3c68ed7953bd1ULL: case 0x4ebc5d36f4e309e8ULL: case 0x3c1c1b8d2e549cc9ULL:
+    case 0x83089b8bab777877ULL: case 0x5e197f9a57aa0bebULL: case 0xfc11782ac4d15db5ULL:
+    case 0xab744aecfd357043ULL: case 0x96e750f82e5affc2ULL: case 0x20e0c71865eba30eULL:
+    case 0xba99bf63b0d69abdULL:
+    // FRNTHANG.PAK
+    case 0xfea18923db9e326dULL: case 0xa924bac95d540da8ULL: case 0x30aabd98cd8005b9ULL:
+    case 0xc2b1378f552b8afbULL: case 0x7c89dd2e67f38b3fULL: case 0x929a5bcf82ffc22dULL:
+    case 0x1ce6f13444c54de1ULL: case 0xde30137571a8272dULL: case 0x93f00185132f368bULL:
+    case 0x269e4a3c0bd31694ULL: case 0xef3c5248495579f7ULL: case 0xc2ac9c2cf3cce04cULL:
+    case 0x150a160380bdd600ULL: case 0xe6723d3c202ab1f5ULL: case 0xdecab759019f95b9ULL:
+    case 0x8ec0bbd90f00d239ULL: case 0x9ee47180f1621f38ULL: case 0x91d0b14692e843d5ULL:
+    case 0x7d5f6a39714f0c13ULL: case 0x4150326b528b7224ULL:
+    // GALHNGA.PAK
+    case 0x41306376159b2f93ULL: case 0x1c3018433d51048fULL: case 0x2b4f3e59ee443b43ULL:
+    case 0xefe74202253e9d9aULL: case 0x7a3441ee2fffe249ULL: case 0xe2bc8803ddefde1fULL:
+    case 0xf23442c61eca942fULL: case 0xd14b0ecfdc9f6640ULL: case 0x7acfaa2393c842a2ULL:
+    case 0xe1a39067506f14ffULL: case 0x0957c01a81b25d4dULL: case 0xf4e7c0bcffa500f5ULL:
+    case 0x0c760a40bb456aa0ULL: case 0xfa0ff166a139c8d4ULL: case 0xaf6cb8727c207d5dULL:
+    case 0x1677a814338104caULL: case 0xcefa454462ba89a6ULL: case 0x6678655bc37068e9ULL:
+    // GALHNGB.PAK
+    case 0xd32527aba5543660ULL: case 0x3e51cdca91b0111eULL: case 0x4ed905882b66375aULL:
+    case 0xb5f5c4d0941688a4ULL: case 0x9290b8f7ca665f3cULL: case 0x2fa291156461f11fULL:
+    case 0x8bb420d38aa27622ULL: case 0x467f26b00051c530ULL: case 0x20bb9d4c50b9e506ULL:
+    case 0x12d7928fd363d686ULL: case 0xc4df69f58c1462cdULL: case 0x559ede8e90b2879eULL:
+    case 0xd6357d7ccb367b69ULL: case 0xea4e5325327eed76ULL: case 0xdecb6abaa89d989fULL:
+    case 0x2bd1edc2f777469eULL: case 0x51370d3305e176c1ULL: case 0x28bd3130733b1cb7ULL:
+    case 0xabd4bf69900084b0ULL: case 0xa063241a87c2f973ULL:
+    // BHANGA.PAK
+    case 0x45871cb311ae29ffULL: case 0xcf31178724d294ffULL: case 0x8380d35591a077dbULL:
+    case 0x8373fc2ef4765814ULL: case 0xd9cc20780714af63ULL: case 0xa4bb42a5fce2c741ULL:
+    case 0xcead3e742936ed90ULL: case 0x23af9e111802ae98ULL: case 0x805b904f580789acULL:
+    case 0x4de5eea7291a3a4aULL: case 0x550fdd9ab4ad4d4aULL: case 0x130acc3afa6585fcULL:
+    case 0x8efb7dfe5a0563abULL: case 0x7e66439aa44c7090ULL: case 0x6cb0f4ba82e49c4dULL:
+    case 0xdd9f5406dbd257ccULL: case 0xd344202b743a10c3ULL: case 0x3ea78ca3c95a81b0ULL:
+    case 0xf7bb0f8ba7178bc5ULL: case 0x840d8e3fb221f29fULL: case 0xf23960bcb934a3a8ULL:
+    case 0xc90f883f6ab2a3a8ULL: case 0xe6b74b480f50a97dULL: case 0x91291a1176927592ULL:
+    case 0x68f2bd49dec1dad7ULL: case 0xe036fba41174def5ULL: case 0x911dd0ad908a58efULL:
+    case 0x65965e48eaa0017fULL: case 0xe226a4a1cc547588ULL: case 0xedbb9a55cd535be2ULL:
+    case 0x4b487679d34a8c4eULL: case 0xe6ae5a6b9a850616ULL: case 0x0ed700e0af01b1a6ULL:
+    case 0x1da7ae0483f24decULL: case 0x91fc13347dd9eaf6ULL:
+    // BHANGB.PAK
+    case 0x1d64e4f2d7f74c9fULL: case 0x81eee309f37621b1ULL: case 0x713f922711ba0713ULL:
+    case 0x663c91a6de0c5881ULL: case 0xb2db6621cf8ac831ULL: case 0x1692d4018e08b64cULL:
+    case 0x2521d3ec6e5d217eULL: case 0xc9b8596294dd74cfULL: case 0x22068d472dc6c68fULL:
+    case 0x964bb587593f0820ULL: case 0xc38c78a247cc2c8bULL: case 0xbdc05113d45e752cULL:
+    case 0x58ab4842b125d894ULL: case 0x734dafbcede234c3ULL: case 0xf293f46f1a025b83ULL:
+    case 0x8dbc519bc8448f78ULL: case 0xa88e9e16edd466bdULL: case 0xfa98ff15e50468c6ULL:
+    case 0xaacf88478b99cab3ULL: case 0x4fa097ef29025fb3ULL: case 0x01aa3c6a3ef56a41ULL:
+    case 0x0a5ffe42ddac74f9ULL: case 0x26f98f8216ecdfaaULL: case 0x075067bc06b2de52ULL:
+    case 0xda908c182672059aULL: case 0x0d43d409c021752cULL: case 0x73a6daae13392eefULL:
+    case 0x22962bfb7e2e7e24ULL:
+    // MYSTHANG.PAK
+    case 0x66ec201648fb1760ULL: case 0xa53eb804056b8b48ULL: case 0x0109263c603a89cfULL:
+    case 0x584444f0b4cc6c1cULL: case 0x8aa943f10d13b5e0ULL: case 0x1c8eaac5633ca680ULL:
+    case 0x4a3fd2b7995c7459ULL: case 0xce48fd3c8ea0daa2ULL: case 0x28cf7671912e01f7ULL:
+    case 0xff2882831f3ae09dULL: case 0x6038a66bab2fc22cULL: case 0x8609443180ee5229ULL:
+    case 0x5cffaa08461b7739ULL: case 0xd73b73c946a4ed00ULL: case 0x2322c9b3493d31d3ULL:
+    case 0x943900ec9fa1294fULL: case 0xf855c90842cba04dULL: case 0xc0ac46a65b09bc0bULL:
+    case 0xa887f9db73dd92a0ULL: case 0x6fb8cd7b5bcd37cfULL: case 0x0d9929f7802cb7b5ULL:
+    case 0x93d38717bbf8ce0cULL: case 0x20116ef97ab02f42ULL: case 0x7b3bd4e00b6e78cbULL:
+    case 0x96a7c33486f4204cULL: case 0xccb8f8c2ffdce5e3ULL: case 0xc1f236b1ea8eb407ULL:
+    // HANGER.PAK
+    case 0xe68ec9eb785080caULL: case 0xb898f554ddb0b213ULL: case 0x4f8b942077550c2fULL:
+    case 0xc73d42977f3fd370ULL: case 0x6296b8f48e025fb1ULL: case 0xc3641852eaf45352ULL:
+    case 0xbbb4e9a3d30905daULL: case 0xb7f4b154fb3110edULL: case 0x2a84d75c0b92ab36ULL:
+    case 0x93e117f9ffe6e1b7ULL: case 0x6dd1607b28fe638bULL: case 0x09a337c46910c89bULL:
+    case 0xfc906bbc69b80341ULL: case 0x4ae0eec233526938ULL: case 0xa61421341a1de533ULL:
+    case 0x52d1362c0f4c72a1ULL: case 0x2bec0f12f3040347ULL: case 0xd76aaed58bb60775ULL:
+    case 0x049fd531665c7439ULL: case 0x241bc1f78e5c1a7cULL: case 0xccef8ae4d27f8e2eULL:
+    case 0xe3dde0ae26f62a16ULL: case 0x37fcfe36f703b97eULL: case 0x6c6d28bc52fdf215ULL:
+        return true;
+    default: return false;
+    }
+}
+
 // Recognized space textures can arrive in fragments wholly inside the
 // cinematic bars. A cockpit or a screen-edge vertex is unnecessary there.
 bool worldBatch(const materials::Key& material,const TVertexStruct* v,long count,
                 bool multi,bool cockpit,bool& sky) {
     sky=false;
-    cameraBatch=false;
+    hangarBatch=interfaceBatch=cameraBatch=false;
     if (!active.wide || !v || count<1 || Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
         Glide.State.DepthBufferMode!=GR_DEPTHBUFFER_WBUFFER ||
         (widePlate && !flight && !cockpit)) return false;
@@ -70,6 +174,14 @@ bool worldBatch(const materials::Key& material,const TVertexStruct* v,long count
                                                           bounds.top,bounds.right,bounds.bottom);
         }
     }
+    if (flight && hangarFrame && OpenGL.Texture && (material.format==11 || material.format==2)) {
+        // Keep screen-aligned buttons, labels and the pointer at input pitch.
+        interfaceBatch=true;
+        for (long i=0;i<count;++i) {
+            const auto& t=v[i];
+            if (t.az!=t.bz || t.az!=t.cz) { interfaceBatch=false; break; }
+        }
+    }
     if (sky || flight) return false;
     if (cockpit) return v[0].az>0 && v[0].az<1;
     if (multi || OpenGL.Blend || !Glide.State.DepthBufferWritting) return false;
@@ -88,14 +200,16 @@ bool worldBatch(const materials::Key& material,const TVertexStruct* v,long count
     // as orbit::Samples, never a constant-depth movie or menu rectangle.
     cameraBatch=slope && (std::abs(top-61)<.125 || std::abs(top-60)<.125) &&
         std::abs(top+bottom-480)<.25;
+    hangarBatch=slope && OpenGL.Texture && hangarMaterial(material);
     return slope;
 }
 
 // Geometry already arrives projected. Ordinary flight widens its clip
 // volume at the original pixel pitch. A cinematic has its own 16:9 crop.
 WorldView::WorldView(bool sky,bool spatial) {
-    const bool inset=cameraBatch;
-    cameraBatch=false;
+    const bool inset=cameraBatch, berth=hangarBatch, overlay=interfaceBatch;
+    hangarBatch=interfaceBatch=cameraBatch=false;
+    if (overlay) return;
     if (!active.wide || (!sky && !flight && !spatial) ||
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return;
     GLint view[4];
@@ -127,7 +241,10 @@ WorldView::WorldView(bool sky,bool spatial) {
     // The submitted picture ends at x=1..639, y=61..419. Merely opening
     // the sides cannot recover triangles clipped by the game. Inscribe
     // 16:9 in that picture, using one pitch for sky, hulls and later flushes.
-    if (!flight) cameraFrame=inset || (masked && bottom>=int(59*Layout::s));
+    if (!flight) {
+        cameraFrame=inset || (masked && bottom>=int(59*Layout::s));
+        hangarFrame=berth && !masked && !cameraFrame;
+    }
     glPushAttrib(GL_VIEWPORT_BIT|GL_TRANSFORM_BIT|GL_SCISSOR_BIT);
     if (masked && !cameraFrame) {
         glEnable(GL_SCISSOR_TEST);
@@ -141,6 +258,10 @@ WorldView::WorldView(bool sky,bool spatial) {
     if (cameraFrame) {
         constexpr double half=179.*16/9;
         glOrtho(320-half,320+half,419,61,OpenGL.ZNear,OpenGL.ZFar);
+    } else if (hangarFrame) {
+        // Inscribe 16:9 inside x=1..639 without stretching circular pads.
+        constexpr double half=319.*9/16;
+        glOrtho(1,639,240+half,240-half,OpenGL.ZNear,OpenGL.ZFar);
     } else if (sky) glOrtho(1,639,479,1,OpenGL.ZNear,OpenGL.ZFar);
     else glOrtho(o.left,o.right,o.bottom,o.top,OpenGL.ZNear,OpenGL.ZFar);
     glMatrixMode(GL_MODELVIEW);
@@ -282,29 +403,39 @@ static bool toggle() {
     glViewport(v[0]+dx,v[1],v[2],v[3]);
     glScissor(s[0]+dx,s[1],s[2],s[3]);
     preference=int(active.wide);
-    GlideMsg("Presentation aspect: %s\n",active.wide ? "16:9 widescreen" : "4:3 classic");
+    aspectStarted=GetTickCount();
+    aspectNotice=true;
     return true;
 }
 
-static void input(bool chord,bool click,bool focused) {
-    const bool change=(chord && !keyHeld) || (aspectHover && click && !buttonHeld);
-    keyHeld=chord;
+static void input(bool chord,bool click,bool focused,bool wDown=false,DWORD now=GetTickCount()) {
+    const bool key=chord && !keyHeld && (!debouncing || now-lastKey>=180);
+    keyHeld=chord || (keyHeld && wDown);
+    const bool change=key || (aspectHover && click && !buttonHeld);
     buttonHeld=click;
     aspectHover=false;
-    if (focused && change && !toggle()) GlideMsg("Presentation: aspect switch unavailable\n");
+    if (!focused || !change) return;
+    if (key) { lastKey=now; debouncing=true; }
+    const bool requested=!active.wide;
+    const bool ok=toggle();
+    GlideMsg("Presentation aspect: requested=%s committed=%s drawable=%dx%d%s\n",
+             requested ? "16:9" : "4:3",active.wide ? "16:9" : "4:3",
+             display.width,display.height,ok ? "" : " unavailable");
 }
 
 static void swap(HDC dc) {
     resolve(dc);
-    cameraBatch=cameraFrame=flight=false;
+    hangarFrame=hangarBatch=interfaceBatch=cameraBatch=cameraFrame=flight=false;
     if (!drawable) return;
     DWORD process=0;
     GetWindowThreadProcessId(GetForegroundWindow(),&process);
-    input((GetAsyncKeyState(VK_CONTROL)&GetAsyncKeyState('W')&0x8000)!=0,
-          (GetAsyncKeyState(VK_LBUTTON)&0x8000)!=0,process==GetCurrentProcessId());
+    const bool wDown=(GetAsyncKeyState('W')&0x8000)!=0;
+    input(wDown && (GetAsyncKeyState(VK_CONTROL)&0x8000)!=0,
+          (GetAsyncKeyState(VK_LBUTTON)&0x8000)!=0,process==GetCurrentProcessId(),wDown);
 }
 
 static void close() {
+    aspectNotice=debouncing=hangarFrame=hangarBatch=interfaceBatch=false;
     cameraBatch=cameraFrame=flight=aspectHover=keyHeld=buttonHeld=false;
     target.release();
     display={};

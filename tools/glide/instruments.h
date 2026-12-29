@@ -66,6 +66,22 @@ bool rectangle(const Triangle* tri, Rect& r, int rightLimit=640, int margin=0) {
     return true;
 }
 
+// Only station callers with a material and layout check opt into this.
+// Keep the original batch intact for Glide fallthrough and perspective draws.
+template<class Triangle>
+bool stationPair(const Triangle* v, Triangle (&pair)[2]) {
+    if (!v || !std::isfinite(v->az)) return false;
+    for (int i=0;i<2;++i) {
+        auto& t=pair[i];
+        t=v[i];
+        if (t.az!=v->az || t.bz!=v->az || t.cz!=v->az) return false;
+        t.az=t.bz=t.cz=0;
+        t.ax=std::round(t.ax); t.bx=std::round(t.bx); t.cx=std::round(t.cx);
+        t.ay=std::round(t.ay); t.by=std::round(t.by); t.cy=std::round(t.cy);
+    }
+    return true;
+}
+
 struct Paint {
     double r, g, b;
     bool same(double red, double green, double blue) const {

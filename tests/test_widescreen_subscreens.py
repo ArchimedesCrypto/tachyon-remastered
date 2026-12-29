@@ -215,10 +215,15 @@ int main() {
     exercise(-1,[] {
         for (unsigned i=0;i<deck::Hangar;++i) {
             const auto& r=deck::europa[i];
-            quad(r.rect.left,r.rect.top,r.rect.width,r.rect.height);
+            quad(r.rect.left+.24f,r.rect.top-.24f,r.rect.width,r.rect.height);
+            for (auto& t:v) t.az=t.bz=t.cz=.25f;
             materials::current={r.tag[0],0,r.width,r.height,11};
             materials::batch(v,colors,uv,2,true,GR_DEPTHBUFFER_WBUFFER,true,true);
             assert(rooms::draw(materials::selected(),v,colors,uv,2)==(i==5));
+            if (i==5) {
+                assert(rooms::frame.active && rooms::frame.layout().slot==3);
+                if (presentation::active.wide) assert(rooms::states[deck::Europa].image.wide.texture);
+            }
         }
     },false);
     rooms::present();
@@ -298,7 +303,7 @@ int main() {
         }
         submit(nav);
         assert(!rooms::draw(nav,v,colors,uv,2));
-        finish(1);
+        finish(-1); // No procedural overlay on the cleared Hangar.
         finish(-1); // No state carried into the next frame.
         quad(500,441,139,28);
         submit({123,0,256,32,11});
@@ -315,22 +320,22 @@ int main() {
         submit(nav);
         presentation::active.wide=true;
         finish(-1);
-        // Europa wall and mirrored directory, with replacement gated out by W.
+        // An incomplete Europa wall and its directory must never generate glass.
         quad(0,0,256,256);
         const materials::Key wall{deck::europa[deck::Wall1].tag[0],0,256,256,11};
         submit(wall);
         assert(!rooms::draw(wall,v,colors,uv,2));
-        finish(1,true);
+        finish(-1,true);
         submit({});
         finish(-1); // A generic top-left tile is insufficient.
         submit({});
         quad(384,0,256,180);
         submit({});
-        finish(1);
+        finish(-1);
         submit({});
         finish(-1); // Unkeyed directory alone.
         submit({0xeffbd7744341d725ULL,0,256,256,2});
-        finish(1);
+        finish(-1);
         // The real NAV3 rows end at x638. Loadout adds Launch at y356.
         for (int y:{356,392,428}) {
             quad(498,float(y),140,29);

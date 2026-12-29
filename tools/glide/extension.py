@@ -420,25 +420,23 @@ def integrate(directory):
         OGLRender.NumberOfTriangles = 0;
         return;
     }
-    if (roomArt && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
-        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && OpenGL.SrcBlend == GL_SRC_ALPHA &&
-        (OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA || OpenGL.DstBlend == GL_ONE) &&
-        (navigation::draw(material, OGLRender.TVertex, OGLRender.TColor,
-                          OGLRender.TTexture, OGLRender.NumberOfTriangles, Glide.State.DepthBufferWritting) ||
-         (art && Glide.State.DepthBufferWritting &&
-           contracts::draw(material, OGLRender.TVertex, OGLRender.TColor,
-                           OGLRender.TTexture, OGLRender.NumberOfTriangles))))
-    {
-        OGLRender.NumberOfTriangles = 0;
-        return;
-    }
-    if (roomArt && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
-        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && Glide.State.DepthBufferWritting &&
-        OpenGL.SrcBlend == GL_SRC_ALPHA &&
-        ((art && OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA &&
-          dials::draw(material, OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture,
-                      OGLRender.NumberOfTriangles)) ||
-         ((OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA || OpenGL.DstBlend == GL_ONE) &&
+    // Only keyed station walls can bypass the normal alpha/depth-write gates.
+    const bool wall = material.format == 11 && material.height == 256 &&
+                      (material.width == 128 || material.width == 256);
+    const bool alphaPanel = OpenGL.Blend && OpenGL.SrcBlend == GL_SRC_ALPHA &&
+        (OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA || OpenGL.DstBlend == GL_ONE);
+    if (roomArt && OpenGL.Texture && !use_two_tex &&
+        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
+        (alphaPanel || (wall && !OpenGL.Blend)) &&
+        (rooms::chart(material, OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture,
+                      OGLRender.NumberOfTriangles, Glide.State.DepthBufferWritting) ||
+         (art && alphaPanel && Glide.State.DepthBufferWritting &&
+          (contracts::draw(material, OGLRender.TVertex, OGLRender.TColor,
+                           OGLRender.TTexture, OGLRender.NumberOfTriangles) ||
+           (OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA &&
+            dials::draw(material, OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture,
+                        OGLRender.NumberOfTriangles)))) ||
+         ((wall || Glide.State.DepthBufferWritting) &&
           rooms::draw(material, OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture,
                       OGLRender.NumberOfTriangles))))
     {

@@ -422,6 +422,26 @@ constexpr Layout layouts[]={
     {"quarantine",9,quarantine,Signal,nullptr,0},
 };
 
+// Some uploads preserve palette index zero as opaque ARGB1555. Keep those
+// alternate hashes separate from the six canonical walls and animation phases.
+constexpr uint64_t opaqueWalls[][Hangar]={
+    {0xc31e6af7cd850149ULL, 0xa8e66a1c32cd3d14ULL, 0x1fc258453abf78ceULL, 0xfd32e09db886f301ULL, 0, 0}, // alpha
+    {0xf9615867de957d6aULL, 0xdf4cf7fb1310b7c8ULL, 0x07e497ca889e5fd4ULL, 0, 0, 0}, // europa
+    {0xdefc20e540f8416aULL, 0x72ef7609709c1c1aULL, 0x3c37b699334c94eaULL, 0x9c85d22e808e3e6eULL, 0x785cfeeed975fccaULL, 0xce05799925009da9ULL}, // galspan
+    {0xffde9e541010ee67ULL, 0x4c0606603c695e80ULL, 0x621ee0c46c49d05bULL, 0, 0, 0}, // bora
+    {0xe7bfbe0e52ef733eULL, 0xdfec3f798ff62f28ULL, 0, 0, 0, 0}, // vegas
+    {0x67b4a39eaed42188ULL, 0x51ce24a8843c1fd0ULL, 0x14c4ac5d0d5cb876ULL, 0, 0, 0}, // bora_dispatch
+    {0x721237ed8ebed55fULL, 0x3a275a22e559f7ffULL, 0x6ceb60c076d5907fULL, 0, 0, 0}, // galspan_dispatch
+    {0, 0, 0, 0, 0, 0}, // quarantine
+};
+static_assert(sizeof(opaqueWalls)/sizeof(*opaqueWalls)==sizeof(layouts)/sizeof(*layouts));
+
+inline bool wallMatches(unsigned room,unsigned tile,materials::Key key,const Rect& box) {
+    const auto& wall=layouts[room].regions[tile];
+    if (key.tag && key.tag==opaqueWalls[room][tile]) key.tag=wall.tag[0];
+    return wall.resolve(key,box)==0;
+}
+
 struct Frame {
     unsigned next=0, seen=0, lights=0;
     bool active=false;
@@ -452,11 +472,11 @@ struct Frame {
     // Leave the native tiles in place until all six match one layout.
     bool background(const materials::Key& key, const Rect& box) {
         if (active) return false;
-        if (next && next<=Wall6 && layout().regions[next].resolve(key,box)==0)
+        if (next && next<=Wall6 && wallMatches(room,next,key,box))
             return ++next==Hangar;
         next=0;
         for (unsigned candidate=0;candidate<sizeof(layouts)/sizeof(*layouts);++candidate) {
-            if (layouts[candidate].regions[Wall1].resolve(key,box)==0) {
+            if (wallMatches(candidate,Wall1,key,box)) {
                 room=Room(candidate);
                 next=1;
                 break;
