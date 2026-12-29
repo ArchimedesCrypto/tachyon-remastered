@@ -2,6 +2,7 @@
 #include "streamed_plates.h"
 #include "ui_icons.h"
 #include "shipyard_views_keys.h"
+#include "terminal_keys.h"
 #include "ui_widgets_keys.h"
 #include "icon_keys.h"
 #include "wire_keys.h"
@@ -113,6 +114,18 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TTextureStruc
 bool draw(const materials::Key& key, const TVertexStruct* vertices, long count,
           const TTextureStruct* uv) {
     if (count!=2 || key.format!=11 || key.palette || !plates::enabled()) return false;
+    // The terminal consumes the backdrop before plates::begin sees it.
+    // Recognize the unique first tile for each theme without consuming it here.
+    if (key.width==256 && key.height==256) {
+        for (unsigned i=unsigned(terminal_screens::Screen::Shipyard);
+             i<length(terminal_screens::sheets); i+=terminal_screens::count) {
+            if (key.tag!=terminal_screens::sheets[i].tags[0]) continue;
+            instruments::Rect box;
+            if (instruments::rectangle(vertices,box,Glide.WindowWidth) && box.at(0,0,256,256))
+                plates::shipyardFrame()=true;
+            return false;
+        }
+    }
     if (uv && widgets::draw(key,vertices,uv)) return true;
     if (key.height==256 && (key.width==128 || key.width==256)) {
         unsigned slot=0;

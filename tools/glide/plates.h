@@ -13,6 +13,12 @@ struct Key {
 }
 
 namespace plates {
+// Set when the Shipyard backdrop passes through UI dispatch, before the
+// game draws its rotating models. Reset at the next frame boundary.
+inline bool& shipyardFrame() {
+    static bool active = false;
+    return active;
+}
 bool requested();
 bool enabled();
 bool mapped(const materials::Key& key);

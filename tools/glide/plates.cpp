@@ -185,6 +185,7 @@ bool requested() {
 }
 
 void present() {
+    shipyardFrame() = false;
     if (!requested()) return;
     if (!loaded) {
         loaded = true;
@@ -214,6 +215,7 @@ void present() {
 }
 
 void release() {
+    shipyardFrame() = false;
     end();
     clear();
     loaded = false;
@@ -223,6 +225,12 @@ void release() {
 
 static Plate* lookup(const materials::Key& key, int depth, bool blend) {
     if (!active) return nullptr;
+    // GSHP_BTN rows 150..224 are the selected button for ANY hull. Older
+    // LabArt packs attach a Mako portrait to that button in the first bay.
+    if (key.format == 11 && key.tag == 0x7d84d8571c07a525ULL) return nullptr;
+    // Miniatures reuse flight materials, including the Orion copper aliases.
+    // Leave their own paint intact, including during placement classification.
+    if (key.format == 5 && shipyardFrame()) return nullptr;
     unsigned alias = 0;
     if (!blend && key.format == 5) {
         for (unsigned j = 0; j < aliases; ++j) {
