@@ -30,6 +30,9 @@ def main(argv=None):
     start.add_argument(
         "--survey", action="store_true", help="Allow single-frame material summaries in Glide"
     )
+    start.add_argument(
+        "--mako-trace", action="store_true", help="Log bounded Mako fit records for offline replay"
+    )
     start.add_argument("--shape", choices=SHAPES, help="Opt into the enamel placement test")
     render = start.add_mutually_exclusive_group()
     render.add_argument("--software", action="store_true", help="Request the built-in software renderer")
@@ -151,6 +154,7 @@ def main(argv=None):
                 uhd=args.uhd,
                 widescreen=args.widescreen,
                 survey=args.survey,
+                mako_trace=args.mako_trace,
                 study=args.study,
                 shape=args.shape,
                 kite_revision=args.kite_revision,

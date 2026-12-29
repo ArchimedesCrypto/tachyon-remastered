@@ -11,6 +11,7 @@
 #include "fleet_hulls.h"
 #include "sable_zoom.h"
 #include "sable_pass.h"
+#include "sable_trace.h"
 #include "glazing.h"
 #include "drive.h"
 #include "light.h"
@@ -111,6 +112,18 @@ unsigned turns=0, turnLights=0, turnJets=0, turnMisses=0;
 unsigned delayed=0, mounted=0, declined=0, haloReports=0;
 unsigned kept=0, split=0, grouped=0, uncertain=0, paired=0, tailLights=0, swaps=0;
 unsigned sablePatches=0;
+unsigned makoRecords=0, skippedMako=0, lateMako=0, makoSummaries=0;
+bool tracingMako() {
+    static const bool enabled=GetFileAttributesA("LabMako.trace")!=INVALID_FILE_ATTRIBUTES;
+    return enabled && makoRecords<sabletrace::limit;
+}
+// A world key can flush before nextMaterial is updated. An explicit
+// flush outside batch() has no interrupting texture at all.
+uint64_t batchTag=0;
+struct BatchScope {
+    explicit BatchScope(uint64_t tag) { batchTag=tag; }
+    ~BatchScope() { batchTag=0; }
+};
 bool bars=false, opening=false;
 sable::OpenSky sky;
 sable::Departure departure;
@@ -506,6 +519,7 @@ bool collectLight(const materials::Key& raw, const TVertexStruct* v, const TColo
             // Resolve the opaque group and the queued halo first. Preserve
             // the original shaft if either the pose or submission fails.
             flyby=next;
+            BatchScope current(raw.tag);
             flush();
             return livePalette==sable::passage && (live.support&Corridor) && (seen&drive::Jet);
         }
@@ -599,7 +613,7 @@ static void flushAll(const char* reason) {
     closeGroup(reason);
     if (parkedBrace.batches) {
         resumeBrace();
-        flushActive();
+        closeGroup(reason);
     }
 }
 
@@ -607,6 +621,7 @@ void flush() { flushAll("flush"); }
 
 void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool eligible) {
     if (mode()==Disabled) return;
+    BatchScope current(OpenGL.Texture ? raw.tag : 0);
     const bool miniature=targetMfd(v,count);
     if (scenery.triangles && scenery.miniature!=miniature) flushAll("camera");
     // World objects and fighters normally share the scratch layer.
@@ -690,7 +705,7 @@ void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool e
         return;
     }
     // Finish the preceding fighter without dropping the first world material.
-    if (surface && (exterior.palette || candidate.batches)) flush();
+    if (surface && (exterior.palette || candidate.batches)) flushAll("world");
     // scene::end has returned to the live buffer. A short sprite pass
     // can draw there without splitting the opaque hull on the scratch layer.
     if ((scenery.triangles || exterior.palette) && !eligible &&
@@ -794,6 +809,8 @@ void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool e
         return;
     }
     if (rejected) {
+        if (worldPass && sable::family(key.palette) && tracingMako())
+            lateMako|=sable::bit(key) | sable::outlyingBit(key);
         // A flush closes the pair solver for this frame, but does not end
         // the game's material stream. Keep late skin draws off the live
         // buffer only when the same ship has actually been submitted.
@@ -836,6 +853,7 @@ void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool e
             sawSweep=true;
             if (sky.full()) patch=wide;
         } else if (bars || key.palette==sable::passage) patch=wide;
+        if (wide && !patch && tracingMako()) skippedMako|=wide;
     }
     // Ignore other quality levels and shared palettes until the first known surface.
     if (second && !candidate.batches && !patch) return;
@@ -888,11 +906,12 @@ void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool e
     }
     // Two uploads that normalize to the same flight palette can still
     // belong to different ships. Only group an exact source match.
-    if (!known || (candidate.batches && (candidate.palette!=key.palette ||
-                                        candidateSourcePalette!=raw.palette)) ||
+    const bool mixed=candidate.batches && (candidate.palette!=key.palette ||
+                                            candidateSourcePalette!=raw.palette);
+    if (!known || mixed ||
         (!paint() && !scene::begin(!candidate.batches))) {
         rejected = true;
-        flush();
+        flushAll(!known ? "patch" : mixed ? "palette" : "stage");
         return;
     }
     if (!candidate.batches) {
@@ -1285,25 +1304,26 @@ static void flushActive() {
         ++grouped;
         if (traffic.nearest>candidate.backgroundQ) candidate.backgroundQ=traffic.nearest;
     }
-    const bool pose = !rejected && (!pairedView || traffic.separate(candidate)) && (sablePatches ?
-        (candidate.palette==sable::passage ?
-         (!filePanels && !sky.full() && aperture::hasTunnel() &&
-          (sable::transit(candidate,sablePatches,result) ||
-           flyby.fit(candidate,sablePatches,true,result))) :
-         sable::fit(candidate,sablePatches,preview,result,bars) ||
-         (sky.full() && !bars && !preview && candidate.palette!=sable::berth &&
-          ((!filePanels && sable::rear(candidate,sablePatches,result,rear.remaining!=0)) ||
-           sable::fit(candidate,sablePatches,false,result,false,true,departure.budget!=0)))) :
-        fitKite(result,preview));
-    const bool clear = background.behind(candidate.envelope);
-    if (pose && !preview && result.hull==Hull::Sable) result.biasUnits=shotBias;
-    const bool fit = pose && clear && std::isfinite(result.biasUnits);
+    const bool trace=sablePatches && tracingMako();
+    double peak=0;
+    const bool clear=background.behind(candidate.envelope,trace ? &peak : nullptr);
+    const sabletrace::Gates gates{sablePatches,filePanels,rear.remaining,departure.budget,
+        sky.top,sky.bottom,bars,candidate.palette==sable::passage && aperture::hasTunnel(),
+        rejected,shotBias};
+    sabletrace::Decision decision;
+    if (sablePatches) decision=sabletrace::solve(candidate,gates,flyby,clear,result);
+    const bool pose=sablePatches ? decision.pose :
+        !rejected && (!pairedView || traffic.separate(candidate)) && fitKite(result,preview);
+    const bool fit=sablePatches ? decision.fit : pose && clear && std::isfinite(result.biasUnits);
+    const unsigned heldBefore=worldStats.held, replacedBefore=replaced;
     if (!fit) {
-        if (rejected) ++misses.blocked;
-        else if (candidate.envelope.invalid || candidate.envelope.edge) ++misses.clipped;
-        else if (!candidate.nose.complete() || !candidate.drive.complete() || !candidate.pod.complete())
-            ++misses.incomplete;
-        else ++misses.inconsistent;
+        switch (sablePatches ? decision.fallback : sabletrace::classify(candidate,rejected)) {
+        case sabletrace::Miss::Blocked: ++misses.blocked; break;
+        case sabletrace::Miss::Clipped: ++misses.clipped; break;
+        case sabletrace::Miss::Incomplete: ++misses.incomplete; break;
+        case sabletrace::Miss::Inconsistent: ++misses.inconsistent; break;
+        case sabletrace::Miss::None: break;
+        }
         misses.interruption = nextMaterial;
     }
     if (fit) {
@@ -1440,6 +1460,14 @@ static void flushActive() {
             ++restored;
         }
     }
+    if (trace) {
+        sabletrace::Record record{frameNumber,candidateSourcePalette,batchTag,splitMako,
+                                  background.active,clear,peak,gates,flyby,candidate};
+        const char* outcome=worldStats.held!=heldBefore ? "held" : replaced!=replacedBefore ?
+            "drawn" : !staged ? "unstaged" : fit ? "draw-failed" : "stock";
+        GlideMsg("%s\n",sabletrace::encode(record,decision,boundary,outcome).c_str());
+        if (++makoRecords==sabletrace::limit) GlideMsg("Mako trace limit reached\n");
+    }
     // Resolve the queued lights, dust and gantry against whichever hull
     // actually reached the back buffer, including on a failed fit.
     const bool emitted=early.power && livePalette==candidate.palette && early.fits(live) &&
@@ -1493,6 +1521,15 @@ void present() {
     if (mode() == Disabled) return;
     flushAll("present");
     if (stationTrace.enabled) stationTrace.present(frameNumber);
+    // A gated sweep can leave no candidate at all. Late bits can explain
+    // why an earlier group was incomplete. Never feed either into the fit.
+    if ((skippedMako || lateMako) && makoSummaries<sabletrace::limit) {
+        GlideMsg("Mako extras: frame=%u gated=%08x late=%08x sky=%d%d bars=%d panels=%u rear=%u departure=%u\n",
+                 frameNumber,skippedMako,lateMako,int(sky.top),int(sky.bottom),int(bars),
+                 filePanels,rear.remaining,departure.budget);
+        ++makoSummaries;
+    }
+    skippedMako=lateMako=0;
     drewTrail=false;
     if (bars || sky.full() || filePanels || (livePalette && livePalette!=sable::passage))
         trailing=0;
@@ -1658,6 +1695,7 @@ void present() {
 }
 
 void release() {
+    skippedMako=lateMako=0;
     canopy::release();
     worlds::release();
     bolts::release();

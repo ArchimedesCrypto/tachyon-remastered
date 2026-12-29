@@ -73,17 +73,24 @@ struct DepthGrid {
         }
         return true;
     }
-    bool behind(const Box& bounds) const {
+    bool behind(const Box& bounds,double* peak=nullptr) const {
+        if (peak) *peak=0;
         if (!bounds.valid()) return false;
         if (!active) return true;
         const int right = cell(bounds.right,width), end = cell(bounds.bottom,height);
         for (int row = cell(bounds.top,height); row <= end; ++row)
             for (int col = cell(bounds.left,width); col <= right; ++col)
-                if (nearest[row][col] >= bounds.farQ) return false;
-        return true;
+                if (peak) {
+                    if (nearest[row][col]>*peak) *peak=nearest[row][col];
+                } else if (nearest[row][col] >= bounds.farQ) return false;
+        return !peak || *peak<bounds.farQ;
     }
-    bool behind(const Region& r) const {
-        return !r.invalid && behind(Box{r.x0,r.y0,r.x1,r.y1,r.q0,r.q1});
+    bool behind(const Region& r,double* peak=nullptr) const {
+        if (r.invalid) {
+            if (peak) *peak=0;
+            return false;
+        }
+        return behind(Box{r.x0,r.y0,r.x1,r.y1,r.q0,r.q1},peak);
     }
 };
 } // namespace registration

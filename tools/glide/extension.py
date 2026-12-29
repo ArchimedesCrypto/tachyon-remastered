@@ -104,6 +104,7 @@ SOURCES = (
     "sable.h",
     "sable_zoom.h",
     "sable_pass.h",
+    "sable_trace.h",
     "glazing.h",
     "depth_grid.h",
     "drive.h",

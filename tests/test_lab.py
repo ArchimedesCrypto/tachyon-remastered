@@ -145,6 +145,18 @@ class IsolationTests(unittest.TestCase):
             self.assertIn("flight[.]monitor", script)
             self.assertNotIn("tcp", script)
 
+    @patch("tools.lab.session.local_docker", return_value=["docker"])
+    def test_mako_trace_is_separate_from_survey(self, _docker):
+        with patch.object(session.Desktop, "start") as start:
+            args = ["start", "--glide", "--study", "enamel", "--shape", "kite"]
+            self.assertEqual(main(args + ["--survey"]), 0)
+            self.assertFalse(start.call_args.kwargs["mako_trace"])
+            self.assertEqual(main(args + ["--mako-trace"]), 0)
+            self.assertTrue(start.call_args.kwargs["mako_trace"])
+            self.assertFalse(start.call_args.kwargs["survey"])
+        with self.assertRaisesRegex(ValueError, "Mako replay needs"):
+            session.Desktop("case").start(glide=True, mako_trace=True)
+
     def test_uhd_only_applies_to_the_glide_control(self):
         args = session.start_args(["docker"], self.name, self.files, True, True)
         self.assertIn("3840x2160x24", args)
