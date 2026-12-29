@@ -149,7 +149,8 @@ SOURCES = {name: stem + ext for table, ext in ((ASSEMBLIES, ".OCF"), (PACKAGES, 
 SOURCES.update(DEPLOYED)
 # Descriptor exterior PAK/PAL pairs. The runtime hashes the uploaded index
 # plane, so a palette substitution matters only when indices are translated.
-TRAINING = {"PIRANHA.PAK": "PIRANHA.PAL", "SGPOD.PAK": "SGPOD.PAL", "DRONE.PAK": "DRONE.PAL"}
+TRAINING = {"PIRANHA.PAK": "PIRANHA.PAL", "SGPOD.PAK": "SGPOD.PAL",
+            "DRONE.PAK": "DRONE.PAL", "EBEACON.PAK": "EBEACON.PAL"}
 MINE_LIGHTS = (b"GPLAS_", b"MINEPZ", b"ESMRTD", b"REMTMT2", b"REMTL2")
 BEACONS = "BOUY BEACN2 BEACN3 BEACN4 BEACNBLU BEACNRED BEACNWHT BEACNYEL".split()
 
@@ -274,7 +275,9 @@ def reference(entries, source):
             entries = {**entries, "TRENG.PAK": entries["TRENGN.PAK"]}
         return probe.triangles(probe.assemble(entries, source))
     meshes, _, _ = probe.model(entries[source], {})
-    if (source in TRAINING or source in DEPLOYED.values() or source in ("BOUY.PAK", "MOVEROID.PAK")
+    # EBEACON's animated DEBE panels form the lantern itself. Keep them in
+    # the measured envelope regardless of the descriptor's palette binding.
+    if (source in DEPLOYED.values() or source in ("PIRANHA.PAK", "DRONE.PAK", "BOUY.PAK", "MOVEROID.PAK")
             or source.startswith("DEBRIS")):
         # Additive engine cards and light billboards can extend far past
         # the opaque hull, displacing the landmark origin and inflating scale.

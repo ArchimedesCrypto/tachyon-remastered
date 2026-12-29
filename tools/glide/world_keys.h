@@ -110,7 +110,7 @@ constexpr Profile profiles[] = {
     {"mars_billboard","Lab_mars_billboard.pack",16,107,813.0816822},
     {"mission_core_crystal","Lab_mission_core_crystal.pack",1,108,14.53565671},
     {"nav_buoy","Lab_nav_buoy.pack",1,109,17.47117012},
-    {"training_beacon","Lab_training_beacon.pack",1,110,17.12898006},
+    {"training_beacon","Lab_training_beacon.pack",1,110,10.53329786},
     {"laser_mine","Lab_laser_mine.pack",1,111,6.654575396},
     {"space_mine","Lab_space_mine.pack",1,112,6.668395444},
     {"space_torpedo","Lab_space_torpedo.pack",1,113,4.776066186},
