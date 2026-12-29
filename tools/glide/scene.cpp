@@ -259,13 +259,16 @@ bool clipOpening() {
     return true;
 }
 
-void restore(bool distant) {
+static void transfer(bool distant,const presentation::Rect* rect) {
     const Layer& layer=layers[distant ? 1 : 0];
     if (!layer.ready) return;
     end();
     glPushAttrib(GL_ALL_ATTRIB_BITS);
     glViewport(0, 0, layer.width, layer.height);
-    glDisable(GL_SCISSOR_TEST);
+    if (rect) {
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(rect->x,rect->y,rect->width,rect->height);
+    } else glDisable(GL_SCISSOR_TEST);
     glDisable(GL_CULL_FACE);
     glDisable(GL_BLEND);
     glDisable(GL_ALPHA_TEST);
@@ -288,6 +291,13 @@ void restore(bool distant) {
     glEnd();
     api.use(0);
     glPopAttrib();
+}
+
+void restore(bool distant) { transfer(distant,nullptr); }
+
+void restoreRegion(double left,double top,double right,double bottom) {
+    const auto r=presentation::active.clip(left,top,right,bottom,presentation::Origin::UpperLeft);
+    transfer(false,&r.viewport);
 }
 
 void release() {

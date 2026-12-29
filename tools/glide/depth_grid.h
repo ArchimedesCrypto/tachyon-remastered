@@ -32,8 +32,8 @@ struct Box {
 // A small untextured opaque draw can be depth tested directly. The general
 // path below remains in effect for unknown sizes, HUD and background depths.
 template<class Triangle>
-bool depthBatch(const Triangle* v,long n) {
-    if (!v || n<1 || n>8) return false;
+bool depthBatch(const Triangle* v,long n,long limit=8) {
+    if (!v || n<1 || n>limit) return false;
     Box b;
     for (long i=0;i<n;++i) {
         const auto& t=v[i];

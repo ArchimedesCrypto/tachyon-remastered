@@ -33,8 +33,11 @@ using namespace registration;
 Candidate candidate, wing;
 fleet::Group exterior;
 world_hulls::Group scenery;
+world_hulls::History history;
+std::vector<world_hulls::Group> course;
 struct WorldStats {
     unsigned groups=0, ambiguous=0, geometry=0, blocked=0, drawFailed=0, drawn=0, staging=0;
+    unsigned key=0, landmarks=0, held=0, miniature=0;
 } worldStats;
 bool wingOriginal=false;
 unsigned wingChecked=0, wingRestored=0, wingDrawn=0, doubleDrawn=0;
@@ -99,7 +102,44 @@ enum Mode { Disabled, Marker, Roundtrip, Solid, Kite };
 bool targetMfd(const TVertexStruct* v,long count) {
     return Glide.WindowWidth==640 && Glide.WindowHeight==480 &&
            Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT &&
-           world_hulls::targetMfd(Glide.State,v,count);
+           world_hulls::targetMfd(Glide.State,v,count,canopy::cockpitDrawn());
+}
+
+// A course may be sorted by material, with many instances inside one
+// Glide draw. Split by camera-space distance, including overlapping rings
+// along the line of sight. Keep just aggregate measurements per instance.
+bool addWorld(const world_hulls::Surface& s,const TVertexStruct* v,long n) {
+    using world_hulls::Group;
+    static const unsigned ring=[] {
+        for (unsigned i=0;i<world_hulls::count;++i)
+            if (!std::strcmp(world_hulls::profiles[i].label,"accelerator_ring")) return i;
+        return world_hulls::count;
+    }();
+    if (ring==world_hulls::count || !s.owners.has(ring) || scenery.miniature || !v || n<1 || n>4096)
+        return scenery.add(s,v,n);
+    for (long i=0;i<n;++i) {
+        const auto& t=v[i];
+        const Vec p=(Group::camera(t.ax,t.ay,t.az)+Group::camera(t.bx,t.by,t.bz)+
+                     Group::camera(t.cx,t.cy,t.cz))*(1./3);
+        Group* closest=nullptr;
+        double limit=world_hulls::geometry[ring].span*.8;
+        auto consider=[&](Group& g) {
+            const double d=(p-(g.lo+g.hi)*.5).length();
+            if (d<limit) { limit=d; closest=&g; }
+        };
+        if (!scenery.triangles) closest=&scenery;
+        else {
+            consider(scenery);
+            for (auto& g:course) consider(g);
+            if (!closest) {
+                if (course.size()>=127) return false;
+                course.emplace_back();
+                closest=&course.back();
+            }
+        }
+        if (!closest->add(s,v+i,1)) return false;
+    }
+    return true;
 }
 
 Mode requested() {
@@ -404,38 +444,46 @@ bool collectLight(const materials::Key& key, const TVertexStruct* v, const TColo
 }
 
 void batch(const materials::Key& key, const TVertexStruct* v, long count, bool eligible) {
-    // grClipWindow flushes the previous camera before changing the clip.
-    // Leave miniature hulls and their effects entirely on the stock pass.
-    if (mode() == Disabled || targetMfd(v,count)) return;
-    // World objects use the same scratch layer but have independent batch
-    // boundaries. Never interrupt a pending fighter or its distant layer.
-    const auto* surface=mode()==Kite && eligible && plates::enabled() && !candidate.batches &&
-        !wing.batches && !filePanels && Glide.WindowWidth==640 &&
-        Glide.WindowHeight==480 && Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT
-        ? world_hulls::identify(key) : nullptr;
+    if (mode()==Disabled) return;
+    const bool miniature=targetMfd(v,count);
+    if (scenery.triangles && scenery.miniature!=miniature) flush();
+    // World objects and fighters share the scratch layer. A recognized
+    // world key ends the preceding fighter before opening that layer again.
+    const bool worldPass=mode()==Kite && eligible && plates::enabled() && !filePanels && Glide.WindowWidth==640 &&
+        Glide.WindowHeight==480 && Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT;
+    const auto* surface=worldPass ? world_hulls::identify(key) : nullptr;
+    if (worldPass && !surface && !fleet::identify(key) && !plates::mapped(key) &&
+        !sable::family(key.palette)) ++worldStats.key;
+    if (miniature && !surface) {
+        if (scenery.triangles) flush();
+        return;
+    }
     // Finish the preceding fighter without dropping the first world material.
-    if (surface && exterior.palette) flush();
+    if (surface && (exterior.palette || candidate.batches)) flush();
     // scene::end has returned to the live buffer. A short sprite pass
     // can draw there without splitting the opaque hull on the scratch layer.
     if (scenery.triangles && !eligible && v && count>0 && count<=8 &&
         OpenGL.Texture && OpenGL.Blend && !Glide.State.DepthBufferWritting &&
         Glide.State.DepthBufferMode==GR_DEPTHBUFFER_WBUFFER && depthBatch(v,count)) return;
-    // Small unclassified opaque details also have independent hardware
+    // Untextured station modules can exceed the eight-triangle light
+    // budget. Unclassified opaque details have independent hardware
     // depth. Keep their pixels on the live buffer and collect the remaining
     // hull materials across them. Never bridge another known fighter.
     if (scenery.triangles && !surface && Glide.State.DepthBufferWritting &&
         Glide.State.DepthBufferMode==GR_DEPTHBUFFER_WBUFFER && !OpenGL.Blend &&
         (!OpenGL.Texture || (eligible && !fleet::identify(key) && !plates::mapped(key) &&
-         !sable::family(key.palette))) && depthBatch(v,count) && scene::opaqueDepth()) return;
+         !sable::family(key.palette))) && depthBatch(v,count,4096) && scene::opaqueDepth()) return;
     if (scenery.triangles && (!surface || !scenery.owners.intersect(surface->owners).any())) flush();
     if (surface) {
         const bool first=!scenery.triangles;
-        if (scenery.add(*surface,v,count) && scene::begin(first)) staged=true;
+        scenery.miniature=miniature;
+        if (addWorld(*surface,v,count) && scene::begin(first)) staged=true;
         else {
             ++worldStats.staging;
             if (staged) scene::restore();
             aperture::finish();
             scenery={};
+            course.clear();
             staged=false;
         }
         return;
@@ -696,6 +744,72 @@ static bool fitKite(Frame& result,bool preview) {
     return crossing.ready ? crossing.fit(candidate,result,wall) : tunnelview::bow(candidate,result,wall);
 }
 
+static bool drawWorld(const world_hulls::Group& group) {
+    ++worldStats.groups;
+    if (!plates::enabled() || !background.behind(group.box)) {
+        ++worldStats.blocked;
+        return false;
+    }
+    Frame pose{};
+    const bool fit=group.fit(pose);
+    int index=fit ? int(pose.worldIndex) : group.resolve();
+    if (index<0 && !group.miniature) {
+        if (auto* prior=history.shared(group,frameNumber)) index=int(prior->pose.worldIndex);
+    }
+    if (index<0) { ++worldStats.ambiguous; return false; }
+    const auto& g=world_hulls::geometry[world_hulls::profiles[index].source];
+    const bool track=!group.miniature && g.faces>2;
+    auto* lock=track ? history.find(Hull::World,index,group.box,frameNumber) : nullptr;
+    // Losing the last rigid landmarks can also produce a nominal fit
+    // using the axes and size of a much smaller visible fragment.
+    const bool wobble=lock && fit && group.matched<3 &&
+        (pose.worldExtent.length()<.7*lock->pose.worldExtent.length() ||
+         pose.worldExtent.length()>1.4*lock->pose.worldExtent.length() ||
+         (pose.forward-lock->pose.forward).length()>.5);
+    bool held=lock && (!fit || wobble);
+    if (held) pose=lock->pose;
+    else if (!fit) {
+        if (group.nearest>40*group.farthest || group.box.right-group.box.left<1 ||
+            group.box.bottom-group.box.top<1) ++worldStats.blocked;
+        else if (group.matched<3) ++worldStats.landmarks;
+        else ++worldStats.geometry;
+        return false;
+    }
+    if (!airframe::draw(pose,background,false,group.miniature ? &group.box : nullptr)) {
+        // The asset can still fail projection when its rotated bounds
+        // touch the eye. Retry only a previously submitted matching pose.
+        if (!lock || held || !airframe::draw(lock->pose,background)) {
+            ++worldStats.drawFailed;
+            return false;
+        }
+        held=true;
+    }
+    if (track) history.record(lock,pose,group.box,frameNumber,held);
+    if (held) ++worldStats.held;
+    if (group.miniature) ++worldStats.miniature;
+    ++worldStats.drawn;
+    ++replaced;
+    return true;
+}
+
+static bool drawFighter(Frame& pose,bool fit,Hull hull,const Region& r,bool track) {
+    if (!plates::enabled() || !background.behind(r)) return false;
+    const Box box{r.x0,r.y0,r.x1,r.y1,r.q0,r.q1};
+    auto* lock=track ? history.find(hull,-1,box,frameNumber) : nullptr;
+    if (!fit) {
+        if (!lock) return false;
+        pose=lock->pose;
+    }
+    if (!airframe::draw(pose,background)) {
+        if (!fit || !lock || !airframe::draw(lock->pose,background)) return false;
+        fit=false;
+        pose=lock->pose;
+    }
+    if (track) history.record(lock,pose,box,frameNumber,!fit);
+    if (!fit) ++worldStats.held;
+    return true;
+}
+
 void flush() {
     canopy::flush();
     // Cabin submission can also flush a pending hull before GLRender has
@@ -703,17 +817,18 @@ void flush() {
     presentation::WorldView view;
     if (scenery.triangles) {
         end();
-        Frame pose{};
-        ++worldStats.groups;
-        bool drawn=false;
-        if (!plates::enabled()) ++worldStats.blocked;
-        else if (!scenery.fit(pose)) {
-            if (scenery.resolve()<0) ++worldStats.ambiguous;
-            else ++worldStats.geometry;
-        } else if (!background.behind(scenery.box)) ++worldStats.blocked;
-        else if (!(drawn=airframe::draw(pose,background))) ++worldStats.drawFailed;
-        if (drawn) { ++worldStats.drawn; ++replaced; }
-        else { scene::restore(); ++restored; }
+        // A distant or clipped ring may be unrecognizable while its
+        // neighbours are locked. Only recover that part of the layer.
+        auto submit=[](const world_hulls::Group& group) {
+            if (drawWorld(group)) return;
+            const auto& b=group.box;
+            if (course.empty()) scene::restore();
+            else scene::restoreRegion(b.left,b.top,b.right,b.bottom);
+            ++restored;
+        };
+        submit(scenery);
+        for (const auto& ring:course) submit(ring);
+        course.clear();
         aperture::finish();
         scenery={};
         staged=false;
@@ -733,7 +848,10 @@ void flush() {
                 pose.worldExtent={0,0,2*exterior.selected().radius};
                 pose.scale=world_hulls::profiles[variant].unit;
             }
-            if (fittedHull && background.behind(exterior.envelope) && airframe::draw(pose,background)) {
+            const bool identified=exterior.owners && !(exterior.owners&(exterior.owners-1));
+            const Hull hull=identified ? exterior.selected().hull : Hull::World;
+            if (drawFighter(pose,fittedHull,hull,exterior.envelope,
+                            identified && !filePanels && variant<0)) {
                 // These exteriors have a verified pose but no measured throttle
                 // pass. Use a steady cruise setting only on flight cameras.
                 char flag[2];
@@ -836,7 +954,8 @@ void flush() {
         } else if (fit && mode() == Solid) {
             marker(result, true);
             ++replaced;
-        } else if (fit && mode() == Kite && airframe::draw(result, background)) {
+        } else if (mode()==Kite && drawFighter(result,fit,sablePatches ? Hull::Sable : Hull::Kite,
+                    candidate.envelope,!preview && !pairedView && !bars && !rejected && sky.full())) {
             live = result;
             zoomed=chaseview::zoom(candidate,live,sky.full(),!pairedView && !preview &&
                                    !bars && !filePanels && !sablePatches);
@@ -1008,11 +1127,15 @@ void present() {
     if (sawSweep) ++wideSeen;
     sawSweep=false;
     ++frameNumber;
+    history.advance(frameNumber);
     if (clusters) ++appeared;
     if (fitted) ++accepted;
     if (frameNumber == 1 || (appeared == 1 && clusters) || (accepted == 1 && fitted) || frameNumber % 120 == 0) {
-        GlideMsg("Placement: frame=%u candidates=%u fitted=%u batches=%u gaps=%u effects=%u matches=%u error=%.4f restored=%u replaced=%u\n",
-                 frameNumber, appeared, accepted, largest, interleaved, effects, fitted, worst, restored, replaced);
+        GlideMsg("Placement: frame=%u candidates=%u fitted=%u batches=%u gaps=%u effects=%u matches=%u error=%.4f restored=%u replaced=%u "
+                 "rej(key=%u,ambig=%u,lm=%u,fit=%u,clip=%u,pack=%u,stage=%u) held=%u mfd=%u\n",
+                 frameNumber, appeared, accepted, largest, interleaved, effects, fitted, worst, restored, replaced,
+                 worldStats.key,worldStats.ambiguous,worldStats.landmarks,worldStats.geometry,worldStats.blocked,
+                 worldStats.drawFailed,worldStats.staging,worldStats.held,worldStats.miniature);
         if (worldStats.groups || worldStats.staging)
             GlideMsg("World hulls: groups=%u drawn=%u unresolved=%u geometry=%u blocked=%u drawFailed=%u staging=%u\n",
                      worldStats.groups,worldStats.drawn,worldStats.ambiguous,worldStats.geometry,
@@ -1169,6 +1292,8 @@ void release() {
     staged = rejected = false;
     scenery={};
     worldStats={};
+    history={};
+    course.clear();
     exterior={};
     traffic={};
     wing={};

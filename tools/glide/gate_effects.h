@@ -3,7 +3,7 @@
 namespace gate_effects {
 // Shade only a verified source pass, with its original transform, depth and
 // SRC_ALPHA, ONE blend. Supply unit UVs (s runs from nozzle to tail).
-enum Effect { Vortex, Boost, Trail, Pulse };
+enum Effect { Vortex, Boost, Trail, Pulse, Flare };
 
 constexpr const char* vertex=R"glsl(#version 120
 varying vec4 tint;
@@ -21,7 +21,7 @@ varying vec2 uv;
 uniform int effect;
 uniform float phase;      // supplied cycle or one-shot pulse progress
 uniform float innerPhase; // independent inner tube cycle
-uniform vec3 gateColor;   // outer aperture RGB, e.g. (.62,.18,1)
+uniform vec3 gateColor;   // outer aperture RGB
 const float tau=6.2831853;
 
 float spot(float d,float width) {
@@ -58,8 +58,8 @@ vec3 vortex(vec2 p,float r,float px) {
     float streak=pow(ray,6.0)*spot(fract(1.6*r-innerPhase+ray)-.5,.18);
     vec3 field=gateColor*(.27+.86*spot(d-.83,.15));
     field+=vec3(.19,.49,1.0)*spot(d,.34);
-    vec3 core=vec3(1.15,1.02,1.23)*spot(d,.15);
-    vec3 rim=gateColor*strand(r-.894,.043,px)+vec3(1.0,.79,1.0)*strand(r-.89,.012,px);
+    vec3 core=vec3(1.04,1.28,1.34)*spot(d,.15);
+    vec3 rim=gateColor*strand(r-.894,.043,px)+vec3(.72,.96,1.0)*strand(r-.89,.012,px);
     return field*bands+core+rim+vec3(.68,.81,1.0)*streak*detail*2.8;
 }
 
@@ -109,6 +109,8 @@ void main() {
         float footprint=max(px.x,px.y);
         light=effect==0 ? vortex(p,r,footprint) : pulse(p,r,footprint);
         light*=1.0-smoothstep(.91,.99,r);
+    } else if (effect==4) {
+        light=gateColor*.36*spot(r,.45)+vec3(.71,.94,1.0)*spot(r,.14);
     } else if (effect==1 || effect==2) {
         float x=clamp(uv.x,0.0,1.0);
         px.x*=.5;
@@ -118,7 +120,10 @@ void main() {
     } else discard;
     float coverage=clamp(max(light.r,max(light.g,light.b)),0.0,1.0);
     if (coverage<=0.0 || tint.a<=0.0) discard;
-    gl_FragColor=vec4(light*tint.rgb/coverage,coverage*tint.a);
+    // The two gate layers carry a coloured vertex fade. Preserve its
+    // intensity and alpha without multiplying cyan by a second hue.
+    vec3 modulation=(effect==0 || effect==4) ? vec3(max(tint.r,max(tint.g,tint.b))) : tint.rgb;
+    gl_FragColor=vec4(light*modulation/coverage,coverage*tint.a);
 }
 )glsl";
 

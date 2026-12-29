@@ -39,7 +39,7 @@ def archive_path():
     return path if path.is_file() else None
 
 
-def tags(entry, limit):
+def tags(entry, limit, *, uploads=None):
     """Decode 8-bit PCX runs. Remap reserved colors to nearest ordinary RGB."""
     offset, = entry.fields(60, "I")
     count, = entry.fields(offset, "I")
@@ -72,6 +72,8 @@ def tags(entry, limit):
         for value in pixels.translate(table):
             tag = ((tag ^ value) * 1099511628211) & 0xffffffffffffffff
         result[label(name)] = (tag, w, h)
+        if uploads is not None:
+            uploads[label(name)] = bytes(pixels.translate(table))
         offset += size + 768
     return result
 

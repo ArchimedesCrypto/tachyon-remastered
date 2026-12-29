@@ -8,6 +8,7 @@
 #include "shading.h"
 #include "scene.h"
 #include "world_hulls.h"
+#include "layout.h"
 
 namespace airframe {
 namespace {
@@ -389,8 +390,27 @@ unsigned footprint(bool single) {
     return study.ready ? study.asset.footprint : 0;
 }
 
+// Inner brackets of dials::targetPane, excluding range and shield readouts.
+constexpr int paneLeft=7, paneRight=92, paneTop=369, paneBottom=444;
+
+static void clipTarget() {
+    const auto r=presentation::active.clip(paneLeft,paneTop,paneRight,paneBottom,
+                                            presentation::Origin::UpperLeft).viewport;
+    GLint x=r.x,y=r.y,right=x+r.width,top=y+r.height;
+    if (glIsEnabled(GL_SCISSOR_TEST)) {
+        GLint prior[4];
+        glGetIntegerv(GL_SCISSOR_BOX,prior);
+        if (prior[0]>x) x=prior[0];
+        if (prior[1]>y) y=prior[1];
+        if (prior[0]+prior[2]<right) right=prior[0]+prior[2];
+        if (prior[1]+prior[3]<top) top=prior[1]+prior[3];
+    }
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(x,y,right>x ? right-x : 0,top>y ? top-y : 0);
+}
+
 static bool submit(const registration::Frame& measured, const registration::DepthGrid& background,
-                   bool distant, bool survey) {
+                   bool distant, bool survey, const registration::Box* miniature=nullptr) {
     const auto at = measured.hull==registration::Hull::Kite
         ? registration::kiteModel(measured,drive::modelScale) : measured;
     const bool world=at.hull==registration::Hull::World;
@@ -404,6 +424,7 @@ static bool submit(const registration::Frame& measured, const registration::Dept
     const auto& asset=study.asset;
     double scale = at.scale;
     Vec origin = at.origin;
+    double x=at.view.x, y=at.view.y, lens=registration::focal, height=0;
     if (world) {
         // Fit in camera space with a single uniform factor. Restore packet
         // metres first and retain the model's aspect ratio on every axis.
@@ -414,6 +435,33 @@ static bool submit(const registration::Frame& measured, const registration::Dept
         if (std::fabs(extent.length()*scale-span)>span*.001) return false;
         if (!(span>0 && at.worldExtent.length()>0)) return false;
         scale*=at.worldExtent.length()/span;
+        if (miniature) {
+            // Keep reciprocal depth and orientation. Project the eight
+            // rotated corners about a local optical axis, then solve for
+            // one focal length and principal point in the retail rectangle.
+            const auto& b=*miniature;
+            const double depth=std::fmax(2.,2/(b.nearQ+b.farQ));
+            origin={0,0,-depth};
+            scale=.1*depth/extent.length();
+            registration::Box bounds;
+            for (unsigned i=0;i<8;++i) {
+                const Vec corner=at.across*(i&1 ? extent.x : -extent.x)+
+                    at.up*(i&2 ? extent.y : -extent.y)+at.forward*(i&4 ? extent.z : -extent.z);
+                if (!bounds.project(origin+corner*(scale*.5))) return false;
+            }
+            const double w=bounds.right-bounds.left,h=bounds.bottom-bounds.top;
+            const double zoom=.94*std::fmin(std::fmin(b.right-b.left,paneRight-paneLeft)/w,
+                                            std::fmin(b.bottom-b.top,paneBottom-paneTop)/h);
+            auto center=[](double mid,double size,double low,double high) {
+                return std::fmax(low+size*.5,std::fmin(mid,high-size*.5));
+            };
+            x=center((b.left+b.right)*.5,w*zoom,paneLeft,paneRight)-
+                zoom*((bounds.left+bounds.right)*.5-registration::centerX);
+            y=center((b.top+b.bottom)*.5,h*zoom,paneTop,paneBottom)-
+                zoom*((bounds.top+bounds.bottom)*.5-registration::centerY);
+            lens*=zoom;
+            height=h*zoom*OpenGL.WindowHeight/480.;
+        }
         origin=origin-(at.across*(lo[0]+hi[0])+at.up*(lo[1]+hi[1])+
                        at.forward*(lo[2]+hi[2]))*(scale*.5);
     } else if (!centerDepth(at,-origin.z)) return false;
@@ -424,9 +472,10 @@ static bool submit(const registration::Frame& measured, const registration::Dept
     column(matrix+8, at.forward*size, 0);
     column(matrix+12, origin*at.view.units, 1);
 
-    const double height = projectedHeight(asset, at, origin, scale, background);
+    if (!miniature) height=projectedHeight(asset, at, origin, scale, background);
     if (!(height > 0)) return false;
     Bindings bindings;
+    if (miniature) clipTarget();
     if ((at.support&registration::Opening) && !scene::clipOpening()) return false;
     int& previous=study.previous[distant ? 1 : 0];
     const double boundary = asset.threshold * (previous == 0 ? .90 : 1.0);
@@ -454,7 +503,7 @@ static bool submit(const registration::Frame& measured, const registration::Dept
     glFrontFace(GL_CCW);
     glCullFace(GL_BACK);
     api.use(asset.program);
-    api.setVector(asset.lens, float(at.view.x), float(at.view.y), float(registration::focal));
+    api.setVector(asset.lens, float(x), float(y), float(lens));
     api.setMatrix(asset.transform, 1, GL_FALSE, matrix);
     const Level& level = asset.levels[index];
     PartMaps maps;
@@ -469,8 +518,9 @@ static bool submit(const registration::Frame& measured, const registration::Dept
     return true;
 }
 
-bool draw(const registration::Frame& at, const registration::DepthGrid& background, bool distant) {
-    return submit(at,background,distant,false);
+bool draw(const registration::Frame& at, const registration::DepthGrid& background, bool distant,
+          const registration::Box* miniature) {
+    return submit(at,background,distant,false,miniature);
 }
 
 // This query is deliberately synchronous and runs only in the opt-in survey.

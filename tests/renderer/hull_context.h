@@ -28,6 +28,8 @@ void flush() {}
 void present() {}
 bool courierView() { return false; }
 bool kiteView() { return false; }
+bool inCockpit=false;
+bool cockpitDrawn() { return inCockpit; }
 }
 namespace worlds { void release() {} }
 namespace architecture { void release() {} }

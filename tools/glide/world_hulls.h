@@ -48,13 +48,14 @@ inline int preference() {
     return -1;
 }
 
-// A small clip alone can also be a panel elsewhere on the HUD. Check
-// every vertex before declining the batch, independently of its material.
+// Some cockpit passes leave the full flight clip in place. A small clip
+// or a completed cockpit is camera evidence, never sufficient by itself.
 template<class State,class Triangle>
-bool targetMfd(const State& clip,const Triangle* batch,long n) {
-    if (!batch || n<=0 || clip.ClipMaxX<=clip.ClipMinX || clip.ClipMaxY<=clip.ClipMinY ||
-        (clip.ClipMaxX-clip.ClipMinX>=320 && clip.ClipMaxY-clip.ClipMinY>=240)) return false;
-    auto inside=[](double x,double y) { return x>=0 && x<=170 && y>=315 && y<=480; };
+bool targetMfd(const State& clip,const Triangle* batch,long n,bool cockpit) {
+    const bool inset=clip.ClipMaxX>clip.ClipMinX && clip.ClipMaxY>clip.ClipMinY &&
+        clip.ClipMaxX-clip.ClipMinX<320 && clip.ClipMaxY-clip.ClipMinY<240;
+    if (!batch || n<=0 || (!inset && !cockpit)) return false;
+    auto inside=[](double x,double y) { return x>=0 && x<=155 && y>=335 && y<=480; };
     for (long i=0;i<n;++i) {
         const auto& t=batch[i];
         if (!inside(t.ax,t.ay) || !inside(t.bx,t.by) || !inside(t.cx,t.cy)) return false;
@@ -142,6 +143,7 @@ struct Landmarks {
 };
 
 struct Group : Landmarks {
+    bool miniature=false;
     Mask owners{};
     unsigned triangles=0,distinct=0;
     int preferred=-1;
@@ -227,6 +229,17 @@ struct Group : Landmarks {
         // envelope-only matching to such small projections.
         const bool narrow=width<2 || height<2;
         int selected=resolve();
+        // The inset has its own lens. World-space edge lengths and depth
+        // ratios need not survive that projection. Retain a valid rotation
+        // when available, otherwise fit the identified art in screen space.
+        if (miniature && selected>=0 && triangles>=2 && geometry[profiles[selected].source].faces>2) {
+            const auto& p=profiles[selected];
+            pose={(lo+hi)*.5,{1,0,0},{0,1,0},{0,0,1},double(p.unit),0,0,{},Hull::World};
+            pose.worldIndex=selected;
+            pose.worldExtent=hi-lo;
+            orient(pose,geometry[p.source].span,true);
+            return true;
+        }
         const Landmarks* card=this;
         if (selected<0 && triangles<=2) {
             for (const auto& owner:shared) if (owner.completeCard(geometry[owner.index],triangles)) {
@@ -286,11 +299,68 @@ struct Group : Landmarks {
         }
         if (matched>=4) return triangles>=4 && orient(pose,g.span);
         if (matched==3 && distinct>=2 && resolve()==selected && orient(pose,g.span,true)) return true;
+        // A single-map asteroid cannot produce two material tags. Require
+        // substantial coverage and an independently consistent physical span.
+        const double ratio=(hi-lo).length()/g.span;
+        const bool single=distinct==1 && triangles*4>=g.faces && ratio>.7 && ratio<1.35;
         if (narrow || nearest>2.5*farthest || triangles*10<g.faces || triangles>g.faces ||
-            (distinct<2 && g.faces>100)) return false;
+            (distinct<2 && g.faces>100 && !single)) return false;
         // Repeated symmetric modules have no isolated landmarks.
         // Their envelope gives size and centre but cannot recover roll.
-        return !g.count || distinct>=2;
+        return !g.count || distinct>=2 || single;
+    }
+};
+
+// Retain only successful submissions. A held frame cannot renew its own
+// deadline. The caller must still have a current, depth-tested observation.
+struct History {
+    struct Lock { Frame pose; Box box; unsigned clean,seen; };
+    std::vector<Lock> locks;
+
+    void advance(unsigned frame) {
+        for (auto it=locks.begin();it!=locks.end();)
+            if (frame-it->seen>1 || frame-it->clean>10) it=locks.erase(it);
+            else ++it;
+    }
+
+    Lock* find(Hull hull,int index,const Box& box,unsigned frame) {
+        if (!box.valid()) return nullptr;
+        Lock* best=nullptr;
+        double score=1;
+        for (auto& item:locks) {
+            if (item.pose.hull!=hull || (hull==Hull::World && int(item.pose.worldIndex)!=index) ||
+                item.seen==frame || frame-item.clean>10) continue;
+            const auto& b=item.box;
+            const double dx=(box.left+box.right-b.left-b.right)*.5;
+            const double dy=(box.top+box.bottom-b.top-b.bottom)*.5;
+            const double radius=8+.55*std::fmax(b.right-b.left,b.bottom-b.top);
+            const double depth=std::fmax(box.farQ/b.nearQ,b.farQ/box.nearQ);
+            if (depth>1.18) continue;
+            const double distance=(dx*dx+dy*dy)/(radius*radius)+
+                .3*std::fabs(std::log((box.nearQ+box.farQ)/(b.nearQ+b.farQ)));
+            if (distance<score) { score=distance; best=&item; }
+        }
+        return best;
+    }
+
+    // A shared station module or asteroid map is sufficient to continue
+    // exactly one nearby lock, never to create or choose between two.
+    Lock* shared(const Group& group,unsigned frame) {
+        Lock* result=nullptr;
+        for (unsigned i=0;i<count;++i) {
+            if (!group.owners.has(i) || geometry[i].faces<=2) continue;
+            if (auto* lock=find(Hull::World,int(i),group.box,frame)) {
+                if (result) return nullptr;
+                result=lock;
+            }
+        }
+        return result;
+    }
+
+    void record(Lock* lock,const Frame& pose,const Box& box,unsigned frame,bool held) {
+        if (held) { lock->seen=frame; return; }
+        if (lock) *lock={pose,box,frame,frame};
+        else if (locks.size()<256) locks.push_back({pose,box,frame,frame});
     }
 };
 }

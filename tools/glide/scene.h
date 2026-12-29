@@ -68,5 +68,6 @@ bool opaqueDepth();
 bool clipOpening();
 void end();
 void restore(bool distant=false);
+void restoreRegion(double left,double top,double right,double bottom);
 void release();
 } // namespace scene

@@ -86,6 +86,20 @@ static void replay(unsigned i) {
     }
     run(true);
     assert(airframe::fleet[i].ready);
+    // One unique material survives clipping. No fresh fit can be made.
+    const auto held=placement::worldStats.held, restored=placement::restored;
+    for (auto& b:batches) {
+        const auto* s=::fleet::identify(b.key);
+        if (!s || s->owners!=(1u<<i) || b.key.tag==0xb7777635340881c3ULL) continue;
+        glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        placement::batch(b.key,b.triangles.data(),long(b.triangles.size()),true);
+        glColor3ub(255,0,0);
+        glRecti(0,0,640,480);
+        placement::end();
+        placement::present();
+        break;
+    }
+    assert(placement::worldStats.held==held+1 && placement::restored==restored);
     airframe::release();
 }
 

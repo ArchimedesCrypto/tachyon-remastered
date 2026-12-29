@@ -89,6 +89,10 @@ class Stability(unittest.TestCase):
             (work/world.HULL_FILES["sol_starbase"]).write_bytes(registry._pack("sol_starbase")[0])
             for name in ("bora_carrier", "alpha_starbase", "sol_starbase"):
                 data.append(close_pass(entries, name))
+            for name in ("nav_buoy", "bora_miner", "relay", "accelerator_ring", "sol_starbase",
+                         "ganymede_station", "asteroid_brown", "training_mine", "merc_piranha", "relay"):
+                (work/world.HULL_FILES[name]).write_bytes(registry._pack(name)[0])
+                data.append(replay(entries, name))
             subprocess.run([exe], cwd=work, input=b"".join(data), check=True, timeout=90)
 
 
@@ -103,7 +107,7 @@ template<class T> T readValue() {
 }
 
 constexpr int width=3840,height=2160;
-static void miniature() {
+static void miniature(bool world) {
     auto& clip=Glide.State;
     clip.ClipMinX=0; clip.ClipMaxX=145;
     clip.ClipMinY=345; clip.ClipMaxY=475;
@@ -128,7 +132,8 @@ static void miniature() {
         assert(!placement::targetMfd(v.data(),long(v.size())));
         clip.ClipMaxX=145; clip.ClipMinY=345; clip.ClipMaxY=475;
         placement::batch(key,v.data(),long(v.size()),true);
-        assert(!placement::staged && !placement::candidate.batches &&
+        if (world) assert(placement::staged && placement::scenery.miniature);
+        else assert(!placement::staged && !placement::candidate.batches &&
                !placement::scenery.triangles && !placement::exterior.palette);
         // Leave scissor off so any bleed is visible in the readback.
         glColor3ub(255,255,255);
@@ -140,13 +145,14 @@ static void miniature() {
         placement::end();
     }
     placement::present();
-    assert(before==placement::replaced);
+    assert(before+unsigned(world)==placement::replaced);
     std::vector<unsigned> pixels(width*height);
     glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
     unsigned lit=0;
     for (int i=0;i<width*height;++i) if (pixels[i]&0xffffff) {
         ++lit;
         const double x=(i%width+.5-480)/4.5, y=480-(i/width+.5)/4.5;
+        if (world) assert(x>=7 && x<=92 && y>=369 && y<=444);
         assert(x>=0 && x<=145 && y>=345 && y<=475);
     }
     assert(lit>100 && glGetError()==GL_NO_ERROR);
@@ -253,6 +259,108 @@ static void capital(bool station,bool sol=false) {
     printf("%s 8/8 close frames replaced\n",world_hulls::profiles[index].label);
 }
 
+static void flight(unsigned number) {
+    const unsigned index=readValue<unsigned>();
+    const auto& profile=world_hulls::profiles[index];
+    std::vector<Batch> batches(readValue<unsigned>());
+    Box box;
+    for (auto& b:batches) {
+        b.key={readValue<uint64_t>(),123,readValue<unsigned>(),readValue<unsigned>(),5};
+        b.triangles.resize(readValue<unsigned>());
+        assert(fread(b.triangles.data(),sizeof(TVertexStruct),b.triangles.size(),stdin)==b.triangles.size());
+        for (auto& t:b.triangles) {
+            box.add(t.ax,t.ay,t.az); box.add(t.bx,t.by,t.bz); box.add(t.cx,t.cy,t.cz);
+        }
+    }
+    const bool inset=number<3, rings=number==3;
+    const unsigned instances=rings ? 32 : 1;
+    canopy::inCockpit=inset;
+    const double scale=60/std::fmax(box.right-box.left,box.bottom-box.top);
+    for (auto& b:batches) {
+        std::vector<TVertexStruct> live;
+        for (unsigned i=0;i<instances;++i) for (auto t:b.triangles) {
+            auto transform=[&](float& x,float& y,float& q) {
+                if (inset) {
+                    x=float(50+scale*(x-(box.left+box.right)/2));
+                    y=float(406+scale*(y-(box.top+box.bottom)/2));
+                } else if (rings) {
+                    const double newQ=1/(1./q+80*i);
+                    x=float(320+(x-320)*newQ/q);
+                    y=float(240+(y-240)*newQ/q);
+                    q=float(newQ);
+                }
+            };
+            transform(t.ax,t.ay,t.az); transform(t.bx,t.by,t.bz); transform(t.cx,t.cy,t.cz);
+            live.push_back(t);
+        }
+        b.triangles.swap(live);
+    }
+    auto render=[&](bool partial,bool expect) {
+        glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        const auto before=placement::replaced, restored=placement::restored;
+        const auto held=placement::worldStats.held;
+        bool submitted=false;
+        for (auto& b:batches) {
+            auto* v=b.triangles.data();
+            long n=long(b.triangles.size());
+            if (partial) {
+                assert(world_hulls::identify(b.key)->owners.has(index));
+                n=1;
+            }
+            if (inset) assert(placement::targetMfd(v,n)==canopy::inCockpit);
+            placement::batch(b.key,v,n,true);
+            assert(placement::staged);
+            glColor3ub(255,0,0);
+            glRecti(0,0,640,480);
+            placement::end();
+            submitted=true;
+            if (partial) break;
+        }
+        assert(submitted);
+        placement::present();
+        if (placement::replaced!=before+(expect ? instances : 0))
+            printf("partial=%d instances drawn=%u restored=%u expected=%d\n",int(partial),
+                   placement::replaced-before,placement::restored-restored,int(expect));
+        assert(placement::replaced==before+(expect ? instances : 0));
+        assert(placement::restored==restored+!expect);
+        assert(placement::worldStats.held==held+unsigned(partial && expect));
+        assert(!glIsEnabled(GL_SCISSOR_TEST) && glGetError()==GL_NO_ERROR);
+        unsigned pixel=0;
+        glReadPixels(500,20,1,1,GL_RGBA,GL_UNSIGNED_BYTE,&pixel);
+        assert((pixel&0xffffff)==(expect ? 0 : 255));
+        if (expect && (inset || partial)) {
+            std::vector<unsigned> rgb(width*height);
+            glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,rgb.data());
+            unsigned lit=0;
+            for (int i=0;i<width*height;++i) if (rgb[i]&0xffffff) {
+                ++lit;
+                if (inset) {
+                    const double x=(i%width+.5-480)/4.5,y=480-(i/width+.5)/4.5;
+                    assert(x>=7 && x<=92 && y>=369 && y<=444);
+                    assert(x>=20 && x<=80 && y>=376 && y<=436);
+                }
+            }
+            assert(lit>100);
+        }
+    };
+    printf("Flight %s instances=%u inset=%d\n",profile.label,instances,int(inset));
+    render(false,true);
+    canopy::inCockpit=false;
+    if (!rings) {
+        if (inset) {
+            // No previous world pose may be borrowed from the target camera.
+            render(true,false);
+            return;
+        }
+        for (unsigned i=0;i<10;++i) render(true,true);
+        render(true,false);
+        render(false,true);
+        placement::present();
+        render(true,false);
+        printf("%s 10 held frames, clean expiration and reacquisition\n",profile.label);
+    }
+}
+
 int main() {
     static_assert(sizeof(void*)==4,"x86 required");
     _setmode(_fileno(stdin),_O_BINARY); setbuf(stdout,nullptr);
@@ -277,12 +385,13 @@ int main() {
     glOrtho(0,640,480,0,-1,1);
     glMatrixMode(GL_MODELVIEW);
     glEnable(GL_DEPTH_TEST);
-    for (int i=0;i<13;++i) miniature();
+    for (int i=0;i<13;++i) miniature(i>=11);
     printf("13 miniatures, zero pixels outside MFD\n");
     Glide.State.ClipMaxX=640; Glide.State.ClipMinY=0; Glide.State.ClipMaxY=480;
     capital(false);
     capital(true);
     capital(true,true);
+    for (unsigned i=0;i<10;++i) flight(i);
     placement::release();
     wglMakeCurrent(nullptr,nullptr);
     wglDeleteContext(context);

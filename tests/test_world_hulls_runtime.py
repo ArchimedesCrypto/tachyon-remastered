@@ -69,6 +69,47 @@ def replay(entries, name):
 
 
 class WorldRuntime(unittest.TestCase):
+    def test_all_runtime_pack_names(self):
+        flyable = dict(kite="LabShape.pack", sable="LabSable.pack", **fleet_packs.HULL_FILES)
+        self.assertEqual(set(flyable), {k for k, group in registry.REGISTRY.items() if group == "flyable"})
+        self.assertEqual(set(flyable.values()), set(re.findall(
+            r'"(Lab\w+\.pack)"', (INCLUDE / "airframe.cpp").read_text())))
+        self.assertLessEqual(set(flyable.values()), set(revisions.FILES))
+        files = set(flyable.values()) | set(world.HULL_FILES.values())
+        self.assertEqual(len(files), 142)
+        self.assertLessEqual(files, set(installer.FILES))
+
+    @unittest.skipUnless(os.name == "nt" and archive_path() and (CACHE/sources.ARCHIVE.name).exists(),
+                         "Requires Windows, cached x86 inputs and local retail archive")
+    def test_p8_uploads(self):
+        from tests.test_fleet_runtime import tags
+        from tools.studio.ocf_probe import retail
+        with tempfile.TemporaryDirectory() as tmp, retail() as entries:
+            work = Path(tmp)
+            sources.prepare(work, False)
+            env = compiler_environment()
+            exe = work/"upload.exe"
+            subprocess.run([
+                shutil.which("cl.exe", path=env["PATH"]), "/nologo", "/EHsc", "/O2", "/W2",
+                "/DCPPDLL", "/DWIN32", "/D_WINDOWS", "/D_CRT_SECURE_NO_WARNINGS", "/I.",
+                "/Iplatform/windows", f"/I{INCLUDE}", str(HERE/"renderer/world_upload.cpp"),
+                str(INCLUDE/"materials.cpp"), f"/Fe:{exe}", "/link", *build.LIBRARIES,
+            ], cwd=work, env=env, check=True, timeout=120)
+            data = bytearray()
+            for name, stem in (("sol_starbase", "ANODE"), ("ganymede_station", "INODE3"),
+                               ("relay", "STARGATE"), ("accelerator_ring", "ACLRNG"),
+                               ("asteroid_brown", "ROIDD"), ("bora_miner", "DRONE"),
+                               ("nav_buoy", "BOUY"), ("training_mine", "SGPOD"), ("merc_piranha", "PIRANHA")):
+                planes = {}
+                keys = tags(entries[stem+".PAK"], 218, uploads=planes)
+                owner = list(world.HULL_FILES).index(name)
+                for label, key in keys.items():
+                    if label.encode("ascii").startswith((b"BCN", *world.MINE_LIGHTS)):
+                        continue
+                    data.extend(struct.pack("<IQII", owner, *key))
+                    data.extend(planes[label])
+            subprocess.run([exe], cwd=work, check=True, input=data, timeout=30)
+
     def test_inventory(self):
         self.assertEqual(len(world.HULL_FILES), 131)
         self.assertEqual(len(installer.FILES), 222)
@@ -79,7 +120,7 @@ class WorldRuntime(unittest.TestCase):
         tags = [int(t, 16) for t in re.findall(r"\{0x(\w+)ULL,\d+,\d+,", rows)]
         self.assertEqual(tags, sorted(set(tags)))
         effects = [int(t, 16) for t in re.findall(r"0x(\w+)ULL", (INCLUDE/"effect_keys.h").read_text())]
-        self.assertEqual((len(tags), len(effects)), (9843, 99))
+        self.assertEqual((len(tags), len(effects)), (23278, 107))
         self.assertEqual(len(set(tags+effects)), len(tags)+len(effects))
         self.assertFalse(set(tags+effects) & world.reserved())
         self.assertEqual(list(world.HULL_FILES.values()), re.findall(r'"(Lab_\w+.pack)"', rows))
@@ -108,6 +149,11 @@ class WorldRuntime(unittest.TestCase):
             # even where the original driver tests only a subset of the keys.
             art = (INCLUDE/"world_keys.h").read_text() + (INCLUDE/"effect_keys.h").read_text()
             keys = {int(t, 16) for t in re.findall(r"0x(\w+)ULL,\d+,\d+,", art)}
+            for path, palette in (("ANODE.PAK", "SBASE_E.PAL"), ("INODE3.PAK", "INDEPEND.PAL")):
+                original = set(world.textures(entries[path]))
+                translated = set(world.textures(entries[path], entries[palette])) - original
+                self.assertTrue(translated)
+                self.assertLessEqual({k[0] for _, k in translated} - world.reserved(), keys)
             for name, (tag, _, _) in world.textures(entries["MOVEROID.PAK"]):
                 self.assertEqual(tag in keys, name == b"MOVROIDH.PCX")
             for pak, limit in (("ORION", 218), ("WASP", 234)):

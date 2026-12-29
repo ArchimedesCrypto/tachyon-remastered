@@ -232,13 +232,16 @@ def surfaces(entries):
     cache = {}
     for study, source in SOURCES.items():
         owner = VARIANTS.get(study, study)
-        files = [row[1].upper() for _, row in config(entries[source])["PAKS"]] if source.endswith(".OCF") else [source]
+        # One kit can be installed with different palettes on different stations.
+        # Cache the pair or a previous assembly silently wins.
+        files = ([(row[1].upper(), row[2].upper()) for _, row in config(entries[source])["PAKS"]]
+                 if source.endswith(".OCF") else [(source, TRAINING.get(source))])
         if source == "EDDIE.OCF":
-            files.append("TRENGN.PAK")  # Additional engine sockets on the Armon assembly.
-        for path in files:
-            if path not in cache:
-                cache[path] = list(textures(entries[path], entries.get(TRAINING.get(path))))
-            for name, key in cache[path]:
+            files.append(("TRENGN.PAK", None))  # Additional engine sockets on the Armon assembly.
+        for path, palette in files:
+            if (path, palette) not in cache:
+                cache[path, palette] = list(textures(entries[path], entries.get(palette)))
+            for name, key in cache[path, palette]:
                 if path in DEPLOYED.values() and name.startswith(MINE_LIGHTS):
                     continue
                 if source.startswith("DEBRIS") and name != b"DB1_H.PCX":
@@ -252,7 +255,8 @@ def surfaces(entries):
 def effect_keys(entries):
     blocked = reserved()
     keys = {}
-    for effect, stems in enumerate(("GATE_WAY MGATEWAY", "BURNCARD", "MISLSMOK SMISSMOK TMISSMOK HROKSMOK SROKSMOK", "EMPBURST")):
+    for effect, stems in enumerate(("GATE_WAY MGATEWAY", "BURNCARD", "MISLSMOK SMISSMOK TMISSMOK HROKSMOK SROKSMOK",
+                                    "EMPBURST", "GATE_FLR MGATEFLR")):
         for stem in stems.split():
             for _, key in textures(entries[stem+".PAK"]):
                 if key[0] not in blocked:

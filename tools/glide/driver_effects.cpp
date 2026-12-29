@@ -171,9 +171,12 @@ bool begin(const materials::Key& key,const TVertexStruct* v,const TColorStruct* 
         return false;
 
     light::Bounds box;
+    // The portal is a 146-face mesh. Clipping can leave just a small
+    // fraction of its UV chart, including vertices at the screen edge.
+    const bool portal=live && (g.effect==gate_effects::Vortex || g.effect==gate_effects::Flare);
     if (!box.collect(v,c,uv,count,background) ||
-        (live ? (box.edges || box.u.lo<-.01 || box.v.lo<-.01 || box.u.hi>1.01 ||
-                 box.v.hi>1.01 || box.u.width()<.5 || box.v.width()<.5)
+        (live ? (box.u.lo<-.01 || box.v.lo<-.01 || box.u.hi>1.01 || box.v.hi>1.01 ||
+                 (!portal && (box.edges || box.u.width()<.5 || box.v.width()<.5)))
               : !aperture::billboard(box,v,uv)) ||
         box.a.hi<=0 || glIsEnabled(GL_FOG) || !scene::backBuffer()) return false;
     auto& api=ctx.api;
@@ -196,7 +199,7 @@ bool begin(const materials::Key& key,const TVertexStruct* v,const TColorStruct* 
         api.setInt(ctx.gateUniforms.effect,g.effect);
         api.setFloat(ctx.gateUniforms.phase,g.phase);
         api.setFloat(ctx.gateUniforms.innerPhase,g.inner);
-        api.setVector(ctx.gateUniforms.gateColor,.62f,.18f,1.f);
+        api.setVector(ctx.gateUniforms.gateColor,.035f,.65f,1.f);
     }
     return true;
 }

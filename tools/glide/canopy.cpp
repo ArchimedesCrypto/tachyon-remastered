@@ -366,6 +366,7 @@ bool tint(const TVertexStruct* v,long count) {
 bool wideCockpit() { return wideShown || previousWide; }
 bool courierView() { return showingCourier; }
 bool kiteView() { return showingKite; }
+bool cockpitDrawn() { return last.drawn; }
 
 Result submit(const materials::Key& key, const TVertexStruct* v, long count, bool textured) {
     if (!textured && (pending || staging || courier.phase)) flush();

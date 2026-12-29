@@ -18,7 +18,8 @@ static void effects() {
         glClear(GL_COLOR_BUFFER_BIT);
         assert(driver_effects::begin(key,v,c,uv,2));
         glBegin(GL_QUADS);
-        glColor4f(1,1,1,.75f);
+        const bool portal=s.effect==gate_effects::Vortex || s.effect==gate_effects::Flare;
+        glColor4f(1,portal ? 0.f : 1.f,1,.75f);
         glTexCoord2f(0,0); glVertex2f(200,120);
         glTexCoord2f(1,0); glVertex2f(440,120);
         glTexCoord2f(1,1); glVertex2f(440,360);
@@ -31,6 +32,37 @@ static void effects() {
         for (int i=0;i<1080;++i) if (line[4*i] || line[4*i+1] || line[4*i+2]) ++lit;
         printf("VFX %u lit=%u\n",s.effect,lit);
         assert(lit && glGetError()==GL_NO_ERROR);
+        if (portal) {
+            // Force magenta gl_Color. Both gate layers must retain a blue
+            // hue across the entire scanline, even in the small HUD pass.
+            for (int pass=0;pass<2;++pass) {
+                const int size=pass ? 216 : 1080;
+                if (pass) {
+                    glClear(GL_COLOR_BUFFER_BIT);
+                    assert(driver_effects::begin(key,v,c,uv,2));
+                    glBegin(GL_QUADS);
+                    glTexCoord2f(0,0); glVertex2f(26,382);
+                    glTexCoord2f(1,0); glVertex2f(74,382);
+                    glTexCoord2f(1,1); glVertex2f(74,430);
+                    glTexCoord2f(0,1); glVertex2f(26,430);
+                    glEnd();
+                    driver_effects::end();
+                    glReadPixels(117,333,size,1,GL_RGBA,GL_UNSIGNED_BYTE,line);
+                }
+                unsigned cyan=0;
+                for (int i=0;i<size;++i) {
+                    auto p=line+4*i;
+                    assert(p[2]>=p[1] && p[1]>=p[0]);
+                    if (p[1]>p[0]+24 && p[2]>80) ++cyan;
+                }
+                assert(cyan>size/12 && line[2*size]>95 && line[2*size+1]>150);
+            }
+            v[0].ax=1;
+            assert(driver_effects::begin(key,v,c,uv,1));
+            driver_effects::end();
+            v[0].ax=200;
+            glColor4f(1,1,1,.75f);
+        }
         seen|=1u<<s.effect;
         driver_effects::release();
         assert(SetEnvironmentVariableA("TACHYON_VFX","0"));
@@ -38,7 +70,7 @@ static void effects() {
         assert(SetEnvironmentVariableA("TACHYON_VFX",nullptr));
         driver_effects::release();
     }
-    assert(seen==15);
+    assert(seen==31);
     seen=0;
     unsigned dispatched=0;
     for (const auto& s:combat_vfx::keys) {

@@ -470,7 +470,9 @@ struct Group {
             envelope.add(t.ax,t.ay,t.az);
             envelope.add(t.bx,t.by,t.bz);
             envelope.add(t.cx,t.cy,t.cz);
-            if (envelope.invalid || envelope.edge || envelope.points>3000) return false;
+            // Keep staging clipped triangles for the bounded pose hold.
+            // fit() still rejects edge observations as fresh solutions.
+            if (envelope.invalid || envelope.points>3000) return false;
             if (!profile) continue;
             const Vec a=unproject(t.ax,t.ay,t.az), b=unproject(t.bx,t.by,t.bz),
                       c=unproject(t.cx,t.cy,t.cz);
