@@ -44,6 +44,47 @@ The Steam build requires all six streamed indexes. It includes 171 ICN1 plates w
 
 The combat shader uses 608 indexed signatures and the original frame phase and layer. Billboards require complete additive cards. The beacon and tractor paths also accept clipped geometry with valid texture coordinates. Failed shader preparation and unrecognized materials retain the original draw. The 35 volumetric sockets span all 11 flyables. Orion and Mako retain their measured power. The other nine use a fixed 55% cruise setting following a successful flight hull fit because their throttle passes have not been measured. Personnel views and world variants are excluded.
 
+## Station placement during a pan or launch
+
+The long brown yard seen during the Luna pan matches the retail Mira Vista
+assembly. Its central paired decks, long arms and inverted outer towers also
+appear in the blue Mira Vista study, rotated and offset in the failed draw.
+Sol has a four-arm hub. The log records the first use and totals for each
+study, so the identification in individual frames comes from the silhouette.
+The later Atlantic Casino and Ganymede entries alone cannot identify the
+object in the pan.
+
+All eight formerly isolated Mira Vista fingerprints belonged to a single
+`ILANDBAY` module. Several stations use that bay. A correct pose for the
+module could authorize a whole yard, even in a shared-material group.
+In the oblique world replay, 7,181 visible triangles yielded only two
+matches before the change and 16 with the distributed measurements.
+When too few landmarks survived, fitting the visible box lost the roll,
+and the ten-frame history could keep drawing an earlier pose as the camera
+moved. A successful draw replaces only its staged batches, leaving other
+retail parts visible through the misplaced yard.
+
+The yard now uses 32 rounded measurements across the communication towers,
+arrays and hubs. Copies of a module share edge lengths. Distances to other
+modules disambiguate the copies before the rigid pose check. Without current
+agreement the renderer restores the retail layer. Neither the visible box
+nor the previous pose can authorize the yard. The scanner retains its own
+framing.
+
+The Sol launch has a separate failure path. The logged extreme projected
+height corresponds to the renderer's near-plane shortcut for the Sol span.
+A hub fit could substitute the exterior over the staged corridor and then
+persist for ten more draws. Placement now restores the staged pass in the
+close bay depth range or when the Sol bounding sphere reaches the camera
+plane. This conservative boundary can also retain retail art on close
+exterior flybys. The architecture pass owns the runway finish.
+
+The [x86 continuity replay](../tests/test_flicker_and_orion_variant.py)
+checks the moving yard, reversed material order, an isolated bay after a
+full observation, and a near Sol hub with a staged color witness. These
+checks use projected local geometry in memory. An installed moving pan and
+launch are still needed to verify live batching and appearance.
+
 ## Verification limits
 
 The WGL test projects local high-detail retail faces at an oblique angle, groups them by material, and sends them through the x86 placement bridge in memory. It verifies selection, GPU submission, depth readback, stock restoration, cache eviction and reloading. The effect checks dispatch all 608 combat keys, read back all ten combat branches and the four legacy branches, and sample each nozzle with controlled poses. They do not replay a saved game.

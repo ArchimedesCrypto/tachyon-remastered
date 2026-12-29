@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -52,6 +53,20 @@ class HullContinuity(unittest.TestCase):
                 (work/world_packs.HULL_FILES[name]).write_bytes(registry.pack_study(name))
                 data.append(replay(entries, name)[4:])
             data.append(close_pass(entries, "sol_starbase"))
+            name = "mira_vista_shipyard"
+            (work/world_packs.HULL_FILES[name]).write_bytes(registry.pack_study(name))
+            data.append(replay(entries, name))
+            # ILANDBAY alone used to contain every isolated Mira Vista mark.
+            from tools.studio import ocf_probe as probe
+            import numpy as np
+            parts = probe.assemble(entries, world_packs.SOURCES[name])
+            t = probe.triangles(parts)
+            bay = probe.triangles({k: p for k, p in parts.items() if p["key"] == "ILANDBAY.PAK"})
+            x, y, z = (bay-(t.min((0, 1))+t.max((0, 1)))/2).transpose(2, 0, 1)
+            depth = np.linalg.norm(np.ptp(t, axis=(0, 1)))*2.6
+            q = 1/(depth+.6*x-.8*z)
+            projected = np.stack((320+686.21*(.8*x+.6*z)*q, 240-686.21*y*q, q, np.ones_like(q)), -1)
+            data.append(struct.pack("<dI", depth, len(bay))+projected.astype("<f4").tobytes())
             subprocess.run([exe], cwd=work, input=b"".join(data), check=True, timeout=90)
 
 
@@ -177,6 +192,86 @@ static void clippedStation() {
         assert(placement::history.locks.size()==1 && glGetError()==GL_NO_ERROR);
         assert(std::fabs(placement::history.locks.front().pose.origin.x-x-i*.001*depth)<.0001*depth);
     }
+    // A complete rigid hub can be visible from inside the launch volume.
+    // The staged runway must survive, even if a previous exterior was drawn.
+    const auto before=placement::replaced, restores=placement::restored;
+    glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+    for (auto& t:full) {
+        auto approach=[&](float& x,float& y,float& q) {
+            const double ratio=1/(1-(depth-1050)*q);
+            x=float(320+(x-320)*ratio); y=float(240+(y-240)*ratio); q=float(q*ratio);
+        };
+        approach(t.ax,t.ay,t.az); approach(t.bx,t.by,t.bz); approach(t.cx,t.cy,t.cz);
+    }
+    placement::batch(key,full.data(),long(full.size()),true);
+    glColor3ub(255,0,0); glRecti(0,0,640,480);
+    placement::end();
+    Frame inside{};
+    assert(placement::scenery.fit(inside) && std::fabs(inside.origin.z+1050)<1);
+    placement::present();
+    unsigned char rgb[4]{};
+    glReadPixels(15,465,1,1,GL_RGBA,GL_UNSIGNED_BYTE,rgb);
+    assert(placement::replaced==before && placement::restored==restores+1 && rgb[0]==255);
+}
+
+static void shipyardPan() {
+    const unsigned index=readValue<unsigned>();
+    std::vector<Batch> batches(readValue<unsigned>());
+    for (auto& b:batches) {
+        b.key={readValue<uint64_t>(),123,readValue<unsigned>(),readValue<unsigned>(),5};
+        b.triangles.resize(readValue<unsigned>());
+        assert(fread(b.triangles.data(),sizeof(TVertexStruct),b.triangles.size(),stdin)==b.triangles.size());
+    }
+    const double depth=readValue<double>();
+    std::vector<TVertexStruct> bay(readValue<unsigned>());
+    assert(fread(bay.data(),sizeof(TVertexStruct),bay.size(),stdin)==bay.size());
+    // Alternate draw order and move the left wing through the clip boundary.
+    // End with just the shared bay, then add a yard-specific material.
+    const materials::Key bayKey{0x248b4f9a48c7c427ULL,123,128,128,5};
+    for (int frame=0;frame<=11;++frame) {
+        glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        const auto before=placement::replaced, restores=placement::restored;
+        const bool partial=frame>=10;
+        const double dx=partial ? 0 : (frame-9)*30*depth/focal;
+        if (partial) {
+            placement::batch(bayKey,bay.data(),long(bay.size()),true);
+            glColor3ub(255,0,0); glRecti(0,0,640,480);
+            placement::end();
+        }
+        for (unsigned i=0;i<batches.size();++i) {
+            if (frame==10) break;
+            const auto& b=batches[frame%2 ? batches.size()-1-i : i];
+            if (partial) {
+                world_hulls::Group probe;
+                probe.owners=world_hulls::identify(b.key)->owners;
+                if (probe.resolve()!=int(index)) continue;
+            }
+            auto v=b.triangles;
+            if (partial) v.resize(1);
+            for (auto& t:v) {
+                t.ax+=float(dx*focal*t.az);
+                t.bx+=float(dx*focal*t.bz);
+                t.cx+=float(dx*focal*t.cz);
+            }
+            placement::batch(b.key,v.data(),long(v.size()),true);
+            glColor3ub(255,0,0); glRecti(0,0,640,480);
+            placement::end();
+            if (partial) break;
+        }
+        Frame pose{};
+        const auto& group=placement::scenery;
+        assert(group.resolve()==(frame==10 ? -1 : int(index)));
+        assert(group.fit(pose)==!partial);
+        if (!partial) {
+            assert(pose.worldIndex==index && (pose.origin-Vec{dx,0,-depth}).length()<4);
+            assert(std::fabs(pose.across.x-.8)<.003 && pose.up.y>.999);
+        }
+        placement::present();
+        unsigned char rgb[4]{};
+        glReadPixels(620,465,1,1,GL_RGBA,GL_UNSIGNED_BYTE,rgb);
+        assert(placement::replaced==before+!partial && placement::restored==restores+partial);
+        assert(rgb[0]==(partial ? 255 : 0) && glGetError()==GL_NO_ERROR);
+    }
 }
 
 int main() {
@@ -207,6 +302,7 @@ int main() {
     failures+=exercise(false);
     failures+=exercise(false);
     clippedStation();
+    shipyardPan();
     placement::release(); plates::release();
     assert(glGetError()==GL_NO_ERROR);
     wglMakeCurrent(nullptr,nullptr); wglDeleteContext(context);

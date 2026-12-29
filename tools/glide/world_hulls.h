@@ -21,7 +21,7 @@ struct Mask {
 };
 struct Surface { uint64_t tag; unsigned width,height; Mask owners; };
 struct Mark { int shortest,middle,longest,x,y,z; };
-struct Geometry { unsigned faces; double span; unsigned count; Mark marks[32]; };
+struct Geometry { unsigned faces; double span; unsigned count; Mark marks[32]; bool repeated=false; };
 #include "world_keys.h"
 constexpr unsigned count=sizeof(profiles)/sizeof(Profile);
 static_assert(count<=sizeof(Mask)*8,"World mask overflow");
@@ -64,7 +64,7 @@ bool targetMfd(const State& clip,const Triangle* batch,long n,bool cockpit) {
 }
 
 struct Landmarks {
-    struct Match { Vec local, camera; };
+    struct Match { Vec local, camera; unsigned mark; };
     Match matches[32]{};
     unsigned matched=0,seen=0;
 
@@ -93,9 +93,56 @@ struct Landmarks {
             if ((seen&(1u<<i)) || std::fabs(m.shortest-shortEdge)>1.5 ||
                 std::fabs(m.longest-large)>1.5 || std::fabs(m.middle-(ab+bc+ca-shortEdge-large))>1.5) continue;
             seen|=1u<<i;
-            matches[matched++]={{m.x/k,m.y/k,m.z/k},(a+b+c)*(1./3)};
+            matches[matched++]={{m.x/k,m.y/k,m.z/k},(a+b+c)*(1./3),i};
             return;
         }
+    }
+
+    // A repeated edge triple identifies a set of modules, never a particular
+    // copy. Assign the observed centroids by their distances to other modules
+    // before solving rotation. This is independent of material and draw order.
+    unsigned rigid(Frame& pose,const Geometry& g) const {
+        if (!g.repeated) return orient(pose,g.span);
+        if (matched<4) return 0;
+        auto same=[](const Mark& a,const Mark& b) {
+            return a.shortest==b.shortest && a.middle==b.middle && a.longest==b.longest;
+        };
+        Vec local[32];
+        unsigned options[32][4],sizes[32]{};
+        for (unsigned i=0;i<g.count;++i) {
+            const auto& m=g.marks[i];
+            local[i]=Vec{double(m.x),double(m.y),double(m.z)}*(g.span/50000);
+            for (unsigned j=0;j<matched;++j) if (same(m,g.marks[matches[j].mark])) {
+                if (sizes[j]==4) return 0;
+                options[j][sizes[j]++]=i;
+            }
+        }
+        Landmarks resolved;
+        for (unsigned i=0;i<matched;++i) {
+            unsigned best=0,selected=0;
+            bool tied=false;
+            for (unsigned a=0;a<sizes[i];++a) {
+                const unsigned candidate=options[i][a];
+                unsigned votes=0;
+                for (unsigned j=0;j<matched;++j) {
+                    const double d=(matches[j].camera-matches[i].camera).length();
+                    if (d<.08*g.span) continue;
+                    for (unsigned b=0;b<sizes[j];++b)
+                        if (std::fabs((local[candidate]-local[options[j][b]]).length()-d)<.0004*g.span) {
+                            ++votes;
+                            break;
+                        }
+                }
+                if (votes<best) continue;
+                tied=votes==best;
+                best=votes;
+                selected=candidate;
+            }
+            if (tied || best<2 || (resolved.seen&(1u<<selected))) continue;
+            resolved.seen|=1u<<selected;
+            resolved.matches[resolved.matched++]={local[selected],matches[i].camera,selected};
+        }
+        return resolved.orient(pose,g.span);
     }
 
     // The shard cards and mover have just one or two triangles. Require
@@ -257,7 +304,9 @@ struct Group : Landmarks {
             pose={(lo+hi)*.5,{1,0,0},{0,1,0},{0,0,1},double(p.unit),0,0,{},Hull::World};
             pose.worldIndex=selected;
             pose.worldExtent=hi-lo;
-            orient(pose,geometry[p.source].span,true);
+            const auto& g=geometry[p.source];
+            if (g.repeated) rigid(pose,g);
+            else orient(pose,g.span,true);
             return true;
         }
         const Landmarks* card=this;
@@ -278,7 +327,7 @@ struct Group : Landmarks {
                 const auto& g=geometry[owner.index];
                 Frame trial{};
                 if (triangles>2*g.faces || owner.matched<best) continue;
-                const unsigned support=owner.orient(trial,g.span);
+                const unsigned support=owner.rigid(trial,g);
                 if (!support || support<best) continue;
                 tied=support==best;
                 best=support;
@@ -298,7 +347,9 @@ struct Group : Landmarks {
                 const auto& g=geometry[i];
                 if (measured<.65*g.span || measured>1.45*g.span ||
                     (tied ? 3*triangles<g.faces : triangles<.29*g.faces) || triangles>.61*g.faces) continue;
-                if (selected>=0) return false;
+                // A plausible yard blocks a competing envelope, but only
+                // the rigid check above can select it.
+                if (g.repeated || selected>=0) return false;
                 selected=int(i);
             }
         }
@@ -317,7 +368,7 @@ struct Group : Landmarks {
             pose.across={-1,0,0};
             pose.forward={0,0,-1};
         }
-        if (matched>=4) return triangles>=4 && orient(pose,g.span);
+        if (g.repeated || matched>=4) return triangles>=4 && rigid(pose,g);
         if (matched==3 && distinct>=2 && resolve()==selected && orient(pose,g.span,true)) return true;
         // A single-map asteroid cannot produce two material tags. Require
         // substantial coverage and an independently consistent physical span.
