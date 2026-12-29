@@ -4,6 +4,11 @@
 #include <algorithm>
 #include "layout.h"
 #include "scene.h"
+#include "GLRender.h"
+#include "orbit.h"
+#include "sky_keys.h"
+#include "sable.h"
+#include "launchmask.h"
 
 namespace presentation {
 Layout active{};
@@ -29,6 +34,46 @@ static Rect fit(int screenW,int screenH,int width) {
     return {(screenW-dw)/2,(screenH-dh)/2,dw,dh};
 }
 
+// Recognized space textures can arrive in fragments wholly inside the
+// cinematic bars. A cockpit or a screen-edge vertex is unnecessary there.
+bool worldBatch(const materials::Key& material,const TVertexStruct* v,long count,
+                bool multi,bool cockpit,bool& sky) {
+    sky=false;
+    if (!active.wide || !v || count<1 || Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
+        (widePlate && !flight && !cockpit)) return false;
+    if (!Glide.State.DepthBufferWritting && !multi) {
+        if (OpenGL.Texture && ((!OpenGL.Blend &&
+            (orbit::identify(material)>=orbit::Night || spaceMap(material) ||
+             (cockpit && material.format==5 && material.width==material.height))) ||
+            (OpenGL.Blend && sky::identify(material)==sky::Nebula))) {
+            sky=dome(v,count,true);
+        } else if (!OpenGL.Blend && count>=2 && count<=48 &&
+                   (!OpenGL.Texture || (material.format==5 && material.width==material.height))) {
+            // Match the same zero-depth launch masks as placement::batch.
+            sable::Bars bounds;
+            for (long i=0;i<count;++i) {
+                const auto& t=v[i];
+                if (!bounds.add(t.ax,t.ay,t.az) || !bounds.add(t.bx,t.by,t.bz) ||
+                    !bounds.add(t.cx,t.cy,t.cz)) return false;
+            }
+            sky=bounds.valid() || launchmask::opening(OpenGL.Texture,count,bounds.left,
+                                                       bounds.top,bounds.right,bounds.bottom);
+        }
+    }
+    if (sky || flight) return false;
+    if (cockpit) return v[0].az>0 && v[0].az<1;
+    if (multi || OpenGL.Blend || !Glide.State.DepthBufferWritting) return false;
+    // A menu can write a constant W, even at different depths per quad.
+    // Require perspective within a triangle, not just across the batch.
+    bool slope=false;
+    for (long i=0;i<count;++i) {
+        const auto& t=v[i];
+        if (!(t.az>0 && t.az<1 && t.bz>0 && t.bz<1 && t.cz>0 && t.cz<1)) return false;
+        slope|=t.az!=t.bz || t.az!=t.cz;
+    }
+    return slope;
+}
+
 // Geometry already arrives projected. Widen its clip volume at the original
 // pixel pitch. Only the zero-depth background mesh spans the old frustum.
 WorldView::WorldView(bool sky,bool spatial) {
@@ -37,7 +82,14 @@ WorldView::WorldView(bool sky,bool spatial) {
     GLint view[4];
     glGetIntegerv(GL_VIEWPORT,view);
     const auto safe=active.safe();
-    if (view[0]<safe.x || view[1]<0 || !active.coversSafe(view)) return;
+    // Cinematic clips can occupy the full width between symmetric bars.
+    // Keep their vertical mask even when grBufferClear disabled scissoring.
+    const auto cinematic=[&](const GLint* box) {
+        return box[0]<=safe.x+9 && box[0]+box[2]>=safe.x+safe.width-9 &&
+               box[1]>9 && box[1]<=365 && std::abs(2*box[1]+box[3]-safe.height)<=1;
+    };
+    bool masked=cinematic(view);
+    if (view[0]<safe.x || view[1]<0 || (!active.coversSafe(view) && !masked)) return;
     // grBufferClear disables scissoring after a clipped clear. The viewport
     // still holds grClipWindow's integer raster edges (1..639 -> 484..3355).
     int left=view[0], right=(std::min)(view[0]+view[2],safe.x+safe.width);
@@ -45,7 +97,8 @@ WorldView::WorldView(bool sky,bool spatial) {
     if (glIsEnabled(GL_SCISSOR_TEST)) {
         GLint clip[4];
         glGetIntegerv(GL_SCISSOR_BOX,clip);
-        if (!active.coversSafe(clip)) return;
+        if (!active.coversSafe(clip) && !cinematic(clip)) return;
+        masked|=cinematic(clip);
         left=(std::max)(left,clip[0]);
         right=(std::min)(right,clip[0]+clip[2]);
         bottom=(std::max)(bottom,clip[1]);
@@ -53,7 +106,8 @@ WorldView::WorldView(bool sky,bool spatial) {
     }
     const auto pass=active.full(Pass::Wide);
     glPushAttrib(GL_VIEWPORT_BIT|GL_TRANSFORM_BIT|GL_SCISSOR_BIT);
-    glScissor(0,0,pass.viewport.width,pass.viewport.height);
+    if (masked) glEnable(GL_SCISSOR_TEST);
+    glScissor(0,masked ? bottom : 0,pass.viewport.width,masked ? top-bottom : pass.viewport.height);
     glViewport(0,0,pass.viewport.width,pass.viewport.height);
     glMatrixMode(GL_PROJECTION);
     glPushMatrix();

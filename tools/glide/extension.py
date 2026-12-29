@@ -302,6 +302,8 @@ def integrate(directory):
         elif name == "GLRender.cpp":
             source = (
                 '#include "orbit.h"\n#include "sky_keys.h"\nnamespace terminal_screens { bool textScreen(); }\n'
+                'namespace presentation { bool worldBatch(const materials::Key&, const TVertexStruct*, long, '
+                'bool, bool, bool&); }\n'
                 '#include "rooms.h"\n#include "map_ui.h"\n#include "job_board.h"\n'
                 '#include "terminal_screens.h"\n#include "driver_effects.h"\n'
                 '#include "comm_portraits.h"\n#include "ui_icons.h"\n'
@@ -337,17 +339,12 @@ def integrate(directory):
         OGLRender.NumberOfTriangles = 0;
         return;
     }
-    const bool spacePass = presentation::active.wide && cabin == canopy::Original &&
-        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER;
-    const bool cockpit = spacePass && canopy::wideCockpit();
-    const bool backdrop = spacePass && OpenGL.Texture && !use_two_tex &&
-        !Glide.State.DepthBufferWritting &&
-        ((!OpenGL.Blend && (orbit::identify(material) >= orbit::Night || presentation::spaceMap(material) ||
-          (cockpit && material.format == 5 && material.width == material.height))) ||
-         (OpenGL.Blend && sky::identify(material) == sky::Nebula)) &&
-        presentation::dome(OGLRender.TVertex, OGLRender.NumberOfTriangles, cockpit);
-    const float q = OGLRender.TVertex[0].az;
-    presentation::WorldView world(backdrop, cockpit && q > 0 && q < 1);
+    bool backdrop = false;
+    const bool spatial = presentation::active.wide && cabin == canopy::Original &&
+        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
+        presentation::worldBatch(material, OGLRender.TVertex, OGLRender.NumberOfTriangles,
+                                 use_two_tex, canopy::wideCockpit(), backdrop);
+    presentation::WorldView world(backdrop, spatial);
     if (cabin == canopy::Original && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
         placement::collectLight(material, OGLRender.TVertex, OGLRender.TColor,
