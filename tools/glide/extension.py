@@ -124,6 +124,9 @@ SOURCES = (
     "course_shader.h",
     "aurora.h",
     "plasma.h",
+    "engine_bridge.h",
+    "engine_bridge.cpp",
+    "engine_render.h",
     "placement.h",
     "placement.cpp",
     "scene.h",
@@ -261,7 +264,7 @@ def integrate(directory):
         "grguDepth.cpp",
     ):
         path = directory / name
-        source = '#include "materials.h"\n#include "placement.h"\n' + path.read_text("latin1")
+        source = '#include "engine_bridge.h"\n#include "materials.h"\n#include "placement.h"\n' + path.read_text("latin1")
         # Offset raster operations only. Clip extents, projection and LFB stride stay safe.
         source = '#include "layout.h"\n' + source
         for call in ("glViewport", "glScissor", "glReadPixels"):
@@ -352,7 +355,7 @@ def integrate(directory):
     presentation::WorldView world(backdrop, spatial);
     if (cabin == canopy::Original && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
-        placement::collectLight(material, OGLRender.TVertex, OGLRender.TColor,
+        !engine_bridge::replaced() && placement::collectLight(material, OGLRender.TVertex, OGLRender.TColor,
                        OGLRender.TTexture, OGLRender.NumberOfTriangles))
     {
         OGLRender.NumberOfTriangles = 0;
@@ -363,7 +366,7 @@ def integrate(directory):
     const auto launch = art && opaqueWorld &&
         placement::allowPlate(OGLRender.TVertex, OGLRender.NumberOfTriangles)
         ? architecture::launchBay(material, OGLRender.TVertex, OGLRender.NumberOfTriangles) : yard::None;
-    if (cabin == canopy::Original)
+    if (cabin == canopy::Original && !engine_bridge::replaced())
         placement::batch(material, OGLRender.TVertex, OGLRender.NumberOfTriangles, opaqueWorld && !launch);
     // Preserve placement observations and survey diagnostics while art is off.
     if (cabin == canopy::Original && OpenGL.Texture && !use_two_tex &&
@@ -516,12 +519,12 @@ def integrate(directory):
         elif name == "grguSstGlide.cpp":
             source = '#include "plates.h"\nnamespace ui_icons { void warm(); }\n' + source
             anchor = "        InternalConfig.NoSplash = true;\n    }"
-            source = substitute(source, anchor, anchor + "\n    plates::present();\n    ui_icons::warm();")
+            source = substitute(source, anchor, anchor + "\n    plates::present();\n    ui_icons::warm();\n    engine_bridge::init();")
             anchor = "    Glide.State.OriginInformation = origin;"
             source = substitute(source, anchor, "    placement::flush();\n" + anchor)
             anchor = "    FinaliseOpenGLWindow( );"
             source = substitute(
-                source, anchor, "    placement::release();\n    materials::release();\n" + anchor
+                source, anchor, "    engine_bridge::shutdown();\n    placement::release();\n    materials::release();\n" + anchor
             )
         elif name == "grguBuffer.cpp":
             source = '#include "cadence.h"\n' + source
@@ -533,7 +536,7 @@ def integrate(directory):
             source = substitute(
                 source,
                 "    SwapBuffers( );",
-                "    placement::present();\n    materials::present();\n    cadence::beforeSwap();\n"
+                "    engine_bridge::onFlush();\n    engine_bridge::onSwap();\n    placement::present();\n    materials::present();\n    cadence::beforeSwap();\n"
                 "    SwapBuffers( );\n    cadence::afterSwap();",
             )
         elif name == "grguLfb.cpp":

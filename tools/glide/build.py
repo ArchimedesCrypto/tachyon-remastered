@@ -40,6 +40,7 @@ LIBRARIES = [
     "winmm.lib",
     "gdi32.lib",
     "advapi32.lib",
+    "bcrypt.lib",
 ]
 
 
@@ -70,6 +71,8 @@ def compile_library(directory):
     units = sorted(
         [p.name for p in directory.glob("*.cpp") if p.name not in ("gbanner.cpp", "OGLMiscTables.cpp")]
     )
+    if "engine_bridge.cpp" not in units:
+        raise ValueError("Missing engine bridge translation unit")
     units.extend(
         str(p.relative_to(directory)) for p in sorted((directory / "platform/windows").glob("*.cpp"))
     )
