@@ -114,6 +114,7 @@ STATIONS = (
     "colony_station", "frontier_starbase", "galspan_station", "ganymede_station",
     "mad_pirate_station", "mystery_starbase", "sol_starbase", "starbase_tower",
 )
+PAIRED_TARGETS = (*STATIONS, "inertial_mine", "power_mine", "gun_platform")
 
 
 @unittest.skipUnless(os.name == "nt" and archive_path() and (CACHE / sources.ARCHIVE.name).exists(),
@@ -135,14 +136,17 @@ class TargetDial(unittest.TestCase):
             (work / "LabShape.kite").touch()
             data = [project(mesh(entries["CLAW.PAK"], 218))]
             names = ["poseidon"]
-            for name in (*TARGETS, *STATIONS):
+            for name in (*TARGETS, *PAIRED_TARGETS):
                 (work / world.HULL_FILES[name]).write_bytes(registry.pack_study(name))
                 packet = replay(entries, name)[4:]
-                # The fixture alternates projection size and offset. Feed each
-                # station twice to test both views without requiring a lock.
-                count = 2 if name in STATIONS else 1
+                # A change of inset lens and offset must preserve the fitted bounds.
+                count = 2 if name in PAIRED_TARGETS else 1
                 names.extend([name] * count)
                 data.extend([packet] * count)
+            for name in ("bora_frigate", "valiant_fighter"):
+                (work / world.HULL_FILES[name]).write_bytes(registry.pack_study(name))
+            names.extend(["bora_frigate"] * 2)
+            data.extend([replay(entries, "bora_frigate")[4:]] * 2)
             result = subprocess.run([exe], cwd=work, input=b"".join(data), stdout=subprocess.PIPE,
                                     check=True, text=False, timeout=90)
             renderer, *rows = result.stdout.decode().splitlines()
@@ -150,12 +154,19 @@ class TargetDial(unittest.TestCase):
             first_bounds = {}
             for index, (name, row) in enumerate(zip(names, rows, strict=True)):
                 with self.subTest(name=name, view="small" if index % 2 else "normal"):
-                    x, y, w, h, pixels, escaped, error = map(int, row.split())
+                    owner, replaced, x, y, w, h, pixels, escaped, error = map(int, row.split())
                     fill = max(w / (85 * 4.5), h / (75 * 4.5))
                     print(name, row, f"fill={fill:.1%}")
                     self.assertEqual((escaped, error), (0, 0))
+                    if name == "bora_frigate":
+                        # The Valiant shares both its materials and physical span.
+                        self.assertEqual((owner, replaced), (-1, 0))
+                        self.assertGreater(pixels, 0)
+                        continue
+                    self.assertEqual(replaced, int(name != "poseidon"))
                     self.assertGreater(pixels, 500)
-                    if name in STATIONS:
+                    if name in PAIRED_TARGETS:
+                        self.assertEqual(owner, list(world.HULL_FILES).index(name))
                         self.assertTrue(.78 < fill < .90)
                         bounds_px = (x, y, w, h)
                         baseline = first_bounds.setdefault(name, bounds_px)
@@ -163,7 +174,7 @@ class TargetDial(unittest.TestCase):
                             self.assertAlmostEqual(actual, expected, delta=2)
                     else:
                         self.assertTrue(.3 < fill < .95)
-                    tolerance = 9 if name in STATIONS else 45
+                    tolerance = 9 if name in PAIRED_TARGETS else 45
                     self.assertLess(abs(x - (480 + 49.5 * 4.5)), tolerance)
                     self.assertLess(abs(y - (480 - 406.5) * 4.5), tolerance)
 
@@ -232,8 +243,19 @@ int main() {
             placement::end();
             assert(!glIsEnabled(GL_SCISSOR_TEST));
         }
+        registration::Frame pose{};
+        const auto& group=placement::scenery;
+        int owner=group.fit(pose) ? int(pose.worldIndex) : -1;
+        if (group.box.valid() && group.box.right-group.box.left<1 && owner>=0) {
+            auto exterior=group;
+            exterior.miniature=false;
+            assert(!exterior.fit(pose));
+            auto fragment=group;
+            fragment.triangles=2;
+            assert(!fragment.fit(pose));
+        }
         placement::present();
-        assert(placement::replaced==before+unsigned(target!=0));
+        printf("%d %u ",owner,unsigned(placement::replaced-before));
         std::vector<unsigned> pixels(width*height);
         glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
         int left=width,right=0,low=height,high=0,lit=0,escaped=0;
