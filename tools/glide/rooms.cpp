@@ -10,6 +10,7 @@
 #include "terminal_keys.h"
 #include "job_board.h"
 #include "rooms.h"
+#include "scene.h"
 
 namespace rooms {
 namespace {
@@ -750,16 +751,33 @@ bool menu(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
 }
 
 // A replacement needs a fully validated panel. Framing only needs to know
-// which terminal owns the margins. The first (unpadded) tile identifies the
-// theme even when a later tile, tint, depth or cloud fails replacement.
+// which terminal owns the margins. The top row has no variable padding.
+enum class Evidence { None, Sheet, Return, Yard, Loadout, Stack, UnkeyedStack, Europa, Directory };
 struct Margins {
     const terminal::Tube* tube=nullptr;
     double fade=0;
+    Evidence source=Evidence::None;
+    bool wall=false;
+
+    bool repaint() const {
+        // The previews can clear glass drawn earlier in this frame without
+        // resetting widePlate. Never cover a completed wide room backdrop.
+        return tube && !frame.active && (!presentation::widePlate || presentation::flight ||
+               source==Evidence::Yard || source==Evidence::Loadout ||
+               source==Evidence::Stack || source==Evidence::UnkeyedStack ||
+               source==Evidence::Europa || source==Evidence::Directory);
+    }
 
     template<unsigned N>
-    bool sheet(uint64_t tag,const navigation::Sheet (&pages)[N]) {
-        for (const auto& page:pages) if (page.tags[0]==tag) {
+    bool sheet(uint64_t tag,const navigation::Sheet (&pages)[N],unsigned column=0) {
+        for (const auto& page:pages) if (page.tags[column]==tag) {
             tube=&terminal::tube(page.theme);
+            source=Evidence::Sheet;
+            if (pages==terminal_screens::sheets) {
+                const auto screen=terminal_screens::Screen((&page-pages)%terminal_screens::count);
+                if (screen==terminal_screens::Screen::Shipyard) source=Evidence::Yard;
+                if (screen==terminal_screens::Screen::Loadout) source=Evidence::Loadout;
+            }
             return true;
         }
         return false;
@@ -769,7 +787,7 @@ struct Margins {
 // The moving hangar has no sheet. NAV3 also survives alternate uploads
 // and clipped right edges on the other terminals. Accept a flat W plane,
 // including nonzero W, without relaxing the replacement or input checks.
-bool returnKey(const TVertexStruct* v) {
+bool flatBox(const TVertexStruct* v,instruments::Rect& b) {
     TVertexStruct pair[]={v[0],v[1]};
     for (auto& t:pair) {
         if (t.az!=v->az || t.bz!=v->az || t.cz!=v->az) return false;
@@ -777,30 +795,94 @@ bool returnKey(const TVertexStruct* v) {
         t.ax=std::round(t.ax); t.bx=std::round(t.bx); t.cx=std::round(t.cx);
         t.ay=std::round(t.ay); t.by=std::round(t.by); t.cy=std::round(t.cy);
     }
-    instruments::Rect b;
-    return instruments::rectangle(pair,b,655) && b.top>=370 &&
+    return instruments::rectangle(pair,b,655);
+}
+
+bool returnKey(const instruments::Rect& b) {
+    return b.top>=370 &&
            std::abs(b.height-29)<=1 &&
            (std::abs(b.left-500)<=1 || std::abs(b.left-514)<=1) &&
            (std::abs(b.width-140)<=1 || std::abs(b.right()-640)<=1);
 }
+
+// Europa's shipyard and configuration screens use a different NAV3 stack
+// from the board and map. The last two rows are shared, even during hover.
+bool fittingKey(const instruments::Rect& b) {
+    return std::abs(b.left-498)<=1 && std::abs(b.width-140)<=1 && std::abs(b.height-29)<=1 &&
+           (std::abs(b.top-356)<=1 || std::abs(b.top-392)<=1 || std::abs(b.top-428)<=1);
+}
+
+void paintMargins() {
+    // Resolve reads the presentation attachment, irrespective of the draw
+    // target left by the last preview. Leave the read binding alone.
+    auto bind=scene::api.bindFramebuffer;
+    if (!bind) scene::entry(bind,"glBindFramebuffer");
+    GLint previous=0;
+    const GLuint target=presentation::defaultFbo();
+    if (bind) glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&previous);
+    const bool redirect=bind && GLuint(previous)!=target;
+    if (redirect) bind(GL_DRAW_FRAMEBUFFER,target);
+    glPushAttrib(GL_COLOR_BUFFER_BIT);
+    glDrawBuffer(target ? GL_COLOR_ATTACHMENT0 : GL_BACK);
+    const auto& p=*margins.tube;
+    terminal::wings(p.edge,mix(p.edge,p.field,.65),p.line,.36,margins.fade);
+    glPopAttrib();
+    if (redirect) bind(GL_DRAW_FRAMEBUFFER,previous);
+}
+
+void reportMargins(bool paint) {
+    // No survey required. Log transitions only, including unidentified
+    // tiled pages, to distinguish a signature miss from a presentation gate.
+    static Evidence last=Evidence::None;
+    static unsigned reports=0;
+    if (reports>=32 || (!margins.tube && !margins.wall) || (reports && last==margins.source)) return;
+    ++reports;
+    last=margins.source;
+    const char* names[]={"unknown","sheet","return","yard","loadout","nav498","nav498-unkeyed","europa","directory"};
+    GLint draw=0;
+    if (presentation::defaultFbo() || scene::api.bindFramebuffer) glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&draw);
+    GlideMsg("Menu margins: %s paint=%d draw=%d target=%u widePlate=%d flight=%d fade=%.3f\n",
+             names[unsigned(last)],int(paint),draw,presentation::defaultFbo(),
+             int(presentation::widePlate),int(presentation::flight),margins.fade);
+}
 } // namespace
 
 void observe(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,long count) {
+    if (Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
+        Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return;
     if (k.width==256 && k.height==256 && k.format==11) {
-        if (margins.sheet(k.tag,terminal_screens::sheets) ||
+        instruments::Rect b;
+        const bool second=!margins.tube && flatBox(v,b) && b.at(256,0,256,256);
+        if (margins.sheet(k.tag,terminal_screens::sheets,second ? 1 : 0) ||
             margins.sheet(k.tag,contracts::sheets) || margins.sheet(k.tag,navigation::sheets)) {
             // Opaque Glide draws need not populate vertex alpha.
-            const double alpha=OpenGL.Blend && c && c->aa>=0 && c->aa<=1 ? c->aa : 1;
+            const double alpha=OpenGL.Blend && OpenGL.SrcBlend==GL_SRC_ALPHA && c &&
+                               c->aa>=0 && c->aa<=1 ? c->aa : 1;
             const double tone=c && c->ar>=0 ? std::fmin(1.,c->ar*255./240) : 1;
             margins.fade=1-alpha*tone;
+            return;
         }
-        return;
     }
-    if (margins.tube || Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
-        Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT ||
-        (k.tag && (k.width!=256 || k.height!=32 || k.format!=11))) return;
+    if (margins.tube || (k.tag && (k.width!=256 || (k.height!=32 && k.height!=256)))) return;
+    // Known 256-square wall/directory uploads are single quads. Avoid
+    // walking large batches of unrelated world triangles.
+    if (k.height==256 && count!=2) return;
     for (long i=0;i+1<count;i+=2) {
-        if (!returnKey(v+i)) continue;
+        instruments::Rect b;
+        if (!flatBox(v+i,b)) continue;
+        // A missing cache key is common to unrelated draws. Pair the
+        // mirrored directory with a wall tile before trusting geometry alone.
+        if (b.at(0,0,256,256)) {
+            margins.wall=true;
+            if (k.tag!=deck::europa[deck::Wall1].tag[0]) continue;
+            margins.source=Evidence::Europa;
+        } else if (b.at(384,0,256,180) && (margins.wall || k.tag==0xeffbd7744341d725ULL)) {
+            margins.source=Evidence::Directory;
+        } else if (fittingKey(b)) {
+            margins.source=k.tag ? Evidence::Stack : Evidence::UnkeyedStack;
+        } else if ((!k.tag || (k.height==32 && k.format==11)) && returnKey(b)) {
+            margins.source=Evidence::Return;
+        } else continue;
         margins.tube=&terminal::greenTube;
         for (auto theme:{navigation::Green,navigation::Amber,navigation::Violet})
             if (navigation::buttonFace(k,false,theme)) margins.tube=&terminal::tube(theme);
@@ -855,10 +937,9 @@ void present() {
     // After placement and all Glide clears, before the stale-side clear and
     // resolve. A hangar or model preview can already have set flight and
     // widePlate without ever painting the margins. Preserve finished UI art.
-    if (margins.tube && (!presentation::widePlate || presentation::flight)) {
-        const auto& p=*margins.tube;
-        terminal::wings(p.edge,mix(p.edge,p.field,.65),p.line,.36,margins.fade);
-    }
+    const bool paint=margins.repaint();
+    reportMargins(paint);
+    if (paint) paintMargins();
     margins={};
     // Both back buffers can retain a previous room through fades and art toggles.
     if (presentation::active.wide && !presentation::widePlate) {
