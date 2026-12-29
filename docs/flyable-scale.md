@@ -49,3 +49,49 @@ These are fixture measurements. They do not establish coverage of every
 clipped camera, palette, animation or cockpit transition in live play.
 Existing depth, backdrop and projected bounds checks can still retain the
 original draw. No installed-game QA was performed.
+
+## Mako continuity after calibration (#42, #34)
+
+The Alpha flight at 550 showed two different failures. The first settled
+F2 view kept the original Mako until steering changed the visible scenery.
+During the repeat F2 move the original appeared briefly between two Sable
+views. Both ships lose the lower pods at maximum zoom. This change leaves
+the projection, calibrated dimensions, cockpit and three nozzle anchors alone.
+
+**First F2.** The session reported 379 incomplete groups in total. In the
+three intervals ending at presentations 960, 1080 and 1200, the largest
+group had just one batch and none of 333 candidates fitted. Earlier Alpha
+material surveys show the forward brace first, then world geometry, then
+the other twelve Mako materials. The first recognized world key flushed
+the brace and closed fighter collection for the frame. The logged last
+key can still be the brace because world dispatch precedes the update of
+that field. Replaying this order in x86 WGL reproduces the loss. The
+session totals alone cannot attribute every incomplete group to this order.
+
+The renderer can now set aside that single intact flight brace and its
+original pixels while opaque scenery uses the usual targets. A third
+color/depth target is allocated on demand if two world groups overlap
+the brace. A resumed group needs a fresh fit. Incompatible passes, explicit
+flushes and frame boundaries resolve the original instead of carrying
+the brace into another view.
+
+**Repeat F2.** The interval ending at 2520 had 18 inconsistent groups.
+The 10 of 10 sweep count covers the coarser levels only. The last reported
+key was the halo. The log lacks individual landmark bounds. To estimate
+the two intervening high rear views, we matched projections of the local
+opaque retail mesh to the sampled silhouettes, excluding the plume, then
+replayed the projected material bounds. At estimated depths 53.6 and
+40.5 the vertical and horizontal departures from the fixed camera model
+were respectively about 0.37 and 0.25 units, outside limits of 0.29 and
+0.16. Both estimates also fall outside the close dive. Both failed the
+old solver and passed the new one. These estimates cannot identify the
+exact failed predicate on each presentation.
+
+The additional turn check requires the recent Mako cockpit, full sky,
+an intact rear material set, consistent landmarks and a projected extent
+and depth range compatible with the measured heading. Run
+`python -m unittest tests.test_mako_continuity` with the cached Windows
+build inputs. The test uses synthetic bounds and checks stock and scenery
+pixels as well as the submitted pose. Live confirmation still needs both
+F2 moves at speed, zoom before steering, F1 return and a check of all
+three outlets under power.

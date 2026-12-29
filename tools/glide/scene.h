@@ -63,6 +63,9 @@ bool begin(bool first, bool distant=false);
 bool moveDistant();
 // Return a previously suspended opaque layer without allocating again.
 void exchangeLayers();
+// Keep the forward Mako brace separate from both world targets.
+bool parkBrace();
+void resumeBrace();
 // Replacement shaders require the fixed-function default back buffer.
 bool backBuffer();
 bool opaqueDepth();

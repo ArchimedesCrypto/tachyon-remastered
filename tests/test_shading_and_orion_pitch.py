@@ -200,7 +200,7 @@ int main() {
 """
 
 
-def compile_wgl(work, code):
+def compile_wgl(work, code, *extra_sources):
     env = compiler_environment()
     source = work / "study.cpp"
     source.write_text(code)
@@ -208,7 +208,8 @@ def compile_wgl(work, code):
     subprocess.run([
         shutil.which("cl.exe", path=env["PATH"]), "/nologo", "/EHsc", "/O2", "/W2",
         "/DCPPDLL", "/DWIN32", "/D_WINDOWS", "/D_CRT_SECURE_NO_WARNINGS", "/I.",
-        "/Iplatform/windows", f"/I{INCLUDE}", str(source), str(INCLUDE/"scene.cpp"),
+        "/Iplatform/windows", f"/I{INCLUDE}", f"/I{Path(__file__).parent / 'renderer'}",
+        str(source), str(INCLUDE/"scene.cpp"), *(str(INCLUDE / name) for name in extra_sources),
         f"/Fe:{exe}", "/link", *build.LIBRARIES,
     ], cwd=work, env=env, check=True, timeout=120)
     return exe

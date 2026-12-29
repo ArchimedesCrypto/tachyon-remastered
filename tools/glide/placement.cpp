@@ -32,7 +32,8 @@
 namespace placement {
 namespace {
 using namespace registration;
-Candidate candidate, wing;
+Candidate candidate, wing, parkedBrace;
+bool splitMako=false;
 fleet::Group exterior;
 world_hulls::Group scenery, parkedStation;
 station_trace::Trace stationTrace;
@@ -532,18 +533,40 @@ static void resumeStation() {
     staged=true;
 }
 
+static void resumeBrace() {
+    if (!parkedBrace.batches) return;
+    scene::resumeBrace();
+    candidate=parkedBrace;
+    parkedBrace={};
+    sablePatches=1;
+    staged=true;
+    splitMako=true;
+}
+
 static void closeGroup(const char* reason) {
     boundary=reason;
-    flush();
+    resumeStation();
+    flushActive();
     boundary="flush";
 }
+
+// Material boundaries can end a world group inside the Mako. Explicit
+// camera, buffer and presentation boundaries always drain all layers.
+static void flushAll(const char* reason) {
+    closeGroup(reason);
+    if (parkedBrace.batches) {
+        resumeBrace();
+        flushActive();
+    }
+}
+
+void flush() { flushAll("flush"); }
 
 void batch(const materials::Key& key, const TVertexStruct* v, long count, bool eligible) {
     if (mode()==Disabled) return;
     const bool miniature=targetMfd(v,count);
-    if (scenery.triangles && scenery.miniature!=miniature) closeGroup("camera");
-    // World objects and fighters share the scratch layer. A recognized
-    // world key ends the preceding fighter before opening that layer again.
+    if (scenery.triangles && scenery.miniature!=miniature) flushAll("camera");
+    // World objects and fighters normally share the scratch layer.
     const bool worldPass=mode()==Kite && eligible && plates::enabled() && !filePanels && Glide.WindowWidth==640 &&
         Glide.WindowHeight==480 && Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT;
     const auto* surface=worldPass ? world_hulls::identify(key) : nullptr;
@@ -551,6 +574,25 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
     const bool depthWrite=!miniature && !OpenGL.Blend && Glide.State.DepthBufferWritting &&
         Glide.State.DepthBufferMode==GR_DEPTHBUFFER_WBUFFER;
     const bool opaque=worldPass && depthWrite;
+    // Alpha can sort distant scenery between the first Mako material
+    // and the rest. Keep the original brace pixels until the entire
+    // current-frame hull is verified. Never borrow another fighter's pass.
+    if (parkedBrace.batches) {
+        const bool continuation=opaque && key.palette==sable::flight && sable::bit(key)==2;
+        const bool detail=!OpenGL.Texture || (opaque && !parkedBrace.region(key.tag) && !fleet::identify(key) &&
+            !plates::mapped(key) && !sable::family(key.palette));
+        if (!(surface || continuation || detail) || !depthWrite ||
+            !depthBatch(v,count,4096) || !scene::opaqueDepth()) flush();
+    }
+    if (surface && opaque && staged && !rejected && !bars && sky.full() &&
+        candidate.palette==sable::flight && candidate.batches==1 && sablePatches==1 &&
+        candidate.brace.complete() && !traffic.distant && !wing.batches &&
+        !background.active && depthBatch(v,count,4096) && scene::opaqueDepth() && scene::parkBrace()) {
+        parkedBrace=candidate;
+        candidate={};
+        sablePatches=0;
+        staged=false;
+    }
     if (stationTrace.enabled)
         stationTrace.batch(key,v,count,eligible,worldPass,miniature,scenery.triangles,parkedStation.triangles);
     // The usual untextured detail path below also applies while both
@@ -632,6 +674,7 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
         }
         return;
     }
+    resumeBrace();
     nextMaterial = OpenGL.Texture ? key.tag : 0;
     if (!bars && !candidate.batches && mode()==Kite && v && count>=2 && count<=48 &&
         !OpenGL.Blend && !Glide.State.DepthBufferWritting &&
@@ -1106,11 +1149,6 @@ static bool drawFighter(Frame& pose,bool fit,Hull hull,const Region& r,bool trac
     return true;
 }
 
-void flush() {
-    resumeStation();
-    flushActive();
-}
-
 static void flushActive() {
     canopy::flush();
     // Cabin submission can also flush a pending hull before GLRender has
@@ -1262,7 +1300,7 @@ static void flushActive() {
             marker(result, true);
             ++replaced;
         } else if (mode()==Kite && drawFighter(result,fit,sablePatches ? Hull::Sable : Hull::Kite,
-                    candidate.envelope,!filePanels && !pairedView && !rejected &&
+                    candidate.envelope,!filePanels && !pairedView && !rejected && (!splitMako || fit) &&
                     (sablePatches || candidate.drive.batches!=candidate.batches))) {
             live = result;
             zoomed=chaseview::zoom(candidate,live,sky.full(),!pairedView && !preview &&
@@ -1392,6 +1430,7 @@ static void flushActive() {
     early={};
     staged = false;
     rejected = true; // at most one verified pair per display frame
+    splitMako=false;
     candidate = {};
     sablePatches = 0;
     guardedMotes=guardedFlat=0;
@@ -1401,7 +1440,7 @@ static void flushActive() {
 void present() {
     aperture::endFrame();
     if (mode() == Disabled) return;
-    closeGroup("present");
+    flushAll("present");
     if (stationTrace.enabled) stationTrace.present(frameNumber);
     drewTrail=false;
     if (bars || sky.full() || filePanels || (livePalette && livePalette!=sable::passage))
@@ -1607,6 +1646,8 @@ void release() {
     scenery={};
     worldStats={};
     parkedStation={};
+    parkedBrace={};
+    splitMako=false;
     stationPass={};
     stationStats={};
     history={};

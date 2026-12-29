@@ -372,6 +372,20 @@ inline bool dive(const Region& env,unsigned mask,Vec origin,Vec up,Vec forward) 
     const double y=(.5*(env.y0+env.y1)-centerY)*scale;
     const double w=(env.x1-env.x0)*scale, h=(env.y1-env.y0)*scale;
     const double fore=d-1/env.q1, aft=1/env.q0-d;
+    // On a moving return from F1 the camera can be above the quarter
+    // while still well outside the close dive. The projected midpoint
+    // follows the measured hull better than a fixed offset along forward.
+    // Require the intact rear set and check both ends in depth as it turns.
+    if ((mask==0x1fff || mask==0x3fff) && !env.edge &&
+        env.points>=930 && env.points<=1080 && d>24 && d<76 &&
+        origin.x>-.98 && origin.x<.12 && origin.y>.32 && origin.y<.99 &&
+        std::fabs(up.x)<.085 && up.y>.43 && up.y<.94 && up.z>.34 && up.z<.91 &&
+        forward.x<-.29 && forward.y>.10 && forward.y<.66 && forward.z<-.04 &&
+        std::fabs(origin.x-x)<.42 && origin.y+y>.23 && origin.y+y<.81 &&
+        w>4.55 && w<9.28 && h>3.9 && h<5.95 &&
+        fore>.82 && fore<4.17 && aft>2.31 && aft<5.08 &&
+        std::fabs(fore+4.55*forward.z)<.86 && std::fabs(w+8.96*forward.x)<1.85)
+        return true;
     if (!(d>7.15 && d<95 && std::fabs(up.x)<.11 && up.y>.39 && up.y<.99 &&
           up.z>.18 && up.z<.94 && origin.x>-.91 && origin.x<.18 &&
           origin.y>-.4 && origin.y<.82 && forward.x<-.01 &&
