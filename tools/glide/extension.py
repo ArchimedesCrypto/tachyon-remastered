@@ -336,7 +336,8 @@ def integrate(directory):
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && Glide.State.DepthBufferWritting &&
         OpenGL.SrcBlend == GL_SRC_ALPHA && OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA);
     const canopy::Result cabin = canopy::submit(material, OGLRender.TVertex,
-        OGLRender.NumberOfTriangles, OpenGL.Texture && !use_two_tex);
+        OGLRender.NumberOfTriangles, OpenGL.Texture && !use_two_tex,
+        !OpenGL.Texture && !use_two_tex && presentation::fullFlight() && placement::sableExterior());
     if (cabin == canopy::Displayed)
     {
         OGLRender.NumberOfTriangles = 0;

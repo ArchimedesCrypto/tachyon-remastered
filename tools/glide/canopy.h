@@ -273,7 +273,8 @@ bool wideCockpit();
 bool courierView();
 bool kiteView();
 bool cockpitDrawn();
-Result submit(const materials::Key& key, const TVertexStruct* v, long count, bool textured);
+Result submit(const materials::Key& key, const TVertexStruct* v, long count, bool textured,
+              bool exterior=false);
 void end();
 void flush();
 void present();

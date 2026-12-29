@@ -26,6 +26,10 @@ class MakoContinuity(unittest.TestCase):
             (work / "LabMako.trace").touch()
             trace = subprocess.check_output([exe], cwd=work, timeout=30)
             self.assertEqual(trace.count(b"Mako1 "), 18)
+            self.assertNotIn(b"Mako light:", baseline)
+            self.assertEqual(trace.count(b"result=side"), 2)
+            self.assertRegex(trace, rb"Mako light: .*pass=halo n=13 .*edges=13/13 .*result=stock")
+            self.assertRegex(trace, rb"Mako light: .*pass=jet n=18 used=15 .*result=stock")
             for output in (baseline, trace):
                 self.assertIn(b"Drive: Sable side jets=2", output)
             self.assertIn(b"Mako1 present stock", trace)

@@ -20,7 +20,7 @@ The same flag stages a 3840 × 2160 packet for each ship with a `wide/forward.pn
 [canopy.cpp](../tools/glide/canopy.cpp) opens a wide packet only in the wide child under a full clip. A missing, damaged or rejected one leaves that ship on CAB1 or CAB2. A launch mask also keeps the centered image. The wide draw restores the viewport, scissor and projection before the instruments.
 
 - **The world still ends at x=480 and 3360.** Side windows are black until the world gate in section 1 passes. The driver clears both strips before each wide cabin.
-- **Closing brightness pass.** The game ends a flight frame with one untextured, blended quad over logical 0–639 by 0–479. Cabins are drawn at half intensity to allow for it. The driver widens that quad after a wide cabin, or the wings would stay dark. Its bounds come from one survey (`kite-b`). Check it in a live wide session.
+- **Closing brightness pass.** The game ends a flight frame with one untextured, blended quad over logical 0–639 by 0–479. Cabins are drawn at half intensity to allow for it. The driver widens that quad after a wide cabin or in a verified full-sky Sable exterior, keeping the sky and exhaust at the same brightness across the old edges. Its bounds come from one survey (`kite-b`). Check it in a live wide session.
 - **Memory.** Once a cabin appears in wide mode the driver frees every other cabin image. [budget.py](../tools/glide/budget.py) charges the two largest.
 
 Run `python -m tests.test_wide_cockpit_runtime --preview` on Windows for private composites with synthetic instruments in `.local/wide-cockpit-preview`. They do not replace a flight check.

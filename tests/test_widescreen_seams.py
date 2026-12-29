@@ -76,6 +76,9 @@ static void inspectSwap(HDC dc) {
                 // legitimate dark artwork. Open space must be lit on every row.
                 if ((!cockpit || (y>h*35/100 && y<h*89/100)) &&
                     !(pixels[i] || pixels[i+1] || pixels[i+2])) ++dark;
+                if (!cockpit && y==h*275/480) {
+                    assert(std::abs(int(pixels[i])-150)<=2 && std::abs(int(pixels[i+1])-80)<=2);
+                }
                 if (!reference && memcmp(&pixels[i],&expected[i],3)) ++changed;
             }
             if (dark || changed) {
@@ -86,6 +89,51 @@ static void inspectSwap(HDC dc) {
     }
     if (reference) expected=pixels;
     assert(glGetError()==GL_NO_ERROR && SwapBuffers(dc));
+}
+
+// A uniform witness crosses both old edges. Reproduce a closing destination
+// double, then check absolute intensity as well as continuity after resolve.
+static void closingBlend() {
+    using namespace presentation;
+    TVertexStruct v[]={{0,0,0,1,639,0,0,1,0,479,0,1},
+                       {0,479,0,1,639,0,0,1,639,479,0,1}};
+    const TColorStruct white{1,1,1,1,1,1,1,1,1,1,1,1};
+    TColorStruct colors[]={white,white};
+    OGLRender.TColor=colors;
+    OpenGL.Texture=false;
+    OpenGL.Blend=true;
+    Glide.State.DepthBufferWritting=false;
+    glPushAttrib(GL_ENABLE_BIT|GL_COLOR_BUFFER_BIT|GL_SCISSOR_BIT);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_DST_COLOR,GL_ONE);
+    auto draw=[&](bool exterior) { return canopy::submit({},v,2,false,exterior)==canopy::Displayed; };
+    if (!cockpit) {
+        assert(fullFlight() && !draw(false));
+        active.wide=false;
+        assert(!fullFlight() && !draw(true));
+        active.wide=true;
+        cameraFrame=true;
+        assert(!fullFlight() && !draw(fullFlight()));
+        cameraFrame=false;
+        colors[1].cr=.5f;
+        assert(!draw(true));
+        colors[1]=white;
+        v[1].cz=.1f;
+        assert(!draw(true));
+        v[1].cz=0;
+        v[0].bx=v[1].bx=v[1].cx=320;
+        assert(!draw(true));
+        v[0].bx=v[1].bx=v[1].cx=639;
+        glPushAttrib(GL_SCISSOR_BIT);
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(480,0,640,480);
+        assert(!draw(true));
+        glPopAttrib();
+    }
+    assert(draw(!cockpit && fullFlight()));
+    glPopAttrib();
+    OpenGL.Blend=false;
+    OGLRender.TColor=nullptr;
 }
 
 static void frame(HDC dc,int left,int right,bool scissor) {
@@ -117,7 +165,10 @@ static void frame(HDC dc,int left,int right,bool scissor) {
     {
         WorldView space;
         assert(space.expanded);
-        glColor3f(1,.4f,.1f);
+        glDisable(GL_BLEND);
+        glDisable(GL_TEXTURE_2D);
+        glDisable(GL_DEPTH_TEST);
+        glColor3ub(75,40,15);
         glRecti(-10,200,650,210);
     }
     if (cockpit) {
@@ -125,8 +176,9 @@ static void frame(HDC dc,int left,int right,bool scissor) {
         assert(plate && plate.wide);
         canopy::display(plate,canopy::Kite);
     }
-    // The reference omits the frame entirely. Compare every RGB sample
-    // after resolve, including partially attenuated and naturally dark pixels.
+    closingBlend();
+    // The reference omits the border. Compare every RGB sample after
+    // resolve, including partially attenuated and naturally dark pixels.
     if (!reference) border();
     GLint vp[4],clip[4];
     glGetIntegerv(GL_VIEWPORT,vp);

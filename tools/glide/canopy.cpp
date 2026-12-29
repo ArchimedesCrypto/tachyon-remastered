@@ -332,11 +332,14 @@ bool resume(Hull hull) {
 }
 
 // The game ends a flight frame with one flat 639 by 479 quad which brightens the
-// picture, and fades it the same way. Cover the whole cabin, or the wings stay at
-// half the brightness of the center. The blend function is already set.
-bool tint(const TVertexStruct* v,long count) {
+// picture, and fades it the same way. In exterior flight the widened sky and
+// exhaust need the same blend as the center. Preserve the original blend state.
+bool tint(const TVertexStruct* v,long count,bool exterior) {
+    if (!wideShown && (!exterior || last.drawn || !presentation::active.wide ||
+        Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
+        Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT)) return false;
     instruments::Rect box;
-    if (!wideShown || OpenGL.Texture || !OpenGL.Blend || Glide.State.DepthBufferWritting ||
+    if (OpenGL.Texture || !OpenGL.Blend || Glide.State.DepthBufferWritting ||
         count!=2 || !OGLRender.TColor || !instruments::rectangle(v,box) ||
         box.left>1 || box.top>1 || box.right()<639 || box.bottom()<479 || !fullView()) return false;
     const auto& c=OGLRender.TColor[0];
@@ -368,9 +371,10 @@ bool courierView() { return showingCourier; }
 bool kiteView() { return showingKite; }
 bool cockpitDrawn() { return last.drawn; }
 
-Result submit(const materials::Key& key, const TVertexStruct* v, long count, bool textured) {
+Result submit(const materials::Key& key, const TVertexStruct* v, long count, bool textured,
+              bool exterior) {
     if (!textured && (pending || staging || courier.phase)) flush();
-    if (tint(v,count)) return Displayed;
+    if (tint(v,count,exterior)) return Displayed;
     const bool state=textured && key.format==5 && plates::enabled() &&
         Glide.WindowWidth==640 && Glide.WindowHeight==480 &&
         Glide.State.DepthBufferMode==GR_DEPTHBUFFER_WBUFFER &&

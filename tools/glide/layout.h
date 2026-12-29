@@ -95,6 +95,7 @@ extern bool widePlate;
 // The game supplies the pointer in logical coordinates. Poll only the
 // button edge at swap, even when Options is not being displayed.
 extern bool aspectHover, flight;
+bool fullFlight();
 // Indexed SPACE03, 05 and 07..20 PAK level-zero signatures. Some of
 // these have no SKY1 replacement. Keep the original texture for those.
 template<class Key>

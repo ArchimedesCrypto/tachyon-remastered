@@ -26,6 +26,13 @@ static void sidePlume(bool left) {
         std::vector<TColorStruct> colors(n,c);
         return placement::effect(key,v.data(),colors.data(),n);
     };
+    assert(placement::sableExterior());
+    placement::bars=true;
+    assert(!placement::sableExterior());
+    placement::bars=false;
+    canopy::inCockpit=true;
+    assert(!placement::sableExterior());
+    canopy::inCockpit=false;
     presentation::active.wide=true;
     glViewport(0,0,640,360);
     glMatrixMode(GL_PROJECTION);
@@ -37,6 +44,7 @@ static void sidePlume(bool left) {
     wide();
     glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
     assert(!submit(lamp,4,edge,1) && !submit(jet,18,edge,1));
+    assert(!submit(lamp,13,edge,1) && !submit(jet,18,edge,1));
     assert(submit(lamp,4,x+18,1));
     glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
     assert(!submit(jet,18,left ? 2.f : 638.f,1) && !submit(jet,18,edge,0));
@@ -54,6 +62,17 @@ static void sidePlume(bool left) {
     unsigned lit=0;
     for (unsigned i=0;i<sizeof(rgb);i+=3) if (rgb[i]>8) ++lit;
     assert(lit>20 && glGetError()==GL_NO_ERROR);
+    // Compare adjacent columns through the former clip, including rounding
+    // on both sides. A tail alone cannot rule out a double-bright center.
+    unsigned char strip[64][8][3];
+    glReadPixels(left ? 76 : 556,148,8,64,GL_RGB,GL_UNSIGNED_BYTE,strip);
+    int previous=0;
+    for (int col=0;col<8;++col) {
+        int energy=0;
+        for (const auto& row:strip) energy+=row[col][0];
+        assert(energy>100 && (!col || 5*std::abs(energy-previous)<previous));
+        previous=energy;
+    }
     glPopMatrix();
     glMatrixMode(GL_MODELVIEW);
     glViewport(0,0,640,480);
@@ -153,6 +172,7 @@ static void run(Case test) {
         assert(drive::cluster(pose).count==3);
     }
     if (test!=EndFrame) placement::present();
+    assert(!placement::sableExterior());
     assert(glGetError()==GL_NO_ERROR);
 }
 

@@ -414,6 +414,12 @@ bool intervening(const materials::Key& k, const TVertexStruct* v, long count) {
 }
 } // namespace
 
+// Current-frame evidence only. A failed lamp must not leave the sky half lit.
+bool sableExterior() {
+    return livePalette==sable::flight && live.hull==Hull::Sable && live.view.units==1 &&
+           !bars && !filePanels && sky.full() && !plates::shipyardFrame() && !canopy::cockpitDrawn();
+}
+
 bool allowPlate(const TVertexStruct* v,long count) { return !targetMfd(v,count); }
 
 static bool paint() { return mode() == Disabled || mode() == Marker; }
@@ -986,19 +992,13 @@ void end() {
     lateFragment=false;
 }
 
-static bool engineEffect(const Frame& pose, unsigned palette, unsigned& used,
-                         const materials::Key& key, const TVertexStruct* v, const TColorStruct* color, long count) {
-    if (!palette || !v || !color) return false;
-    const bool chase=(pose.support & registration::Chase)!=0;
-    const bool tip=drive::orbitJet(pose,palette,used,key,count);
-    const bool side=drive::sideJet(pose,palette,used,key,count,departure.budget!=0) &&
-                    !bars && !filePanels && sky.full() && presentation::active.wide;
-    const bool masked=(pose.support&Opening)!=0;
-    const auto cropped=drive::croppedBell(pose,key,palette,count);
-    const auto pass = cropped!=drive::None ? cropped : masked ? drive::openingPass(key,palette,count) :
-                      (tip || side ? drive::Jet : drive::identify(key,palette,count,chase));
-    if (!pass || (used & pass)) return false;
-    drive::Sample s;
+static bool sideEffect(const Frame& pose,unsigned palette,unsigned used,const materials::Key& key,long count) {
+    return drive::sideJet(pose,palette,used,key,count,departure.budget!=0) &&
+           !bars && !filePanels && sky.full() && presentation::active.wide;
+}
+
+static bool sampleEffect(drive::Sample& s,const Frame& pose,const TVertexStruct* v,
+                         const TColorStruct* color,long count) {
     for (long i = 0; i < count; ++i) {
         const auto& t = v[i];
         const auto& c = color[i];
@@ -1006,6 +1006,22 @@ static bool engineEffect(const Frame& pose, unsigned palette, unsigned& used,
             !s.add(pose, t.bx, t.by, t.bz, c.br, c.bg, c.bb, c.ba) ||
             !s.add(pose, t.cx, t.cy, t.cz, c.cr, c.cg, c.cb, c.ca)) return false;
     }
+    return true;
+}
+
+static bool engineEffect(const Frame& pose, unsigned palette, unsigned& used,
+                         const materials::Key& key, const TVertexStruct* v, const TColorStruct* color, long count) {
+    if (!palette || !v || !color) return false;
+    const bool chase=(pose.support & registration::Chase)!=0;
+    const bool tip=drive::orbitJet(pose,palette,used,key,count);
+    const bool side=sideEffect(pose,palette,used,key,count);
+    const bool masked=(pose.support&Opening)!=0;
+    const auto cropped=drive::croppedBell(pose,key,palette,count);
+    const auto pass = cropped!=drive::None ? cropped : masked ? drive::openingPass(key,palette,count) :
+                      (tip || side ? drive::Jet : drive::identify(key,palette,count,chase));
+    if (!pass || (used & pass)) return false;
+    drive::Sample s;
+    if (!sampleEffect(s,pose,v,color,count)) return false;
     if (OpenGL.SrcBlend != GL_SRC_ALPHA || OpenGL.DstBlend != GL_ONE)
         return false;
     static const bool study = GetFileAttributesA("LabSurvey.enabled") != INVALID_FILE_ATTRIBUTES;
@@ -1043,8 +1059,31 @@ static bool engineEffect(const Frame& pose, unsigned palette, unsigned& used,
 bool effect(const materials::Key& raw, const TVertexStruct* v, const TColorStruct* color, long count) {
     if (targetMfd(v,count)) return false;
     const auto key=flightKey(raw,count,false);
-    return engineEffect(live,livePalette,seen,key,v,color,count) ||
-           engineEffect(wingPose,wingPalette,wingSeen,key,v,color,count);
+    const unsigned before=seen;
+    const bool handled=engineEffect(live,livePalette,seen,key,v,color,count) ||
+                       engineEffect(wingPose,wingPalette,wingSeen,key,v,color,count);
+    // The fit trace ends before these batches. Include rejected counts and
+    // clipped lamps without admitting them to the replacement path.
+    static unsigned lights=0;
+    if (livePalette==sable::flight && live.hull==Hull::Sable && key.palette==livePalette &&
+        (key.tag==0x54a4f32953fa5df2ULL || key.tag==0xe79f86553aef16c8ULL) &&
+        v && color && count>0 && count<=24 && lights<sabletrace::limit && tracingMako()) {
+        drive::Sample s;
+        const bool valid=sampleEffect(s,live,v,color,count);
+        const bool jet=key.tag==0xe79f86553aef16c8ULL;
+        const bool side=sideEffect(live,livePalette,before,key,count);
+        GlideMsg("Mako light: frame=%u pass=%s n=%ld used=%x blend=%x/%x valid=%d "
+                 "edges=%u/%u first=%.2f last=%.2f span=%.2f..%.2f axial=%.2f..%.2f "
+                 "radius=%.2f power=%.3f side=%d cut=%d result=%s\n",
+                 frameNumber,jet ? "jet" : "halo",count,before,unsigned(OpenGL.SrcBlend),
+                 unsigned(OpenGL.DstBlend),int(valid),s.outgoing,s.edges,
+                 s.edges ? s.firstEdge : 0.,s.edges ? s.lastEdge : 0.,
+                 s.points ? s.closest : 0.,s.farthest,s.points ? s.start : 0.,s.points ? s.end : 0.,s.radius,
+                 s.power(),int(side),int(valid && jet && s.clippedSideJet()),
+                 !handled ? "stock" : before==seen ? "wing" : side ? "side" : "drawn");
+        if (++lights==sabletrace::limit) GlideMsg("Mako light trace limit reached\n");
+    }
+    return handled;
 }
 
 bool glazingPass(const TVertexStruct* v, const TColorStruct* color, long count) {

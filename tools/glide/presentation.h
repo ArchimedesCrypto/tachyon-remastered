@@ -37,6 +37,7 @@ static Rect fit(int screenW,int screenH,int width) {
 // A CPU-clipped camera can still have an ordinary full Glide clip. Only
 // commit its evidence after WorldView has rejected previews and subviews.
 static bool cameraBatch=false, cameraFrame=false;
+bool fullFlight() { return active.wide && flight && !cameraFrame; }
 
 // Recognized space textures can arrive in fragments wholly inside the
 // cinematic bars. A cockpit or a screen-edge vertex is unnecessary there.
