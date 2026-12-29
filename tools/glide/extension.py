@@ -127,6 +127,7 @@ SOURCES = (
     "engine_bridge.h",
     "engine_bridge.cpp",
     "engine_render.h",
+    "engine_catalog.h",
     "placement.h",
     "placement.cpp",
     "scene.h",
@@ -355,7 +356,7 @@ def integrate(directory):
     presentation::WorldView world(backdrop, spatial);
     if (cabin == canopy::Original && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
-        !engine_bridge::replaced() && placement::collectLight(material, OGLRender.TVertex, OGLRender.TColor,
+        placement::collectLight(material, OGLRender.TVertex, OGLRender.TColor,
                        OGLRender.TTexture, OGLRender.NumberOfTriangles))
     {
         OGLRender.NumberOfTriangles = 0;
@@ -366,7 +367,7 @@ def integrate(directory):
     const auto launch = art && opaqueWorld &&
         placement::allowPlate(OGLRender.TVertex, OGLRender.NumberOfTriangles)
         ? architecture::launchBay(material, OGLRender.TVertex, OGLRender.NumberOfTriangles) : yard::None;
-    if (cabin == canopy::Original && !engine_bridge::replaced())
+    if (cabin == canopy::Original)
         placement::batch(material, OGLRender.TVertex, OGLRender.NumberOfTriangles, opaqueWorld && !launch);
     // Preserve placement observations and survey diagnostics while art is off.
     if (cabin == canopy::Original && OpenGL.Texture && !use_two_tex &&
@@ -536,7 +537,7 @@ def integrate(directory):
             source = substitute(
                 source,
                 "    SwapBuffers( );",
-                "    engine_bridge::onFlush();\n    engine_bridge::onSwap();\n    placement::present();\n    materials::present();\n    cadence::beforeSwap();\n"
+                "    engine_bridge::onFlush();\n    placement::present();\n    engine_bridge::onSwap();\n    materials::present();\n    cadence::beforeSwap();\n"
                 "    SwapBuffers( );\n    cadence::afterSwap();",
             )
         elif name == "grguLfb.cpp":

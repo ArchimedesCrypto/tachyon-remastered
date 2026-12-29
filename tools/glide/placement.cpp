@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <initializer_list>
 #include "registration.h"
+#include "engine_bridge.h"
 #include "chaseview.h"
 #include "orion.h"
 #include "launchmask.h"
@@ -1139,7 +1140,20 @@ static bool fitKite(Frame& result,bool preview) {
 
 // Keep the tracked rigid frame orthonormal. Apply profile corrections only
 // to the submitted copy, including a retry from the previous frame.
+static bool bridgeOwns(const Frame& pose) {
+    if (!engine_bridge::claims().count) return false;
+    static const char* const packs[]={
+        "LabShape.pack","LabSable.pack","LabPoseidonHull.pack","LabPegasusHull.pack",
+        "LabPhoenixHull.pack","LabArchangelHull.pack","LabCutlassHull.pack","LabBattleaxeHull.pack",
+        "LabMaceHull.pack","LabClaymoreHull.pack","LabWarhammerHull.pack"
+    };
+    static_assert(_countof(packs)==unsigned(Hull::World),"fleet order");
+    return engine_bridge::replacedThisFrame(pose.hull==Hull::World ?
+        world_hulls::profiles[pose.worldIndex].path : packs[unsigned(pose.hull)]);
+}
+
 static bool drawStudy(Frame pose,const Box* miniature=nullptr) {
+    if (!miniature && bridgeOwns(pose)) return false;
     if (pose.hull==Hull::World) {
         const auto& axes=world_hulls::profiles[pose.worldIndex].axes;
         pose.across=pose.across*axes.x;
@@ -1480,7 +1494,7 @@ static void flushActive() {
                      -result.origin.z,-other.origin.z,candidate.batches,wing.batches,
                      wing.nose.batches,wing.drive.batches,wing.pod.batches,int(wing.envelope.edge));
         }
-        if (solved && background.behind(wing.envelope) && airframe::draw(other,background,true)) {
+        if (solved && !bridgeOwns(other) && background.behind(wing.envelope) && airframe::draw(other,background,true)) {
             wingPose=other;
             wingPalette=wing.palette;
             wing={};

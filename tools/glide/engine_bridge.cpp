@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "engine_render.h"
 #include "layout.h"
+#include "engine_catalog.h"
 #include <bcrypt.h>
 #include <cstdio>
 #include <cstdlib>
@@ -60,39 +61,111 @@ bool verified() {
 }
 
 Resolver resolver=nullptr;
-struct Builtin {
-    const char *name,*path;
-    float axes[9], offset[3];
+namespace catalog=engine_catalog;
+struct Slot {
+    const char* path;
+    uint64_t used;
+    bool pinned;
     Resident mesh;
 };
-// Standalone subset of the studio catalog, transposed for GL columns.
-Builtin ships[]={
-    {"ORION.PAK","LabShape.pack",
-        {1.07431781f,0.00246715802f,0.00589166163f,
-         -0.00581209036f,-0.0499589741f,1.08072877f,
-         0.00276791491f,-1.08548796f,-0.0501640886f},
-        {0.987181664f,-0.465023845f,-0.226983175f},{}},
-    {"WASP.PAK","LabSable.pack",
-        {0.604827821f,0,-0.0010374944f,
-         0.00100073696f,-0.00509919366f,0.583399296f,
-         -9.09371465e-06f,-0.606530905f,-0.00530136004f},
-        {-0.00554598356f,-0.331525207f,0.137796998f},{}},
-    {"BLADE.PAK","LabPegasusHull.pack",
-        {0.765757978f,0,0,
-         0,-0.0352644399f,1.15146375f,
-         0,-0.766952038f,-0.0234884806f},
-        {-0.00186157227f,-0.634447098f,0.325338632f},{}}
+Slot cache[12]{};
+static_assert(_countof(cache)==_countof(claims().paths),"claim capacity");
+uint64_t tick=0;
+Word replacements=0,suppressed=0,fallback=0,summaries=0;
+
+
+// Match the near packet bounds to the assembled OCF bounds, using the
+// same RAW axes and binary divisor as engine_catalog.calibrate. The
+// packet origin is not generally the centre of the assembly.
+struct Calibration { const char* study; float scale[3],offset[3]; };
+constexpr Calibration frames[]={
+    {"atlantic_casino",{159.681697f,159.920052f,160.210922f},{0.000597067261f,-1.88665955f,-1.15909264f}},
+    {"asteroid_city_tunnel",{49.3728295f,50.0775779f,49.8918244f},{-1.47922138f,-1.63670699f,-0.312575768f}},
+    {"bora_destroyer",{16.000066f,16.0001535f,16.0000336f},{-9.67377551e-06f,-1.3011544e-05f,5.90660622e-05f}},
+    {"bora_frigate",{16.0000753f,16.0001641f,16.0000514f},{4.42857977e-06f,1.21655916e-05f,-0.000142228609f}},
+    {"bora_carrier",{32.0000772f,32.0002515f,32.0000427f},{7.43879378e-07f,-1.67721206e-06f,-5.06778737e-06f}},
+    {"bora_cruiser",{32.0002885f,32.000146f,32.0000426f},{-1.04263234e-05f,-4.68420157e-06f,1.87481781e-05f}},
+    {"bora_minelayer",{16.0001158f,16.0001927f,16.0000484f},{-1.28210906e-06f,5.66107136e-06f,0.000160533949f}},
+    {"singularity_array",{160.029276f,159.562429f,160.026074f},{0.0108041842f,0.0716902697f,-0.403886146f}},
+    {"cassitor_station",{160.000001f,159.775281f,156.350836f},{-0.00226395067f,0.000572377265f,-3.02716494f}},
+    {"colony_station",{159.607006f,159.564965f,158.973479f},{0.0216660771f,5.03909673f,-1.12539372f}},
+    {"deliverance",{16.0000753f,16.0001641f,16.0000514f},{4.42857977e-06f,1.21655916e-05f,-0.000142228609f}},
+    {"armon_patroli",{8.0000064f,8.00001009f,8.0000025f},{-1.52038757e-09f,123.499977f,-1.85406472e-05f}},
+    {"galspan_carrier",{32.0000843f,32.0002415f,32.0000473f},{-2.3853786e-05f,3.04575101e-06f,0.000490564358f}},
+    {"zeus_carrier",{24.035265f,17.6464834f,21.9947559f},{6.33800016f,-1.59749935f,-117.680782f}},
+    {"galspan_cruiser",{32.0000884f,32.0002063f,32.0000494f},{5.30640494e-06f,1.44444317e-05f,2.07770161e-05f}},
+    {"galspan_destroyer",{16.0000754f,16.0001522f,16.000033f},{-5.79169143e-06f,-1.02961132e-05f,5.05034467e-05f}},
+    {"ibis",{16.000142f,16.0002078f,16.0000443f},{3.85700238e-06f,-1.50739593e-05f,5.05505551e-05f}},
+    {"galspan_miner",{8.00010375f,8.00016684f,8.00003278f},{-2.18510126e-06f,5.68611107e-06f,0.000263057235f}},
+    {"ganymede_station",{160.147635f,159.896252f,160.183265f},{-0.000197649889f,-1.44247745f,-1.00518311f}},
+    {"minelayer_vessel",{9.99999991f,10.1019784f,10.053907f},{1.91351376e-06f,-1.61254463f,-9.5744749e-07f}},
+    {"credit_dropoff",{4.97409438f,4.03407615f,4.97409438f},{-0.00622558594f,-0.914398193f,-0.0229784596f}},
+    {"gun_platform",{20.6569054f,8.31993746f,20.1567119f},{-14.1859741f,252.004245f,-9.94557305f}},
+    {"baron_hajod_station",{159.372202f,159.904935f,161.113733f},{2.30374616f,-24.8638931f,-1.08596085f}},
+    {"halley_research",{159.564593f,160.004367f,159.66185f},{6.36996497f,5.94843875f,-1.6980488f}},
+    {"heavy_freighter",{4.00015941f,4.00022808f,4.00003693f},{-1.8090127e-07f,-5.16283916e-07f,-8.43216795e-05f}},
+    {"light_freighter",{2.0000844f,2.0002021f,2.00004528f},{-3.9214115e-06f,-8.71683773e-05f,0.000335844911f}},
+    {"tern",{4.60799253f,2.2096716f,2.96886418f},{0.0974761977f,3.87360577f,-3.36429104f}},
+    {"luxury_liner",{16.00025f,16.0000892f,16.0000579f},{-2.14221649e-06f,-0.000138036902f,-4.14964833e-05f}},
+    {"haven",{16.0002284f,16.0002063f,16.0000553f},{0,-4.19014969e-06f,3.23656154e-05f}},
+    {"medical_facility",{158.442455f,158.292322f,161.409195f},{-4.92770229f,-3.00962227f,1.00783768f}},
+    {"mira_vista_shipyard",{159.776613f,159.790349f,159.34704f},{-0.0392529737f,7.92269695f,-0.721198791f}},
+    {"mad_pirate_station",{158.752096f,159.948832f,160.025474f},{-0.682942687f,0.0468342654f,-0.000416503415f}},
+    {"redship_casino",{159.386122f,160.000003f,160.014682f},{5.00558668f,0.208971871f,-1.71941636e-06f}},
+    {"tunnel_asteroid",{31.5292365f,20.1134109f,39.6249197f},{5.39828585f,89.8094788f,50.8188139f}},
+    {"bora_station",{128.092833f,128.331629f,128.20283f},{2.3402739f,-0.641067567f,-3.27355376f}},
+    {"sol_starbase",{31.9782779f,31.9782784f,31.9509573f},{1.52380732e-05f,0.728896899f,-1.52795044e-05f}},
+    {"frontier_starbase",{159.3957f,159.876576f,159.999996f},{-0.203607572f,3.00748664e-05f,-0.270037389f}},
+    {"galspan_station",{32.0255212f,31.9716168f,32.0880664f},{2.30828952e-05f,-1.68729286f,1.76054676f}},
+    {"mystery_starbase",{159.881235f,159.989378f,157.858251f},{-0.0762537805f,33.6167576f,0.319213803f}},
+    {"alpha_starbase",{166.610195f,166.67276f,166.548892f},{1.70947302f,-0.184653223f,0.000959114968f}},
+    {"science_vessel",{8.00013108f,8.00007741f,8.00003777f},{-2.5001074e-10f,7.6399153e-06f,0.000142883077f}},
+    {"orbital_shipyard",{159.743504f,159.98746f,159.966291f},{1.57525376f,-0.420103986f,0.0366214756f}},
+    {"starbase_tower",{159.443075f,159.910467f,159.443074f},{-0.000289645655f,-0.00026689084f,-0.456807509f}},
+    {"star_patrol_capital",{32.0000098f,32.0000137f,32.0000011f},{3.09531888e-06f,8.10662911e-07f,-4.61630967e-07f}},
+    {"tycho_brahe",{8.00012904f,8.00011239f,8.00003518f},{-1.34138563e-08f,-1.66911354e-05f,1.05285432e-05f}},
+    {"valiant_fighter",{16.0000041f,16.0000079f,16.0000022f},{2.0439508e-07f,6.56869043e-06f,-7.76492992e-06f}},
 };
-void load(Builtin& ship) {
-    File f(fopen(ship.path,"rb"),fclose);
-    if (!f || fseek(f.get(),0,SEEK_END)) return;
-    long n=ftell(f.get());
-    if (n<=0 || n>long(shape::limit+sizeof(shape::Header))) return;
-    rewind(f.get());
-    std::vector<BYTE> bytes(n);
-    shape::Model model;
-    if (fread(bytes.data(),1,n,f.get())==size_t(n) && shape::parse(bytes.data(),n,model))
-        ship.mesh.upload(model);
+static_assert(_countof(frames)==catalog::MULTI_PAK_COUNT,"assembly calibration");
+
+Slot* load(const char* path) {
+    Slot* victim=nullptr;
+    for (auto& slot:cache) {
+        if (slot.path && !strcmp(slot.path,path)) {
+            slot.used=++tick;
+            return &slot;
+        }
+        if (!slot.pinned && (!victim || slot.used<victim->used)) victim=&slot;
+    }
+    if (!victim) return nullptr;
+    shape::Model model{};
+    {
+        File f(fopen(path,"rb"),fclose);
+        if (!f || fseek(f.get(),0,SEEK_END)) return nullptr;
+        long n=ftell(f.get());
+        if (n<=0 || n>long(shape::limit+sizeof(shape::Header))) return nullptr;
+        rewind(f.get());
+        std::vector<BYTE> bytes(n);
+        if (fread(bytes.data(),1,n,f.get())!=size_t(n) ||
+            !shape::parse(bytes.data(),n,model)) return nullptr;
+    }
+    if (victim->path) victim->mesh.release();
+    victim->path=nullptr;
+    victim->used=0;
+    if (!victim->mesh.upload(model)) return nullptr;
+    victim->path=path;
+    victim->used=++tick;
+    return victim;
+}
+
+bool single(const catalog::Entry& e,Asset& result) {
+    auto slot=load(e.packFile);
+    if (!slot) return false;
+    result={};
+    result.mesh=&slot->mesh;
+    for (int j=0;j<9;++j) result.axes[j]=e.basis[3*(j%3)+j/3];
+    memcpy(result.offset,e.offset,sizeof result.offset);
+    return true;
 }
 
 enum Context { Unknown,MainWorld,SingleObject,DirectModel };
@@ -116,8 +189,113 @@ bool admit(const Instance& i) {
     }
     if (count==_countof(pending) || !valid(i)) return false;
     pending[count++]=i;
+    for (auto& slot:cache) if (&slot.mesh==i.asset.mesh) {
+        if (!slot.pinned) claims().paths[claims().count++]=slot.path;
+        slot.pinned=true;
+    }
+    ++replacements;
     claimed=true;
     return true;
+}
+
+// A shared root must complete a retail discovery pass before takeover.
+// Retain only identity evidence across consecutive frames of the same
+// view. Never cache camera transforms or use a child as the assembly pose.
+struct AssemblyTrack {
+    Word object,model;
+    catalog::OwnerMask mask;
+    int selected;
+    bool accepted;
+    Instance root;
+    const catalog::Entry* entry;
+};
+AssemblyTrack tracks[512]{},previous[512]{};
+Word tracked=0,prior=0,view=0;
+
+int identify(const catalog::OwnerMask& mask) {
+    int found=-1;
+    for (int j=0;j<catalog::OCF_COUNT;++j) if (mask.bits[j/64]&(uint64_t(1)<<(j%64))) {
+        if (found>=0) return -1;
+        found=j;
+    }
+    return found;
+}
+
+bool submitAssembly(AssemblyTrack& t) {
+    auto& i=t.root;
+    const auto& e=*t.entry;
+    for (const auto& a:catalog::assemblies) {
+        if (strcmp(a.ocf,catalog::ocfs[t.selected]) ||
+            catalog::parts[a.first].pak!=&e-catalog::entries) continue;
+        for (auto& frame:frames) if (!strcmp(frame.study,a.study)) {
+            auto slot=load(a.packFile);
+            if (!slot) break;
+            auto v=frame.scale;
+            i.asset={0,{v[0],0,0,0,0,v[1],0,-v[2],0},{},&slot->mesh};
+            memcpy(i.asset.offset,frame.offset,sizeof frame.offset);
+            t.accepted=admit(i);
+            return t.accepted;
+        }
+    }
+    return false;
+}
+
+bool assembly(Capture& c,const catalog::Entry& e) {
+    auto& i=c.instance;
+    const auto mask=catalog::owners[&e-catalog::entries];
+    for (Word j=0;j<tracked;++j) {
+        auto& t=tracks[j];
+        if (t.object!=i.objectPtr) continue;
+        for (int k=0;k<2;++k) t.mask.bits[k]&=mask.bits[k];
+        if (t.selected<0 || !(t.mask.bits[t.selected/64]&(uint64_t(1)<<(t.selected%64)))) {
+            t.selected=-1;
+            return false;
+        }
+        if (e.kind==catalog::LaunchBay) return false;
+        if (!t.accepted && t.entry->kind==catalog::LaunchBay) {
+            if (!submitAssembly(t)) t.selected=-1;
+        }
+        return t.accepted;
+    }
+    if (tracked==_countof(tracks)) return false;
+    auto& t=tracks[tracked++];
+    t={i.objectPtr,i.modelPtr,mask,-1,false,i,&e};
+    if (!(e.flags&catalog::Root)) return false;
+    t.selected=identify(mask);
+    if (t.selected<0) for (Word j=0;j<prior;++j) {
+        const auto& old=previous[j];
+        if (old.object==t.object && old.model==t.model) {
+            int id=identify(old.mask);
+            if (id>=0 && (mask.bits[id/64]&(uint64_t(1)<<(id%64)))) {
+                t.selected=id;
+                t.mask=old.mask;
+            }
+            break;
+        }
+    }
+    if (t.selected<0 || e.kind==catalog::LaunchBay) return false;
+    return submitAssembly(t);
+}
+
+bool hangar(const Instance& i) {
+    if (!(i.focal>=160 && i.focal<=2048 && std::abs(i.cx-320)<=96 &&
+          std::abs(i.cy-240)<=80 && i.nearZ>0 && i.farZ>i.nearZ)) return false;
+    GLint box[4];
+    glGetIntegerv(GL_VIEWPORT,box);
+    if (!presentation::active.coversSafe(box)) return false;
+    if (!glIsEnabled(GL_SCISSOR_TEST)) return true;
+    glGetIntegerv(GL_SCISSOR_BOX,box);
+    return presentation::active.coversSafe(box);
+}
+
+bool replace(Capture& c) {
+    auto& i=c.instance;
+    const auto e=catalog::find(c.name);
+    if (c.context==SingleObject && (!e || e->kind!=catalog::SingleFlyable || !hangar(i))) return false;
+    if (c.context!=MainWorld && c.context!=SingleObject) return false;
+    if (e && e->kind>=catalog::MultiPartUnique) return assembly(c,*e);
+    return resolveModel(c.name,i.asset) && valid(i) &&
+        (i.asset.mesh || glIsList(i.asset.list)) && admit(i);
 }
 
 template<class T> T read(Word addr) { return *reinterpret_cast<const T*>(addr); }
@@ -146,7 +324,7 @@ void capture(Word desc) {
         i.focal=float(read<int>(0x6b0834));
         i.nearZ=unit*read<int>(0x666ae4);
         i.farZ=unit*read<int>(0x666ae8);
-        c.ready=c.context==MainWorld && c.category<3;
+        c.ready=(c.context==MainWorld && c.category<3) || c.context==SingleObject;
     } __except(EXCEPTION_EXECUTE_HANDLER) { c.ready=false; }
 }
 
@@ -156,11 +334,9 @@ void trace(const Capture& c) {
     File f(fopen("OpenGLid.log","a"),fclose);
     if (!f) return;
     const auto& i=c.instance;
-    auto m=i.mat;
     const char* names[]={"Unknown","MainWorld","SingleObject","DirectModel"};
-    fprintf(f.get(),"Bridge: ctx=%s obj=%08x pak=%.31s pos=%g,%g,%g mat=%g,%g,%g,%g,%g,%g,%g,%g,%g suppress=%d view=%u category=%u\n",
-        names[c.context],c.object,c.name,i.pos[0],i.pos[1],i.pos[2],m[0],m[1],m[2],m[3],
-        m[4],m[5],m[6],m[7],m[8],c.accepted,generation,c.category);
+    fprintf(f.get(),"Bridge: ctx=%s obj=%08x pak=%.31s model=%08x suppress=%d view=%u lens=%g,%g,%g\n",
+        names[c.context],c.object,c.name,i.modelPtr,c.accepted,generation,i.cx,i.cy,i.focal);
 }
 
 // pushad order, then saved flags, event slot and original stack.
@@ -172,6 +348,8 @@ bool observe(const Registers& r) {
         onFlush();
         count=drawn=0;
         ++generation;
+        tracked=0;
+        if (++view>1) prior=0;
         world=true;
         c={};
         break;
@@ -183,12 +361,17 @@ bool observe(const Registers& r) {
         break;
     case Leave: c={}; break;
     case Single:
+        // This call establishes its own camera, even if the shipyard
+        // reuses the physical object for a different selection.
+        onFlush();
+        count=drawn=0;
+        ++generation;
         c={};
         c.context=SingleObject;
         c.object=r.stack[1];
         break;
     case Model: case Alternate:
-        if (!c.object || r.stack[0]==0x486119) c.context=DirectModel;
+        if (!c.object || (r.stack[0]==0x486119 && c.context!=SingleObject)) c.context=DirectModel;
         c.descriptor=r.stack[1];
         c.ready=c.decided=c.accepted=false;
         c.instance={};
@@ -203,11 +386,12 @@ bool observe(const Registers& r) {
         if (!c.descriptor || r.stack[5]!=c.descriptor) return false;
         if (!c.decided) {
             c.decided=true;
-            auto& i=c.instance;
             c.accepted=active && c.ready && context && context==wglGetCurrentContext() &&
-                resolveModel(c.name,i.asset) && valid(i) && glIsList(i.asset.list) && admit(i);
+                replace(c);
+            if (!c.accepted) ++fallback;
             trace(c);
         }
+        if (c.accepted) ++suppressed;
         return c.accepted;
     case Flush:
         onFlush();
@@ -329,14 +513,11 @@ bool env(const char* key,const char* value) {
 void setResolver(Resolver f) { resolver=f; }
 bool resolveModel(const char* name,Asset& result) {
     if (!name || !*name) return false;
-    if (resolver) return resolver(name,result);
-    if (!_stricmp(name,"SABLE.PAK")) name="WASP.PAK";
-    for (auto& ship:ships) if (!_stricmp(ship.name,name) && ship.mesh.list) {
-        result.list=ship.mesh.list;
-        memcpy(result.axes,ship.axes,sizeof result.axes);
-        memcpy(result.offset,ship.offset,sizeof result.offset);
-        return true;
-    }
+    if (resolver) { result={}; return resolver(name,result); }
+    const auto e=catalog::find(name);
+    if (!e || e->kind>catalog::SingleWorld || !context || context!=wglGetCurrentContext()) return false;
+    if (single(*e,result)) return true;
+    for (auto& v:catalog::variants) if (!strcmp(v.pak,e->pak) && single(v,result)) return true;
     return false;
 }
 
@@ -350,7 +531,7 @@ void init() {
         traceBudget=(!active || env("TACHYON_BRIDGE_TRACE","1") ||
             GetFileAttributesA("LabBridge.trace")!=INVALID_FILE_ATTRIBUTES) ? 512 : 0;
         if (!attach()) { shutdown(); return; }
-        if (active && context && !resolver) for (auto& ship:ships) load(ship);
+        summaries=traceBudget;
     } catch (...) { shutdown(); }
 }
 
@@ -366,18 +547,38 @@ void onSwap() {
     ++generation;
     current={};
     count=drawn=0;
+    prior=view==1 ? tracked : 0;
+    memcpy(previous,tracks,prior*sizeof(AssemblyTrack));
+    view=tracked=claims().count=0;
+    Word residents=0;
+    for (auto& slot:cache) {
+        slot.pinned=false;
+        if (slot.path) ++residents;
+    }
+    if (summaries && (replacements || fallback)) {
+        --summaries;
+        File f(fopen("OpenGLid.log","a"),fclose);
+        if (f) fprintf(f.get(),"Bridge: active=%d replaced=%u suppressed=%u fallback=%u lru=%u\n",
+            active,replacements,suppressed,fallback,residents);
+    }
+    replacements=suppressed=fallback=0;
     claimed=world=false;
 }
 void shutdown() {
-    active=false;
     onSwap();
+    active=false;
     while (installed) {
         if (!patch(sites[installed-1],nullptr)) return;
         --installed;
     }
     if (code) VirtualFree(code,0,MEM_RELEASE);
     code=nullptr;
-    for (auto& ship:ships) ship.mesh.release();
+    for (auto& slot:cache) {
+        if (slot.path && context==wglGetCurrentContext()) slot.mesh.release();
+        slot.path=nullptr;
+        slot.used=0;
+    }
+    prior=0;
     context=nullptr;
     owner=0;
 }

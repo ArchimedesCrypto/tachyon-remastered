@@ -6,7 +6,29 @@ import subprocess
 import tempfile
 import unittest
 
-from tests.test_renderer import compile_fixture
+from tests.test_renderer import compile_fixture, INCLUDE
+from tools.glide.sources import ROOT, REVISION, HEADERS
+
+
+def compile_bridge(root, fixture, exe):
+    # Link the driver shader loader without requiring the rest of Glide.
+    for header in HEADERS:
+        path = root / header.name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(header.read(ROOT / "sources" / REVISION, False))
+    (root / "GlOgl.h").write_text("#include <cstdio>\n#define GlideMsg printf\n")
+    loader = (INCLUDE / "scene.cpp").read_text().split("namespace scene {", 1)[1].split("namespace {", 1)[0]
+    src = root / "bridge.cpp"
+    src.write_text(fixture + "\nnamespace scene {" + loader + "}\n")
+    old = os.environ.get("CL")
+    try:
+        os.environ["CL"] = f'/O2 /I"{root}"'
+        compile_fixture(src, exe)
+    finally:
+        if old is None:
+            os.environ.pop("CL", None)
+        else:
+            os.environ["CL"] = old
 
 
 FIXTURE = r"""
@@ -75,7 +97,7 @@ static void invoke(void* entry) {
 }
 
 int main() {
-    HWND h=CreateWindowA("STATIC","",WS_POPUP,0,0,320,240,nullptr,nullptr,nullptr,nullptr);
+    HWND h=CreateWindowA("STATIC","",WS_POPUP,0,0,3840,2160,nullptr,nullptr,nullptr,nullptr);
     HDC dc=GetDC(h);
     PIXELFORMATDESCRIPTOR pf={sizeof(pf),1,PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL,PFD_TYPE_RGBA,32};
     pf.cDepthBits=24;
@@ -122,21 +144,28 @@ int main() {
 
     shape::Model model{};
     shape::Part part{};
+    part.surface.indices=3;
+    part.surface.emission[0]=2;
     part.surface.tint[0]=part.surface.tint[3]=1;
     part.vertices={{{-2,-2,0}},{{2,-2,0}},{{0,2,-5}}};
+    for (auto& v:part.vertices) v.normal[2]=-1;
     part.indices={0,1,2};
     model.levels[0].parts.push_back(part);
-    Resident mesh;
+    static Resident mesh;
     CHECK(mesh.upload(model));
-    ships[0].mesh.list=mesh.list;
+    setResolver([](const char* name,Asset& a) {
+        a={0,{1,0,0,0,1,0,0,0,1},{},&mesh};
+        return catalog::find(name)!=nullptr;
+    });
     Instance sample={1,42,8,{0,0,4},{1,0,0,0,1,0,0,0,1},320,240,180,1,100};
     CHECK(resolveModel("orion.pak",sample.asset));
-    CHECK(!resolveModel("unknown.pak",sample.asset));
+    Asset unknown{};
+    CHECK(!resolveModel("unknown.pak",unknown));
     Instance invalid=sample;
     invalid.mat[2]=NAN;
     CHECK(!admit(invalid));
     setResolver([](const char*,Asset& a) {
-        a={ships[0].mesh.list,{1,0,0,0,1,0,0,0,1},{}};
+        a={0,{1,0,0,0,1,0,0,0,1},{},&mesh};
         return true;
     });
     current.descriptor=77;
@@ -151,6 +180,7 @@ int main() {
         glViewport(0,0,320,240);
         glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
         current={};
+        current.context=MainWorld;
         current.instance=sample;
         strcpy_s(current.name,"ORION.PAK");
         current.ready=true;
@@ -185,6 +215,28 @@ int main() {
         onSwap();
         CHECK(!replaced());
     }
+    // Project a vertical edge at logical x=360. Sample both adjacent
+    // pixels against the retail 480-line pitch, including pillarboxing.
+    mesh.release();
+    part.vertices={{{0,-2,0}},{{2,0,0}},{{0,2,0}}};
+    for (auto& v:part.vertices) v.normal[2]=-1;
+    model.levels[0].parts[0]=part;
+    CHECK(mesh.upload(model));
+    sample.pos[0]=1;
+    sample.focal=160;
+    for (int height:{1080,1440,2160}) for (bool wide:{false,true}) {
+        presentation::active.wide=wide;
+        presentation::WorldView projection(false,true);
+        int width=height*16/9, viewWidth=wide ? width : height*4/3;
+        glViewport((width-viewWidth)/2,0,viewWidth,height);
+        glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        draw(sample);
+        GLubyte pixels[8];
+        glReadPixels(width/2+height/12-1,height/2,2,1,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+        CHECK(pixels[0]==0 && pixels[4]>200);
+        CHECK(glGetError()==GL_NO_ERROR);
+    }
+    mesh.release();
     shutdown();
     CHECK(!memcmp(mem,original,4096));
     invoke(caller);
@@ -199,11 +251,9 @@ class EngineBridgeTests(unittest.TestCase):
     def test_bridge(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
-            src = root / "bridge.cpp"
             exe = root / "bridge.exe"
             fixture = FIXTURE
             for key, data in (("IMAGE", b"synthetic image\0"), ("NOP", b"\x90"*5), ("CALL", b"\xe8\x0b\0\0\0")):
                 fixture = fixture.replace(key + "_HASH", sha256(data).hexdigest())
-            src.write_text(fixture)
-            compile_fixture(src, exe)
+            compile_bridge(root, fixture, exe)
             subprocess.run([exe], cwd=root, check=True, timeout=45)
