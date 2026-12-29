@@ -140,7 +140,16 @@ constexpr Surface surfaces[] = {
 struct Landmark { unsigned surface; int shortest, middle, longest, x, y, z; };
 // Pitch is the authored minus retail nose-to-tail elevation in degrees,
 // averaged across LODs. Keep the landmark fit in the retail frame.
-struct Profile { Hull hull; double scale, radius, pitch; Landmark marks[24]; };
+struct Profile {
+    Hull hull;
+    double scale, radius, pitch;
+    Landmark marks[24];
+    // Near LOD vertical fit about the authored nose-tail line y = slope*z.
+    // Solve height against the opaque PAK after applying the profile pitch.
+    // Lift in retail metres centres the silhouette across both LODs.
+    // Mace uses a partial correction to retain its side projection.
+    double height=1, slope=0, lift=0;
+};
 constexpr Profile profiles[] = {
     {Hull::Poseidon, 0.73609, 8.174, 2.055, { // CLAW
         {2,1195,1238,1628,-155,-346,-5932},
@@ -193,7 +202,7 @@ constexpr Profile profiles[] = {
         {13,236,236,336,0,196,1951},
         {26,216,290,381,533,433,822},
         {19,251,476,487,-2815,-67,-3045},
-    }},
+    }, 1.50773552, -0.06570782, .56},
     {Hull::Phoenix, 1.57776, 15.266, -0.857, { // PHOENIX
         {27,1099,1118,2173,-5363,-916,2432},
         {36,2169,2230,2762,6644,-1887,178},
@@ -323,7 +332,7 @@ constexpr Profile profiles[] = {
         {101,977,1504,1855,-990,411,-2221},
         {100,945,1092,1391,-1468,482,-4015},
         {104,670,931,1186,169,-515,4644},
-    }},
+    }, .922, -0.12741097, -.03},
     {Hull::Claymore, 1.47976, 14.114, -2.422, { // SCARAB
         {111,2299,2326,3567,-1338,-2553,3255},
         {112,1116,1619,2216,2220,-186,-10372},
@@ -349,7 +358,7 @@ constexpr Profile profiles[] = {
         {111,1782,1785,3501,-1557,1049,2921},
         {112,2422,7401,9819,-2892,102,-6593},
         {111,1305,1595,2462,2558,-1640,-2380},
-    }},
+    }, 1.16341534, -0.09016359, -.45},
     {Hull::Warhammer, 1.25459, 12.561, -1.589, { // WARHAMMR
         {117,1022,2090,2240,-1132,-1024,3437},
         {117,1269,4135,4341,-229,388,-8627},
@@ -375,8 +384,24 @@ constexpr Profile profiles[] = {
         {119,1229,2491,2735,157,637,-4226},
         {117,1349,4135,4341,203,510,-7255},
         {117,1022,1548,1805,-972,-1217,2230},
-    }},
+    }, 1.19306716, -0.09004081, -.44},
 };
+
+// Fit the submitted mesh and its drive sockets together. Keep the measured
+// landmark frame rigid for tracking, retries and the CLAW world variant.
+inline Frame study(Frame pose) {
+    for (const auto& p : profiles) if (p.hull==pose.hull && p.height!=1) {
+        Frame retail=pose;
+        retail.pitchDown(-p.pitch);
+        pose.origin=pose.origin+retail.up*p.lift;
+        // y' = slope*z + height*(y - slope*z) leaves the longitudinal
+        // chord unchanged. A simple stretch would rotate the nose.
+        pose.forward=pose.forward+pose.up*((1-p.height)*p.slope);
+        pose.up=pose.up*p.height;
+        break;
+    }
+    return pose;
+}
 
 inline const Surface* identify(const materials::Key& k) {
     if (k.format != 5 || !k.palette) return nullptr;

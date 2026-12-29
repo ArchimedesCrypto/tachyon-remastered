@@ -310,9 +310,8 @@ def landmarks(entries, source):
     return len(faces), span, marks
 
 
-def dimensions(name):
+def packet_bounds(name):
     """Use the same bounds and binary divisor as the audited packet writer."""
-    import math
     from tools.probe import unpack_glb
     bounds = {}
     for level in ("near", "far"):
@@ -321,7 +320,38 @@ def dimensions(name):
                      for mesh in doc["meshes"] for p in mesh["primitives"]]
         bounds[level] = {key: [fn(a[field][i] for a in positions) for i in range(3)]
                          for key, field, fn in (("minimum", "min", min), ("maximum", "max", max))}
+    return bounds
+
+
+def dimensions(name):
+    import math
+    bounds = packet_bounds(name)
     return registry.metres_per_unit(bounds), math.dist(bounds["near"]["minimum"], bounds["near"]["maximum"])
+
+
+def fit_axes(entries, name):
+    """Residual local scale after the renderer matches packet and retail diagonals."""
+    import numpy as np
+
+    source = VARIANTS.get(name, name)
+    if source == "poseidon":
+        # CLAW shares the opaque fleet pass. Exclude its additive drive cards.
+        from tools.studio import ocf_probe as probe
+        v, _, faces, slots, materials = probe.model(entries["CLAW.PAK"], None)[0][0]
+        opaque = np.array([bool(tag) and not flags & 0x2000 for tag, _, _, flags in materials])
+        triangles = v[faces[opaque[slots]]]
+    else:
+        triangles = reference(entries, SOURCES[source])
+    retail = np.ptp(triangles, axis=(0, 1))
+    bounds = packet_bounds(name)["near"]
+    packet = np.subtract(bounds["maximum"], bounds["minimum"])
+    # A billboard has no measurable thickness. Preserve the authored relief.
+    if min(retail) < .001 * max(retail):
+        return ()
+    fitted = packet * (np.linalg.norm(retail) / np.linalg.norm(packet))
+    if max(abs(fitted / retail - 1)) <= .10:
+        return ()
+    return tuple(retail / fitted)
 
 
 def headers(entries):
@@ -338,7 +368,9 @@ def headers(entries):
         source = VARIANTS.get(name, name)
         index = names.index(source) if source in names else -1
         unit, span = dimensions(name)
-        rows.append(f'    {{"{name}","{path}",{unit},{index},{span:.10g}}},')
+        axes = fit_axes(entries, name)
+        correction = ",{" + ",".join(f"{v:.9g}" for v in axes) + "}" if axes else ""
+        rows.append(f'    {{"{name}","{path}",{unit},{index},{span:.10g}{correction}}},')
     rows += ["};", "constexpr Surface surfaces[] = {"]
     for (tag, width, height), owners in sorted(table.items()):
         if (tag, width, height) in effects:

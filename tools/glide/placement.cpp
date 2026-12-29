@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Test placement within the driver's normal scene pass, with the application's depth buffer.
+#include <algorithm>
 #include <initializer_list>
 #include "registration.h"
 #include "chaseview.h"
@@ -97,6 +98,29 @@ Miss misses = {};
 uint64_t nextMaterial = 0;
 bool staged = false, rejected = false;
 bool lateFragment=false;
+bool targetClip=false;
+
+// Leave a margin inside the Target dial brackets. The observed batch may
+// cover just a few pixels of a much larger target, especially on a drone.
+constexpr Box targetPane{10,372,89,441};
+
+void clipRetailTarget() {
+    const auto r=presentation::active.clip(targetPane.left,targetPane.top,targetPane.right,
+        targetPane.bottom,presentation::Origin::UpperLeft).viewport;
+    GLint x=r.x,y=r.y,right=x+r.width,top=y+r.height;
+    glPushAttrib(GL_SCISSOR_BIT);
+    if (glIsEnabled(GL_SCISSOR_TEST)) {
+        GLint prior[4];
+        glGetIntegerv(GL_SCISSOR_BOX,prior);
+        x=(std::max)(x,prior[0]);
+        y=(std::max)(y,prior[1]);
+        right=(std::min)(right,prior[0]+prior[2]);
+        top=(std::min)(top,prior[1]+prior[3]);
+    }
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(x,y,(std::max)(0,right-x),(std::max)(0,top-y));
+    targetClip=true;
+}
 double worst = 0;
 enum Mode { Disabled, Marker, Roundtrip, Solid, Kite };
 
@@ -457,6 +481,10 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
         !sable::family(key.palette)) ++worldStats.key;
     if (miniature && !surface) {
         if (scenery.triangles) flush();
+        // Flyables retain their retail projection. Never clip 2D HUD text.
+        if (worldPass && depthBatch(v,count,4096) &&
+            (fleet::identify(key) || plates::mapped(key) || sable::family(key.palette)))
+            clipRetailTarget();
         return;
     }
     // Finish the preceding fighter without dropping the first world material.
@@ -675,6 +703,10 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
 }
 
 void end() {
+    if (targetClip) {
+        glPopAttrib();
+        targetClip=false;
+    }
     if (staged || lateFragment) scene::end();
     lateFragment=false;
 }
@@ -766,6 +798,18 @@ static bool fitKite(Frame& result,bool preview) {
     return crossing.ready ? crossing.fit(candidate,result,wall) : tunnelview::bow(candidate,result,wall);
 }
 
+// Keep the tracked rigid frame orthonormal. Apply profile corrections only
+// to the submitted copy, including a retry from the previous frame.
+static bool drawStudy(Frame pose,const Box* miniature=nullptr) {
+    if (pose.hull==Hull::World) {
+        const auto& axes=world_hulls::profiles[pose.worldIndex].axes;
+        pose.across=pose.across*axes.x;
+        pose.up=pose.up*axes.y;
+        pose.forward=pose.forward*axes.z;
+    } else pose=fleet::study(pose);
+    return airframe::draw(pose,background,false,miniature);
+}
+
 static bool drawWorld(const world_hulls::Group& group) {
     ++worldStats.groups;
     if (!plates::enabled() || !background.behind(group.box)) {
@@ -810,10 +854,15 @@ static bool drawWorld(const world_hulls::Group& group) {
         else ++worldStats.geometry;
         return false;
     }
-    if (!airframe::draw(pose,background,false,group.miniature ? &group.box : nullptr)) {
+    // Preserve measured depth but use the entire dial as the optical frame.
+    // airframe fits the rotated corners uniformly and intersects the GL scissor.
+    Box pane=targetPane;
+    pane.nearQ=group.box.nearQ;
+    pane.farQ=group.box.farQ;
+    if (!drawStudy(pose,group.miniature ? &pane : nullptr)) {
         // The asset can still fail projection when its rotated bounds
         // touch the eye. Retry only a previously submitted matching pose.
-        if (!lock || held || !airframe::draw(lock->pose,background)) {
+        if (!lock || held || !drawStudy(lock->pose)) {
             ++worldStats.drawFailed;
             return false;
         }
@@ -848,8 +897,8 @@ static bool drawFighter(Frame& pose,bool fit,Hull hull,const Region& r,bool trac
             }
         }
     }
-    if (!airframe::draw(pose,background)) {
-        if (!fit || !lock || !airframe::draw(lock->pose,background)) return false;
+    if (!drawStudy(pose)) {
+        if (!fit || !lock || !drawStudy(lock->pose)) return false;
         fit=false;
         pose=lock->pose;
     }
@@ -871,7 +920,8 @@ void flush() {
         auto submit=[](const world_hulls::Group& group) {
             if (drawWorld(group)) return;
             const auto& b=group.box;
-            if (course.empty()) scene::restore();
+            if (group.miniature) scene::restoreRegion(targetPane.left,targetPane.top,targetPane.right,targetPane.bottom);
+            else if (course.empty()) scene::restore();
             else scene::restoreRegion(b.left,b.top,b.right,b.bottom);
             ++restored;
         };
@@ -909,8 +959,9 @@ void flush() {
                 char flag[2];
                 if (pose.hull!=Hull::World && pose.view.units==1 &&
                     !(GetEnvironmentVariableA("TACHYON_VFX",flag,sizeof(flag))==1 && flag[0]=='0')) {
-                    drive::draw(pose,drive::Halo,.55);
-                    drive::draw(pose,drive::Jet,.55);
+                    const auto study=fleet::study(pose);
+                    drive::draw(study,drive::Halo,.55);
+                    drive::draw(study,drive::Jet,.55);
                 }
                 ++fitted;
                 ++replaced;

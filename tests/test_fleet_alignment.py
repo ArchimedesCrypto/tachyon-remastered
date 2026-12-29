@@ -85,7 +85,7 @@ int main() {
         }
         Frame p{};
         assert(g.fit(p) && p.hull==profile.hull);
-        report(p);
+        report(fleet::study(p));
     }
 }
 """

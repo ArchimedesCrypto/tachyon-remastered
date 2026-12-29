@@ -337,7 +337,9 @@ static void flight(unsigned number) {
                 if (inset) {
                     const double x=(i%width+.5-480)/4.5,y=480-(i/width+.5)/4.5;
                     assert(x>=7 && x<=92 && y>=369 && y<=444);
-                    assert(x>=20 && x<=80 && y>=376 && y<=436);
+                    // Normalized projection uses the inset, independent of
+                    // the 60-unit input silhouette used to identify the pass.
+                    assert(x>=10 && x<=89 && y>=372 && y<=441);
                 }
             }
             assert(lit>100);

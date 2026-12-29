@@ -9,7 +9,7 @@
 namespace world_hulls {
 using namespace registration;
 
-struct Profile { const char *label, *path; unsigned unit; int source; double metres; };
+struct Profile { const char *label, *path; unsigned unit; int source; double metres; Vec axes{1,1,1}; };
 struct Mask {
     uint64_t words[3];
     bool has(unsigned i) const { return (words[i/64]>>(i%64))&1; }
