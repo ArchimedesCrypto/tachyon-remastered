@@ -20,6 +20,12 @@ inline bool family(unsigned palette) {
            palette==passage;
 }
 
+// Report the first failed test on each attempted camera path.
+struct Failure {
+    const char** reason=nullptr;
+    bool operator()(const char* why) const { if (reason) *reason=why; return false; }
+};
+
 struct Patch { uint64_t tag; unsigned w, h; };
 constexpr Patch patches[] = {
     {0x402b3dd3077943d7ULL,32,32}, {0xccc8addaa5437004ULL,64,64},
@@ -170,21 +176,21 @@ inline bool swingView(const Region& env, unsigned mask, Vec origin,Vec up,Vec fo
            origin.y>.42 && forward.y>.19 && forward.z<-.1;
 }
 
-inline bool distant(const Candidate& input, unsigned mask, Frame& out, bool swing=false) {
+inline bool distant(const Candidate& input, unsigned mask, Frame& out, bool swing=false, Failure fail={}) {
     const bool farLevel=mask==farMask;
     const bool toward=mask==approaching || mask==crossing;
     const bool added=swing && mask==broadside;
     if ((!farLevel && !toward && mask!=middleMask && !added) || input.palette!=flight ||
-        input.batches!=(farLevel ? 8u : mask==approaching ? 9u : added ? 11u : 10u)) return false;
+        input.batches!=(farLevel ? 8u : mask==approaching ? 9u : added ? 11u : 10u)) return fail("lod");
     const Region& env=input.envelope;
     if (env.invalid || env.edge || !centered(env,204,365,212,274) ||
         !(env.q0>1./385 && env.q0<env.q1 && env.q1<1./73) ||
         (!swing && (farLevel ? (env.points<435 || env.points>564) :
           toward ? (env.points<720 || env.points>828) : (env.points<585 || env.points>708))) ||
         input.backgroundQ>=env.q0 || (input.foregroundQ && input.foregroundQ<=env.q1))
-        return false;
+        return fail("envelope");
     const Region* references[]={&input.nose,&input.drive,&input.pod,&input.brace,&input.post};
-    for (const auto* r:references) if (r->batches!=1 || !r->complete()) return false;
+    for (const auto* r:references) if (r->batches!=1 || !r->complete()) return fail("landmarks");
     const Vec a=input.nose.estimate(), b=input.drive.estimate(), c=input.pod.estimate();
     const double span=(a-b).length(), bow=(a-c).length(), aft=(b-c).length();
     const bool foreshortened=!swing && farLevel && env.points==507 &&
@@ -200,10 +206,10 @@ inline bool distant(const Candidate& input, unsigned mask, Frame& out, bool swin
         bow>2.41 && bow<=2.43 && aft>4.65 && aft<4.72;
     if (!foreshortened && !approachingEdge &&
         !(span>6.02 && span<6.49 && bow>2.43 && bow<4.14 && aft>2.74 && aft<4.72))
-        return false;
+        return fail("distances");
     const Vec forward=(a-b)*(1/span), normal=forward.cross(b-c);
     const double separation=normal.length();
-    if (!(separation>1.17 && separation<1.92)) return false;
+    if (!(separation>1.17 && separation<1.92)) return fail("axis");
     const Vec across=normal*(-1/separation), up=forward.cross(across);
     const Vec origin=b+forward*(nozzle*size-.08)-up*(height*size+.081);
     const Vec brace=input.brace.estimate(), post=input.post.estimate();
@@ -213,7 +219,7 @@ inline bool distant(const Candidate& input, unsigned mask, Frame& out, bool swin
               aft>3.05 && aft<3.83 && (origin-brace).length()<1.51 &&
               (origin-post).length()<1.56 && (a-post).length()>1.66 &&
               (a-post).length()<2.34 && (b-brace).length()>3.48 &&
-              (b-brace).length()<4.36 && swingView(env,mask,origin,up,forward))) return false;
+              (b-brace).length()<4.36 && swingView(env,mask,origin,up,forward))) return fail("swing");
         out={origin,across,up,forward,size,std::fabs(span/6.26-1),unsigned(Handoff),{},Hull::Sable};
         return true;
     }
@@ -223,13 +229,13 @@ inline bool distant(const Candidate& input, unsigned mask, Frame& out, bool swin
           origin.x>-.67 && origin.x<-.19 && origin.y>.19 && origin.y<.82 &&
           forward.x>.19 && forward.x<.59 && forward.y>-.16 && forward.y<.04 &&
           forward.z>.79 && d>90 && d<175 && span>6.24 && separation<1.63 &&
-          (origin-post).length()<1.67 && (origin-brace).length()<1.55)) return false;
+          (origin-post).length()<1.67 && (origin-brace).length()<1.55)) return fail("approach");
     if (!(up.y>.76 && d>(farLevel ? 145 : 79) && d<(farLevel ? 370 : 176) &&
           origin.x> -9.5 && origin.x<1.4 && std::fabs(origin.y)<1.65 &&
           1/env.q0<d+6.65 && 1/env.q1>d-6.65 &&
           (origin-brace).length()<1.65 && (origin-post).length()<1.75 &&
           (a-post).length()>1.65 && (a-post).length()<2.7 &&
-          (b-brace).length()>3.08 && (b-brace).length()<4.44)) return false;
+          (b-brace).length()>3.08 && (b-brace).length()<4.44)) return fail("distant");
     out={origin,across,up,forward,size,std::fabs(span/6.26-1),0u,{},Hull::Sable};
     return true;
 }
@@ -409,8 +415,8 @@ inline bool dive(const Region& env,unsigned mask,Vec origin,Vec up,Vec forward) 
 }
 
 inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out, bool bars=false,
-                bool fullSky=false, bool recentCockpit=false) {
-    if (input.palette==passage) return false;
+                bool fullSky=false, bool recentCockpit=false, Failure fail={}) {
+    if (input.palette==passage) return fail("passage");
     const bool cinematic=bars && !preview && input.palette!=berth;
     const bool spinning=fullSky && !bars && !preview && input.palette!=berth &&
                         orbitSet(mask,input.batches);
@@ -420,38 +426,39 @@ inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out,
     const bool clippedPost=spinning && input.envelope.edge && input.post.edge &&
         input.drive.complete() && input.post.points>=6 && !input.post.invalid;
     if (mask>>16) {
-        if (cinematic) return distant(input,mask,out);
-        return !bars && !preview && fullSky && recentCockpit && distant(input,mask,out,true);
+        if (cinematic) return distant(input,mask,out,false,fail);
+        if (bars || preview || !fullSky || !recentCockpit) return fail("sweep-context");
+        return distant(input,mask,out,true,fail);
     }
     if (!family(input.palette) || (mask & required)!=required || mask>=1u<<15 ||
         input.batches<12 || input.batches>15 || input.nose.batches!=1 ||
         input.drive.batches>1 || input.pod.batches!=1 || input.post.batches!=1 ||
         input.brace.batches!=1 || input.drive.invalid || input.drive.edge ||
         !input.nose.complete() || (!input.post.complete() && !clippedPost) || !input.pod.complete() ||
-        !input.brace.complete()) return false;
+        !input.brace.complete()) return fail("landmarks");
     const Region& env = input.envelope;
     if (env.invalid || (env.edge && !spinning) || env.points<765 || env.points>1260 ||
-        !(env.q0>0 && env.q0<env.q1 && env.q1<.25)) return false;
+        !(env.q0>0 && env.q0<env.q1 && env.q1<.25)) return fail("envelope");
     if (input.backgroundQ>=env.q0 || (input.foregroundQ && input.foregroundQ<=env.q1))
-        return false;
+        return fail("depth");
     const bool dock = input.palette==berth;
     const bool chase = !preview && !dock && !cinematic && !spinning;
     if (preview) {
         if (input.palette!=flight || input.backgroundQ || input.foregroundQ || !centered(env,379,514,318,369) ||
-            env.q0<=1./150 || env.q1>=1./100) return false;
+            env.q0<=1./150 || env.q1>=1./100) return fail("card");
     } else if (dock) {
         if (!centered(env,227,416,149,340) || env.q0<=1./112 || env.q1>=1./21 ||
-            env.points<935 || input.batches!=14) return false;
+            env.points<935 || input.batches!=14) return fail("berth");
     } else if (cinematic) {
         if (input.batches<13 || !centered(env,98,544,74,406) ||
-            !(env.q0>1./115 && env.q1<1./8)) return false;
+            !(env.q0>1./115 && env.q1<1./8)) return fail("cinema");
     } else if (spinning) {
-        if (env.points<830 || env.points>1170 || env.q0<1./102 || env.q1>=1./4) return false;
+        if (env.points<830 || env.points>1170 || env.q0<1./102 || env.q1>=1./4) return fail("orbit-range");
     } else {
         // A matched paint family can also occur on distant actors in story scenes.
         // The rear camera sits within a narrow distance band over the player.
         if (env.q1<1./10 || env.q0<1./19 || env.x0>215 || env.x1<425 ||
-            env.y0>209 || env.y1<326 || !(mask & (1u<<11))) return false;
+            env.y0>209 || env.y1<326 || !(mask & (1u<<11))) return fail("chase-range");
     }
     const View view = preview ? personnel : View{};
     auto point = [view](const Region& r) { return r.local(view).estimate(); };
@@ -467,28 +474,28 @@ inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out,
         input.drive.q0>1./105 && input.drive.q1<1./79 &&
         input.drive.q1<input.drive.q0*1.015 && input.post.complete();
     const bool backup = !input.drive.complete() && !sliver && !narrow;
-    if (backup && !preview && !(spinning && mask==0x73ff && !input.drive.batches)) return false;
+    if (backup && !preview && !(spinning && mask==0x73ff && !input.drive.batches)) return fail("drive");
     const Vec a=point(input.nose), b=point(backup ? input.post : input.drive), c=point(input.pod);
-    if ((a-point(input.brace)).length()>.53 || (b-point(input.post)).length()>.68) return false;
+    if ((a-point(input.brace)).length()>.53 || (b-point(input.post)).length()>.68) return fail("supports");
     const double span=(a-b).length(), bow=(a-c).length(), aft=(b-c).length();
     const double error=std::fmax(std::fabs(span/6.34-1),
         std::fmax(std::fabs(bow/2.55-1), std::fabs(aft/4.40-1)));
     const double normalLimit=preview ? .078 : spinning && env.q1>.085 ? .096 : .053;
-    if (!(error<normalLimit || (leaving && error<.079))) return false;
+    if (!(error<normalLimit || (leaving && error<.079))) return fail("distances");
     const Vec forward=(a-b)*(1/span);
     const Vec normal=forward.cross(b-c);
     const double separation=normal.length();
-    if (!(separation>1.14 && separation<1.72)) return false;
+    if (!(separation>1.14 && separation<1.72)) return fail("axis");
     const Vec across=normal*(-1/separation);
     const Vec up=forward.cross(across);
-    if (!(up.y>.8 || leaving)) return false;
+    if (!(up.y>.8 || leaving)) return fail("up");
     const Vec socket=backup ? b-up*.189 : b-forward*.08-up*.081;
     const Vec origin=socket+(forward*nozzle-up*height)*size;
     const double d=-origin.z;
     if (std::fabs(origin.x)>(cinematic ? 10. : dock ? 3.15 : 1.6) || std::fabs(origin.y)>.99 ||
-        !(1/(env.q0*view.units)<d+6.65 && 1/(env.q1*view.units)>d-6.65)) return false;
-    if (preview && !(d>60 && d<65 && up.y>.96)) return false;
-    if (dock && !(d>28 && d<106 && forward.z>.65)) return false;
+        !(1/(env.q0*view.units)<d+6.65 && 1/(env.q1*view.units)>d-6.65)) return fail("origin");
+    if (preview && !(d>60 && d<65 && up.y>.96)) return fail("card-pose");
+    if (dock && !(d>28 && d<106 && forward.z>.65)) return fail("berth-pose");
     if (cinematic) {
         // The passing launch camera is off axis. The close loss camera stays
         // centered. Neither provides a stable player identity outside its shot.
@@ -502,14 +509,14 @@ inline bool fit(const Candidate& input, unsigned mask, bool preview, Frame& out,
             forward.x>.39 && forward.y>-.11 && forward.y<.12 &&
             origin.x>-.85 && origin.x<-.11 && origin.y>.07 && origin.y<.61 &&
             separation>1.20 && separation<1.5 && span>6.10 && span<6.55;
-        if (!launch && !arrival && !loss) return false;
+        if (!launch && !arrival && !loss) return fail("shot");
     }
     const bool transition=spinning && !(error<normalLimit && orbitView(env,origin,up,forward));
     if (transition && !(leaving && error<.079 && !backup &&
         span>6.19 && span<6.39 && separation>1.36 &&
-        (departureView(env,origin,up,forward) || dive(env,mask,origin,up,forward)))) return false;
-    if (spinning && (separation<1.26 || separation>(transition ? 1.70 : 1.66) || !(span>6.17 && span<6.59))) return false;
-    if (chase && !(d>8.5 && d<11.5 && forward.z<-.85 && std::fabs(origin.x)<.65)) return false;
+        (departureView(env,origin,up,forward) || dive(env,mask,origin,up,forward)))) return fail("transition");
+    if (spinning && (separation<1.26 || separation>(transition ? 1.70 : 1.66) || !(span>6.17 && span<6.59))) return fail("orbit-axis");
+    if (chase && !(d>8.5 && d<11.5 && forward.z<-.85 && std::fabs(origin.x)<.65)) return fail("chase-pose");
     const unsigned support=transition ? unsigned(Handoff) : chase ? unsigned(Chase) :
         spinning ? ((backup ? unsigned(WithoutDrive) : 0u) | (env.edge ? unsigned(Edge) : 0u)) : 0u;
     out={origin,across,up,forward,size,error,support,view,Hull::Sable};

@@ -273,6 +273,7 @@ class Desktop:
         uhd=False,
         widescreen=False,
         survey=False,
+        mako_trace=False,
         study=None,
         shape=None,
         kite_revision=None,
@@ -291,6 +292,7 @@ class Desktop:
             shape is None or (shape in SHAPES and study == "enamel"),
             "The placement test requires --glide --study enamel",
         )
+        require(not mako_trace or shape == "kite", "Mako replay needs --shape kite")
         if kite_revision is not None or sable_revision is not None:
             require(shape == "kite", "Choose --shape kite to test ship revisions")
         cfg = video_settings(hardware, resolution, glide, uhd)
@@ -349,6 +351,8 @@ class Desktop:
                         self.run("sh", "-ec", f"set -C; cat > {stream.FILENAME}", input_data=stream.pack())
                 if mesh or widescreen:
                     self.stage_rooms(widescreen)
+                if mako_trace:
+                    self.run("sh", "-ec", "set -C; : > LabMako.trace")
                 if survey:
                     self.run("sh", "-ec", "set -C; : > LabSurvey.enabled")
                 if shape:

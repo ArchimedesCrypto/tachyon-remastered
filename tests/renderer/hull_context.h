@@ -11,7 +11,16 @@
 
 OpenGLStruct OpenGL{};
 GlideStruct Glide{};
+#ifdef TEST_PLACEMENT_LOG
+void GlideMsg(const char* format,...) {
+    va_list args;
+    va_start(args,format);
+    vprintf(format,args);
+    va_end(args);
+}
+#else
 void GlideMsg(const char*,...) {}
+#endif
 namespace presentation {
 Layout active{};
 bool widePlate=false;

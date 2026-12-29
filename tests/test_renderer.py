@@ -77,6 +77,26 @@ class RendererTests(unittest.TestCase):
                 table = source.split(f"constexpr RegionKey {room}[]", 1)[1].split("// Hangar", 1)[0]
                 self.assertEqual(re.findall(r"0x([0-9a-f]+)ULL", table), expected.split())
 
+    def test_mako_trace_replays_geometry_and_depth(self):
+        with tempfile.TemporaryDirectory() as work:
+            fixture = Path(work) / ("fixture.exe" if os.name == "nt" else "fixture")
+            replay = Path(work) / ("replay.exe" if os.name == "nt" else "replay")
+            compile_fixture(HERE / "renderer" / "sable_trace.cpp", fixture)
+            compile_fixture(INCLUDE.parent / "lab" / "mako_replay.cpp", replay)
+            log = subprocess.check_output([fixture], cwd=work, timeout=10)
+
+            def run(data):
+                return subprocess.run([replay], input=data, capture_output=True, cwd=work, timeout=10)
+
+            result = run(b"Placement: unrelated\n" + log)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(b"candidates=7 failed=6 changed=0", result.stderr)
+            self.assertIn(b"next=54a4f32953fa5df2", result.stdout)
+            self.assertIn(b"outcome=held", result.stdout)
+            self.assertEqual(run(log.replace(b"untracked", b"other")).returncode, 1)
+            self.assertEqual(run(log[:-20]).returncode, 2)
+            self.assertEqual(run(b"").returncode, 2)
+
     def test_registration_rejects_ambiguous_and_incomplete_groups(self):
         with tempfile.TemporaryDirectory() as work:
             exe = Path(work) / ("registration.exe" if os.name == "nt" else "registration")

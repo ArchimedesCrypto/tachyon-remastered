@@ -95,3 +95,71 @@ build inputs. The test uses synthetic bounds and checks stock and scenery
 pixels as well as the submitted pose. Live confirmation still needs both
 F2 moves at speed, zoom before steering, F1 return and a check of all
 three outlets under power.
+
+### Mako57 follow-up and fit replay
+
+The Alpha retest at 550 retained Sable in the settled rear view. Of 1,793
+candidate presentations, 47 missed the fit and 13 of those were held.
+The interval ending at 1080 had 20 inconsistent fits during zoom and
+steering (40 of 43 sweeps drawn). Repeat F2 after Delete had 14 through
+1560 despite 20 of 20 sweeps drawn. Both intervals ended their miss reports
+on the halo key. The remaining inconsistent fit ended on dust through 1320.
+The other 12 misses were incomplete, 11 through 840 and one through 2640.
+The dark ramp sample alone cannot be assigned to a particular group.
+The isolated patch and long, merged plume need a separate light-pass check.
+
+These totals lack the candidate inputs. Older rounded surveys have some
+rear groups with mask `0x1dff` ending on dust. Those lack material bit 9
+and cannot establish the cause of the two longer episodes. Keep the
+existing camera gates, scale and history deadlines until a failing group
+can be replayed.
+
+**Capture.** With a lab driver built from this revision, add `--mako-trace`
+to a fresh isolated desktop. It stages `LabMako.trace` in the working
+directory before launch. The switch is independent of `--survey`.
+
+```powershell
+python -m tools.lab --session makoreplay start --gpu --glide --uhd --widescreen --study enamel --shape kite --mako-trace
+```
+
+Restore the desired pilot before launch. Include the ramp, settled F2,
+Insert and Page Up before steering, Delete, F1 and repeat F2 at 550.
+After normal game exit, save the log before stopping the desktop. Keep
+it private. For example, from an x86 Visual Studio developer PowerShell
+at the repo root, use a fresh scratch directory on D:
+
+```powershell
+$work = New-Item -ItemType Directory -Path "D:\Temp\mako-$(New-Guid)"
+docker cp ttf-lab-makoreplay:/home/pilot/OpenGLid.log "$work/flight.log"
+cl /nologo /EHsc /std:c++17 /O2 /Itools/glide tools/lab/mako_replay.cpp "/Fo$work/replay.obj" "/Fe$work/replay.exe"
+Get-Content "$work/flight.log" | & "$work/replay.exe" > "$work/replay.txt"
+$LASTEXITCODE
+Select-String -Path "$work/replay.txt" -Pattern 'outcome=(stock|held|draw-failed)|Mako extras'
+```
+
+**Interpretation.** Use the same solver revision for the first replay.
+Exit 0 means every recorded fit decision matched, 1 reports a difference
+and 2 indicates missing or malformed records. A matched rejection is a
+successful replay. Frame indices start at zero, before the presentation
+counter increments. Each `Mako1` line covers one candidate, including
+successes and holds, up to 4,096 per process. Separate `Mako extras`
+lines (also capped at 4,096) summarize gated detail bits and late material
+bits after collection closed. These bits never enter the fit.
+
+The replay prints `primary/rear/orbit/reason/fallback/support`. A dash
+marks an unused field. The first three fields identify the successful
+path or first failing check on each attempted path. The last three give
+the combined decision, counter category and support bits before drawing.
+`next` is the interrupting texture tag or zero outside a textured batch.
+`outcome` records what the renderer did after fitting. A held draw can
+coexist with a failed fit.
+
+The shared record layout in `tools/glide/sable_trace.h` includes both
+palettes, mask and batch count, sky edges, bars, panel bits, rear and
+departure budgets, tunnel state, bias bits, split and rejection state,
+foreground and background Q, peak depth under the envelope, flyby
+aggregates and all nine regions with counts, flags and bounds. Finite
+doubles use 17 significant digits. No vertices, textures or images are
+logged. Replay starts at the assembled candidate and verifies the pose
+and clearance decisions. It does not reconstruct batching, previous
+poses, asset submission, depth-buffer pixels or exhaust rendering.
