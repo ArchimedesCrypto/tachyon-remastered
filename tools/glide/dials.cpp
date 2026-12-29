@@ -506,11 +506,11 @@ void illustrate(HullIcon icon,Rect box,int stride,Enamel* image) {
     // shaded flank. Widths are full widths perpendicular to the spine.
     const auto rib=[&](double x,double y,double u,double v,double start,double end,double light) {
         const double dx=u-x,dy=v-y,len=std::sqrt(dx*dx+dy*dy);
-        const double pad=std::max(start,end)*.5;
-        const int l=std::max(0,int((std::min(x,u)-pad)*density));
-        const int t=std::max(0,int((std::min(y,v)-pad)*density));
-        const int r=std::min(w,int((std::max(x,u)+pad)*density+1));
-        const int b=std::min(h,int((std::max(y,v)+pad)*density+1));
+        const double pad=(std::max)(start,end)*.5;
+        const int l=(std::max)(0,int(((std::min)(x,u)-pad)*density));
+        const int t=(std::max)(0,int(((std::min)(y,v)-pad)*density));
+        const int r=(std::min)(w,int(((std::max)(x,u)+pad)*density+1));
+        const int b=(std::min)(h,int(((std::max)(y,v)+pad)*density+1));
         for (int row=t;row<b;++row) for (int col=l;col<r;++col) {
             const double a=(col+.5)/density-x,c=(row+.5)/density-y;
             const double s=(dx*a+dy*c)/(len*len);
@@ -519,9 +519,9 @@ void illustrate(HullIcon icon,Rect box,int stride,Enamel* image) {
             const double dist=(dx*c-dy*a)/len;
             if (width<=0 || 2*std::fabs(dist)>width) continue;
             const double q=dist/width+.5;
-            const double crest=std::max(0.,1-std::fabs(q-.33)*8);
+            const double crest=(std::max)(0.,1-std::fabs(q-.33)*8);
             const double value=q>.94 ? .18 : .27+.50*(1-q)+.38*crest;
-            image[row*stride+col].light=(unsigned char)std::min(255.,value*light);
+            image[row*stride+col].light=(unsigned char)(std::min)(255.,value*light);
         }
     };
     const auto jet=[&](double x,double y,double radius) {
