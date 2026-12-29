@@ -116,8 +116,7 @@ Up to 32 station decisions survive scratch flushes until presentation.
 Overlapping stock with a compatible owner and depth prevents a later
 upgrade. A repeat contained by one submitted instance is discarded.
 The scanner and Sol launch use their existing paths. The log reports
-station totals alongside the periodic world counters and details for up
-to three accepted and three rejected fits per study per session.
+station totals alongside the periodic world counters.
 
 In the x86 control run on a5129b8, a fragment followed by a flush and a
 full yard produced one restore and one model draw. Two full groups and a
@@ -131,6 +130,68 @@ Strong clipping or unrecognized materials can still leave the station in
 stock art. Unknown draws arriving after an upgrade cannot be retracted.
 Verify the Luna pan and Earth approach in a fresh flight before judging
 the live result.
+
+### Compatibility after the 471745c Steam run (#34)
+
+The Luna crossing lost the displaced blue flash (0 of 117 sampled frames,
+previously 13 of 116), but the flight ended with **zero** upgraded station
+submissions, 6,177 rejected groups and 5,393 subsequent stock decisions.
+These count groups, not frames. From frame 8640 to 8760 there were 120
+more rejections and no additional prior-stock decisions. From 9000 to 9120
+both counts rose by 120. Splits alone cannot explain every failure.
+
+* The Luna descriptor points to Mira Vista. Its 2,277-face group at
+  frames 8836–8838 reached only six or seven of 15 projected centres.
+  A match on the towers alone cannot explain the other visible modules.
+* At Earth the same 289-face count alternated between Atlantic and
+  Ganymede with two or three hits. Both have related landing platforms,
+  bays and nodes. A vote on those parts is ambiguous. Atlantic is absent
+  from the sector inventory. Independent Shipyard uses a different assembly
+  from the registered orbital yard. No sector information enters placement.
+* The old log lacks the other groups' poses, owner masks and flush causes.
+  It cannot distinguish a split from a different instance, different LOD,
+  unrecognized upload or inaccurate registration in those particular frames.
+  The probe denominator already excludes offscreen centres. Occlusion can
+  hide an in-frustum part, but a missing sample does not prove occlusion.
+  The existing six-hit, 80% test and live-geometry veto still apply.
+
+The reproducible ordering failure occurs when another recognized opaque
+object needs the scratch target between station modules. Committing the
+first fragment prevents a later group from replacing the complete station.
+The driver can now park the unfinished group and its pixels together on
+the idle distant layer. The interrupting draw has its own depth-tested
+submission or restore. Only compatible materials continue the group.
+Explicit flushes drain both layers before a clip, camera or buffer change.
+A previously restored fragment still vetoes replacement. Independently
+verified instances with different camera-space centres can overlap.
+
+A second set of 32 measurements per kit covers other modules, including
+habitation sections and arrays on Mira Vista and paired bays on the other
+two. It can supply a missing rigid pose, never override a contradictory
+one. Each remaining candidate must pass coverage at its own pose. Two
+passing kits are ambiguous. No cross-frame pose authorizes these draws.
+
+The x86 WGL replay also submits parts in OCF order and reversed order.
+It projects the three kits at depth 3,222.4 and culls faces crossing the
+640 × 480 frustum. Each kit gets eight moving frames with interruptions
+at 2,277 faces for Mira Vista or 289 for the other two, alternating with
+splits at half the original face count. These are synthetic cuts based
+on logged sizes. The live order and camera rotation are unknown. For
+example, the clipped Mira Vista replay still has 5,503–5,761 faces across
+both groups. It cannot establish that the missing geometry reached Glide
+in the original pan. Red stock and green/blue intervening pixels test
+which layers survive. Separate controls remove the primary landmarks,
+force a flush, repeat the assembly, translate a second instance and
+submit 975 Atlantic-compatible faces from Independent Shipyard in both
+orders. The last case must retain stock.
+
+For the next flight, correlate `Station:` and `Station group:` by frame
+and group. Compare first material, competing fits, observed/expected probe
+masks, live hits, interruption count (`bridged`) and the final decision.
+The detail budget is six examples per kit for each of missing pose, failed
+coverage and accepted coverage, plus eight examples per decision type.
+A submit attempt still needs a successful model draw. Check the cumulative
+`drawn` count alongside the pan and stationary footage.
 
 ## Verification limits
 

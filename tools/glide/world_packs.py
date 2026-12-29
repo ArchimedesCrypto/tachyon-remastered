@@ -335,6 +335,43 @@ def landmarks(entries, source):
     return len(faces), span, marks
 
 
+def station_marks(entries, source):
+    """Independent rigid solve when the original tower/platform is clipped."""
+    from tools.studio import ocf_probe as probe
+    import numpy as np
+
+    parts = probe.assemble(entries, source)
+    paths = {k.upper(): path.upper() for _, (k, path, *_) in probe.config(entries[source])["PAKS"]}
+    faces = probe.triangles(parts)
+    keys = np.concatenate([np.repeat(paths[p["key"]], len(probe.triangles({k: p})))
+                           for k, p in parts.items()])
+    center = (faces.min((0, 1)) + faces.max((0, 1))) / 2
+    scale = 50000 / np.linalg.norm(np.ptp(faces, axis=(0, 1)))
+    edges = np.rint(np.sort(np.linalg.norm(faces - np.roll(faces, 1, axis=1), axis=2), axis=1) * scale).astype(int)
+    centers = np.rint((faces.mean(1) - center) * scale).astype(int)
+    result = []
+    # Keep complete signature families, including both landing bays. No
+    # observation can be assigned to a particular copy by arrival order.
+    if source == "MIRVISTA.OCF":
+        plan = (("IHABMAIN", 7, 2), ("IARRAY", 2, 2), ("ILANDBAY", 1, 8), ("INODE2", 2, 3))
+    else:
+        plan = (("ILANDBAY", 2, 8), ("INODE2", 1, 4), ("ICOMTWR", 1, 12))
+    for stem, copies, limit in plan:
+        indices = np.flatnonzero(keys == stem + ".PAK")
+        for i in indices[np.argsort(-edges[indices, 0], kind="stable")]:
+            group = np.flatnonzero(np.abs(edges - edges[i]).max(1) <= 3)
+            if (len(group) != copies or i != group.min() or np.any(keys[group] != keys[i])
+                    or np.any(edges[group] != edges[i])):
+                continue
+            result.extend((*edges[j], *centers[j]) for j in group)
+            limit -= 1
+            if not limit:
+                break
+        if limit:
+            raise ValueError(f"Missing {source} signatures for {stem}")
+    return result
+
+
 def station_anchors(entries, source):
     """Coarse module centres for an independent check of the entire projection."""
     import numpy as np
@@ -439,7 +476,9 @@ def headers(entries):
         rows.append(f"    {{{names.index(name)},{{ // {name}")
         anchors = ["{" + ",".join(map(str, point)) + "}" for point in station_anchors(entries, SOURCES[name])]
         rows.extend("        " + ",".join(anchors[i:i+4]) + "," for i in range(0, len(anchors), 4))
-        rows.append("    }},")
+        rows.append("    },{geometry[%d].faces,geometry[%d].span,32,{" % (names.index(name), names.index(name)))
+        rows.extend("        {" + ",".join(map(str, mark)) + "}," for mark in station_marks(entries, SOURCES[name]))
+        rows.append("    },true}},")
     yield "world_keys.h", rows + ["};"]
 
 
