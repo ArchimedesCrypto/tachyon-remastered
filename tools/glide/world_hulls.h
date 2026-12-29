@@ -67,6 +67,19 @@ struct Landmarks {
     struct Match { Vec local, camera; };
     Match matches[32]{};
     unsigned matched=0,seen=0;
+
+    // Two separated centroids can measure translation with a known
+    // orientation. They cannot establish identity or recover roll.
+    bool translate(Frame& pose,double span) const {
+        if (matched!=2 || (matches[0].local-matches[1].local).length()<.05*span) return false;
+        auto offset=[&](const Match& m) {
+            return m.camera-(pose.across*m.local.x+pose.up*m.local.y+pose.forward*m.local.z);
+        };
+        const Vec a=offset(matches[0]),b=offset(matches[1]);
+        if ((a-b).length()>.001*span || (a-pose.origin).length()>.1*span) return false;
+        pose.origin=(a+b)*.5;
+        return true;
+    }
     static Vec camera(double x,double y,double q) {
         return {(x-centerX)/(q*focal),(centerY-y)/(q*focal),-1/q};
     }
@@ -222,6 +235,13 @@ struct Group : Landmarks {
         return selected;
     }
 
+    const Landmarks* landmarks(unsigned source) const {
+        const int selected=resolve();
+        if (selected>=0 && profiles[selected].source==int(source)) return this;
+        for (const auto& owner:shared) if (owner.index==source) return &owner;
+        return nullptr;
+    }
+
     bool fit(Frame& pose) const {
         const auto width=box.right-box.left, height=box.bottom-box.top;
         if (!box.valid() || nearest>40*farthest || width<1 || height<1) return false;
@@ -314,8 +334,44 @@ struct Group : Landmarks {
 // Retain only successful submissions. A held frame cannot renew its own
 // deadline. The caller must still have a current, depth-tested observation.
 struct History {
-    struct Lock { Frame pose; Box box; unsigned clean,seen; };
+    struct Lock {
+        Frame pose;
+        Box box;
+        unsigned clean,seen;
+        unsigned palette;
+        bool bars;
+        Vec nose{},drive{};
+        bool sockets=false;
+
+        // Keep the full search window when only two patches survive.
+        Box moved(const Frame& next) const {
+            const Vec delta=next.origin-pose.origin;
+            Box result;
+            for (double x:{box.left,box.right}) for (double y:{box.top,box.bottom})
+                for (double q:{box.farQ,box.nearQ})
+                    if (!result.project(Landmarks::camera(x,y,q)+delta)) return box;
+            return result;
+        }
+    };
     std::vector<Lock> locks;
+
+    // A later material can arrive after a flush in the same display frame.
+    // Only discard a fragment inside one already submitted instance. The
+    // looser motion search below must never suppress a neighbouring hull.
+    bool covered(Hull hull,const Box& box,unsigned frame,const Mask* owners=nullptr) const {
+        if (!box.valid()) return false;
+        bool found=false;
+        for (const auto& item:locks) {
+            if (item.seen!=frame || item.pose.hull!=hull ||
+                (owners && !owners->has(item.pose.worldIndex))) continue;
+            const auto& b=item.box;
+            if (box.left<b.left-2 || box.right>b.right+2 || box.top<b.top-2 ||
+                box.bottom>b.bottom+2 || box.farQ<b.farQ*.98 || box.nearQ>b.nearQ*1.02) continue;
+            if (found) return false;
+            found=true;
+        }
+        return found;
+    }
 
     void advance(unsigned frame) {
         for (auto it=locks.begin();it!=locks.end();)
@@ -323,13 +379,13 @@ struct History {
             else ++it;
     }
 
-    Lock* find(Hull hull,int index,const Box& box,unsigned frame) {
+    Lock* find(Hull hull,int index,const Box& box,unsigned frame,unsigned palette=0,bool bars=false) {
         if (!box.valid()) return nullptr;
         Lock* best=nullptr;
         double score=1;
         for (auto& item:locks) {
             if (item.pose.hull!=hull || (hull==Hull::World && int(item.pose.worldIndex)!=index) ||
-                item.seen==frame || frame-item.clean>10) continue;
+                item.palette!=palette || item.bars!=bars || item.seen==frame || frame-item.clean>10) continue;
             const auto& b=item.box;
             const double dx=(box.left+box.right-b.left-b.right)*.5;
             const double dy=(box.top+box.bottom-b.top-b.bottom)*.5;
@@ -357,10 +413,17 @@ struct History {
         return result;
     }
 
-    void record(Lock* lock,const Frame& pose,const Box& box,unsigned frame,bool held) {
+    void record(Lock* lock,const Frame& pose,const Box& box,unsigned frame,bool held,
+                unsigned palette=0,bool bars=false,const Candidate* ship=nullptr) {
         if (held) { lock->seen=frame; return; }
-        if (lock) *lock={pose,box,frame,frame};
-        else if (locks.size()<256) locks.push_back({pose,box,frame,frame});
+        Lock next{pose,box,frame,frame,palette,bars};
+        if (ship && ship->nose.complete() && ship->drive.complete()) {
+            next.nose=ship->nose.estimate();
+            next.drive=ship->drive.estimate();
+            next.sockets=true;
+        }
+        if (lock) *lock=next;
+        else if (locks.size()<256) locks.push_back(next);
     }
 };
 }

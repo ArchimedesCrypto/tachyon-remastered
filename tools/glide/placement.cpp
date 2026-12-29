@@ -96,6 +96,7 @@ struct Miss {
 Miss misses = {};
 uint64_t nextMaterial = 0;
 bool staged = false, rejected = false;
+bool lateFragment=false;
 double worst = 0;
 enum Mode { Disabled, Marker, Roundtrip, Solid, Kite };
 
@@ -462,14 +463,14 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
     if (surface && (exterior.palette || candidate.batches)) flush();
     // scene::end has returned to the live buffer. A short sprite pass
     // can draw there without splitting the opaque hull on the scratch layer.
-    if (scenery.triangles && !eligible && v && count>0 && count<=8 &&
+    if ((scenery.triangles || exterior.palette) && !eligible &&
         OpenGL.Texture && OpenGL.Blend && !Glide.State.DepthBufferWritting &&
-        Glide.State.DepthBufferMode==GR_DEPTHBUFFER_WBUFFER && depthBatch(v,count)) return;
+        Glide.State.DepthBufferMode==GR_DEPTHBUFFER_WBUFFER && depthBatch(v,count,4096)) return;
     // Untextured station modules can exceed the eight-triangle light
     // budget. Unclassified opaque details have independent hardware
     // depth. Keep their pixels on the live buffer and collect the remaining
     // hull materials across them. Never bridge another known fighter.
-    if (scenery.triangles && !surface && Glide.State.DepthBufferWritting &&
+    if ((scenery.triangles || exterior.palette) && !surface && Glide.State.DepthBufferWritting &&
         Glide.State.DepthBufferMode==GR_DEPTHBUFFER_WBUFFER && !OpenGL.Blend &&
         (!OpenGL.Texture || (eligible && !fleet::identify(key) && !plates::mapped(key) &&
          !sable::family(key.palette))) && depthBatch(v,count,4096) && scene::opaqueDepth()) return;
@@ -528,11 +529,15 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
     // a specific Poseidon or Pegasus material arrives on the same palette.
     const bool driveOnly=candidate.batches && candidate.drive.batches==candidate.batches &&
         candidate.palette==key.palette && !sablePatches && staged;
+    const auto* fleetSurface=eligible ? fleet::identify(key) : nullptr;
+    // Preserve the mixed-owner veto inside fleet::Group::add. Only a
+    // different pass can close the group before handling its first key.
+    if (exterior.palette && !fleetSurface) flush();
     if (mode()==Kite && plates::enabled() && (!candidate.batches || driveOnly) && !wing.batches &&
         !traffic.distant && eligible && v && count>0 && Glide.WindowWidth==640 &&
         Glide.WindowHeight==480 && Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT &&
         (!filePanels || filePanels==7)) {
-        const auto* surface=fleet::identify(key);
+        const auto* surface=fleetSurface;
         if (surface && (exterior.palette || key.tag!=0xb7777635340881c3ULL) &&
             (!driveOnly || surface->owners==1 || surface->owners==2)) {
             if (driveOnly) {
@@ -555,7 +560,21 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
         flush();
         return;
     }
-    if (rejected) return;
+    if (rejected) {
+        // A flush closes the pair solver for this frame, but does not end
+        // the game's material stream. Keep late skin draws off the live
+        // buffer only when the same ship has actually been submitted.
+        if (worldPass && livePalette && key.palette==livePalette && !traffic.distant &&
+            (live.hull==Hull::Kite ? plates::mapped(key) && !fleetSurface :
+             live.hull==Hull::Sable && (sable::bit(key) || sable::outlyingBit(key))) &&
+            depthBatch(v,count,4096)) {
+            Region r;
+            add(r,v,count);
+            if (!r.invalid && history.covered(live.hull,{r.x0,r.y0,r.x1,r.y1,r.q0,r.q1},frameNumber))
+                lateFragment=scene::begin(true);
+        }
+        return;
+    }
     if (!eligible && intervening(key, v, count)) {
         ++effects;
         return;
@@ -655,7 +674,10 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
     if (region) add(*region, v, count);
 }
 
-void end() { if (staged) scene::end(); }
+void end() {
+    if (staged || lateFragment) scene::end();
+    lateFragment=false;
+}
 
 static bool engineEffect(const Frame& pose, unsigned palette, unsigned& used,
                          const materials::Key& key, const TVertexStruct* v, const TColorStruct* color, long count) {
@@ -752,6 +774,8 @@ static bool drawWorld(const world_hulls::Group& group) {
     }
     Frame pose{};
     const bool fit=group.fit(pose);
+    if (!fit && !group.miniature && course.empty() &&
+        history.covered(Hull::World,group.box,frameNumber,&group.owners)) return true;
     int index=fit ? int(pose.worldIndex) : group.resolve();
     if (index<0 && !group.miniature) {
         if (auto* prior=history.shared(group,frameNumber)) index=int(prior->pose.worldIndex);
@@ -767,7 +791,18 @@ static bool drawWorld(const world_hulls::Group& group) {
          pose.worldExtent.length()>1.4*lock->pose.worldExtent.length() ||
          (pose.forward-lock->pose.forward).length()>.5);
     bool held=lock && (!fit || wobble);
-    if (held) pose=lock->pose;
+    bool translated=false;
+    if (held) {
+        pose=lock->pose;
+        const auto* marks=group.landmarks(world_hulls::profiles[index].source);
+        // Only a rigid solution uses the calibrated longitudinal extent.
+        if (!fit && marks && pose.worldExtent.z==g.span && pose.worldExtent.x==0 &&
+            pose.worldExtent.y==0 && group.nearest<=40*group.farthest &&
+            group.triangles<=2*g.faces && marks->translate(pose,g.span)) {
+            translated=true;
+            held=false;
+        }
+    }
     else if (!fit) {
         if (group.nearest>40*group.farthest || group.box.right-group.box.left<1 ||
             group.box.bottom-group.box.top<1) ++worldStats.blocked;
@@ -784,7 +819,7 @@ static bool drawWorld(const world_hulls::Group& group) {
         }
         held=true;
     }
-    if (track) history.record(lock,pose,group.box,frameNumber,held);
+    if (track) history.record(lock,pose,translated ? lock->moved(pose) : group.box,frameNumber,held);
     if (held) ++worldStats.held;
     if (group.miniature) ++worldStats.miniature;
     ++worldStats.drawn;
@@ -795,17 +830,31 @@ static bool drawWorld(const world_hulls::Group& group) {
 static bool drawFighter(Frame& pose,bool fit,Hull hull,const Region& r,bool track) {
     if (!plates::enabled() || !background.behind(r)) return false;
     const Box box{r.x0,r.y0,r.x1,r.y1,r.q0,r.q1};
-    auto* lock=track ? history.find(hull,-1,box,frameNumber) : nullptr;
+    const unsigned palette=exterior.palette ? exterior.palette : candidate.palette;
+    auto* lock=track ? history.find(hull,-1,box,frameNumber,palette,bars) : nullptr;
+    bool translated=false;
     if (!fit) {
         if (!lock) return false;
         pose=lock->pose;
+        // Compare independent material centres, never the midpoint of a
+        // clipped silhouette. Only coherent motion renews the deadline.
+        if (hull==Hull::Kite && lock->sockets && candidate.nose.complete() &&
+            candidate.drive.complete() && !candidate.foregroundQ && !candidate.backgroundQ) {
+            const Vec a=candidate.nose.estimate()-lock->nose;
+            const Vec b=candidate.drive.estimate()-lock->drive;
+            if ((a-b).length()<.08 && a.length()<1) {
+                pose.origin=pose.origin+(a+b)*.5;
+                translated=fit=true;
+            }
+        }
     }
     if (!airframe::draw(pose,background)) {
         if (!fit || !lock || !airframe::draw(lock->pose,background)) return false;
         fit=false;
         pose=lock->pose;
     }
-    if (track) history.record(lock,pose,box,frameNumber,!fit);
+    if (track) history.record(lock,pose,translated ? lock->moved(pose) : box,frameNumber,
+                              !fit,palette,bars,hull==Hull::Kite ? &candidate : nullptr);
     if (!fit) ++worldStats.held;
     return true;
 }
@@ -850,7 +899,10 @@ void flush() {
             }
             const bool identified=exterior.owners && !(exterior.owners&(exterior.owners-1));
             const Hull hull=identified ? exterior.selected().hull : Hull::World;
-            if (drawFighter(pose,fittedHull,hull,exterior.envelope,
+            const auto& r=exterior.envelope;
+            const bool covered=!fittedHull && identified && !filePanels && !r.invalid &&
+                history.covered(hull,{r.x0,r.y0,r.x1,r.y1,r.q0,r.q1},frameNumber);
+            if (!covered && drawFighter(pose,fittedHull,hull,exterior.envelope,
                             identified && !filePanels && variant<0)) {
                 // These exteriors have a verified pose but no measured throttle
                 // pass. Use a steady cruise setting only on flight cameras.
@@ -862,7 +914,7 @@ void flush() {
                 }
                 ++fitted;
                 ++replaced;
-            } else {
+            } else if (!covered) {
                 scene::restore();
                 ++restored;
             }
@@ -955,7 +1007,8 @@ void flush() {
             marker(result, true);
             ++replaced;
         } else if (mode()==Kite && drawFighter(result,fit,sablePatches ? Hull::Sable : Hull::Kite,
-                    candidate.envelope,!preview && !pairedView && !bars && !rejected && sky.full())) {
+                    candidate.envelope,!filePanels && !pairedView && !rejected &&
+                    (sablePatches || candidate.drive.batches!=candidate.batches))) {
             live = result;
             zoomed=chaseview::zoom(candidate,live,sky.full(),!pairedView && !preview &&
                                    !bars && !filePanels && !sablePatches);
@@ -1289,7 +1342,7 @@ void release() {
     airframe::release();
     scene::release();
     restored = replaced = interleaved = effects = 0;
-    staged = rejected = false;
+    staged = rejected = lateFragment = false;
     scenery={};
     worldStats={};
     history={};
