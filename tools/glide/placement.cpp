@@ -40,6 +40,41 @@ struct WorldStats {
     unsigned groups=0, ambiguous=0, geometry=0, blocked=0, drawFailed=0, drawn=0, staging=0;
     unsigned key=0, landmarks=0, held=0, miniature=0;
 } worldStats;
+// A scratch restore commits real pixels. A later group in the same frame
+// cannot undo them. Keep this decision separate from cross-frame tracking.
+struct StationPass {
+    struct Entry { Box box; world_hulls::Mask owners; int drawn; };
+    Entry entries[32];
+    unsigned count=0;
+    std::vector<Vec> unstaged;
+
+    void record(const world_hulls::Group& group,int drawn=-1) {
+        if (group.miniature || !world_hulls::stationKit(group.owners)) return;
+        if (count<32) entries[count++]={group.box,group.owners,drawn};
+    }
+
+    enum Decision { Inspect, Stock, Covered };
+    Decision prior(const world_hulls::Group& group) const {
+        const auto& b=group.box;
+        bool found=false;
+        for (unsigned i=0;i<count;++i) {
+            const auto& e=entries[i];
+            const auto& a=e.box;
+            if (!world_hulls::stationKit(e.owners.intersect(group.owners)) ||
+                b.left>a.right+2 || b.right<a.left-2 || b.top>a.bottom+2 || b.bottom<a.top-2 ||
+                b.nearQ<a.farQ*.98 || b.farQ>a.nearQ*1.02) continue;
+            if (e.drawn<0) return Stock;
+            if (!group.owners.has(e.drawn)) continue;
+            // Never discard an adjacent hull based on overlap alone.
+            if (found || b.left<a.left-2 || b.right>a.right+2 || b.top<a.top-2 ||
+                b.bottom>a.bottom+2 || b.nearQ>a.nearQ*1.02 || b.farQ<a.farQ*.98) return Stock;
+            found=true;
+        }
+        if (found) return Covered;
+        return count==32 ? Stock : Inspect;
+    }
+} stationPass;
+struct StationStats { unsigned stock=0,covered=0,failed=0,drawn=0,reports[sizeof(world_hulls::stations)/sizeof(world_hulls::Station)][2]{}; } stationStats;
 bool wingOriginal=false;
 unsigned wingChecked=0, wingRestored=0, wingDrawn=0, doubleDrawn=0;
 unsigned interruptedPairs=0, sampledPairs=0;
@@ -478,7 +513,17 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
         Glide.WindowHeight==480 && Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT;
     const auto* surface=worldPass ? world_hulls::identify(key) : nullptr;
     if (worldPass && !surface && !fleet::identify(key) && !plates::mapped(key) &&
-        !sable::family(key.palette)) ++worldStats.key;
+        !sable::family(key.palette)) {
+        ++worldStats.key;
+        // Unknown P8 uploads (including palette remaps) remain live. Sample
+        // only opaque world geometry, never discard it based on proximity.
+        if (!miniature && key.format==5 && v && count>=8 && count<=4096)
+            for (long i=0;i<count && stationPass.unstaged.size()<1024;i+=16) {
+                const auto& t=v[i];
+                if (t.az>1.e-7 && t.az<1)
+                    stationPass.unstaged.push_back(world_hulls::Group::camera(t.ax,t.ay,t.az));
+            }
+    }
     if (miniature && !surface) {
         if (scenery.triangles) flush();
         // Flyables retain their retail projection. Never clip 2D HUD text.
@@ -509,6 +554,7 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
         if (addWorld(*surface,v,count) && scene::begin(first)) staged=true;
         else {
             ++worldStats.staging;
+            stationPass.record(scenery);
             if (staged) scene::restore();
             aperture::finish();
             scenery={};
@@ -812,6 +858,11 @@ static bool drawStudy(Frame pose,const Box* miniature=nullptr) {
 
 static bool drawWorld(const world_hulls::Group& group) {
     ++worldStats.groups;
+    if (!group.miniature && world_hulls::stationKit(group.owners)) {
+        const auto decision=stationPass.prior(group);
+        if (decision==StationPass::Covered) { ++stationStats.covered; return true; }
+        if (decision==StationPass::Stock) { ++stationStats.stock; return false; }
+    }
     if (!plates::enabled() || !background.behind(group.box)) {
         ++worldStats.blocked;
         return false;
@@ -821,6 +872,25 @@ static bool drawWorld(const world_hulls::Group& group) {
     int index=fit ? int(pose.worldIndex) : group.resolve();
     if (index<0 && !group.miniature) {
         if (auto* prior=history.shared(group,frameNumber)) index=int(prior->pose.worldIndex);
+    }
+    if (!group.miniature && index>=0) for (const auto& s:world_hulls::stations) {
+        if (s.index!=unsigned(index)) continue;
+        world_hulls::Group::Coverage coverage;
+        const bool valid=fit && group.exterior(s,pose,stationPass.unstaged,coverage);
+        auto& reports=stationStats.reports[&s-world_hulls::stations][valid];
+        if (fit && reports<3) {
+            ++reports;
+            GlideMsg("Station: frame=%u %s faces=%u depth=%.1f modules=%u/%u live=%u valid=%d\n",
+                     frameNumber,world_hulls::profiles[index].label,group.triangles,
+                     -pose.origin.z,coverage.hits,coverage.visible,coverage.live,int(valid));
+        }
+        if (!valid) { ++stationStats.failed; return false; }
+        if (!drawStudy(pose)) { ++worldStats.drawFailed; return false; }
+        stationPass.record(group,index);
+        ++stationStats.drawn;
+        ++worldStats.drawn;
+        ++replaced;
+        return true;
     }
     // The launch corridor shares Sol exterior uploads. Keep the staged
     // architecture pass when inside the bay, even with a previous lock or
@@ -930,6 +1000,7 @@ void flush() {
         // neighbours are locked. Only recover that part of the layer.
         auto submit=[](const world_hulls::Group& group) {
             if (drawWorld(group)) return;
+            stationPass.record(group);
             const auto& b=group.box;
             if (group.miniature) scene::restoreRegion(targetPane.left,targetPane.top,targetPane.right,targetPane.bottom);
             else if (course.empty()) scene::restore();
@@ -1242,6 +1313,8 @@ void present() {
     if (sawSweep) ++wideSeen;
     sawSweep=false;
     ++frameNumber;
+    stationPass.count=0;
+    stationPass.unstaged.clear();
     history.advance(frameNumber);
     if (clusters) ++appeared;
     if (fitted) ++accepted;
@@ -1255,6 +1328,9 @@ void present() {
             GlideMsg("World hulls: groups=%u drawn=%u unresolved=%u geometry=%u blocked=%u drawFailed=%u staging=%u\n",
                      worldStats.groups,worldStats.drawn,worldStats.ambiguous,worldStats.geometry,
                      worldStats.blocked,worldStats.drawFailed,worldStats.staging);
+        if (stationStats.drawn || stationStats.failed || stationStats.stock || stationStats.covered)
+            GlideMsg("Stations: drawn=%u rejected=%u priorStock=%u covered=%u\n",
+                     stationStats.drawn,stationStats.failed,stationStats.stock,stationStats.covered);
         if (recovered[0] || recovered[1] || recovered[2] || recovered[3]) {
             GlideMsg("Support: through=%u drive=%u pod=%u close=%u edge=%u chase=%u\n",
                      frameNumber, recovered[0], recovered[1], recovered[2], recovered[3], recovered[4]);
@@ -1407,6 +1483,8 @@ void release() {
     staged = rejected = lateFragment = false;
     scenery={};
     worldStats={};
+    stationPass={};
+    stationStats={};
     history={};
     course.clear();
     exterior={};

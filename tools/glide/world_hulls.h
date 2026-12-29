@@ -22,9 +22,15 @@ struct Mask {
 struct Surface { uint64_t tag; unsigned width,height; Mask owners; };
 struct Mark { int shortest,middle,longest,x,y,z; };
 struct Geometry { unsigned faces; double span; unsigned count; Mark marks[32]; bool repeated=false; };
+struct Station { unsigned index; Vec anchors[24]; };
 #include "world_keys.h"
 constexpr unsigned count=sizeof(profiles)/sizeof(Profile);
 static_assert(count<=sizeof(Mask)*8,"World mask overflow");
+
+inline bool stationKit(Mask owners) {
+    for (const auto& s:stations) if (owners.has(s.index)) return true;
+    return false;
+}
 
 inline const Surface* identify(const materials::Key& key) {
     if (key.format!=5 || !key.palette) return nullptr;
@@ -92,8 +98,12 @@ struct Landmarks {
             const auto& m=g.marks[i];
             if ((seen&(1u<<i)) || std::fabs(m.shortest-shortEdge)>1.5 ||
                 std::fabs(m.longest-large)>1.5 || std::fabs(m.middle-(ab+bc+ca-shortEdge-large))>1.5) continue;
+            const auto center=(a+b+c)*(1./3);
+            // A repeated material pass must not use up another module's slot.
+            if (g.repeated) for (unsigned j=0;j<matched;++j)
+                if ((matches[j].camera-center).length()<.00001*g.span) return;
             seen|=1u<<i;
-            matches[matched++]={{m.x/k,m.y/k,m.z/k},(a+b+c)*(1./3),i};
+            matches[matched++]={{m.x/k,m.y/k,m.z/k},center,i};
             return;
         }
     }
@@ -213,6 +223,7 @@ struct Group : Landmarks {
 
     struct Owner : Landmarks { unsigned index; };
     std::vector<Owner> shared;
+    std::vector<Vec> samples;
 
     static bool interior(double x,double y) {
         return x>2 && x<638 && y>2 && y<478;
@@ -238,6 +249,7 @@ struct Group : Landmarks {
         if (!batch || n<1 || n>4096 || triangles+n>150000) return false;
         if (!triangles) preferred=preference();
         owners=triangles ? owners.intersect(s.owners) : s.owners;
+        const bool sample=!miniature && stationKit(owners);
         triangles+=n;
         if (distinct<3 && s.tag!=tags[0] && s.tag!=tags[1]) tags[distinct++]=s.tag;
         const int selected=resolve();
@@ -263,6 +275,8 @@ struct Group : Landmarks {
         for (long i=0;i<n;++i) {
             const auto& t=batch[i];
             if (!point(t.ax,t.ay,t.az) || !point(t.bx,t.by,t.bz) || !point(t.cx,t.cy,t.cz)) return false;
+            if (sample && !((triangles-n+i)%8) && samples.size()<4096)
+                samples.push_back((camera(t.ax,t.ay,t.az)+camera(t.bx,t.by,t.bz)+camera(t.cx,t.cy,t.cz))*(1./3));
             if (!interior(t.ax,t.ay) || !interior(t.bx,t.by) || !interior(t.cx,t.cy)) continue;
             const Vec a=camera(t.ax,t.ay,t.az),b=camera(t.bx,t.by,t.bz),c=camera(t.cx,t.cy,t.cz);
             if (g && g->count) observe(*g,a,b,c);
@@ -287,6 +301,34 @@ struct Group : Landmarks {
         if (selected>=0 && profiles[selected].source==int(source)) return this;
         for (const auto& owner:shared) if (owner.index==source) return &owner;
         return nullptr;
+    }
+
+    // A platform can give a precise rigid fit for the wrong station. Check
+    // independent modules in the original logical camera before submitting
+    // the exterior. Count only centres actually inside the game's clip.
+    struct Coverage { unsigned visible=0,hits=0,live=0; };
+    bool exterior(const Station& s,const Frame& pose,const std::vector<Vec>& unstaged,Coverage& coverage) const {
+        const auto& g=geometry[s.index];
+        if (pose.worldExtent.x || pose.worldExtent.y || pose.worldExtent.z!=g.span ||
+            -pose.origin.z<=.5*g.span+1 || distinct<2) return false;
+        for (const auto& a:s.anchors) {
+            const Vec p=pose.origin+(pose.across*a.x+pose.up*a.y+pose.forward*a.z)*(.01*g.span);
+            if (!interior(centerX-focal*p.x/p.z,centerY+focal*p.y/p.z)) continue;
+            ++coverage.visible;
+            // Allow for module radius, quantization and back-face culling.
+            auto present=[&](const std::vector<Vec>& points) {
+                for (const auto& sample:points) {
+                    const Vec d=sample-p;
+                    if (d.x*d.x+d.y*d.y+d.z*d.z<.055*.055*g.span*g.span) return true;
+                }
+                return false;
+            };
+            coverage.hits+=present(samples);
+            coverage.live+=present(unstaged);
+        }
+        // A small detail can touch two nearby probes. Distributed kit
+        // geometry already on the live buffer cannot be replaced safely.
+        return coverage.live<3 && coverage.hits>=6 && coverage.hits*5>=coverage.visible*4;
     }
 
     bool fit(Frame& pose) const {

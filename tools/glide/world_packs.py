@@ -335,6 +335,27 @@ def landmarks(entries, source):
     return len(faces), span, marks
 
 
+def station_anchors(entries, source):
+    """Coarse module centres for an independent check of the entire projection."""
+    import numpy as np
+    from tools.studio import ocf_probe as probe
+
+    parts = probe.assemble(entries, source)
+    faces = probe.triangles(parts)
+    center = (faces.min((0, 1)) + faces.max((0, 1))) / 2
+    span = np.linalg.norm(np.ptp(faces, axis=(0, 1)))
+    modules = [probe.triangles({k: part}) for k, part in parts.items()]
+    points = np.array([(m.mean((0, 1)) - center) / span for m in modules if len(m) >= 36])
+    # Spread the probes across the assembly, independent of edge uniqueness.
+    distance = np.ones(len(points))
+    for _ in range(24):
+        point = points[distance.argmax()]
+        if distance.max() < .075:
+            raise ValueError(f"Insufficient separated modules for {source}")
+        yield np.rint(point * 100).astype(int)
+        distance = np.minimum(distance, np.linalg.norm(points - point, axis=1))
+
+
 def packet_bounds(name):
     """Use the same bounds and binary divisor as the audited packet writer."""
     from tools.probe import unpack_glb
@@ -413,6 +434,12 @@ def headers(entries):
         rows.append(f"    {{{faces},{span:.9g},{len(marks)},{{ // {name}")
         rows.extend("        {" + ",".join(map(str, mark)) + "}," for mark in marks)
         rows.append("    },true}," if name == "mira_vista_shipyard" else "    }},")
+    rows += ["};", "constexpr Station stations[] = {"]
+    for name in ("mira_vista_shipyard", "atlantic_casino", "ganymede_station"):
+        rows.append(f"    {{{names.index(name)},{{ // {name}")
+        anchors = ["{" + ",".join(map(str, point)) + "}" for point in station_anchors(entries, SOURCES[name])]
+        rows.extend("        " + ",".join(anchors[i:i+4]) + "," for i in range(0, len(anchors), 4))
+        rows.append("    }},")
     yield "world_keys.h", rows + ["};"]
 
 
