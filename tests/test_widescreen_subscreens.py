@@ -39,12 +39,13 @@ namespace media_plates { void release() {} }
 namespace dials { void present() {} void release() {} }
 static int expected=-1;
 static void inspectSwap(HDC) {
-    // Read the actual downscaled 1920x1080 display before SwapBuffers.
+    // Read the scaled or native display before SwapBuffers.
     scene::api.bindFramebuffer(GL_READ_FRAMEBUFFER,0);
     glReadBuffer(GL_BACK);
-    for (int x:{0,120,239,1680,1800,1919}) {
+    const int edge=desktopWidth/8;
+    for (int x:{0,edge/2,edge-1,desktopWidth-edge,desktopWidth-edge/2,desktopWidth-1}) {
         unsigned char p[4];
-        glReadPixels(x,540,1,1,GL_RGBA,GL_UNSIGNED_BYTE,p);
+        glReadPixels(x,desktopHeight/2,1,1,GL_RGBA,GL_UNSIGNED_BYTE,p);
         if (expected<0) assert(!p[0] && !p[1] && !p[2]);
         else assert(p[expected]>p[(expected+1)%3] && p[expected]>p[(expected+2)%3]);
     }
@@ -215,7 +216,9 @@ int main() {
         for (unsigned i=0;i<deck::Hangar;++i) {
             const auto& r=deck::europa[i];
             quad(r.rect.left,r.rect.top,r.rect.width,r.rect.height);
-            assert(rooms::draw({r.tag[0],0,r.width,r.height,11},v,colors,uv,2)==(i==5));
+            materials::current={r.tag[0],0,r.width,r.height,11};
+            materials::batch(v,colors,uv,2,true,GR_DEPTHBUFFER_WBUFFER,true,true);
+            assert(rooms::draw(materials::selected(),v,colors,uv,2)==(i==5));
         }
     },false);
     rooms::present();
@@ -231,75 +234,144 @@ int main() {
     assert(wglMakeCurrent(nullptr,nullptr) && wglDeleteContext(rc));
     ReleaseDC(child,dc);
     presentation::close();
-    desktopWidth=1920; desktopHeight=1080;
-    assert(presentation::tryContext(nullptr,3840,child,dc,rc));
-    assert(presentation::defaultFbo() && scene::api.load() && !materials::surveyFrame());
-    auto submit=[](materials::Key k) {
-        materials::current=k;
-        for (auto& t:v) t.az=t.bz=t.cz=.25f;
-        materials::batch(v,colors,uv,2,true,GR_DEPTHBUFFER_WBUFFER,false,OpenGL.Blend);
-    };
-    auto finish=[&](int channel) {
-        // A color clear after submission must not erase the pending frame.
-        glDisable(GL_SCISSOR_TEST);
-        glClearColor(0,0,0,1);
-        glClear(GL_COLOR_BUFFER_BIT);
-        glEnable(GL_SCISSOR_TEST);
-        glScissor(480,0,2880,2160);
-        glClearColor(.3f,.4f,.5f,1);
-        glClear(GL_COLOR_BUFFER_BIT);
-        glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
-        materials::present();
-        GLboolean mask[4];
-        glGetBooleanv(GL_COLOR_WRITEMASK,mask);
-        assert(!mask[0] && !mask[1] && !mask[2] && !mask[3]);
-        glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
-        unsigned char p[4];
-        for (int x:{480,3359}) {
-            glReadPixels(x,1080,1,1,GL_RGBA,GL_UNSIGNED_BYTE,p);
-            assert(p[0]==76 || p[0]==77);
-            assert(p[1]==102 && (p[2]==127 || p[2]==128));
+    for (int width:{1920,3840}) {
+        desktopWidth=width; desktopHeight=width*9/16;
+        assert(presentation::tryContext(nullptr,3840,child,dc,rc));
+        assert(bool(presentation::defaultFbo())==(width==1920) && scene::api.load() && !materials::surveyFrame());
+        printf("Testing %dx%d target=%u\n",desktopWidth,desktopHeight,presentation::defaultFbo());
+        auto submit=[](materials::Key k) {
+            materials::current=k;
+            for (auto& t:v) t.az=t.bz=t.cz=.25f;
+            materials::batch(v,colors,uv,2,true,GR_DEPTHBUFFER_WBUFFER,false,OpenGL.Blend);
+        };
+        auto finish=[&](int channel,bool redirect=false) {
+            // A color clear after submission must not erase the pending frame.
+            glDisable(GL_SCISSOR_TEST);
+            glClearColor(0,0,0,1);
+            glClear(GL_COLOR_BUFFER_BIT);
+            glEnable(GL_SCISSOR_TEST);
+            glScissor(480,0,2880,2160);
+            glClearColor(.3f,.4f,.5f,1);
+            glClear(GL_COLOR_BUFFER_BIT);
+            glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
+            GLuint scratch=0;
+            if (redirect) {
+                scene::api.genFramebuffers(1,&scratch);
+                scene::api.bindFramebuffer(GL_DRAW_FRAMEBUFFER,scratch);
+            }
+            materials::present();
+            if (redirect) {
+                GLint draw=0,read=0;
+                glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&draw);
+                glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&read);
+                assert(GLuint(draw)==scratch && GLuint(read)==presentation::defaultFbo());
+                scene::api.bindFramebuffer(GL_DRAW_FRAMEBUFFER,presentation::defaultFbo());
+                scene::api.deleteFramebuffers(1,&scratch);
+            }
+            GLboolean mask[4];
+            glGetBooleanv(GL_COLOR_WRITEMASK,mask);
+            assert(!mask[0] && !mask[1] && !mask[2] && !mask[3]);
+            glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+            unsigned char p[4];
+            for (int x:{480,3359}) {
+                glReadPixels(x,1080,1,1,GL_RGBA,GL_UNSIGNED_BYTE,p);
+                assert(p[0]==76 || p[0]==77);
+                assert(p[1]==102 && (p[2]==127 || p[2]==128));
+            }
+            expected=channel;
+            presentation::swap(dc);
+        };
+        auto page=[&](const navigation::Sheet& sheet) {
+            quad(0,0,256,256,0); // Opaque draw, no usable vertex alpha.
+            submit({sheet.tags[0],0,256,256,11});
+            finish(channel[sheet.theme]);
+        };
+        for (auto& sheet:terminal_screens::sheets) page(sheet);
+        for (auto& sheet:contracts::sheets) page(sheet);
+        for (auto& sheet:navigation::sheets) page(sheet);
+        quad(514,425,140,29);
+        const materials::Key nav{0x8cb709b739d48411ULL,0,256,32,11};
+        glViewport(480,0,2880,2160);
+        {
+            presentation::WorldView preview(false,true);
+            assert(preview.expanded && presentation::flight && presentation::widePlate);
         }
-        expected=channel;
-        presentation::swap(dc);
-    };
-    auto page=[&](const navigation::Sheet& sheet) {
-        quad(0,0,256,256,0); // Opaque draw, no usable vertex alpha.
-        submit({sheet.tags[0],0,256,256,11});
-        finish(channel[sheet.theme]);
-    };
-    for (auto& sheet:terminal_screens::sheets) page(sheet);
-    for (auto& sheet:contracts::sheets) page(sheet);
-    for (auto& sheet:navigation::sheets) page(sheet);
-    quad(514,425,140,29);
-    const materials::Key nav{0x8cb709b739d48411ULL,0,256,32,11};
-    glViewport(480,0,2880,2160);
-    {
-        presentation::WorldView preview(false,true);
-        assert(preview.expanded && presentation::flight && presentation::widePlate);
+        submit(nav);
+        assert(!rooms::draw(nav,v,colors,uv,2));
+        finish(1);
+        finish(-1); // No state carried into the next frame.
+        quad(500,441,139,28);
+        submit({123,0,256,32,11});
+        finish(1);
+        quad(514,425,140,29);
+        v[0].az=.125f;
+        materials::batch(v,colors,uv,2,true,GR_DEPTHBUFFER_WBUFFER,true,false);
+        finish(-1); // Reject a perspective triangle in the same bounding box.
+        quad(300,423,208,29);
+        submit(nav);
+        finish(-1);
+        quad(514,425,140,29);
+        presentation::active.wide=false;
+        submit(nav);
+        presentation::active.wide=true;
+        finish(-1);
+        // Europa wall and mirrored directory, with replacement gated out by W.
+        quad(0,0,256,256);
+        const materials::Key wall{deck::europa[deck::Wall1].tag[0],0,256,256,11};
+        submit(wall);
+        assert(!rooms::draw(wall,v,colors,uv,2));
+        finish(1,true);
+        submit({});
+        finish(-1); // A generic top-left tile is insufficient.
+        submit({});
+        quad(384,0,256,180);
+        submit({});
+        finish(1);
+        submit({});
+        finish(-1); // Unkeyed directory alone.
+        submit({0xeffbd7744341d725ULL,0,256,256,2});
+        finish(1);
+        // The real NAV3 rows end at x638. Loadout adds Launch at y356.
+        for (int y:{356,392,428}) {
+            quad(498,float(y),140,29);
+            submit(nav);
+            finish(1);
+            materials::select(999); // Cache miss, no survey or replacement.
+            assert(!materials::selected().tag);
+            materials::batch(v,colors,uv,2,true,GR_DEPTHBUFFER_WBUFFER,true,true);
+            finish(1,true);
+        }
+        quad(498,380,140,29);
+        submit({});
+        finish(-1);
+        quad(498,392,140,29);
+        v[0].az=.125f;
+        materials::batch(v,colors,uv,2,true,GR_DEPTHBUFFER_WBUFFER,true,true);
+        finish(-1);
+        for (auto screen:{terminal_screens::Screen::Shipyard,terminal_screens::Screen::Loadout}) {
+            const auto& sheet=terminal_screens::sheets[unsigned(screen)];
+            quad(256,0,256,256);
+            submit({sheet.tags[1],0,256,256,11});
+            finish(1); // The leading tile was not identified.
+            OpenGL.Blend=true;
+            OpenGL.SrcBlend=GL_SRC_ALPHA;
+            quad(0,0,256,256,0);
+            submit({sheet.tags[0],0,256,256,11});
+            finish(-1); // Respect an intentional fade to black.
+            OpenGL.Blend=false;
+            tiles(sheet,[](materials::Key k,int) {
+                materials::current=k;
+                materials::batch(v,colors,uv,2,true,GR_DEPTHBUFFER_WBUFFER,true,true);
+                terminal_screens::draw(k,v,colors,uv,2);
+            });
+            assert(presentation::widePlate && !presentation::flight);
+            finish(1,true); // A subsequent clear invalidates the early wings.
+            finish(-1);
+        }
+        presentation::target.release();
+        assert(wglMakeCurrent(nullptr,nullptr) && wglDeleteContext(rc));
+        ReleaseDC(child,dc);
+        presentation::close();
     }
-    submit(nav);
-    assert(!rooms::draw(nav,v,colors,uv,2));
-    finish(1);
-    finish(-1); // No state carried into the next frame.
-    quad(500,441,139,28);
-    submit({123,0,256,32,11});
-    finish(1);
-    quad(514,425,140,29);
-    v[0].az=.125f;
-    materials::batch(v,colors,uv,2,true,GR_DEPTHBUFFER_WBUFFER,true,false);
-    finish(-1); // Reject a perspective triangle in the same bounding box.
-    quad(300,423,208,29);
-    submit(nav);
-    finish(-1);
-    quad(514,425,140,29);
-    presentation::active.wide=false;
-    submit(nav);
-    presentation::active.wide=true;
-    finish(-1);
-    presentation::target.release();
-    assert(wglMakeCurrent(nullptr,nullptr) && wglDeleteContext(rc));
-    ReleaseDC(child,dc);
-    presentation::close();
 }
 """
