@@ -353,10 +353,13 @@ def integrate(directory):
         OGLRender.NumberOfTriangles = 0;
         return;
     }
+    const bool opaqueWorld = cabin == canopy::Original && OpenGL.Texture && !use_two_tex &&
+        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && Glide.State.DepthBufferWritting && !OpenGL.Blend;
+    const auto launch = art && opaqueWorld &&
+        placement::allowPlate(OGLRender.TVertex, OGLRender.NumberOfTriangles)
+        ? architecture::launchBay(material, OGLRender.TVertex, OGLRender.NumberOfTriangles) : yard::None;
     if (cabin == canopy::Original)
-        placement::batch(material, OGLRender.TVertex, OGLRender.NumberOfTriangles,
-            OpenGL.Texture && !use_two_tex && Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
-            Glide.State.DepthBufferWritting && !OpenGL.Blend);
+        placement::batch(material, OGLRender.TVertex, OGLRender.NumberOfTriangles, opaqueWorld && !launch);
     // Preserve placement observations and survey diagnostics while art is off.
     if (cabin == canopy::Original && OpenGL.Texture && !use_two_tex &&
         (comm_portraits::draw(material, OGLRender.TVertex, OGLRender.NumberOfTriangles) ||
@@ -367,10 +370,9 @@ def integrate(directory):
         OGLRender.NumberOfTriangles = 0;
         return;
     }
-    if (art && cabin == canopy::Original && OpenGL.Texture && !use_two_tex && !OpenGL.Blend &&
-        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && Glide.State.DepthBufferWritting &&
+    if (art && opaqueWorld &&
         architecture::draw(material, OGLRender.TVertex, OGLRender.TColor,
-                           OGLRender.TTexture, OGLRender.NumberOfTriangles))
+                           OGLRender.TTexture, OGLRender.NumberOfTriangles, launch))
     {
         OGLRender.NumberOfTriangles = 0;
         return;
