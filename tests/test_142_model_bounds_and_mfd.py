@@ -107,9 +107,13 @@ class ModelBounds(unittest.TestCase):
         self.assertEqual(len(seen), 284)
 
 
-
 TARGETS = ("training_mine", "training_beacon", "bora_miner", "merc_piranha",
-           "heavy_freighter", "relay", "bora_carrier", "sol_starbase")
+           "heavy_freighter", "relay", "bora_carrier")
+STATIONS = (
+    "alpha_starbase", "baron_hajod_station", "bora_station", "cassitor_station",
+    "colony_station", "frontier_starbase", "galspan_station", "ganymede_station",
+    "mad_pirate_station", "mystery_starbase", "sol_starbase", "starbase_tower",
+)
 
 
 @unittest.skipUnless(os.name == "nt" and archive_path() and (CACHE / sources.ARCHIVE.name).exists(),
@@ -130,23 +134,38 @@ class TargetDial(unittest.TestCase):
             ], cwd=work, env=env, check=True, timeout=180)
             (work / "LabShape.kite").touch()
             data = [project(mesh(entries["CLAW.PAK"], 218))]
-            for name in TARGETS:
+            names = ["poseidon"]
+            for name in (*TARGETS, *STATIONS):
                 (work / world.HULL_FILES[name]).write_bytes(registry.pack_study(name))
-                data.append(replay(entries, name)[4:])
+                packet = replay(entries, name)[4:]
+                # The fixture alternates projection size and offset. Feed each
+                # station twice to test both views without requiring a lock.
+                count = 2 if name in STATIONS else 1
+                names.extend([name] * count)
+                data.extend([packet] * count)
             result = subprocess.run([exe], cwd=work, input=b"".join(data), stdout=subprocess.PIPE,
                                     check=True, text=False, timeout=90)
             renderer, *rows = result.stdout.decode().splitlines()
             print(renderer)
-            for name, row in zip(("poseidon", *TARGETS), rows, strict=True):
-                with self.subTest(name=name):
+            first_bounds = {}
+            for index, (name, row) in enumerate(zip(names, rows, strict=True)):
+                with self.subTest(name=name, view="small" if index % 2 else "normal"):
                     x, y, w, h, pixels, escaped, error = map(int, row.split())
                     fill = max(w / (85 * 4.5), h / (75 * 4.5))
                     print(name, row, f"fill={fill:.1%}")
                     self.assertEqual((escaped, error), (0, 0))
                     self.assertGreater(pixels, 500)
-                    self.assertTrue(.3 < fill < .95)
-                    self.assertLess(abs(x - (480 + 49.5 * 4.5)), 45)
-                    self.assertLess(abs(y - (480 - 406.5) * 4.5), 45)
+                    if name in STATIONS:
+                        self.assertTrue(.78 < fill < .90)
+                        bounds_px = (x, y, w, h)
+                        baseline = first_bounds.setdefault(name, bounds_px)
+                        for actual, expected in zip(bounds_px, baseline, strict=True):
+                            self.assertAlmostEqual(actual, expected, delta=2)
+                    else:
+                        self.assertTrue(.3 < fill < .95)
+                    tolerance = 9 if name in STATIONS else 45
+                    self.assertLess(abs(x - (480 + 49.5 * 4.5)), tolerance)
+                    self.assertLess(abs(y - (480 - 406.5) * 4.5), tolerance)
 
 
 FIXTURE = r"""
