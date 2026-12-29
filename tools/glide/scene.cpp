@@ -168,9 +168,11 @@ static bool available(Layer& layer) {
     return layer.ready && presentation::physicalWidth(OpenGL.WindowWidth)==layer.width && OpenGL.WindowHeight==layer.height;
 }
 
+void exchangeLayers() { std::swap(layers[0],layers[1]); }
+
 bool moveDistant() {
     if (!layers[0].ready || !available(layers[1])) return false;
-    std::swap(layers[0],layers[1]);
+    exchangeLayers();
     return true;
 }
 

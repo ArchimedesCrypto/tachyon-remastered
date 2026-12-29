@@ -70,6 +70,9 @@ class HullContinuity(unittest.TestCase):
             for name in ("mira_vista_shipyard", "atlantic_casino", "ganymede_station"):
                 (work/world_packs.HULL_FILES[name]).write_bytes(registry.pack_study(name))
                 data.append(replay(entries, name))
+            for name in ("mira_vista_shipyard", "ganymede_station", "atlantic_casino"):
+                data.append(replay(entries, name, by_module=True))
+            data.append(replay(entries, "atlantic_casino", source="SHIPYRD3.OCF", by_module=True))
             subprocess.run([exe], cwd=work, input=b"".join(data), check=True, timeout=90)
 
 
@@ -382,6 +385,137 @@ static void splitStation() {
     }
 }
 
+
+// Preserve OCF part order rather than collecting a whole sector by texture.
+// Neither half of the station may commit before the intervening object.
+static void interrupted(bool independent) {
+    const unsigned index=readValue<unsigned>();
+    const auto& g=world_hulls::geometry[index];
+    std::vector<Batch> batches(readValue<unsigned>());
+    unsigned faces=0;
+    for (auto& b:batches) {
+        b.key={readValue<uint64_t>(),123,readValue<unsigned>(),readValue<unsigned>(),5};
+        b.triangles.resize(readValue<unsigned>());
+        assert(fread(b.triangles.data(),sizeof(TVertexStruct),b.triangles.size(),stdin)==b.triangles.size());
+        faces+=unsigned(b.triangles.size());
+    }
+    materials::Key interloper{},second{};
+    for (const auto& s:world_hulls::surfaces) {
+        world_hulls::Group probe;
+        probe.owners=s.owners;
+        if (probe.resolve()<0) continue;
+        const char* name=world_hulls::profiles[probe.resolve()].label;
+        if (!strcmp(name,"bora_miner")) interloper={s.tag,123,s.width,s.height,5};
+        if (!strcmp(name,"relay")) second={s.tag,123,s.width,s.height,5};
+        if (interloper.tag && second.tag) break;
+    }
+    assert(interloper.tag && second.tag);
+    // Test exact repeats, a second verified instance whose projected
+    // rectangle overlaps the first, and hard boundaries while suspended.
+    enum { Repeat=8, Neighbor, Hard, Secondary };
+    for (int frame=0;frame<=(independent ? 1 : Secondary);++frame) {
+        glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        const unsigned before=placement::replaced,bridges=placement::stationStats.bridged;
+        unsigned seen=0;
+        bool gap=false;
+        auto send=[&](double offset) {
+            for (unsigned i=0;i<batches.size();++i) {
+                auto& b=batches[frame%2 ? batches.size()-1-i : i];
+                auto v=b.triangles;
+                if (frame==Secondary) {
+                    // Remove the entire primary fingerprint, as when the
+                    // relevant platform is culled or its LOD changes.
+                    v.erase(std::remove_if(v.begin(),v.end(),[&](const TVertexStruct& t) {
+                        world_hulls::Landmarks m;
+                        m.observe(g,m.camera(t.ax,t.ay,t.az),m.camera(t.bx,t.by,t.bz),m.camera(t.cx,t.cy,t.cz));
+                        return m.matched!=0;
+                    }),v.end());
+                }
+                if (!independent && frame<Repeat) {
+                    // Near the logged depth, reject faces crossing the legacy
+                    // frustum instead of feeding invisible triangles to the fit.
+                    auto project=[&](float& x,float& y,float& q) {
+                        const double k=1/(1-(2.6*g.span-3222.4)*q);
+                        x=float(320+(x-320+offset*focal*q)*k);
+                        y=float(240+(y-240)*k);
+                        q=float(q*k);
+                        return world_hulls::Group::interior(x,y);
+                    };
+                    unsigned kept=0;
+                    for (auto t:v) if (project(t.ax,t.ay,t.az) && project(t.bx,t.by,t.bz) && project(t.cx,t.cy,t.cz))
+                        v[kept++]=t;
+                    v.resize(kept);
+                }
+                if (v.empty()) continue;
+                const auto* surface=world_hulls::identify(b.key);
+                if (independent && (!surface || !surface->owners.has(index))) continue;
+                assert(surface && surface->owners.has(index));
+                if (frame>=Repeat || independent) for (auto& t:v) {
+                    t.ax+=float(offset*focal*t.az); t.bx+=float(offset*focal*t.bz); t.cx+=float(offset*focal*t.cz);
+                }
+                auto stage=[&](TVertexStruct* first,unsigned n) {
+                    placement::batch(b.key,first,n,true);
+                    glColor3ub(255,0,0); glRecti(0,0,25,25);
+                    placement::end();
+                    seen+=n;
+                };
+                const unsigned split=frame%3 ? (g.repeated ? 2277 : 289) : faces/2;
+                if (independent || gap || seen+v.size()<split) {
+                    stage(v.data(),unsigned(v.size()));
+                    continue;
+                }
+                const unsigned prefix=split-seen;
+                stage(v.data(),prefix);
+                gap=true;
+                TVertexStruct other{30,30,.01f,1,50,30,.01f,1,30,50,.01f,1};
+                placement::batch(interloper,&other,1,true);
+                glColor3ub(0,255,0); glRecti(30,30,50,50);
+                placement::end();
+                if (frame==4) {
+                    OpenGL.Texture=false;
+                    placement::batch({},&other,1,false);
+                    assert(scene::backBuffer() && placement::scenery.triangles==1);
+                    placement::end();
+                    OpenGL.Texture=true;
+                    placement::batch(second,&other,1,true);
+                    glColor3ub(0,0,255); glRecti(55,55,70,70);
+                    placement::end();
+                }
+                assert(placement::parkedStation.triangles==seen);
+                if (frame==Hard) placement::flush();
+                if (prefix<v.size()) stage(v.data()+prefix,unsigned(v.size())-prefix);
+            }
+        };
+        send((frame-4)*.004*g.span);
+        if (frame==Repeat || frame==Neighbor) {
+            placement::flush();
+            send(((frame-4)*.004+(frame==Neighbor ? .24 : 0))*g.span);
+        }
+        if (frame==Secondary) {
+            Frame pose{};
+            assert(!placement::scenery.fit(pose) || !pose.worldExtent.z || pose.worldExtent.z!=g.span);
+        }
+        placement::present();
+        unsigned char stock[4]{},other[4]{};
+        glReadPixels(15,465,1,1,GL_RGBA,GL_UNSIGNED_BYTE,stock);
+        glReadPixels(40,440,1,1,GL_RGBA,GL_UNSIGNED_BYTE,other);
+        printf("parts %s frame=%d faces=%u draws=%u stock=%u other=%u\n",
+               independent ? "independent" : world_hulls::profiles[index].label,frame,seen,
+               placement::replaced-before,stock[0],other[1]);
+        assert(seen && !placement::parkedStation.triangles);
+        const bool fallback=independent || frame==Hard;
+        assert(placement::replaced==before+(fallback ? 0 : frame==Neighbor ? 2 : 1));
+        assert(stock[0]==(fallback ? 255 : 0));
+        assert(independent || other[1]==255);
+        if (frame==4) {
+            glReadPixels(60,420,1,1,GL_RGBA,GL_UNSIGNED_BYTE,other);
+            assert(other[2]==255);
+        }
+        assert(placement::stationStats.bridged==bridges+!fallback);
+        assert(glGetError()==GL_NO_ERROR);
+    }
+}
+
 int main() {
     static_assert(sizeof(void*)==4,"requires x86");
     _setmode(_fileno(stdin),_O_BINARY); setbuf(stdout,nullptr);
@@ -412,6 +546,7 @@ int main() {
     clippedStation();
     shipyardPan();
     for (unsigned i=0;i<3;++i) splitStation();
+    for (unsigned i=0;i<4;++i) interrupted(i==3);
     placement::release(); plates::release();
     assert(glGetError()==GL_NO_ERROR);
     wglMakeCurrent(nullptr,nullptr); wglDeleteContext(context);

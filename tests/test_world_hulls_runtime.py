@@ -15,10 +15,10 @@ from tools.lab import revisions
 from tools.probe import compiler_environment
 from tools.release import installer
 
-def replay(entries, name):
+def replay(entries, name, *, source=None, by_module=False):
     import numpy as np
     from tools.studio import ocf_probe as probe
-    source = world.SOURCES[name]
+    source = source or world.SOURCES[name]
     if source.endswith(".OCF"):
         if name == "armon_patroli":
             entries = {**entries, "TRENG.PAK": entries["TRENGN.PAK"]}
@@ -31,7 +31,7 @@ def replay(entries, name):
     tags = {}
     groups = defaultdict(list)
     blocked = world.reserved()
-    for part in parts.values():
+    for module, part in enumerate(parts.values()):
         path = files[part["key"]]
         if path not in tags:
             tags[path] = dict(sorted(world.textures(entries[path])))
@@ -49,12 +49,12 @@ def replay(entries, name):
                     continue
                 tris = points[faces[(slots == i) & visible]]
                 if len(tris):
-                    groups[key].append(tris @ part["matrix"].T + part["origin"])
+                    groups[module if by_module else 0, key].append(tris @ part["matrix"].T + part["origin"])
     t = world.reference(entries, source)
     center = (t.min((0, 1))+t.max((0, 1)))/2
     depth = max(20, np.linalg.norm(np.ptp(t, axis=(0, 1)))*2.6)
     records = []
-    for key, chunks in groups.items():
+    for (_, key), chunks in groups.items():
         x, y, z = (np.concatenate(chunks)-center).transpose(2, 0, 1)
         if name == "mars_billboard":  # Its two triangles face the other way.
             x, z = -x, -z

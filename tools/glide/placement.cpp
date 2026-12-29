@@ -33,7 +33,8 @@ namespace {
 using namespace registration;
 Candidate candidate, wing;
 fleet::Group exterior;
-world_hulls::Group scenery;
+world_hulls::Group scenery, parkedStation;
+static const char* boundary="flush";
 world_hulls::History history;
 std::vector<world_hulls::Group> course;
 struct WorldStats {
@@ -43,18 +44,18 @@ struct WorldStats {
 // A scratch restore commits real pixels. A later group in the same frame
 // cannot undo them. Keep this decision separate from cross-frame tracking.
 struct StationPass {
-    struct Entry { Box box; world_hulls::Mask owners; int drawn; };
+    struct Entry { Box box; world_hulls::Mask owners; int drawn; Vec origin; };
     Entry entries[32];
     unsigned count=0;
     std::vector<Vec> unstaged;
 
-    void record(const world_hulls::Group& group,int drawn=-1) {
+    void record(const world_hulls::Group& group,int drawn=-1,Vec origin={}) {
         if (group.miniature || !world_hulls::stationKit(group.owners)) return;
-        if (count<32) entries[count++]={group.box,group.owners,drawn};
+        if (count<32) entries[count++]={group.box,group.owners,drawn,origin};
     }
 
     enum Decision { Inspect, Stock, Covered };
-    Decision prior(const world_hulls::Group& group) const {
+    Decision prior(const world_hulls::Group& group,const Frame* verified) const {
         const auto& b=group.box;
         bool found=false;
         for (unsigned i=0;i<count;++i) {
@@ -65,6 +66,14 @@ struct StationPass {
                 b.nearQ<a.farQ*.98 || b.farQ>a.nearQ*1.02) continue;
             if (e.drawn<0) return Stock;
             if (!group.owners.has(e.drawn)) continue;
+            // Two independently verified assemblies can overlap on screen.
+            // A second observation of the same pose is a repeat even if
+            // clipping or draw order changed the measured rectangle.
+            if (verified) {
+                if (int(verified->worldIndex)!=e.drawn ||
+                    (verified->origin-e.origin).length()>.01*world_hulls::geometry[e.drawn].span) continue;
+                return Covered;
+            }
             // Never discard an adjacent hull based on overlap alone.
             if (found || b.left<a.left-2 || b.right>a.right+2 || b.top<a.top-2 ||
                 b.bottom>a.bottom+2 || b.nearQ>a.nearQ*1.02 || b.farQ<a.farQ*.98) return Stock;
@@ -74,7 +83,11 @@ struct StationPass {
         return count==32 ? Stock : Inspect;
     }
 } stationPass;
-struct StationStats { unsigned stock=0,covered=0,failed=0,drawn=0,reports[sizeof(world_hulls::stations)/sizeof(world_hulls::Station)][2]{}; } stationStats;
+struct StationStats {
+    unsigned stock=0,covered=0,failed=0,drawn=0,bridged=0;
+    unsigned reports[sizeof(world_hulls::stations)/sizeof(world_hulls::Station)][3]{};
+    unsigned decisions[4]{};
+} stationStats;
 bool wingOriginal=false;
 unsigned wingChecked=0, wingRestored=0, wingDrawn=0, doubleDrawn=0;
 unsigned interruptedPairs=0, sampledPairs=0;
@@ -503,15 +516,66 @@ bool collectLight(const materials::Key& key, const TVertexStruct* v, const TColo
     return true;
 }
 
+static void flushActive();
+
+// The distant layer is otherwise idle during world draws. Suspend only
+// across depth-tested opaque material changes. Explicit flushes (including
+// clip, LFB and camera changes) must drain both layers in the current view.
+static void resumeStation() {
+    if (!parkedStation.triangles) return;
+    flushActive();
+    scene::exchangeLayers();
+    scenery=std::move(parkedStation);
+    parkedStation={};
+    staged=true;
+}
+
+static void closeGroup(const char* reason) {
+    boundary=reason;
+    flush();
+    boundary="flush";
+}
+
 void batch(const materials::Key& key, const TVertexStruct* v, long count, bool eligible) {
     if (mode()==Disabled) return;
     const bool miniature=targetMfd(v,count);
-    if (scenery.triangles && scenery.miniature!=miniature) flush();
+    if (scenery.triangles && scenery.miniature!=miniature) closeGroup("camera");
     // World objects and fighters share the scratch layer. A recognized
     // world key ends the preceding fighter before opening that layer again.
     const bool worldPass=mode()==Kite && eligible && plates::enabled() && !filePanels && Glide.WindowWidth==640 &&
         Glide.WindowHeight==480 && Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT;
     const auto* surface=worldPass ? world_hulls::identify(key) : nullptr;
+    const bool station=surface && world_hulls::stationKit(surface->owners);
+    const bool depthWrite=!miniature && !OpenGL.Blend && Glide.State.DepthBufferWritting &&
+        Glide.State.DepthBufferMode==GR_DEPTHBUFFER_WBUFFER;
+    const bool opaque=worldPass && depthWrite;
+    // The usual untextured detail path below also applies while both
+    // opaque layers are occupied. It needs neither scratch target.
+    if (parkedStation.triangles && depthWrite && !OpenGL.Texture && !eligible &&
+        depthBatch(v,count,4096) && scene::opaqueDepth()) return;
+    // A shared drive texture cannot open an independent fleet group.
+    const bool separate=surface || (opaque && key.tag!=0xb7777635340881c3ULL && fleet::identify(key));
+    if (parkedStation.triangles) {
+        if (!opaque || !separate || !scene::opaqueDepth()) closeGroup("state");
+        else if (station) {
+            if (world_hulls::stationKit(parkedStation.owners.intersect(surface->owners)))
+                ++stationStats.bridged;
+            resumeStation();
+        } else if ((exterior.palette && surface) ||
+                   (scenery.triangles && (!surface || !scenery.owners.intersect(surface->owners).any()))) {
+            // Several independent objects can occur between two modules.
+            flushActive();
+        }
+    }
+    if (!parkedStation.triangles && opaque && !station && separate &&
+        scenery.triangles && !scenery.miniature && world_hulls::stationKit(scenery.owners) &&
+        (!surface || !scenery.owners.intersect(surface->owners).any()) &&
+        !traffic.distant && !wing.batches && course.empty() && depthBatch(v,count,4096) &&
+        scene::opaqueDepth() && scene::moveDistant()) {
+        parkedStation=std::move(scenery);
+        scenery={};
+        staged=false;
+    }
     if (worldPass && !surface && !fleet::identify(key) && !plates::mapped(key) &&
         !sable::family(key.palette)) {
         ++worldStats.key;
@@ -547,7 +611,8 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
         Glide.State.DepthBufferMode==GR_DEPTHBUFFER_WBUFFER && !OpenGL.Blend &&
         (!OpenGL.Texture || (eligible && !fleet::identify(key) && !plates::mapped(key) &&
          !sable::family(key.palette))) && depthBatch(v,count,4096) && scene::opaqueDepth()) return;
-    if (scenery.triangles && (!surface || !scenery.owners.intersect(surface->owners).any())) flush();
+    if (scenery.triangles && (!surface || !scenery.owners.intersect(surface->owners).any()))
+        closeGroup(surface ? "owners" : eligible ? "material" : "pass");
     if (surface) {
         const bool first=!scenery.triangles;
         scenery.miniature=miniature;
@@ -856,41 +921,87 @@ static bool drawStudy(Frame pose,const Box* miniature=nullptr) {
     return airframe::draw(pose,background,false,miniature);
 }
 
+// Test identity and placement together. A platform can win the raw
+// landmark vote for Atlantic while the remaining geometry is Ganymede.
+static bool drawStation(const world_hulls::Group& group) {
+    Frame chosen{};
+    unsigned accepted=0;
+    const auto& b=group.box;
+    const bool measurable=b.valid() && group.nearest<=40*group.farthest &&
+        b.right-b.left>=1 && b.bottom-b.top>=1;
+    if (measurable) for (const auto& alt:group.alternate) {
+        const auto& kit=*alt.kit;
+        if (!group.owners.has(kit.index)) continue;
+        const auto& g=world_hulls::geometry[kit.index];
+        const auto* marks=group.landmarks(kit.index);
+        if (!marks || group.triangles>2*g.faces) continue;
+        Frame trial{};
+        world_hulls::Group::Coverage coverage{};
+        const unsigned primary=marks->rigid(trial,g);
+        // Only recover missing landmarks. A rigid but displaced group
+        // must not move to another pose just to pass the coverage check.
+        const unsigned secondary=primary ? 0 : alt.rigid(trial,kit.alternate);
+        const bool valid=(primary || secondary) && group.exterior(kit,trial,stationPass.unstaged,coverage);
+        const unsigned category=valid ? 2 : (primary || secondary ? 1 : 0);
+        auto& reports=stationStats.reports[&kit-world_hulls::stations][category];
+        if (reports<6) {
+            ++reports;
+            GlideMsg("Station: frame=%u group=%u end=%s %s batches=%u faces=%u tags=%u first=%016llx "
+                     "marks=%u/%u rigid=%u/%u depth=%.1f modules=%u/%u mask=%06x/%06x live=%u valid=%d "
+                     "xy=%.1f,%.1f up=%.3f,%.3f,%.3f fwd=%.3f,%.3f,%.3f\n",
+                     frameNumber,stationPass.count,boundary,world_hulls::profiles[kit.index].label,
+                     group.batches,group.triangles,group.distinct,group.tags[0],marks->matched,alt.matched,
+                     primary,secondary,-trial.origin.z,coverage.hits,coverage.visible,coverage.mask,
+                     coverage.expected,coverage.live,int(valid),trial.origin.x,trial.origin.y,
+                     trial.up.x,trial.up.y,trial.up.z,trial.forward.x,trial.forward.y,trial.forward.z);
+        }
+        if (!valid) continue;
+        ++accepted;
+        chosen=trial;
+        chosen.hull=Hull::World;
+        chosen.worldIndex=kit.index;
+        chosen.scale=world_hulls::profiles[kit.index].unit;
+    }
+    const auto decision=stationPass.prior(group,accepted==1 ? &chosen : nullptr);
+    const unsigned outcome=decision==StationPass::Stock ? 0 : decision==StationPass::Covered ? 1 : accepted==1 ? 2 : 3;
+    if (stationStats.decisions[outcome]<8) {
+        ++stationStats.decisions[outcome];
+        const char* action[]={"prior-stock","repeat","submit","reject"};
+        GlideMsg("Station group: frame=%u group=%u end=%s action=%s validKits=%u owners=%016llx "
+                 "box=%.1f,%.1f,%.1f,%.1f depth=%.1f..%.1f faces=%u\n",
+                 frameNumber,stationPass.count,boundary,action[outcome],accepted,group.owners.words[0],
+                 b.left,b.top,b.right,b.bottom,1/b.nearQ,1/b.farQ,group.triangles);
+    }
+    if (decision==StationPass::Covered) { ++stationStats.covered; return true; }
+    if (decision==StationPass::Stock) { ++stationStats.stock; return false; }
+    if (accepted!=1) { ++stationStats.failed; return false; }
+    if (!drawStudy(chosen)) { ++worldStats.drawFailed; return false; }
+    stationPass.record(group,chosen.worldIndex,chosen.origin);
+    ++stationStats.drawn;
+    ++worldStats.drawn;
+    ++replaced;
+    return true;
+}
+
 static bool drawWorld(const world_hulls::Group& group) {
     ++worldStats.groups;
-    if (!group.miniature && world_hulls::stationKit(group.owners)) {
-        const auto decision=stationPass.prior(group);
-        if (decision==StationPass::Covered) { ++stationStats.covered; return true; }
-        if (decision==StationPass::Stock) { ++stationStats.stock; return false; }
-    }
     if (!plates::enabled() || !background.behind(group.box)) {
         ++worldStats.blocked;
         return false;
     }
     Frame pose{};
+    const int resolved=group.resolve();
+    if (!group.miniature && resolved>=0) for (const auto& kit:world_hulls::stations)
+        if (resolved==int(kit.index)) return drawStation(group);
     const bool fit=group.fit(pose);
-    int index=fit ? int(pose.worldIndex) : group.resolve();
+    int index=fit ? int(pose.worldIndex) : resolved;
     if (index<0 && !group.miniature) {
         if (auto* prior=history.shared(group,frameNumber)) index=int(prior->pose.worldIndex);
     }
-    if (!group.miniature && index>=0) for (const auto& s:world_hulls::stations) {
-        if (s.index!=unsigned(index)) continue;
-        world_hulls::Group::Coverage coverage;
-        const bool valid=fit && group.exterior(s,pose,stationPass.unstaged,coverage);
-        auto& reports=stationStats.reports[&s-world_hulls::stations][valid];
-        if (fit && reports<3) {
-            ++reports;
-            GlideMsg("Station: frame=%u %s faces=%u depth=%.1f modules=%u/%u live=%u valid=%d\n",
-                     frameNumber,world_hulls::profiles[index].label,group.triangles,
-                     -pose.origin.z,coverage.hits,coverage.visible,coverage.live,int(valid));
-        }
-        if (!valid) { ++stationStats.failed; return false; }
-        if (!drawStudy(pose)) { ++worldStats.drawFailed; return false; }
-        stationPass.record(group,index);
-        ++stationStats.drawn;
-        ++worldStats.drawn;
-        ++replaced;
-        return true;
+    if (!group.miniature && world_hulls::stationKit(group.owners)) {
+        if (index<0) return drawStation(group);
+        for (const auto& kit:world_hulls::stations)
+            if (index==int(kit.index)) return drawStation(group);
     }
     // The launch corridor shares Sol exterior uploads. Keep the staged
     // architecture pass when inside the bay, even with a previous lock or
@@ -990,6 +1101,11 @@ static bool drawFighter(Frame& pose,bool fit,Hull hull,const Region& r,bool trac
 }
 
 void flush() {
+    resumeStation();
+    flushActive();
+}
+
+static void flushActive() {
     canopy::flush();
     // Cabin submission can also flush a pending hull before GLRender has
     // opened its per-batch projection. An already wide viewport is a no-op.
@@ -1010,7 +1126,7 @@ void flush() {
         submit(scenery);
         for (const auto& ring:course) submit(ring);
         course.clear();
-        aperture::finish();
+        if (!parkedStation.triangles) aperture::finish();
         scenery={};
         staged=false;
         return;
@@ -1054,7 +1170,7 @@ void flush() {
         }
         exterior={};
         staged=false;
-        background.reset();
+        if (!parkedStation.triangles) background.reset();
         return;
     }
     if (!candidate.batches) {
@@ -1279,7 +1395,7 @@ void flush() {
 void present() {
     aperture::endFrame();
     if (mode() == Disabled) return;
-    flush();
+    closeGroup("present");
     drewTrail=false;
     if (bars || sky.full() || filePanels || (livePalette && livePalette!=sable::passage))
         trailing=0;
@@ -1329,8 +1445,8 @@ void present() {
                      worldStats.groups,worldStats.drawn,worldStats.ambiguous,worldStats.geometry,
                      worldStats.blocked,worldStats.drawFailed,worldStats.staging);
         if (stationStats.drawn || stationStats.failed || stationStats.stock || stationStats.covered)
-            GlideMsg("Stations: drawn=%u rejected=%u priorStock=%u covered=%u\n",
-                     stationStats.drawn,stationStats.failed,stationStats.stock,stationStats.covered);
+            GlideMsg("Stations: drawn=%u rejected=%u priorStock=%u covered=%u bridged=%u\n",
+                     stationStats.drawn,stationStats.failed,stationStats.stock,stationStats.covered,stationStats.bridged);
         if (recovered[0] || recovered[1] || recovered[2] || recovered[3]) {
             GlideMsg("Support: through=%u drive=%u pod=%u close=%u edge=%u chase=%u\n",
                      frameNumber, recovered[0], recovered[1], recovered[2], recovered[3], recovered[4]);
@@ -1483,6 +1599,7 @@ void release() {
     staged = rejected = lateFragment = false;
     scenery={};
     worldStats={};
+    parkedStation={};
     stationPass={};
     stationStats={};
     history={};

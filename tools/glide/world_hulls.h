@@ -22,7 +22,7 @@ struct Mask {
 struct Surface { uint64_t tag; unsigned width,height; Mask owners; };
 struct Mark { int shortest,middle,longest,x,y,z; };
 struct Geometry { unsigned faces; double span; unsigned count; Mark marks[32]; bool repeated=false; };
-struct Station { unsigned index; Vec anchors[24]; };
+struct Station { unsigned index; Vec anchors[24]; Geometry alternate; };
 #include "world_keys.h"
 constexpr unsigned count=sizeof(profiles)/sizeof(Profile);
 static_assert(count<=sizeof(Mask)*8,"World mask overflow");
@@ -118,12 +118,12 @@ struct Landmarks {
             return a.shortest==b.shortest && a.middle==b.middle && a.longest==b.longest;
         };
         Vec local[32];
-        unsigned options[32][4],sizes[32]{};
+        unsigned options[32][7],sizes[32]{};
         for (unsigned i=0;i<g.count;++i) {
             const auto& m=g.marks[i];
             local[i]=Vec{double(m.x),double(m.y),double(m.z)}*(g.span/50000);
             for (unsigned j=0;j<matched;++j) if (same(m,g.marks[matches[j].mark])) {
-                if (sizes[j]==4) return 0;
+                if (sizes[j]==7) return 0;
                 options[j][sizes[j]++]=i;
             }
         }
@@ -223,7 +223,10 @@ struct Group : Landmarks {
 
     struct Owner : Landmarks { unsigned index; };
     std::vector<Owner> shared;
+    struct Alternate : Landmarks { const Station* kit; };
+    std::vector<Alternate> alternate;
     std::vector<Vec> samples;
+    unsigned batches=0;
 
     static bool interior(double x,double y) {
         return x>2 && x<638 && y>2 && y<478;
@@ -250,6 +253,11 @@ struct Group : Landmarks {
         if (!triangles) preferred=preference();
         owners=triangles ? owners.intersect(s.owners) : s.owners;
         const bool sample=!miniature && stationKit(owners);
+        if (!triangles && sample) for (const auto& kit:stations) if (owners.has(kit.index)) {
+            alternate.emplace_back();
+            alternate.back().kit=&kit;
+        }
+        ++batches;
         triangles+=n;
         if (distinct<3 && s.tag!=tags[0] && s.tag!=tags[1]) tags[distinct++]=s.tag;
         const int selected=resolve();
@@ -279,6 +287,8 @@ struct Group : Landmarks {
                 samples.push_back((camera(t.ax,t.ay,t.az)+camera(t.bx,t.by,t.bz)+camera(t.cx,t.cy,t.cz))*(1./3));
             if (!interior(t.ax,t.ay) || !interior(t.bx,t.by) || !interior(t.cx,t.cy)) continue;
             const Vec a=camera(t.ax,t.ay,t.az),b=camera(t.bx,t.by,t.bz),c=camera(t.cx,t.cy,t.cz);
+            if (sample) for (auto& alt:alternate) if (owners.has(alt.kit->index))
+                alt.observe(alt.kit->alternate,a,b,c);
             if (g && g->count) observe(*g,a,b,c);
             for (auto& owner:shared) owner.observe(geometry[owner.index],a,b,c);
         }
@@ -306,7 +316,7 @@ struct Group : Landmarks {
     // A platform can give a precise rigid fit for the wrong station. Check
     // independent modules in the original logical camera before submitting
     // the exterior. Count only centres actually inside the game's clip.
-    struct Coverage { unsigned visible=0,hits=0,live=0; };
+    struct Coverage { unsigned visible=0,hits=0,live=0,mask=0,expected=0; };
     bool exterior(const Station& s,const Frame& pose,const std::vector<Vec>& unstaged,Coverage& coverage) const {
         const auto& g=geometry[s.index];
         if (pose.worldExtent.x || pose.worldExtent.y || pose.worldExtent.z!=g.span ||
@@ -323,7 +333,9 @@ struct Group : Landmarks {
                 }
                 return false;
             };
-            coverage.hits+=present(samples);
+            const unsigned bit=1u<<(&a-s.anchors);
+            coverage.expected|=bit;
+            if (present(samples)) { ++coverage.hits; coverage.mask|=bit; }
             coverage.live+=present(unstaged);
         }
         // A small detail can touch two nearby probes. Distributed kit

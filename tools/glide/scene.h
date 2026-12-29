@@ -59,8 +59,10 @@ extern Api api;
 
 // Stage only candidate opaque draws. No scene image is ever transferred to the CPU.
 bool begin(bool first, bool distant=false);
-// Exchange targets only when a wholly distant group arrived first.
+// Suspend a staged opaque group on the idle distant target.
 bool moveDistant();
+// Return a previously suspended opaque layer without allocating again.
+void exchangeLayers();
 // Replacement shaders require the fixed-function default back buffer.
 bool backBuffer();
 bool opaqueDepth();
