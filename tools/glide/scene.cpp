@@ -103,7 +103,9 @@ struct Layer {
     GLboolean write[4] = {};
     bool tried = false, ready = false;
 };
-Layer layers[2];
+// A split Mako may surround world draws that use both ordinary targets.
+// Allocate the third target only when all three are needed simultaneously.
+Layer layers[3];
 bool bound=false;
 
 void attachment(const Layer& layer, int index, GLenum point, GLint format, GLenum channels) {
@@ -169,6 +171,19 @@ static bool available(Layer& layer) {
 }
 
 void exchangeLayers() { std::swap(layers[0],layers[1]); }
+
+bool parkBrace() {
+    // Borrow the idle distant target first. moveDistant can still acquire
+    // its own target if two world groups overlap during this interval.
+    if (!layers[2].ready && layers[1].ready) std::swap(layers[1],layers[2]);
+    if (!available(layers[2])) return false;
+    std::swap(layers[0],layers[2]);
+    return true;
+}
+void resumeBrace() {
+    std::swap(layers[0],layers[2]);
+    if (!layers[1].ready) std::swap(layers[1],layers[2]);
+}
 
 bool moveDistant() {
     if (!layers[0].ready || !available(layers[1])) return false;
