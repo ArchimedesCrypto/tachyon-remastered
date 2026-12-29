@@ -5,7 +5,7 @@
 #include "GlOgl.h"
 #include <GL/glext.h>
 #include "GLRender.h"
-#include "station.h"
+#include "terminal.h"
 #include "deck.h"
 #include "rooms.h"
 
@@ -755,6 +755,22 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return false;
     if (frame.active && (key.format==2 || (key.width==32 && key.height==32)))
         return menu(key,v,c,uv,count);
+    // The moving hangar has no room sheet. Its NAV3 face sits two rows
+    // below the map's return key and extends 14 pixels past the safe edge.
+    if (presentation::active.wide && !presentation::widePlate && !frame.active &&
+        count==2 && key.width==256 && key.height==32 && key.format==11 && !key.palette &&
+        OpenGL.DstBlend==GL_ONE_MINUS_SRC_ALPHA) {
+        instruments::Rect box;
+        if (instruments::rectangle(v,box,654) && box.at(514,425,140,29)) {
+            for (auto theme : {navigation::Green,navigation::Amber,navigation::Violet}) {
+                if (!navigation::buttonFace(key,false,theme)) continue;
+                const auto& tube=terminal::tube(theme);
+                terminal::wings(tube.edge,tube.field,tube.line);
+                break;
+            }
+        }
+        return false; // The game still draws the button.
+    }
     const unsigned minWidth=!frame.active || frame.room==deck::Alpha ? 64u : frame.sevenControls() ? 16u : 32u;
     if (key.format!=11 || key.palette || key.width<minWidth || count!=2 ||
         OpenGL.DstBlend!=GL_ONE_MINUS_SRC_ALPHA) return false;
@@ -769,6 +785,8 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     if (!frame.active) {
         if (!frame.background(key,panel.box)) return false;
         frame.active=backdrop(states[frame.room].image,frame.layout().slot);
+        if (frame.active && presentation::active.wide && !presentation::widePlate)
+            terminal::wings(theme().bed,theme().glow,theme().ink);
         return frame.active;
     }
     int phase=-1;

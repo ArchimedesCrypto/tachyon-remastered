@@ -131,6 +131,7 @@ void watermark() {
 void directory() {
     Draw state;
     const Tube& tube=frame.tube();
+    wings(tube.edge,tube.field,tube.line);
     const Paint black{0,0,0};
     gradient(0,0,640,205,tube.edge,tube.field);
     gradient(0,205,640,310,tube.field,tube.field);

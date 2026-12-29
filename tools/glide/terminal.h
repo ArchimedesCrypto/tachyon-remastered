@@ -101,6 +101,63 @@ inline void glowLine(double x,double y,double u,double v,Paint p,double width=1.
     line(x,y,u,v,width);
 }
 
+// Only the glass beside the original screen uses the expanded projection.
+// Scissor each reflection independently, including halos at the inner seam.
+inline void wings(Paint edge,Paint field,Paint lamp,double scan=.36,double fade=0) {
+    if (!presentation::active.wide) return;
+    const auto pass=presentation::active.full(presentation::Pass::Wide);
+    const auto safe=presentation::active.safe();
+    const auto& o=pass.ortho;
+    const double width=-o.left;
+    Draw state;
+    glViewport(0,0,pass.viewport.width,pass.viewport.height);
+    glEnable(GL_SCISSOR_TEST);
+    glMatrixMode(GL_PROJECTION);
+    glPushMatrix();
+    glLoadIdentity();
+    glOrtho(o.left,o.right,o.bottom,o.top,-1,1);
+    glMatrixMode(GL_MODELVIEW);
+    glPushMatrix();
+    for (bool right : {false,true}) {
+        glScissor(right ? safe.x+safe.width : 0,0,safe.x,safe.height);
+        glLoadIdentity();
+        glTranslated(right ? o.right : o.left,0,0);
+        if (right) glScaled(-1,1,1);
+
+        gradient(0,0,width,230,edge,field);
+        gradient(0,230,width,480,field,edge);
+        falloff(0,0,width,480,edge,.76,0);
+        color(lamp,.05);
+        for (int x=12;x<width;x+=8) tile(x,0,.35,480);
+        // Etched traces and a recessed scale, without labels or live controls.
+        color(lamp,.21);
+        for (int i=0;i<4;++i) {
+            const int x=32+6*i,y=110+14*i;
+            line(x,10,x,y,.6);
+            line(x,y,width,y+50,.6);
+            line(x,470,x,480-y,.6);
+            line(x,480-y,width,430-y,.6);
+        }
+        for (int i=-24;i<=24;++i) {
+            const bool major=i%6==0;
+            color(lamp,major ? .52 : .23);
+            tile(15,240+6*i,major ? 11 : 5,.85);
+        }
+        raster(0,0,width,480,scan);
+        const Paint rim=mix(edge,lamp,.57);
+        glowFrame(8,8,width+12,472,rim,.85);
+        falloff(width-8,0,width,480,edge,0,.84);
+        if (fade>.001) {
+            color({0,0,0},fade);
+            tile(0,0,width,480);
+        }
+    }
+    glPopMatrix();
+    glMatrixMode(GL_PROJECTION);
+    glPopMatrix();
+    presentation::widePlate=true;
+}
+
 inline void slab(double l,double t,double r,double b,const Corners& c,Paint top,Paint low,double a) {
     glBegin(GL_TRIANGLE_FAN);
     color(mix(top,low,.5),a);

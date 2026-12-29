@@ -27,8 +27,9 @@ bool loadingTile(const materials::Key& k,const instruments::Rect& b) {
 struct Console {
     const Tube& p;
 
-    void field(navigation::Theme theme) const {
+    void field(navigation::Theme theme,double fade) const {
         const Paint center=mix(p.field,p.line,theme==navigation::Amber ? .19 : .07);
+        wings(p.edge,center,p.line,.36,fade);
         gradient(0,0,640,220,p.edge,center);
         gradient(0,220,640,480,center,p.edge);
         shimmer(295,245,400,260,p.key,.11);
@@ -239,10 +240,10 @@ struct Console {
     }
 };
 
-void render(Screen screen,navigation::Theme theme) {
+void render(Screen screen,navigation::Theme theme,double fade) {
     Draw state;
     Console console{tube(theme)};
-    console.field(theme);
+    console.field(theme,fade);
     switch (screen) {
     case Screen::Shipyard: console.shipyard(); break;
     case Screen::Inventory: console.inventory(); break;
@@ -309,8 +310,8 @@ bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
             } else if (!sheet || !panel.signal.same(full,full,full) || c->aa!=1) return false;
             frame.screen=screen;
             frame.theme=sheets[frame.tiles.candidate].theme;
-            render(screen,frame.theme);
             const double fade=1-c->aa*std::fmin(1.,c->ar/full);
+            render(screen,frame.theme,fade);
             if (fade>.001) {
                 Draw state;
                 color(black,fade);

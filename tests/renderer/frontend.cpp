@@ -40,6 +40,8 @@ void classify() {
 }
 
 #ifdef FRONTEND_PREVIEW
+#include "layout.h"
+namespace presentation { Layout active{}; bool widePlate=false; }
 #include <windows.h>
 #include <GL/gl.h>
 #include <cstdio>

@@ -236,6 +236,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
         glViewport(presentation::offset(),0,OpenGL.WindowWidth,OpenGL.WindowHeight);
         glMatrixMode(GL_MODELVIEW);
         frame.active=backdrop(picture,2);
+        terminal::wings(frame.tube().edge,frame.tube().field,frame.tube().line,.34);
         if (frame.active) console();
         glMatrixMode(GL_PROJECTION);
         glPopMatrix();

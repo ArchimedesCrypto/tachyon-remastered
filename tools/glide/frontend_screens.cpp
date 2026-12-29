@@ -167,7 +167,11 @@ void casino(bool face) {
 } // namespace
 
 void render(Screen screen,unsigned texture) {
+    if (screen==Screen::Count) return;
     station::Draw state;
+    const Paint lamp=screen==Screen::Wait ? ice : screen<=Screen::Face ? violet :
+                     screen==Screen::Connect || screen==Screen::Watermark ? teal : green;
+    wings(mix(dark,lamp,.046),mix(dark,lamp,.24),lamp,.34);
     if (screen<=Screen::Face) station::picture(texture,0,0,640,480);
     switch (screen) {
     case Screen::Wait:
