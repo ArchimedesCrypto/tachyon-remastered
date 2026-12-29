@@ -67,6 +67,9 @@ class HullContinuity(unittest.TestCase):
             q = 1/(depth+.6*x-.8*z)
             projected = np.stack((320+686.21*(.8*x+.6*z)*q, 240-686.21*y*q, q, np.ones_like(q)), -1)
             data.append(struct.pack("<dI", depth, len(bay))+projected.astype("<f4").tobytes())
+            for name in ("mira_vista_shipyard", "atlantic_casino", "ganymede_station"):
+                (work/world_packs.HULL_FILES[name]).write_bytes(registry.pack_study(name))
+                data.append(replay(entries, name))
             subprocess.run([exe], cwd=work, input=b"".join(data), check=True, timeout=90)
 
 
@@ -274,6 +277,111 @@ static void shipyardPan() {
     }
 }
 
+static void splitStation() {
+    const unsigned index=readValue<unsigned>();
+    const auto& g=world_hulls::geometry[index];
+    std::vector<Batch> batches(readValue<unsigned>());
+    for (auto& b:batches) {
+        b.key={readValue<uint64_t>(),123,readValue<unsigned>(),readValue<unsigned>(),5};
+        b.triangles.resize(readValue<unsigned>());
+        assert(fread(b.triangles.data(),sizeof(TVertexStruct),b.triangles.size(),stdin)==b.triangles.size());
+    }
+    const double depth=2.6*g.span;
+    enum { Full, Prefix, Repeat, Sparse, Duplicate, Lost, Reacquire, Remap, Displaced, NearFull, NearSparse };
+    for (int frame=Full;frame<=(g.repeated ? NearSparse : Displaced);++frame) {
+        glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        const auto before=placement::replaced,restores=placement::restored;
+        // Rotate in screen space and truck the camera between observations.
+        // At this depth the yawed yard's near packet bounds project to
+        // ~6483 px at 2160p. Exercise both a valid and a partial close view.
+        const bool close=frame>=NearFull;
+        const double angle=close ? 0 : .04*frame,dx=close ? 0 : (frame-3)*.035*g.span;
+        const double distance=close ? .58228*g.span : depth;
+        auto send=[&](const Batch& b,bool sparse,bool fragment=false,bool unknown=false) {
+            auto key=b.key;
+            if (frame%2) key.palette=456;
+            if (unknown) key.tag=1;
+            std::vector<TVertexStruct> v;
+            for (auto t:b.triangles) {
+                auto move=[&](float& x,float& y,float& q) {
+                    double ratio=1/(1-(depth-distance)*q);
+                    double a=(x-320)*ratio,c=(240-y)*ratio;
+                    q=float(q*ratio);
+                    x=float(320+a*cos(angle)-c*sin(angle)+dx*focal*q);
+                    y=float(240-a*sin(angle)-c*cos(angle));
+                    return world_hulls::Group::interior(x,y);
+                };
+                if (!move(t.ax,t.ay,t.az) || !move(t.bx,t.by,t.bz) || !move(t.cx,t.cy,t.cz)) continue;
+                if (sparse || frame==Displaced) {
+                    // Preserve the landmark solution but remove the rest of
+                    // the structure or move it to a different camera pose.
+                    world_hulls::Landmarks probe;
+                    probe.observe(g,probe.camera(t.ax,t.ay,t.az),probe.camera(t.bx,t.by,t.bz),
+                                  probe.camera(t.cx,t.cy,t.cz));
+                    if (!probe.matched) {
+                        if (sparse && !v.empty()) continue;
+                        if (frame==Displaced) {
+                            t.ay+=float(.29*g.span*focal*t.az);
+                            t.by+=float(.29*g.span*focal*t.bz);
+                            t.cy+=float(.29*g.span*focal*t.cz);
+                        }
+                    }
+                }
+                v.push_back(t);
+                if (fragment) break;
+            }
+            if (v.empty()) return;
+            placement::batch(key,v.data(),long(v.size()),true);
+            if (!unknown) { glColor3ub(255,0,0); glRecti(0,0,640,480); }
+            placement::end();
+        };
+        if (frame==Prefix) { send(batches.front(),false,true); placement::flush(); }
+        // An unrecognized index remap left the stock assembly on the live buffer.
+        if (frame==Remap) for (const auto& b:batches) send(b,false,false,true);
+        for (unsigned i=0;i<batches.size();++i) {
+            const auto& b=batches[frame%2 ? batches.size()-1-i : i];
+            send(b,frame==Sparse || frame==NearSparse);
+            if (frame==Duplicate) send(b,false);
+        }
+        Frame pose{};
+        const auto& group=placement::scenery;
+        assert(group.fit(pose) && pose.worldIndex==index);
+        assert((pose.origin-Vec{dx,0,-distance}).length()<.002*g.span);
+        assert(std::fabs(pose.up.x+sin(angle))<.005);
+        if (frame==Repeat) {
+            placement::flush();
+            for (const auto& b:batches) send(b,false);
+            placement::flush();
+            send(batches.back(),false,true);
+        }
+        if (frame==Lost) {
+            // A fragment on a new frame must not replay the preceding pose.
+            placement::present();
+            assert(placement::replaced==before+1);
+            glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+            send(batches.front(),false,true);
+        }
+        placement::present();
+        unsigned char pixel[4]{};
+        glReadPixels(15,465,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
+        printf("%s frame=%d draws=%u restores=%u witness=%u\n",world_hulls::profiles[index].label,
+               frame,placement::replaced-before,placement::restored-restores,pixel[0]);
+        const bool stock=frame==Prefix || frame==Sparse || frame==Lost ||
+                         frame==Remap || frame==Displaced || frame==NearSparse;
+        assert(placement::replaced==before+(!stock || frame==Lost));
+        assert(placement::restored==restores+stock+(frame==Prefix));
+        assert(pixel[0]==(stock ? 255 : 0));
+        if (!stock) {
+            std::vector<unsigned> pixels(640*480);
+            glReadPixels(0,0,640,480,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+            unsigned lit=0;
+            for (auto color:pixels) if (color&0xffffff) ++lit;
+            assert(lit>100);
+        }
+        assert(glGetError()==GL_NO_ERROR);
+    }
+}
+
 int main() {
     static_assert(sizeof(void*)==4,"requires x86");
     _setmode(_fileno(stdin),_O_BINARY); setbuf(stdout,nullptr);
@@ -303,6 +411,7 @@ int main() {
     failures+=exercise(false);
     clippedStation();
     shipyardPan();
+    for (unsigned i=0;i<3;++i) splitStation();
     placement::release(); plates::release();
     assert(glGetError()==GL_NO_ERROR);
     wglMakeCurrent(nullptr,nullptr); wglDeleteContext(context);

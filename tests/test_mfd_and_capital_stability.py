@@ -354,12 +354,15 @@ static void flight(unsigned number) {
             render(true,false);
             return;
         }
-        for (unsigned i=0;i<10;++i) render(true,true);
+        // The Ganymede kit shares its platform with Atlantic. One triangle
+        // must restore immediately, even after a complete wide exterior.
+        const bool sharedStation=!std::strcmp(profile.label,"ganymede_station");
+        for (unsigned i=0;i<10;++i) render(true,!sharedStation);
         render(true,false);
         render(false,true);
         placement::present();
         render(true,false);
-        printf("%s 10 held frames, clean expiration and reacquisition\n",profile.label);
+        printf("%s %u held frames, clean expiration and reacquisition\n",profile.label,sharedStation ? 0 : 10);
     }
 }
 

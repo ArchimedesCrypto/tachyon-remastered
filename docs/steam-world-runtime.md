@@ -82,8 +82,55 @@ exterior flybys. The architecture pass owns the runway finish.
 The [x86 continuity replay](../tests/test_flicker_and_orion_variant.py)
 checks the moving yard, reversed material order, an isolated bay after a
 full observation, and a near Sol hub with a staged color witness. These
-checks use projected local geometry in memory. An installed moving pan and
-launch are still needed to verify live batching and appearance.
+checks use projected local geometry in memory.
+
+### Split station draws during flight
+
+The follow-up flight on a5129b8 retained the Sol runway but still showed
+two structures during part of the Luna pan and near Earth. The logs give
+aggregate draw counts and the first projected height for each model. They
+cannot identify the batches in any one picture. The 6,483 px yard reading
+is a projection of packet bounds used for detail selection. An oblique
+view with the nearest corner well in front of the rest can reach that size
+even with correct registration.
+
+The replay reproduces two ways to mix the layers. Restoring an incomplete
+group commits its stock pixels to the live buffer. A later complete group
+could still submit the entire upgraded model. Conversely, repeated complete
+groups could submit twice. A rigid fit alone also succeeds with the landmark
+faces and very little surrounding structure. Atlantic and Ganymede share a
+platform with many matching landmarks. A partial envelope or a previous pose
+could keep an exterior visible through a camera turn.
+
+Mira Vista, Atlantic and Ganymede now need a current rigid pose with
+camera clearance and at least two materials. The driver tests 24 separated
+module centres rounded to one percent of the assembly diagonal. At least
+six and 80% of the on-screen centres must have nearby staged geometry in
+camera space. This check uses the same logical lens for 4:3 and widescreen,
+before presentation expands the viewport. Unknown indexed opaque draws
+remain live. Samples near three or more centres veto the exterior. The
+driver keeps at most 4,096 staged samples per group and 1,024 unknown
+samples per frame. Shared texture ownership alone cannot establish a pose.
+
+Up to 32 station decisions survive scratch flushes until presentation.
+Overlapping stock with a compatible owner and depth prevents a later
+upgrade. A repeat contained by one submitted instance is discarded.
+The scanner and Sol launch use their existing paths. The log reports
+station totals alongside the periodic world counters and details for up
+to three accepted and three rejected fits per study per session.
+
+In the x86 control run on a5129b8, a fragment followed by a flush and a
+full yard produced one restore and one model draw. Two full groups and a
+tail fragment produced two draws and a visible stock marker on all three
+stations. The updated replay requires stock alone for the first sequence
+and one visible upgrade with no stock marker for the second. It also
+changes camera roll and position, reverses submission order and tests
+unknown uploads, displaced geometry and sparse and complete close views.
+
+Strong clipping or unrecognized materials can still leave the station in
+stock art. Unknown draws arriving after an upgrade cannot be retracted.
+Verify the Luna pan and Earth approach in a fresh flight before judging
+the live result.
 
 ## Verification limits
 
