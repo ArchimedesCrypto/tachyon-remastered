@@ -291,11 +291,33 @@ struct Group : Landmarks {
 
     bool fit(Frame& pose) const {
         const auto width=box.right-box.left, height=box.bottom-box.top;
-        if (!box.valid() || nearest>40*farthest || width<1 || height<1) return false;
+        if (!box.valid() || nearest>40*farthest || width<=0 || height<=0) return false;
         // A narrow fragment still needs a rigid landmark fit. Never extend
         // envelope-only matching to such small projections.
         const bool narrow=width<2 || height<2;
         int selected=resolve();
+        // A different inset lens scales X/Y but leaves the depth interval
+        // intact. For shared textures require a single plausible owner and
+        // substantial coverage in both depth and visible faces.
+        if (miniature && selected<0 && distinct>=2 && triangles>2) {
+            const double depth=hi.z-lo.z;
+            int candidate=-1;
+            for (unsigned i=0;i<count;++i) if (owners.has(i)) {
+                const auto& g=geometry[i];
+                if (depth<.5*g.span || depth>1.01*g.span) continue;
+                if (candidate>=0) { candidate=-1; break; }
+                candidate=int(i);
+            }
+            if (candidate>=0) {
+                const auto& g=geometry[candidate];
+                if (!g.repeated && 3*triangles>=g.faces && triangles<=.61*g.faces)
+                    selected=candidate;
+            }
+        }
+        // A complete small mine can project to less than one legacy pixel.
+        // Keep the exterior cutoff and reject sparse subpixel fragments.
+        if ((width<1 || height<1) && (!miniature || selected<0 ||
+            4*triangles<geometry[profiles[selected].source].faces)) return false;
         // The inset has its own lens. World-space edge lengths and depth
         // ratios need not survive that projection. Retain a valid rotation
         // when available, otherwise fit the identified art in screen space.
