@@ -39,6 +39,14 @@ python -m tools.lab --session sol4k snap menu
 
 Follow [the opening sequence](compatibility-lab.md#repeat-the-opening) with `sol4k` as the session. To discard the pilot and renderer, run `python -m tools.lab --session sol4k stop`. To start with the original Direct3D control, omit both graphics flags on the next fresh session.
 
+### Flight frame edges
+
+The widened projection puts the legacy 640 × 480 frame inside the scene. Its vertical lines at logical x = 0 and 639 project to x = 480 and 3355.5 on the 3840 × 2160 raster. The right line therefore falls **inside** the safe viewport, which ends at 3360. Clearing stale depth outside the Glide clip protects the sky but cannot prevent a later line from darkening the composited cockpit and world.
+
+In an x86 WGL replay, a one-pixel black line survives at native UHD. The linear 2:1 resolve halves intensity at x = 239 and 1677 on a white field. Some 1080p captures spread the same loss over two adjacent columns. The [line hook](../tools/glide/extension.py) skips only untextured black lines joining adjacent legacy corners in an expanded view. It leaves the projection, depth clears, cockpit tint, 4:3 path and resolve unchanged.
+
+Run `python -m unittest tests.test_widescreen_seams` with the cached driver sources on Windows. It compares RGB across both edges with a border-free reference at 1080p, 1440p and UHD. For live verification, check bright station surfaces as well as sky and cockpit details crossing the boundaries.
+
 ## Single-frame material survey
 
 To check which materials are used together, add `--survey` to `start --glide`. Use a new session and launch as above. At a stable view, run `python -m tools.lab --session sol4k survey view-name`. One additional complete frame is collected, then observation stops. The validated table is saved under the ignored session directory. Keep it private. Each label is single-use. The tool refuses partial reports, malformed ranges and more than 768 groups.

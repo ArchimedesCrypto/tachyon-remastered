@@ -132,6 +132,22 @@ struct WorldView {
     ~WorldView();
     WorldView(const WorldView&)=delete;
     WorldView& operator=(const WorldView&)=delete;
+
+    // The legacy black frame uses the last pixel (639,479), not the
+    // exclusive clip limit. Its sides become interior lines in a wide view.
+    template<class Vertex,class Color>
+    bool frameLine(const Vertex& v,const Color& primary,const Color& secondary) const {
+        if (!expanded) return false;
+        const auto spans=[](float a,float b,float last) {
+            return (a==0 && b==last) || (a==last && b==0);
+        };
+        const bool side=v.ax==v.bx && (v.ax==0 || v.ax==639) && spans(v.ay,v.by,479);
+        const bool cap=v.ay==v.by && (v.ay==0 || v.ay==479) && spans(v.ax,v.bx,639);
+        const auto black=[](const Color& c) {
+            return c.ar==0 && c.ag==0 && c.ab==0 && c.br==0 && c.bg==0 && c.bb==0;
+        };
+        return (side || cap) && black(primary) && black(secondary);
+    }
 };
 inline unsigned defaultFbo() { return active.framebuffer; }
 inline int offset() { return active.safe().x; }
