@@ -22,7 +22,21 @@ struct Mask {
 struct Surface { uint64_t tag; unsigned width,height; Mask owners; };
 struct Mark { int shortest,middle,longest,x,y,z; };
 struct Geometry { unsigned faces; double span; unsigned count; Mark marks[32]; bool repeated=false; };
-struct Station { unsigned index; Vec anchors[24]; Geometry alternate; };
+struct Station {
+    unsigned index;
+    Vec anchors[24];
+    Geometry alternate;
+    Vec half;
+
+    bool clears(const Frame& pose,double span) const {
+        if (-pose.origin.z>.5*span+1) return true;
+        // A long yard viewed broadside can straddle the camera with its
+        // bounding sphere while all eight corners are safely in front.
+        const double reach=std::fabs(pose.across.z)*half.x+std::fabs(pose.up.z)*half.y+
+                           std::fabs(pose.forward.z)*half.z;
+        return pose.reflected() && -pose.origin.z>reach+1;
+    }
+};
 #include "world_keys.h"
 constexpr unsigned count=sizeof(profiles)/sizeof(Profile);
 static_assert(count<=sizeof(Mask)*8,"World mask overflow");
@@ -111,8 +125,8 @@ struct Landmarks {
     // A repeated edge triple identifies a set of modules, never a particular
     // copy. Assign the observed centroids by their distances to other modules
     // before solving rotation. This is independent of material and draw order.
-    unsigned rigid(Frame& pose,const Geometry& g) const {
-        if (!g.repeated) return orient(pose,g.span);
+    unsigned rigid(Frame& pose,const Geometry& g,bool reflected=false) const {
+        if (!g.repeated) return orient(pose,g.span,false,reflected);
         if (matched<4) return 0;
         auto same=[](const Mark& a,const Mark& b) {
             return a.shortest==b.shortest && a.middle==b.middle && a.longest==b.longest;
@@ -152,7 +166,7 @@ struct Landmarks {
             resolved.seen|=1u<<selected;
             resolved.matches[resolved.matched++]={local[selected],matches[i].camera,selected};
         }
-        return resolved.orient(pose,g.span);
+        return resolved.orient(pose,g.span,false,reflected);
     }
 
     // The shard cards and mover have just one or two triangles. Require
@@ -164,7 +178,7 @@ struct Landmarks {
                                       (matches[0].camera-matches[1].camera).length())<g.span*.002;
     }
 
-    unsigned orient(Frame& pose,double span,bool unique=false) const {
+    unsigned orient(Frame& pose,double span,bool unique=false,bool reflected=false) const {
         // A clipped, independently identified hull can lose its fourth
         // landmark. Three non-collinear centroids determine a rigid pose.
         // Require a wide baseline and tighter agreement in this case.
@@ -188,6 +202,10 @@ struct Landmarks {
                     fleet::Basis local,live;
                     if (!local.make(axis,side) ||
                         !live.make((matches[j].camera-a.camera)*k,(matches[l].camera-a.camera)*k)) continue;
+                    // Three points define a plane but cannot tell which side
+                    // of it holds the rest of a station. Test the opposite
+                    // normal against the same correspondences and tolerances.
+                    if (reflected) live.z=live.z*(-1);
                     const fleet::Basis r{live.apply({local.x.x,local.y.x,local.z.x}),
                                          live.apply({local.x.y,local.y.y,local.z.y}),
                                          live.apply({local.x.z,local.y.z,local.z.z})};
@@ -320,7 +338,7 @@ struct Group : Landmarks {
     bool exterior(const Station& s,const Frame& pose,const std::vector<Vec>& unstaged,Coverage& coverage) const {
         const auto& g=geometry[s.index];
         if (pose.worldExtent.x || pose.worldExtent.y || pose.worldExtent.z!=g.span ||
-            -pose.origin.z<=.5*g.span+1 || distinct<2) return false;
+            !s.clears(pose,g.span) || distinct<2) return false;
         for (const auto& a:s.anchors) {
             const Vec p=pose.origin+(pose.across*a.x+pose.up*a.y+pose.forward*a.z)*(.01*g.span);
             if (!interior(centerX-focal*p.x/p.z,centerY+focal*p.y/p.z)) continue;
@@ -341,6 +359,37 @@ struct Group : Landmarks {
         // A small detail can touch two nearby probes. Distributed kit
         // geometry already on the live buffer cannot be replaced safely.
         return coverage.live<3 && coverage.hits>=6 && coverage.hits*5>=coverage.visible*4;
+    }
+
+    struct StationFit {
+        Frame pose{};
+        Coverage coverage{};
+        unsigned primary=0,secondary=0;
+        bool valid=false;
+    };
+
+    StationFit stationFit(const Alternate& alt,const Landmarks& marks,const std::vector<Vec>& unstaged) const {
+        const auto& kit=*alt.kit;
+        const auto& g=geometry[kit.index];
+        StationFit fits[2];
+        for (unsigned i=0;i<2;++i)
+            fits[i].primary=marks.rigid(fits[i].pose,g,i!=0);
+        // A secondary fingerprint can supply a missing pose, never
+        // contradict a primary fit by moving the entire assembly.
+        if (!fits[0].primary && !fits[1].primary)
+            for (unsigned i=0;i<2;++i)
+                fits[i].secondary=alt.rigid(fits[i].pose,kit.alternate,i!=0);
+        for (auto& fit:fits)
+            fit.valid=(fit.primary || fit.secondary) && exterior(kit,fit.pose,unstaged,fit.coverage);
+        // Off-plane landmark agreement takes precedence. Do not use a
+        // weaker pose to bypass a clearance or live-geometry rejection.
+        const unsigned a=fits[0].primary+fits[0].secondary,b=fits[1].primary+fits[1].secondary;
+        if (a!=b) return fits[b>a];
+        // A flat deck can fit both ways. Require the rest of the staged
+        // assembly to distinguish the two normals, otherwise keep stock.
+        if (fits[0].valid!=fits[1].valid) return fits[fits[1].valid];
+        fits[0].valid=false;
+        return fits[0];
     }
 
     bool fit(Frame& pose) const {

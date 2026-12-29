@@ -553,9 +553,24 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
     const bool opaque=worldPass && depthWrite;
     if (stationTrace.enabled)
         stationTrace.batch(key,v,count,eligible,worldPass,miniature,scenery.triangles,parkedStation.triangles);
-    // The usual untextured detail path below also applies while both
-    // opaque layers are occupied. It needs neither scratch target.
-    if (parkedStation.triangles && depthWrite && !OpenGL.Texture && !eligible &&
+    const bool unknown=worldPass && !surface && !fleet::identify(key) && !plates::mapped(key) &&
+        !sable::family(key.palette);
+    if (unknown) {
+        ++worldStats.key;
+        // Unknown P8 uploads (including palette remaps) remain live. Sample
+        // only opaque world geometry, never discard it based on proximity.
+        if (!miniature && key.format==5 && v && count>=8 && count<=4096)
+            for (long i=0;i<count && stationPass.unstaged.size()<1024;i+=16) {
+                const auto& t=v[i];
+                if (t.az>1.e-7 && t.az<1)
+                    stationPass.unstaged.push_back(world_hulls::Group::camera(t.ax,t.ay,t.az));
+            }
+    }
+    // The light freighter and relay interleave unknown opaque P8 details
+    // with known materials. Preserve those draws on the live buffer without
+    // committing either scratch layer. They still count towards the veto.
+    if (parkedStation.triangles && depthWrite &&
+        ((!OpenGL.Texture && !eligible) || (unknown && key.format==5 && key.palette)) &&
         depthBatch(v,count,4096) && scene::opaqueDepth()) return;
     // A shared drive texture cannot open an independent fleet group.
     const bool separate=surface || (opaque && key.tag!=0xb7777635340881c3ULL && fleet::identify(key));
@@ -579,18 +594,6 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
         parkedStation=std::move(scenery);
         scenery={};
         staged=false;
-    }
-    if (worldPass && !surface && !fleet::identify(key) && !plates::mapped(key) &&
-        !sable::family(key.palette)) {
-        ++worldStats.key;
-        // Unknown P8 uploads (including palette remaps) remain live. Sample
-        // only opaque world geometry, never discard it based on proximity.
-        if (!miniature && key.format==5 && v && count>=8 && count<=4096)
-            for (long i=0;i<count && stationPass.unstaged.size()<1024;i+=16) {
-                const auto& t=v[i];
-                if (t.az>1.e-7 && t.az<1)
-                    stationPass.unstaged.push_back(world_hulls::Group::camera(t.ax,t.ay,t.az));
-            }
     }
     if (miniature && !surface) {
         if (scenery.triangles) flush();
@@ -939,13 +942,11 @@ static bool drawStation(const world_hulls::Group& group) {
         const auto& g=world_hulls::geometry[kit.index];
         const auto* marks=group.landmarks(kit.index);
         if (!marks || group.triangles>2*g.faces) continue;
-        Frame trial{};
-        world_hulls::Group::Coverage coverage{};
-        const unsigned primary=marks->rigid(trial,g);
-        // Only recover missing landmarks. A rigid but displaced group
-        // must not move to another pose just to pass the coverage check.
-        const unsigned secondary=primary ? 0 : alt.rigid(trial,kit.alternate);
-        const bool valid=(primary || secondary) && group.exterior(kit,trial,stationPass.unstaged,coverage);
+        const auto fit=group.stationFit(alt,*marks,stationPass.unstaged);
+        const auto& trial=fit.pose;
+        const auto& coverage=fit.coverage;
+        const unsigned primary=fit.primary,secondary=fit.secondary;
+        const bool valid=fit.valid;
         const unsigned category=valid ? 2 : (primary || secondary ? 1 : 0);
         if (stationTrace.enabled)
             stationTrace.fit(kit,group.triangles,primary,secondary,coverage,valid,boundary,*marks,alt);
@@ -954,12 +955,12 @@ static bool drawStation(const world_hulls::Group& group) {
             ++reports;
             GlideMsg("Station: frame=%u group=%u end=%s %s batches=%u faces=%u tags=%u first=%016llx "
                      "marks=%u/%u rigid=%u/%u depth=%.1f modules=%u/%u mask=%06x/%06x live=%u valid=%d "
-                     "xy=%.1f,%.1f up=%.3f,%.3f,%.3f fwd=%.3f,%.3f,%.3f\n",
+                     "xy=%.1f,%.1f up=%.3f,%.3f,%.3f fwd=%.3f,%.3f,%.3f reflected=%d\n",
                      frameNumber,stationPass.count,boundary,world_hulls::profiles[kit.index].label,
                      group.batches,group.triangles,group.distinct,group.tags[0],marks->matched,alt.matched,
                      primary,secondary,-trial.origin.z,coverage.hits,coverage.visible,coverage.mask,
                      coverage.expected,coverage.live,int(valid),trial.origin.x,trial.origin.y,
-                     trial.up.x,trial.up.y,trial.up.z,trial.forward.x,trial.forward.y,trial.forward.z);
+                     trial.up.x,trial.up.y,trial.up.z,trial.forward.x,trial.forward.y,trial.forward.z,int(trial.reflected()));
         }
         if (!valid) continue;
         ++accepted;

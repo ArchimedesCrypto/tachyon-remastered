@@ -105,12 +105,14 @@ def pixels(r, palette):
         )
 
 
-def model(r, textures):
+def model(r, textures, *, level=0):
     from tachyon.archive import package
 
     package(r, detail=True)
     (lod,) = r.fields(56, "I")
-    (block,) = r.fields(lod + 4, "I")
+    if not 0 <= level < r.fields(44, "I")[0]:
+        raise ValueError(f"{r.name}: unavailable detail level {level}")
+    (block,) = r.fields(lod + 8 * level + 4, "I")
     _, count, start = r.fields(block, "III")
     meshes = []
     offsets = {0: np.zeros(3)}
