@@ -4,6 +4,7 @@
 #include <initializer_list>
 #include "registration.h"
 #include "chaseview.h"
+#include "orion.h"
 #include "launchmask.h"
 #include "tunnelview.h"
 #include "formation.h"
@@ -36,6 +37,13 @@ using namespace registration;
 Candidate candidate, wing, parkedBrace;
 bool splitMako=false;
 unsigned candidateSourcePalette=0;
+unsigned orionGaps=0;
+orion::Trace orionTrace;
+const char* orionStop=nullptr;
+bool tracingOrion() {
+    static const bool enabled=GetFileAttributesA("LabOrion.trace")!=INVALID_FILE_ATTRIBUTES;
+    return enabled && orionTrace.records<orion::Trace::limit;
+}
 fleet::Group exterior;
 world_hulls::Group scenery, parkedStation;
 station_trace::Trace stationTrace;
@@ -122,7 +130,7 @@ bool tracingMako() {
 uint64_t batchTag=0;
 struct BatchScope {
     explicit BatchScope(uint64_t tag) { batchTag=tag; }
-    ~BatchScope() { batchTag=0; }
+    ~BatchScope() { batchTag=0; orionStop=nullptr; }
 };
 bool bars=false, opening=false;
 sable::OpenSky sky;
@@ -414,7 +422,7 @@ static bool paint() { return mode() == Disabled || mode() == Marker; }
 // surveyed exterior signatures, and only for placement. Survey, canopy
 // dispatch and the original draw must still see the uploaded key.
 static materials::Key flightKey(const materials::Key& raw,long count,bool opaque) {
-    if (raw.palette!=0x52ce5c3b || raw.format!=5 || mode()!=Kite || !plates::enabled() ||
+    if (raw.palette!=orion::windows || raw.format!=5 || mode()!=Kite || !plates::enabled() ||
         filePanels || plates::shipyardFrame() || Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return raw;
     auto key=raw;
@@ -619,6 +627,34 @@ static void flushAll(const char* reason) {
 
 void flush() { flushAll("flush"); }
 
+// Keep exact, depth-separated interruptions on the live target. None
+// of their vertices or materials can contribute to the fighter pose.
+static bool orionGap(const materials::Key& raw,const TVertexStruct* v,long count,bool relay) {
+    if (sablePatches || candidateSourcePalette!=orion::windows || !candidate.batches ||
+        candidate.nose.batches || !OpenGL.Texture) return false;
+    const auto gap=orion::identify(raw,count,OpenGL.Blend,Glide.State.DepthBufferWritting);
+    if (!gap || relay!=(gap==orion::Relay)) return false;
+    orionStop="context";
+    if (!staged || rejected || bars || filePanels || traffic.distant || wing.batches ||
+        parkedStation.triangles || scenery.triangles || exterior.palette ||
+        !v || !orion::prefix(candidate,candidateSourcePalette) ||
+        Glide.WindowWidth!=640 || Glide.WindowHeight!=480 || plates::shipyardFrame() ||
+        Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT ||
+        Glide.State.DepthBufferMode!=GR_DEPTHBUFFER_WBUFFER) return false;
+    orionStop=relay ? "depth-state" : "blend-state";
+    if (relay) {
+        if (!scene::opaqueDepth()) return false;
+    } else if (OpenGL.SrcBlend!=GL_SRC_ALPHA ||
+               OpenGL.DstBlend!=(gap==orion::Streak ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA)) return false;
+    Region span;
+    add(span,v,count);
+    orionStop=span.invalid ? "invalid" : "depth";
+    if (!orion::separate(candidate,gap,span)) return false;
+    orionStop=nullptr;
+    orionGaps|=gap;
+    return true;
+}
+
 void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool eligible) {
     if (mode()==Disabled) return;
     BatchScope current(OpenGL.Texture ? raw.tag : 0);
@@ -704,6 +740,9 @@ void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool e
             clipRetailTarget();
         return;
     }
+    // World dispatch precedes nextMaterial and would close the fighter
+    // before its last five surfaces, including the only nose landmark.
+    if (opaque && surface && !station && orionGap(raw,v,count,true)) return;
     // Finish the preceding fighter without dropping the first world material.
     if (surface && (exterior.palette || candidate.batches)) flushAll("world");
     // scene::end has returned to the live buffer. A short sprite pass
@@ -825,7 +864,8 @@ void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool e
         }
         return;
     }
-    if (!eligible && intervening(key, v, count)) {
+    if (!eligible && (orionGap(raw,v,count,false) ||
+                      (!orionStop && intervening(key, v, count)))) {
         ++effects;
         return;
     }
@@ -917,6 +957,7 @@ void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool e
     if (!candidate.batches) {
         // Fleet adoption of the shared drive requires the actual upload palette.
         candidateSourcePalette=raw.palette;
+        orionGaps=0;
         shotBias=0;
         if ((bars || key.palette==sable::passage) && second && key.palette!=sable::berth &&
             glIsEnabled(GL_POLYGON_OFFSET_FILL))
@@ -1196,9 +1237,12 @@ static bool drawFighter(Frame& pose,bool fit,Hull hull,const Region& r,bool trac
     const Box box{r.x0,r.y0,r.x1,r.y1,r.q0,r.q1};
     const unsigned palette=exterior.palette ? exterior.palette : candidate.palette;
     auto* lock=track ? history.find(hull,-1,box,frameNumber,palette,bars) : nullptr;
+    // Record a successful new fit normally, but never carry a lock
+    // through an interrupted assembly or retry its old transform.
+    const bool fresh=hull==Hull::Kite && (orionGaps || orionStop);
     bool translated=false;
     if (!fit) {
-        if (!lock) return false;
+        if (fresh || !lock) return false;
         pose=lock->pose;
         // Compare independent material centres, never the midpoint of a
         // clipped silhouette. Only coherent motion renews the deadline.
@@ -1213,7 +1257,7 @@ static bool drawFighter(Frame& pose,bool fit,Hull hull,const Region& r,bool trac
         }
     }
     if (!drawStudy(pose)) {
-        if (!fit || !lock || !drawStudy(lock->pose)) return false;
+        if (fresh || !fit || !lock || !drawStudy(lock->pose)) return false;
         fit=false;
         pose=lock->pose;
     }
@@ -1464,6 +1508,23 @@ static void flushActive() {
             ++restored;
         }
     }
+    if (!sablePatches && candidateSourcePalette==orion::windows && tracingOrion()) {
+        const bool held=worldStats.held!=heldBefore, drawn=replaced!=replacedBefore;
+        const unsigned flags=orionGaps | (unsigned(pose)<<3) | (unsigned(clear)<<4) |
+            (unsigned(rejected)<<5) | (unsigned(held)<<6) | (unsigned(drawn)<<7) |
+            (unsigned(candidate.nose.complete())<<8) | (candidate.batches<<9);
+        if (orionTrace.take(frameNumber,batchTag,flags)) {
+            GlideMsg("Orion: frame=%u end=%s trigger=%016llx last=%016llx gaps=%u stop=%s "
+                     "batches=%u nose=%u drive=%u edge=%d q=%.6g..%.6g bg=%.6g fg=%.6g "
+                     "write=%d blend=%d/%x/%x blocked=%d pose=%d clear=%d result=%s\n",
+                     frameNumber,boundary,batchTag,nextMaterial,orionGaps,orionStop ? orionStop : "-",
+                     candidate.batches,candidate.nose.points,candidate.drive.points,int(candidate.envelope.edge),
+                     candidate.envelope.q0,candidate.envelope.q1,candidate.backgroundQ,candidate.foregroundQ,
+                     int(Glide.State.DepthBufferWritting),int(OpenGL.Blend),unsigned(OpenGL.SrcBlend),
+                     unsigned(OpenGL.DstBlend),int(rejected),int(pose),int(clear),
+                     held ? "held" : drawn ? "drawn" : fit ? "draw-failed" : "stock");
+        }
+    }
     if (trace) {
         sabletrace::Record record{frameNumber,candidateSourcePalette,batchTag,splitMako,
                                   background.active,clear,peak,gates,flyby,candidate};
@@ -1514,6 +1575,7 @@ static void flushActive() {
     staged = false;
     rejected = true; // at most one verified pair per display frame
     splitMako=false;
+    orionGaps=0;
     candidate = {};
     sablePatches = 0;
     guardedMotes=guardedFlat=0;
@@ -1699,6 +1761,7 @@ void present() {
 }
 
 void release() {
+    orionGaps=0;
     skippedMako=lateMako=0;
     canopy::release();
     worlds::release();

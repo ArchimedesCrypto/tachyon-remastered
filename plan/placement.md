@@ -10,6 +10,30 @@ With the flight palette translated, the existing pose solver accepted all 26 set
 
 Replay the projected Orion with both palettes and verify one Kite submission per complete frame. Check the three drive passes against the fitted pose. In a live review, compare departure, F1 to F2, zoom and throttle for duplicate hulls and nozzle alignment. Material counts alone cannot establish the fit or indicate thrust.
 
+### Windows F2 interruptions
+
+In 20 of 24 F2 survey tables, the first relay panel (`980fb6d3514b59be`)
+appears before the nose. The other four show a dust streak before the nose
+without that panel. Three of these four moving views fall outside the
+84-unit foreground limit used to separate nearby ships from distant traffic.
+World dispatch can flush there while `Fallback last` still names the preceding
+`4d30db84331bea63`. The Windows dust streak can also split the group on its own.
+Only two distant relay signatures and the two foreground dust signatures can
+pass this new gate. They draw live. The completed hull must fit in this frame
+and clear the recorded depths. Clipped or overlapping dust can still force stock.
+
+Before launch create an empty `LabOrion.trace` beside the other lab markers.
+In F2 hold the rear view, zoom, rotate, then vary thrust without moving the
+camera. Return to F1. Note transition times and inspect `Orion:` in `OpenGLid.log`.
+Remove the marker after exit. Up to 512 records per process show changes and
+sample steady groups every 120 frames. `trigger` is the actual interrupting tag
+(zero outside a textured batch). `gaps` adds 1 for relay, 2 for streak and 4
+for grain. `stop` names a failed gap check. Check `nose` point count, hull depth
+`q` versus `bg` and `fg`, blend state, pose, clearance and draw outcome at each
+swap. Check that relay panels and dust remain visible, the hull appears
+only once and the emitters stay attached. Surveys aggregate batches
+and cannot establish the exact order, blend factors or ownership.
+
 ## Estimating a view
 
 The [lab measurements](../tools/lab/optics.py) use three small, recognizable material regions. Each contributes a center in 640 × 480 coordinates and a positive camera distance estimated from the mean of its two reciprocal depth limits. A material region changes shape under rotation and occlusion. Its projected bounding box is an approximation. Reject clipped, repeated, flat, wrong-palette or blended observations and duplicates.
