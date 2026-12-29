@@ -679,7 +679,12 @@ void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool e
         if (!(surface || continuation || detail) || !depthWrite ||
             !depthBatch(v,count,4096) || !scene::opaqueDepth()) flush();
     }
-    if (surface && opaque && staged && !rejected && !bars && sky.full() &&
+    // The letterboxed launch also sorts scenery after the forward brace.
+    // Only park the intact five-triangle flight detail in the ramp shot.
+    const auto& brace=candidate.brace;
+    const bool ramp=bars && !filePanels && brace.points==15 &&
+        sable::centered(brace,190,300,225,245) && brace.q0>1./80 && brace.q1<1./44;
+    if (surface && opaque && staged && !rejected && (ramp || (!bars && sky.full())) &&
         candidate.palette==sable::flight && candidate.batches==1 && sablePatches==1 &&
         candidate.brace.complete() && !traffic.distant && !wing.batches &&
         !background.active && depthBatch(v,count,4096) && scene::opaqueDepth() && scene::parkBrace()) {
@@ -1363,6 +1368,10 @@ static void flushActive() {
         ++grouped;
         if (traffic.nearest>candidate.backgroundQ) candidate.backgroundQ=traffic.nearest;
     }
+    // A clipped stern changes the box even at constant attitude. Never
+    // record or retry a lock across this loss of the drive landmark.
+    const bool croppedStern=sablePatches && candidate.palette==sable::flight &&
+        candidate.envelope.edge && candidate.post.edge && candidate.post.x1>=638.875;
     const bool trace=sablePatches && tracingMako();
     double peak=0;
     const bool clear=background.behind(candidate.envelope,trace ? &peak : nullptr);
@@ -1431,6 +1440,7 @@ static void flushActive() {
             ++replaced;
         } else if (mode()==Kite && drawFighter(result,fit,sablePatches ? Hull::Sable : Hull::Kite,
                     candidate.envelope,!filePanels && !pairedView && !rejected && (!splitMako || fit) &&
+                    !croppedStern &&
                     (sablePatches || candidate.drive.batches!=candidate.batches))) {
             live = result;
             zoomed=chaseview::zoom(candidate,live,sky.full(),!pairedView && !preview &&
@@ -1626,7 +1636,8 @@ void present() {
     }
     rear.advance(mode()==Kite && plates::enabled() && !bars && !filePanels && sky.full() &&
                  !canopy::courierView() && !canopy::kiteView() && (!livePalette || livePalette==sable::flight),
-                 livePalette==sable::flight && (live.support&(Chase|RearZoom)));
+                 livePalette==sable::flight && (live.support&(Chase|RearZoom)) &&
+                 !(live.support&Edge));
     departure.advance(mode()==Kite && plates::enabled(),canopy::courierView(),
         bars || filePanels || (livePalette && live.hull!=Hull::Sable),
         livePalette && (live.support&Chase));

@@ -2563,6 +2563,106 @@ void distantSweep() {
     }
 }
 
+// Project independent synthetic anchors. Never seed a pose from history.
+void movingMako() {
+    using namespace sable;
+    Frame pose{};
+    auto ship=[](Vec o,Vec f,Vec u,double span,double along,double drop,
+                 double brace,double post,unsigned batches) {
+        Candidate c{};
+        c.palette=flight;
+        c.batches=batches;
+        const Vec b=o-f*(size*nozzle-.08)+u*(size*height+.081);
+        c.drive=sample(b);
+        c.nose=sample(b+f*span);
+        c.pod=sample(b+f*along-u*drop);
+        c.brace=sample(b+f*brace);
+        c.post=sample(b+f*post);
+        return c;
+    };
+    auto bounds=[](double d,double x,double y,double w,double h,double nearExtent,
+                   double farExtent,unsigned points) {
+        Region e;
+        e.add(centerX+(x-w*.5)*focal/d,centerY+(y-h*.5)*focal/d,1/(d+farExtent));
+        e.add(centerX+(x+w*.5)*focal/d,centerY+(y+h*.5)*focal/d,1/(d-nearExtent));
+        e.points=points;
+        return e;
+    };
+    auto tilt=[](Vec f){ return orbit::normalized({0,-f.z,f.y}); };
+    const Vec f=orbit::normalized({.09,.05,-1});
+    auto middle=ship({0,.31,-120},f,tilt(f),6.16,2.60,1.34,3.66,3.94,10);
+    middle.nose.points=48; middle.drive.points=45; middle.brace.points=249;
+    middle.post.points=81; middle.pod.points=48;
+    middle.envelope=bounds(120,0,.18,4.8,2.64,4,5.25,672);
+    RearView context{1};
+    for (int i=0;i<16;++i) {
+        assert(rear(middle,middleMask,pose,context.remaining!=0));
+        assert(pose.scale==size && pose.support==RearZoom);
+        context.advance(true,(pose.support&RearZoom)!=0);
+    }
+    assert(!rear(middle,middleMask,pose,false));
+    middle.post.points=78;
+    assert(!rear(middle,middleMask,pose,true));
+    middle.post=sample(middle.drive.estimate()+f*3.44);
+    middle.post.points=78;
+    assert(rear(middle,middleMask,pose,true));
+    middle.backgroundQ=middle.envelope.q0;
+    assert(!rear(middle,middleMask,pose,true));
+
+    const Vec z=orbit::normalized({-.08,.05,-1});
+    auto nearShip=ship({-.14,.2,-70},z,tilt(z),6.28,4.12,1.3,6.66,-.18,13);
+    nearShip.nose.points=72; nearShip.drive.points=36; nearShip.brace.points=15;
+    nearShip.post.points=45; nearShip.pod.points=30;
+    nearShip.envelope=bounds(70,-.18,.29,4.75,2.64,4.18,5.1,960);
+    assert(fit(nearShip,0x1fff,false,pose,false,true));
+    assert(!fit(nearShip,0x1fff,false,pose));
+    nearShip.envelope.x0-=5;
+    assert(!fit(nearShip,0x1fff,false,pose,false,true));
+
+    const Vec axis=orbit::normalized({-.91,-.37,.17});
+    const Vec top=orbit::normalized(axis.cross(Vec{-.09,.6,.8}).cross(axis));
+    auto pass=ship({-.96,-.05,-100},axis,top,6.26,3.18,1.75,4.1,4.3,10);
+    pass.envelope=bounds(100,-1.43,.56,8.4,5.2,1.1,2.7,798);
+    assert(fit(pass,crossing,false,pose,false,true,true) && pose.support==Handoff);
+    assert(!fit(pass,crossing,false,pose,false,true));
+    pass.envelope.q1=1./97;
+    assert(!fit(pass,crossing,false,pose,false,true,true));
+
+    const Vec origin{-1.17,.42,-78};
+    auto beam=ship(origin,{-1,0,0},orbit::normalized({0,.53,.85}),6.32,4.14,1.56,6.53,-.2,15);
+    beam.envelope=bounds(78,-1.55,.3,9.15,4.25,.95,2.6,1035);
+    assert(fit(beam,0x7fff,false,pose,false,true,true));
+    assert(pose.support==Handoff && pose.scale==size && (pose.origin-origin).length()<1.e-6);
+    assert(!fit(beam,0x7fff,false,pose,false,true));
+    beam.envelope.x1-=8;
+    assert(!fit(beam,0x7fff,false,pose,false,true,true));
+
+    const Vec quarter=orbit::normalized({-.8,.45,-.4});
+    const Vec vertical=orbit::normalized(quarter.cross(Vec{.02,.68,.73}).cross(quarter));
+    auto rise=ship({-.91,1.1,-63},quarter,vertical,6.28,4.15,1.56,6.49,-.25,13);
+    rise.envelope=bounds(63,-1,-.61,7.4,4.95,2.2,3.05,1020);
+    assert(fit(rise,0x1fff,false,pose,false,true,true) && pose.support==Handoff);
+    assert(!fit(rise,0x1fff,false,pose,false,true));
+    rise.drive.edge=true;
+    assert(!fit(rise,0x1fff,false,pose,false,true,true));
+
+    const Vec aft=orbit::normalized({-.52,.16,-.84});
+    const Vec up=orbit::normalized(aft.cross(Vec{.1,.99,.13}).cross(aft));
+    auto crop=ship({.24,.16,-7.5},aft,up,6.27,4.29,1.47,6.62,0,13);
+    crop.envelope.add(105,150,1./12);
+    crop.envelope.add(639,479,1./4.05);
+    crop.envelope.points=909;
+    crop.nose.points=72; crop.drive.points=18; crop.brace.points=15;
+    crop.pod.points=30;
+    crop.post.add(639,260,crop.envelope.q1);
+    crop.post.points=33;
+    crop.post.q0=1/(-2*crop.drive.estimate().z-4.05);
+    assert(fit(crop,0x1fff,false,pose,false,true) && pose.support==(RearZoom|Edge));
+    assert(airframe::centerDepth(pose,-pose.origin.z));
+    crop.drive.edge=true;
+    assert(!fit(crop,0x1fff,false,pose,false,true));
+}
+
 void rearZoom() {
     using namespace sable;
     const materials::Key lamp{0xa3ad233b0d78ba2fULL,0x822e6927,64,64,5};
@@ -2888,6 +2988,7 @@ void singleDriveStudy() {
     sideClippedMako();
     beforeTunnel();
     distantSweep();
+    movingMako();
     rearZoom();
     clippedMako();
     throughTunnel();

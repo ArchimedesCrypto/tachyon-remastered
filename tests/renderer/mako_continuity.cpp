@@ -4,7 +4,7 @@
 #include "hull_context.h"
 namespace bolts { void release() {} }
 
-enum Case { Rear, MultipleObjects, MissingDrive, BadBrace, Boundary, OtherHull, ChangedDepth,
+enum Case { Rear, Ramp, RampBoundary, MultipleObjects, MissingDrive, BadBrace, Boundary, OtherHull, ChangedDepth,
             EndFrame, Turn, Quarter, NoCockpit, NoSky, BadEnvelope, Broadside, Port };
 
 // Use the fitted live hull, actual effect dispatch and shader. The fixture's
@@ -63,26 +63,28 @@ static void sidePlume(bool left) {
 }
 
 static void run(Case test) {
+    const bool ramp=test==Ramp || test==RampBoundary;
     const bool turn=test>=Turn;
     const bool quarter=test==Quarter;
     const bool side=test==Broadside || test==Port;
-    const bool accept=side || test==Rear || test==MultipleObjects || test==Turn || quarter;
+    const bool accept=side || test==Ramp || test==Rear || test==MultipleObjects || test==Turn || quarter;
     glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
     const unsigned before=placement::replaced;
     const unsigned held=placement::worldStats.held;
     placement::departure.advance(true,turn && test!=NoCockpit,false,false);
-    if (test!=NoSky) {
+    if (ramp) placement::bars=true;
+    else if (test!=NoSky) {
         placement::sky.sample(320,1,0);
         placement::sky.sample(320,479,0);
     }
     // Synthetic centers and hull bounds. The two moving views disagree
     // with the fixed vertical and horizontal departure offsets respectively.
-    const Vec o=side ? Vec{0,.15,-10} : !turn ? Vec{0,.17,-9.43} :
+    const Vec o=ramp ? Vec{-2,.2,-57} : side ? Vec{0,.15,-10} : !turn ? Vec{0,.17,-9.43} :
         quarter ? Vec{-.27,.85,-40.5} : Vec{-.75,.88,-53.6};
     auto unit=[](Vec v){ return v*(1/v.length()); };
-    const Vec f=unit(side ? Vec{test==Port ? 1. : -1.,0,0} : !turn ? Vec{0,.19,-.982} :
+    const Vec f=ramp ? unit({-.52,0,-.85}) : unit(side ? Vec{test==Port ? 1. : -1.,0,0} : !turn ? Vec{0,.19,-.982} :
         quarter ? Vec{-.58,.47,-.66} : Vec{-.82,.44,-.36});
-    const Vec u=side ? unit({0,1,.2}) : unit({0,-f.z,f.y});
+    const Vec u=ramp ? Vec{0,1,0} : side ? unit({0,1,.2}) : unit({0,-f.z,f.y});
     const Vec b=o-f*(sable::size*sable::nozzle-.08)+u*(sable::size*sable::height+.081);
     const Vec a=b+f*6.28;
     const Vec pod=b+f*(turn ? 4.15 : 4.10)-u*(turn ? 1.56 : 1.42);
@@ -105,13 +107,15 @@ static void run(Case test) {
         auto t=marker(i==0 ? a+f*(test==BadBrace ? 1.1 : .2) : i==2 ? pod :
                       i==6 ? b+u*.22 : i==8 ? a : b);
         if (i==1) {
-            if (!turn) t={151,167,1.f/14.65f,1,487,408,1.f/5.25f,1,300,340,.10f,1};
+            if (ramp) t={228,214,1.f/63,1,329,264,1.f/52,1,300,240,1.f/57,1};
+            else if (!turn) t={151,167,1.f/14.65f,1,487,408,1.f/5.25f,1,300,340,.10f,1};
             else if (side) t={64,129,1.f/13,1,576,351,1.f/7,1,320,240,.1f,1};
             else if (quarter) t={271,194,.0224f,1,365,275,.02684f,1,320,240,.025f,1};
             else t={261,203,.0177f,1,358,267,.01943f,1,320,240,.018f,1};
             if (test==BadEnvelope) t.bx+=55;
         }
-        send({p.tag,sable::flight,p.w,p.h,5},t,i==1 ? (turn ? 310 : 263) : 2,i==0);
+        const int count=i==1 ? (turn || ramp ? 310 : 263) : ramp && i==0 ? 5 : 2;
+        send({p.tag,sable::flight,p.w,p.h,5},t,count,i==0);
         if (i || turn) continue;
         // A real world key forces the shared scratch layer to change users.
         const materials::Key world{0x4c0e7fc8c2e6fd37ULL,0x5f9810d2,128,32,5};
@@ -123,7 +127,7 @@ static void run(Case test) {
             send(other,marker({30,0,-800}),2,3);
             send(world,marker({10,0,-1800}),2,0);
         }
-        if (test==Boundary) placement::flush();
+        if (test==Boundary || test==RampBoundary) placement::flush();
         if (test==EndFrame) break;
         if (test==OtherHull) send({0x7e477c88ce53bda3ULL,0x4d118319,16,32,5},marker(a),2,0);
         if (test==ChangedDepth) glDepthFunc(GL_LEQUAL);
@@ -144,7 +148,7 @@ static void run(Case test) {
     if (accept) {
         const auto& pose=placement::live;
         assert(pose.hull==Hull::Sable && (pose.origin-o).length()<.001);
-        assert(pose.support==(side ? 0u : turn ? Handoff : Chase));
+        assert(pose.support==(side || ramp ? 0u : turn ? Handoff : Chase));
         if (side) sidePlume(test==Port);
         assert(drive::cluster(pose).count==3);
     }
@@ -173,7 +177,7 @@ int main() {
     glViewport(0,0,640,480);
     glMatrixMode(GL_PROJECTION); glOrtho(0,640,480,0,-1,1);
     glMatrixMode(GL_MODELVIEW); glEnable(GL_DEPTH_TEST);
-    for (auto test:{Rear,MissingDrive,MultipleObjects,BadBrace,Boundary,OtherHull,ChangedDepth,EndFrame,
+    for (auto test:{Ramp,RampBoundary,Rear,MissingDrive,MultipleObjects,BadBrace,Boundary,OtherHull,ChangedDepth,EndFrame,
                     Rear,NoCockpit,NoSky,BadEnvelope,Turn,Quarter,Broadside,Port}) run(test);
     placement::release();
     wglMakeCurrent(nullptr,nullptr); wglDeleteContext(context);

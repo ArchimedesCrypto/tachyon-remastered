@@ -45,6 +45,35 @@ inline bool rear(const Candidate& c,unsigned mask,Frame& out,bool tracked, Failu
     const double y=(.5*(e.y0+e.y1)-centerY)*scale;
     const double w=(e.x1-e.x0)*scale, h=(e.y1-e.y0)*scale;
     const double fore=d-1/e.q1, aft=1/e.q0-d;
+    // A small yaw exposes fewer pod faces. At level pitch the top of
+    // the post disappears too. Check each support against the current
+    // hull before refreshing the rear context across the LOD change.
+    if (middle && !e.edge && d>89 && d<150 && centered(e,295,345,222,263) &&
+        e.points>=630 && e.points<=690 && c.nose.points>=45 && c.nose.points<=48 &&
+        c.drive.points>=36 && c.drive.points<=48 && c.pod.points>=45 && c.pod.points<=54 &&
+        c.brace.points>=225 && c.brace.points<=258 &&
+        std::fabs(f.x)<.125 && f.y>.015 && f.y<.085 && f.z<-.99 &&
+        std::fabs(u.x)<.075 && u.y>.99 && u.z>0 && u.z<.095 &&
+        std::fabs(center.x)<.19 && center.y>.16 && center.y<.39 &&
+        std::fabs(center.x-x)<.08 && std::fabs(center.y+y-.49)<.06 &&
+        w>4.62 && w<4.9 && h>2.56 && h<2.73 &&
+        fore>3.94 && fore<4.08 && aft>5.13 && aft<5.36 &&
+        span>6.11 && span<6.33 && separation>1.3 && separation<1.39 &&
+        (a-p).length()>3.63 && (a-p).length()<4.06 &&
+        (b-p).length()>2.81 && (b-p).length()<3.12) {
+        const Vec brace=c.brace.estimate(), support=post.estimate();
+        const double reach=(b-brace).length(), length=(a-support).length();
+        const double offset=(center-support).length();
+        const bool shortPost=post.points>=72 && post.points<=78 &&
+            offset<.56 && length>2.64 && length<2.84;
+        const bool fullPost=post.points>=81 && post.points<=90 &&
+            offset>.88 && offset<1.05 && length>2.15 && length<2.42;
+        if ((shortPost || fullPost) && (center-brace).length()<1.01 &&
+            reach>3.58 && reach<3.76) {
+            out={center,side,u,f,size,std::fabs(span/6.14-1),RearZoom,{},Hull::Sable};
+            return true;
+        }
+    }
     if (!(std::fabs(f.x)<.036 && f.y>-.01 && f.y<.255 && f.z<-.966 &&
           std::fabs(u.x)<.075 && u.y>.956 && u.z>-.01 && u.z<.26 &&
           std::fabs(center.x)<.36 && center.y>-.08 && center.y<.86 &&
