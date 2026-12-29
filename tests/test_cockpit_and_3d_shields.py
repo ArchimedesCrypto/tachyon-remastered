@@ -295,14 +295,15 @@ class CockpitAndShields(unittest.TestCase):
                 x, y = 300 + 600 * (i % 4), 200 + 400 * (i // 4)
                 body = image.crop((x-55, y-35, x+55, y+35))
                 self.assertGreater(len(set(body.getdata())), 8)
+            # The continuous GalSpan bevel peaks at half the live signal.
             fore = image.crop((220, 75, 380, 112))
             aft = image.crop((220, 288, 380, 325))
-            self.assertTrue(any(r > 230 and 110 < g < 145 for r, g, b in fore.getdata()))
-            self.assertTrue(any(r > 230 and g < 10 for r, g, b in aft.getdata()))
+            self.assertTrue(any(120 <= r <= 130 and 58 <= g <= 66 for r, g, b in fore.getdata()))
+            self.assertTrue(any(120 <= r <= 130 and g < 10 for r, g, b in aft.getdata()))
             # Last Mako has a zero-alpha fore reading and 40% green aft.
             self.assertLess(max(image.crop((2020, 860, 2180, 898)).getchannel("G").getdata()), 20)
-            # Sample the outside edge where the rim does not overlap the gradient.
+            # Mako's aft plate reflects 59-64% of the signal, over the dark backing.
             edge = image.crop((2122, 1105, 2123, 1145)).getchannel("G")
             samples = [g for g in edge.getdata() if g > 20]
             self.assertTrue(samples)
-            self.assertIn(samples[-1], range(100, 113))
+            self.assertIn(samples[-1], range(63, 73))

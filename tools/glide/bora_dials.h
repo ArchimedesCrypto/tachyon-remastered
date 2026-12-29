@@ -3,7 +3,7 @@
 #include "instruments.h"
 
 namespace instruments {
-enum HullIcon { Orion, Poseidon, Pegasus, Phoenix, Archangel, Cutlass, Battleaxe, Mace, Claymore, Warhammer };
+enum HullIcon { Orion, Poseidon, Pegasus, Phoenix, Archangel, Cutlass, Battleaxe, Mace, Claymore, Warhammer, Mako };
 struct Profile {
     uint64_t tag;
     HullIcon icon;
