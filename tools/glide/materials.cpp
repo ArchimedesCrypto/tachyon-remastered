@@ -24,6 +24,332 @@
 #include "orbit.h"
 #include "light.h"
 
+#include <atomic>
+#include <system_error>
+#include <unordered_set>
+#include <thread>
+#include <unordered_map>
+#include <vector>
+
+namespace gamma_alias {
+void buildLut(uint8_t setting, uint8_t lut[256]) {
+    // The slider first halves its range. The engine truncates the
+    // magnitude before applying the sign, including on the dark side.
+    const int delta=int(setting/2)-64;
+    for (int i=0;i<256;++i) {
+        const int curve=int(std::sqrt(255.0*i)+.5)-i;
+        const int shift=curve*std::abs(delta)/128;
+        lut[i]=uint8_t((std::max)(0,i+(delta<0 ? -shift : shift)));
+    }
+}
+
+namespace {
+struct Tile {
+    uint64_t tag;
+    unsigned width,height;
+    bool operator==(const Tile& b) const {
+        return tag==b.tag && width==b.width && height==b.height;
+    }
+};
+struct Hash {
+    size_t operator()(const Tile& t) const { return size_t(t.tag)^t.width^(t.height<<16); }
+};
+using Table=std::unordered_map<Tile,uint64_t,Hash>;
+Table aliases;
+int activeSetting=-1;
+
+unsigned read16(const uint8_t* p) { return p[0]+256u*p[1]; }
+unsigned read32(const uint8_t* p) { return read16(p)+(read16(p+2)<<16); }
+unsigned power(unsigned n) {
+    unsigned p=1;
+    while (p<n) p*=2;
+    return p;
+}
+uint64_t append(uint64_t tag,unsigned word) {
+    constexpr uint64_t prime=1099511628211ULL;
+    return (((tag^(word&255))*prime)^(word>>8))*prime;
+}
+
+// Index a small grid first. An upload only triggers full FNV computation
+// for candidate PCXs, and only a full hash can select a replacement.
+struct Source { unsigned start,size; char name[17]; };
+using Index=std::unordered_multimap<Tile,Source,Hash>;
+Index candidates;
+std::unordered_set<unsigned> loaded;
+uint8_t curve[256];
+
+template<class Pixel>
+Tile sample(unsigned w,unsigned h,Pixel pixel) {
+    uint64_t tag=14695981039346656037ULL;
+    // Stay inside the valid portion of a power-of-two padded upload.
+    for (unsigned j=0;j<8;++j)
+        for (unsigned i=0;i<8;++i)
+            tag=append(tag,pixel(i*w/16,j*h/16));
+    return {tag,w,h};
+}
+
+struct Image {
+    Index* index=nullptr;
+    Source source{};
+    std::vector<uint8_t> pixels;
+    unsigned stride;
+    unsigned neutral[256],adjusted[256];
+
+    // Index zero may be transparent, palette coloured, or forced opaque black.
+    unsigned packed(unsigned k,int mode) const {
+        return k ? adjusted[k] : mode==0 ? 0 : mode==1 ? adjusted[0] : 0x8000;
+    }
+
+    void tile(Table& out,unsigned x,unsigned y,unsigned cols,unsigned rows) const {
+        const unsigned w=(std::max)(power(cols),power(rows)/8);
+        const unsigned h=(std::max)(power(rows),power(cols)/8);
+        if (index) {
+            Tile previous{};
+            for (int opaque=0;opaque<=2;++opaque) {
+                const auto key=sample(w,h,[&](unsigned i,unsigned j) {
+                    if (i>=cols || j>=rows) return 0u;
+                    const auto k=pixels[(y+j)*stride+x+i];
+                    return packed(k,opaque);
+                });
+                if (!opaque || !(key==previous)) index->emplace(key,source);
+                previous=key;
+            }
+            return;
+        }
+        bool zero=false;
+        for (int opaque=0;opaque<=2;++opaque) {
+            uint64_t normal=14695981039346656037ULL,gamma=normal;
+            for (unsigned j=0;j<rows;++j) {
+                const auto* line=pixels.data()+(y+j)*stride+x;
+                for (unsigned i=0;i<cols;++i) {
+                    const unsigned k=line[i];
+                    zero|=!k;
+                    normal=append(normal,k || opaque ? neutral[k] : 0);
+                    gamma=append(gamma,packed(k,opaque));
+                }
+                for (unsigned i=cols;i<w;++i) {
+                    normal=append(normal,0);
+                    gamma=append(gamma,0);
+                }
+            }
+            const auto valid=gamma;
+            for (unsigned i=rows*w;i<h*w;++i) {
+                normal=append(normal,0);
+                gamma=append(gamma,0);
+            }
+            // Quantization can collapse distinct images. Never guess when
+            // a single upload could select two unrelated replacements.
+            auto add=[&](uint64_t key) {
+                auto result=out.emplace(Tile{key,w,h},normal);
+                if (!result.second && result.first->second!=normal) result.first->second=0;
+            };
+            add(gamma);
+            if (rows<h) add(valid);
+            if (!zero) break;
+        }
+    }
+
+    void decode(Table& out,const uint8_t* data,unsigned size,const char* name,const uint8_t* lut) {
+        if (data[0]!=10 || data[2]!=1 || data[3]!=8 || data[65]!=1 || data[size-769]!=12) return;
+        const unsigned w=read16(data+8)+1-read16(data+4),h=read16(data+10)+1-read16(data+6);
+        stride=read16(data+66);
+        if (!w || !h || w>2048 || h>10240 || stride<w || stride>2048 || stride*h>2621440) return;
+        const auto* pal=data+size-768;
+        for (unsigned i=0;i<256;++i) {
+            const auto* c=pal+i*3;
+            neutral[i]=0x8000|((c[0]>>3)<<10)|((c[1]>>3)<<5)|(c[2]>>3);
+            adjusted[i]=0x8000|((lut[c[0]]>>3)<<10)|((lut[c[1]]>>3)<<5)|(lut[c[2]]>>3);
+        }
+        pixels.resize(stride*h);
+        auto* p=data+128;
+        for (unsigned pos=0;pos<pixels.size();) {
+            if (p>=pal-1) return;
+            unsigned value=*p++,run=1;
+            if (value>=192) {
+                run=value&63;
+                if (!run || p>=pal-1 || run>pixels.size()-pos) return;
+                value=*p++;
+            }
+            if (run==1) pixels[pos]=uint8_t(value);
+            else memset(pixels.data()+pos,value,run);
+            pos+=run;
+        }
+        for (unsigned y=0;y<h;y+=256)
+            for (unsigned x=0;x<w;x+=256)
+                tile(out,x,y,(std::min)(256u,w-x),(std::min)(256u,h-y));
+
+        // Station control strips have eight equally spaced animation frames.
+        if (w<=256 && h>=256 && h<=2048 && h%8==0 &&
+            (!strncmp(name,"FRNT_",5) || !strncmp(name,"AGT_",4) || !strncmp(name,"GAL",3) ||
+             !strncmp(name,"BOR_",4) || !strncmp(name,"HUB_",4) || !strncmp(name,"QUAR_",5) ||
+             !strncmp(name,"GDIS_",5) || !strncmp(name,"BDIS_",5)))
+            for (unsigned i=0;i<8;++i) tile(out,0,i*(h/8),w,h/8);
+
+        // Individual sprite cells are also uploaded independently of the sheet.
+        struct Strip { const char* name; unsigned step,count; };
+        static const Strip strips[]={
+            {"AGLDSPR7",60,4},{"GGLDSPR7",60,4},{"GLD_SPR7",60,4},
+            {"GLD_SPR1",50,4},{"GLD_SPR2",22,4},{"GLD_SPR3",40,4},{"GLD_SPR4",66,4},
+            {"SCR1_SPR",48,4},{"SCR2_SPR",48,2},{"SCR3_SPR",48,4},{"SCR4_SPR",32,4},
+            {"SCR5_SPR",24,4},{"SCR6_SPR",24,2},{"BSC1_SPR",44,8},{"BSC2_SPR",42,8},
+            {"SLT_SPR4",76,4},{"SLT_SPR5",76,4},{"LGT1_SPR",5,2},{"LGT2_SPR",3,2},
+            {"LGT3_SPR",3,2},{"LGT4_SPR",3,2},{"LGT5_SPR",6,2},{"LGT6_SPR",3,2}
+        };
+        for (auto s:strips) if (!_stricmp(name,s.name) && w<=256 && s.step*s.count<=h)
+            for (unsigned i=0;i<s.count;++i) tile(out,0,i*s.step,w,s.step);
+    }
+};
+
+void scan(const char* path,bool eager) {
+    FILE* file=fopen(path,"rb");
+    if (!file) return;
+    unsigned header[5];
+    if (fread(header,1,20,file)!=20 || memcmp(header+1,"PFF3",4) ||
+        header[2]>65536 || (header[3]!=32 && header[3]!=36) || header[4]>INT_MAX ||
+        fseek(file,header[4],SEEK_SET)) { fclose(file); return; }
+    std::vector<uint8_t> directory(header[2]*header[3]);
+    const auto bytes=fread(directory.data(),1,directory.size(),file);
+    fclose(file);
+    if (bytes!=directory.size()) return;
+    std::atomic<unsigned> next{0};
+    auto worker=[&](Table& table,Index& index) {
+        FILE* input=fopen(path,"rb");
+        if (!input) return;
+        Image image;
+        if (!eager) image.index=&index;
+        std::vector<uint8_t> buffer;
+        for (;;) {
+            unsigned i=next++;
+            if (i>=header[2]) break;
+            const auto* entry=directory.data()+i*header[3];
+            char name[17]={};
+            memcpy(name,entry+16,16);
+            auto dot=strrchr(name,'.');
+            if (!dot || _stricmp(dot,".PCX") || read32(entry)) continue;
+            *dot=0;
+            const unsigned start=read32(entry+4),size=read32(entry+8);
+            if (start<20 || start>header[4] || size>header[4]-start || size<898 || size>4194304) continue;
+            image.source.start=start;
+            image.source.size=size;
+            memcpy(image.source.name,name,17);
+            buffer.resize(size);
+            if (!fseek(input,start,SEEK_SET) && fread(buffer.data(),1,size,input)==size)
+                image.decode(table,buffer.data(),size,name,curve);
+        }
+        fclose(input);
+    };
+    const unsigned count=(std::min)(16u,(std::max)(1u,std::thread::hardware_concurrency()));
+    std::vector<Table> tables(count);
+    std::vector<Index> indices(count);
+    std::vector<std::thread> threads;
+    threads.reserve(count);
+    try {
+        for (unsigned i=1;i<count;++i)
+            threads.emplace_back(worker,std::ref(tables[i]),std::ref(indices[i]));
+    } catch (const std::system_error&) {
+        // Existing workers and the calling thread can finish the queue.
+    }
+    worker(tables[0],indices[0]);
+    for (auto& t:threads) t.join();
+    for (const auto& index:indices) candidates.insert(index.begin(),index.end());
+    for (const auto& table:tables) for (auto& entry:table) {
+        auto result=aliases.insert(entry);
+        if (!result.second && result.first->second!=entry.second) result.first->second=0;
+    }
+}
+
+int saved() {
+    unsigned b=128;
+    if (FILE* file=fopen("space.sav","rb")) {
+        if (fseek(file,0xdc,SEEK_SET) || fread(&b,4,1,file)!=1 || b>255) b=128;
+        fclose(file);
+    }
+    return b;
+}
+
+bool pinned() {
+    auto base=GetModuleHandleW(nullptr);
+    if (uintptr_t(base)!=0x400000) return false;
+    const auto* dos=reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    const auto* nt=reinterpret_cast<const IMAGE_NT_HEADERS*>(uintptr_t(base)+dos->e_lfanew);
+    return nt->FileHeader.TimeDateStamp==0x63732172 && nt->OptionalHeader.SizeOfImage==0x2cb000;
+}
+const volatile unsigned*& slider() {
+    static const volatile unsigned* address=pinned()
+        ? reinterpret_cast<const volatile unsigned*>(0x5b2c9c) : nullptr;
+    return address;
+}
+
+int live(const volatile unsigned* address) {
+    __try {
+        unsigned b=*address;
+        return b<=255 ? int(b) : -1;
+    } __except(EXCEPTION_EXECUTE_HANDLER) { return -1; }
+}
+} // namespace
+
+void load(uint8_t setting,const char* path,bool eager) {
+    aliases.clear();
+    candidates.clear();
+    loaded.clear();
+    activeSetting=setting;
+    if (setting/2!=64) {
+        buildLut(setting,curve);
+        scan(path,eager);
+    }
+    GlideMsg("Gamma alias: setting=%u aliases=%u\n",unsigned(setting),
+             unsigned(eager ? aliases.size() : candidates.size()));
+}
+
+// Tag-only callers have no pixel samples, so populate every full hash.
+void rebuild(uint8_t setting,const char* path) {
+    load(setting,path,true);
+}
+
+void refresh() {
+    const auto address=slider();
+    int setting=address ? live(address) : -1;
+    // The pinned build's settings block is zero-filled before save loading.
+    // Once initialized, zero is an ordinary live slider value.
+    static bool waiting=false;
+    if (activeSetting<0) waiting=address && setting<=0;
+    if (setting>0) waiting=false;
+    if (setting<0 || waiting) {
+        if (activeSetting>=0) return;
+        setting=saved();
+    }
+    if (setting!=activeSetting) load(uint8_t(setting),"Tachyon.pff",false);
+}
+
+void resolve(const uint8_t* pixels,unsigned width,unsigned height) {
+    if (candidates.empty()) return;
+    const auto key=sample(width,height,[&](unsigned x,unsigned y) {
+        return read16(pixels+2*(y*width+x));
+    });
+    const auto range=candidates.equal_range(key);
+    for (auto it=range.first;it!=range.second;++it) {
+        const auto& src=it->second;
+        if (loaded.count(src.start)) continue;
+        std::vector<uint8_t> data(src.size);
+        FILE* input=fopen("Tachyon.pff","rb");
+        if (!input) return;
+        const bool ok=!fseek(input,src.start,SEEK_SET) && fread(data.data(),1,src.size,input)==src.size;
+        fclose(input);
+        if (ok) {
+            Image image;
+            image.decode(aliases,data.data(),src.size,src.name,curve);
+            loaded.insert(src.start);
+        }
+    }
+}
+
+uint64_t canonicalize(uint64_t tag,unsigned width,unsigned height) {
+    const auto it=aliases.find({tag,width,height});
+    return it!=aliases.end() && it->second ? it->second : tag;
+}
+} // namespace gamma_alias
+
+
 namespace materials {
 namespace {
 struct Group {
@@ -50,7 +376,9 @@ bool enabled() {
 }
 
 // Store only an identifier, format and dimensions for each texture in the renderer cache.
-std::map<unsigned, Key> identifiers;
+struct Record { Key key; uint64_t raw; };
+std::map<unsigned, Record> identifiers;
+uint64_t currentRaw=0;
 Key current = {};
 bool collecting = false;
 Group groups[768];
@@ -96,14 +424,26 @@ void upload(unsigned texture, unsigned width, unsigned height, int format,
     if (!pixels || !width || !height || width > 256 || height > 256 ||
         format < 0 || format > 15 || identifiers.size() >= 16384) return;
     const unsigned bytes = width * height * (format >= GR_TEXFMT_16BIT ? 2 : 1);
-    if (bytes > available) return;
+    // A clipped lower row of a 640x480 sheet may omit the 32 padding rows.
+    const bool clipped=format==11 && !palette && height==256 && (width==128 || width==256)
+                       && available==width*224*2;
+    if (bytes > available && !clipped) return;
     // FNV-1a over the largest level only, independent of cache address and draw order.
     uint64_t tag = 14695981039346656037ULL;
-    for (unsigned p = 0; p < bytes; ++p) {
+    for (unsigned p = 0; p < (clipped ? available : bytes); ++p) {
         tag ^= pixels[p];
         tag *= 1099511628211ULL;
     }
-    identifiers.emplace(texture, Key{tag, palette, width, height, format});
+    Key key{tag,palette,width,height,format};
+    if (format==11 && !palette) {
+        gamma_alias::refresh();
+        gamma_alias::resolve(pixels,width,height);
+        key.tag=gamma_alias::canonicalize(tag,width,height);
+        if (clipped && key.tag==tag) {
+            for (unsigned p=available;p<bytes;++p) key.tag*=1099511628211ULL;
+        }
+    }
+    identifiers.emplace(texture,Record{key,tag});
 }
 
 // Retire identifiers with TexDB records. GL names need not be recycled,
@@ -113,7 +453,10 @@ void forget(unsigned texture) { identifiers.erase(texture); }
 void select(unsigned texture) {
     if (!enabled() && !plates::requested() && !presentation::active.wide) return;
     const auto it = identifiers.find(texture);
-    current = it == identifiers.end() ? Key{} : it->second;
+    current = it == identifiers.end() ? Key{} : it->second.key;
+    currentRaw = it == identifiers.end() ? 0 : it->second.raw;
+    // Cached pixels retain the identity established at upload across slider changes.
+    if (current.format==11 && !current.palette) gamma_alias::refresh();
 }
 
 void batch(const TVertexStruct* triangles, const TColorStruct* colors, const TTextureStruct* uv,
@@ -123,7 +466,8 @@ void batch(const TVertexStruct* triangles, const TColorStruct* colors, const TTe
     if (textured && presentation::active.wide && triangles && count>=2)
         rooms::observe(current,triangles,colors,count);
     if (!collecting || !triangles || count < 1) return;
-    const Key key = textured ? current : Key{};
+    Key key = textured ? current : Key{};
+    if (textured) key.tag=currentRaw;
     unsigned i = 0;
     for (; i < used; ++i) {
         const Group& g = groups[i];
@@ -257,6 +601,7 @@ void release() {
     dials::release();
     plates::release();
     identifiers.clear();
+    gamma_alias::activeSetting=-1;
     current = {};
     collecting = false;
 }

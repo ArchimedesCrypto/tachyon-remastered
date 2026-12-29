@@ -156,7 +156,8 @@ inline void stars(double l,double t,double r,double b,Paint tint) {
 
 // Original tiled art remains on the GPU. Continue its boundary colours
 // into a new sky or CRT field, without scaling any part of the composition.
-inline void extend(Paint edge,Paint field,Paint lamp,double scan,double fade,bool sky,bool match=true) {
+inline void extend(Paint edge,Paint field,Paint lamp,double scan,double fade,bool sky,bool match=true,
+                   Paint tint={1,1,1}) {
     if (!presentation::active.wide) return;
     Draw state;
     Canvas canvas;
@@ -203,7 +204,7 @@ inline void extend(Paint edge,Paint field,Paint lamp,double scan,double fade,boo
                 const double weight=sky ? .97*std::exp(-d/16) : .97-.65*u*u;
                 const double offset=(i-6)*d*(sky ? .22 : .044);
                 const double x=right ? l+d : r-d;
-                color({1,1,1},weight/(taps*(1-weight)+i*weight));
+                color(tint,weight/(taps*(1-weight)+i*weight));
                 glTexCoord2d(.5,1+offset/480); glVertex2d(x,0);
                 glTexCoord2d(.5,offset/480); glVertex2d(x,480);
             }
@@ -237,7 +238,10 @@ inline void wings(Paint edge,Paint field,Paint lamp,double scan=.36,double fade=
         previewBackdrop()=nullptr;
         return;
     }
-    extend(edge,field,lamp,scan,fade,false,false);
+    // Late preview clears can replace the boundary with an unrelated flat
+    // colour. Keep the sampled detail in the active terminal's phosphor.
+    const auto tint=mix({1,1,1},lamp,.75);
+    extend(edge,field,lamp,scan,fade,false,true,mix(tint,{0,0,0},fade));
 }
 
 inline void slab(double l,double t,double r,double b,const Corners& c,Paint top,Paint low,double a) {
