@@ -424,26 +424,13 @@ bool allowPlate(const TVertexStruct* v,long count) { return !targetMfd(v,count);
 
 static bool paint() { return mode() == Disabled || mode() == Marker; }
 
-// Windows departure and F2 reuse the cockpit palette. Only translate
-// surveyed exterior signatures, and only for placement. Survey, canopy
-// dispatch and the original draw must still see the uploaded key.
-static materials::Key flightKey(const materials::Key& raw,long count,bool opaque) {
-    if (raw.palette!=orion::windows || raw.format!=5 || mode()!=Kite || !plates::enabled() ||
-        filePanels || plates::shipyardFrame() || Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
-        Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return raw;
-    auto key=raw;
-    key.palette=0x4d118319;
-    if (!opaque) {
-        if (!OpenGL.Texture || !OpenGL.Blend || Glide.State.DepthBufferWritting ||
-            Glide.State.DepthBufferMode!=GR_DEPTHBUFFER_WBUFFER ||
-            (key.tag!=0x79babb1c74271c2eULL && key.tag!=0x36b58b65c19a3e25ULL &&
-             key.tag!=0x8d91e5450354201cULL)) return raw;
-        // The final pass still validates pose, clipping, blend and power.
-        return drive::identify(key,key.palette,count,true) || drive::openingPass(key,key.palette,count)
-            ? key : raw;
-    }
+// Classify opaque ORION.PAK uploads independently of the paint resolver.
+// In particular, shipyardFrame disables plate overrides on miniatures.
+static bool orionSurface(const materials::Key& key) {
+    if (key.format!=5 || !key.palette) return false;
     static constexpr struct { uint64_t tag; unsigned width,height; } surfaces[] = {
         {0x0e5d12471648bf95ULL,128,256}, {0x11dde3335d26d562ULL,128, 32},
+        {0x1dede9ff6a2433dfULL, 64,128},
         {0x2261e699987dfbc5ULL,128, 64}, {0x2af5fa5d51e8f2eaULL,128, 64},
         {0x2bf3e6d51ff9ed13ULL, 16, 16}, {0x567074d460099229ULL,128, 64},
         {0x5766048ec317e13eULL, 64,128}, {0x5e8d0d20f063ceadULL, 32, 16},
@@ -460,9 +447,37 @@ static materials::Key flightKey(const materials::Key& raw,long count,bool opaque
         {0xf999d9de015f294dULL,128,256}, {0xff0bd792818904d0ULL, 64, 64},
     };
     for (const auto& s:surfaces)
-        if (s.tag==key.tag && s.width==key.width && s.height==key.height && plates::mapped(key))
-            return key;
-    return raw;
+        if (s.tag==key.tag && s.width==key.width && s.height==key.height) return true;
+    return false;
+}
+
+// Select a calibrated camera profile only for matching hull materials.
+// Keep the original upload identity for grouping and temporal continuity.
+static materials::Key flightKey(const materials::Key& raw,long count,bool opaque) {
+    if (!raw.palette || raw.format!=5 || mode()!=Kite || !plates::enabled() ||
+        Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
+        Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return raw;
+    auto key=raw;
+    if (opaque) {
+        if (orionSurface(raw)) {
+            // Preserve the two campaign camera profiles across the entire
+            // group, even for materials without a corresponding paint alias.
+            if (raw.palette!=0x031d2a4e && raw.palette!=0xa6e066fb) key.palette=0x4d118319;
+        } else if (!sable::family(raw.palette) && (sable::surfaceBit(raw) || sable::detailBit(raw))) {
+            key.palette=sable::flight;
+        }
+        return key;
+    }
+    // Only the measured Windows flight effects share the drive profile.
+    if (raw.palette!=orion::windows || filePanels || plates::shipyardFrame()) return raw;
+    key.palette=0x4d118319;
+    if (!OpenGL.Texture || !OpenGL.Blend || Glide.State.DepthBufferWritting ||
+        Glide.State.DepthBufferMode!=GR_DEPTHBUFFER_WBUFFER ||
+        (key.tag!=0x79babb1c74271c2eULL && key.tag!=0x36b58b65c19a3e25ULL &&
+         key.tag!=0x8d91e5450354201cULL)) return raw;
+    // The final pass still validates pose, clipping, blend and power.
+    return drive::identify(key,key.palette,count,true) || drive::openingPass(key,key.palette,count)
+            ? key : raw;
 }
 
 bool collectLight(const materials::Key& raw, const TVertexStruct* v, const TColorStruct* color,
@@ -670,6 +685,8 @@ void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool e
     const bool worldPass=mode()==Kite && eligible && plates::enabled() && !filePanels && Glide.WindowWidth==640 &&
         Glide.WindowHeight==480 && Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT;
     const auto key=flightKey(raw,count,eligible);
+    const bool orionHull=eligible && key.format==5 && key.palette &&
+        ((mode()==Kite && plates::enabled() && orionSurface(key)) || plates::mapped(key));
     const auto* surface=worldPass ? world_hulls::identify(raw) : nullptr;
     const bool station=surface && world_hulls::stationKit(surface->owners);
     const bool depthWrite=!miniature && !OpenGL.Blend && Glide.State.DepthBufferWritting &&
@@ -681,7 +698,7 @@ void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool e
     if (parkedBrace.batches) {
         const bool continuation=opaque && key.palette==sable::flight && sable::bit(key)==2;
         const bool detail=!OpenGL.Texture || (opaque && !parkedBrace.region(key.tag) && !fleet::identify(key) &&
-            !plates::mapped(key) && !sable::family(key.palette));
+            !orionHull && !sable::family(key.palette));
         if (!(surface || continuation || detail) || !depthWrite ||
             !depthBatch(v,count,4096) || !scene::opaqueDepth()) flush();
     }
@@ -701,7 +718,7 @@ void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool e
     }
     if (stationTrace.enabled)
         stationTrace.batch(raw,v,count,eligible,worldPass,miniature,scenery.triangles,parkedStation.triangles);
-    const bool unknown=worldPass && !surface && !fleet::identify(key) && !plates::mapped(key) &&
+    const bool unknown=worldPass && !surface && !fleet::identify(key) && !orionHull &&
         !sable::family(key.palette);
     if (unknown) {
         ++worldStats.key;
@@ -747,7 +764,7 @@ void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool e
         if (scenery.triangles) flush();
         // Flyables retain their retail projection. Never clip 2D HUD text.
         if (worldPass && depthBatch(v,count,4096) &&
-            (fleet::identify(key) || plates::mapped(key) || sable::family(key.palette)))
+            (fleet::identify(key) || orionHull || sable::family(key.palette)))
             clipRetailTarget();
         return;
     }
@@ -767,7 +784,7 @@ void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool e
     // hull materials across them. Never bridge another known fighter.
     if ((scenery.triangles || exterior.palette) && !surface && Glide.State.DepthBufferWritting &&
         Glide.State.DepthBufferMode==GR_DEPTHBUFFER_WBUFFER && !OpenGL.Blend &&
-        (!OpenGL.Texture || (eligible && !fleet::identify(key) && !plates::mapped(key) &&
+        (!OpenGL.Texture || (eligible && !fleet::identify(key) && !orionHull &&
          !sable::family(key.palette))) && depthBatch(v,count,4096) && scene::opaqueDepth()) return;
     if (scenery.triangles && (!surface || !scenery.owners.intersect(surface->owners).any()))
         closeGroup(surface ? "owners" : eligible ? "material" : "pass");
@@ -864,8 +881,8 @@ void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool e
         // A flush closes the pair solver for this frame, but does not end
         // the game's material stream. Keep late skin draws off the live
         // buffer only when the same ship has actually been submitted.
-        if (worldPass && livePalette && key.palette==livePalette && !traffic.distant &&
-            (live.hull==Hull::Kite ? plates::mapped(key) && !fleetSurface :
+        if (worldPass && livePalette && raw.palette==candidateSourcePalette && !traffic.distant &&
+            (live.hull==Hull::Kite ? orionHull && !fleetSurface :
              live.hull==Hull::Sable && (sable::bit(key) || sable::outlyingBit(key))) &&
             depthBatch(v,count,4096)) {
             Region r;
@@ -906,14 +923,22 @@ void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool e
         } else if (bars || key.palette==sable::passage) patch=wide;
         if (wide && !patch && tracingMako()) skippedMako|=wide;
     }
-    // Ignore other quality levels and shared palettes until the first known surface.
+    // Unrelated materials cannot open a group. Lower-detail formation
+    // draws still need the depth router even when they have no plate.
     if (second && !candidate.batches && !patch) return;
-    if (key.format != 5 || (!second && key.palette != 0x4d118319 && key.palette != 0x031d2a4e &&
-                             key.palette != 0xa6e066fb)) {
+    if (!second && !orionHull && !formation::lowerDetail(key) &&
+        (!candidate.batches || raw.palette!=candidateSourcePalette)) {
         if (candidate.batches) ++interleaved;
         return;
     }
-    const bool known = second ? patch && !(sablePatches & patch) : plates::mapped(key);
+    const bool known = second ? patch && !(sablePatches & patch) : orionHull;
+    // Reject a different upload before even routing distant landmarks.
+    if (candidate.batches && (second!=bool(sablePatches) ||
+        candidateSourcePalette!=raw.palette || candidate.palette!=key.palette)) {
+        rejected=true;
+        flushAll("palette");
+        return;
+    }
     // A distant or medium-detail Orion may be drawn before and between
     // the foreground surfaces. Keep their depth tests independent.
     if (mode()==Kite && plates::enabled() && !filePanels && !bars && !second &&
@@ -955,14 +980,9 @@ void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool e
             return;
         }
     }
-    // Two uploads that normalize to the same flight palette can still
-    // belong to different ships. Only group an exact source match.
-    const bool mixed=candidate.batches && (candidate.palette!=key.palette ||
-                                            candidateSourcePalette!=raw.palette);
-    if (!known || mixed ||
-        (!paint() && !scene::begin(!candidate.batches))) {
+    if (!known || (!paint() && !scene::begin(!candidate.batches))) {
         rejected = true;
-        flushAll(!known ? "patch" : mixed ? "palette" : "stage");
+        flushAll(!known ? "patch" : "stage");
         return;
     }
     if (!candidate.batches) {
@@ -1290,7 +1310,7 @@ static bool drawWorld(const world_hulls::Group& group) {
 static bool drawFighter(Frame& pose,bool fit,Hull hull,const Region& r,bool track) {
     if (!plates::enabled() || !background.behind(r)) return false;
     const Box box{r.x0,r.y0,r.x1,r.y1,r.q0,r.q1};
-    const unsigned palette=exterior.palette ? exterior.palette : candidate.palette;
+    const unsigned palette=exterior.palette ? exterior.palette : candidateSourcePalette;
     auto* lock=track ? history.find(hull,-1,box,frameNumber,palette,bars) : nullptr;
     // Record a successful new fit normally, but never carry a lock
     // through an interrupted assembly or retry its old transform.
@@ -1402,6 +1422,16 @@ static void flushActive() {
     if (candidate.batches > largest) largest = candidate.batches;
     Frame result = {};
     const bool preview = filePanels == 7;
+    // On unlisted Mako uploads the berth and close chase have disjoint
+    // depth ranges. The selected solver still checks every pose constraint.
+    if (sablePatches && !sable::family(candidateSourcePalette) && !filePanels &&
+        !bars && !sky.full() && candidate.envelope.q1<1./21)
+        candidate.palette=sable::berth;
+    // A few shared details can precede a station draw. Restore their
+    // pixels without consulting history or consuming this frame's fit.
+    const bool prefix=!rejected && !splitMako && !traffic.distant && !wing.batches &&
+        candidate.batches<=3 && !std::strcmp(boundary,"world") &&
+        sabletrace::classify(candidate,false)==sabletrace::Miss::Incomplete;
     const bool pairedView=traffic.distant && !sablePatches && !preview;
     if (pairedView) {
         ++grouped;
@@ -1478,7 +1508,7 @@ static void flushActive() {
             marker(result, true);
             ++replaced;
         } else if (mode()==Kite && drawFighter(result,fit,sablePatches ? Hull::Sable : Hull::Kite,
-                    candidate.envelope,!filePanels && !pairedView && !rejected && (!splitMako || fit) &&
+                    candidate.envelope,!prefix && !filePanels && !pairedView && !rejected && (!splitMako || fit) &&
                     !croppedStern &&
                     (sablePatches || candidate.drive.batches!=candidate.batches))) {
             live = result;
@@ -1633,7 +1663,7 @@ static void flushActive() {
     crossing={};
     early={};
     staged = false;
-    rejected = true; // at most one verified pair per display frame
+    rejected = !prefix || fit; // at most one verified pair per display frame
     splitMako=false;
     orionGaps=0;
     candidate = {};

@@ -119,12 +119,10 @@ static void windowsFlight(const std::vector<Batch>& batches) {
         placement::end();
     };
     const auto before=placement::replaced;
-    for (auto k:{materials::Key{nose.tag,0x7399935c,16,32,5},
-                 materials::Key{nose.tag,windows+1,16,32,5},
+    for (auto k:{materials::Key{nose.tag,0,16,32,5},
                  materials::Key{nose.tag,windows,32,16,5},
                  materials::Key{nose.tag,windows,16,32,11},
                  materials::Key{1,windows,16,32,5},
-                 materials::Key{0x1dede9ff6a2433dfULL,windows,64,128,5},
                  materials::Key{0xeb18788d1ed4c0abULL,windows,16,16,5}}) {
         send(k);
         assert(!placement::candidate.batches && !placement::staged);
@@ -135,10 +133,13 @@ static void windowsFlight(const std::vector<Batch>& batches) {
     }
     for (auto tag:{0x2bf3e6d51ff9ed13ULL,0xf6ddca9943f41eabULL})
         assert(placement::flightKey({tag,windows,16,16,5},1,true).palette==flight);
-    plates::shipyardFrame()=true;
-    send(nose);
-    plates::shipyardFrame()=false;
-    assert(!placement::candidate.batches);
+    for (unsigned palette:{0x7399935cu,windows+1}) {
+        plates::shipyardFrame()=true;
+        send({nose.tag,palette,16,32,5});
+        assert(placement::candidate.batches==1 && placement::candidateSourcePalette==palette);
+        placement::present();
+        plates::shipyardFrame()=false;
+    }
     canopy::inCockpit=true;
     send(nose);
     canopy::inCockpit=false;

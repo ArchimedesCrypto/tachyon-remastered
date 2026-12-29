@@ -38,13 +38,18 @@ constexpr Patch patches[] = {
     {0x8515b844d420d040ULL,16,16},
 };
 constexpr unsigned required = (1u<<10)-1;
-inline unsigned bit(const materials::Key& k) {
-    if (k.format != 5 || !family(k.palette)) return 0;
+// The upload palette selects a camera profile only after identification.
+inline unsigned surfaceBit(const materials::Key& k) {
+    if (k.format!=5 || !k.palette) return 0;
     for (unsigned i=0; i<sizeof(patches)/sizeof(Patch); ++i) {
         const auto& p = patches[i];
         if (p.tag==k.tag && k.width==p.w && k.height==p.h) return 1u<<i;
     }
     return 0;
+}
+
+inline unsigned bit(const materials::Key& k) {
+    return family(k.palette) ? surfaceBit(k) : 0;
 }
 
 // The ramp and the F2 sweep have two additional detail levels. Neither is
@@ -60,13 +65,17 @@ constexpr Patch outlying[] = {
 };
 constexpr unsigned farMask=0xffu<<16, middleMask=0x7fbu<<16;
 constexpr unsigned approaching=0x1ffu<<16, crossing=0x3ffu<<16;
-inline unsigned outlyingBit(const materials::Key& k) {
-    if (k.format!=5 || (k.palette!=flight && k.palette!=passage)) return 0;
+inline unsigned detailBit(const materials::Key& k) {
+    if (k.format!=5 || !k.palette) return 0;
     for (unsigned i=0; i<sizeof(outlying)/sizeof(Patch); ++i) {
         const auto& p=outlying[i];
         if (k.tag==p.tag && k.width==p.w && k.height==p.h) return 1u<<(16+i);
     }
     return 0;
+}
+
+inline unsigned outlyingBit(const materials::Key& k) {
+    return k.palette==flight || k.palette==passage ? detailBit(k) : 0;
 }
 
 // Observe the unobstructed sky interval once per frame, before any candidate.
