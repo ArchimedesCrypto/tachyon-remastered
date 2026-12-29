@@ -22,11 +22,14 @@ bool replaced();
 struct FrameClaims {
     const char* paths[12];
     unsigned count;
+    bool enabled;
 };
 inline FrameClaims& claims() {
     static FrameClaims frame{};
     return frame;
 }
+inline bool active() { return claims().enabled; }
+inline bool claimsStations() { return active(); }
 inline bool replacedThisFrame(const char* path) {
     const auto& frame=claims();
     for (unsigned j=0;j<frame.count;++j) if (!std::strcmp(frame.paths[j],path)) return true;

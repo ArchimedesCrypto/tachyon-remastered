@@ -71,7 +71,10 @@ struct Slot {
 Slot cache[12]{};
 static_assert(_countof(cache)==_countof(claims().paths),"claim capacity");
 uint64_t tick=0;
-Word replacements=0,suppressed=0,fallback=0,summaries=0;
+struct Totals { Word singles,assemblies,shipyard,hangar,suppressed,fallback; };
+Totals totals{};
+Word swaps=0;
+bool tracing=false;
 
 
 // Match the near packet bounds to the assembled OCF bounds, using the
@@ -168,7 +171,7 @@ bool single(const catalog::Entry& e,Asset& result) {
     return true;
 }
 
-enum Context { Unknown,MainWorld,SingleObject,DirectModel };
+enum Context { Unknown,MainWorld,SingleObject,DirectModel,Shipyard,Assembly };
 struct Capture {
     Context context;
     Word object,category,descriptor;
@@ -178,103 +181,172 @@ struct Capture {
 };
 Capture current{};
 Instance pending[512];
+Context contexts[512];
 Word count=0,drawn=0,generation=0,owner=0,traceBudget=0;
-bool active=false,world=false,claimed=false;
+bool world=false,claimed=false;
 HGLRC context=nullptr;
 
-bool admit(const Instance& i) {
+bool admit(const Instance& i,Context kind) {
     for (Word j=0;j<count;j++) {
         const auto& p=pending[j];
-        if (p.viewGen==i.viewGen && p.objectPtr==i.objectPtr) return p.modelPtr==i.modelPtr;
+        if (kind!=Assembly && contexts[j]==kind && p.viewGen==i.viewGen && p.objectPtr==i.objectPtr) return p.modelPtr==i.modelPtr;
     }
     if (count==_countof(pending) || !valid(i)) return false;
+    contexts[count]=kind;
     pending[count++]=i;
     for (auto& slot:cache) if (&slot.mesh==i.asset.mesh) {
         if (!slot.pinned) claims().paths[claims().count++]=slot.path;
         slot.pinned=true;
     }
-    ++replacements;
+    if (kind==Shipyard) ++totals.shipyard;
+    else if (kind==SingleObject) ++totals.hangar;
+    else if (kind==MainWorld) ++totals.singles;
+    else ++totals.assemblies;
     claimed=true;
     return true;
 }
 
-// A shared root must complete a retail discovery pass before takeover.
-// Retain only identity evidence across consecutive frames of the same
-// view. Never cache camera transforms or use a child as the assembly pose.
-struct AssemblyTrack {
-    Word object,model;
-    catalog::OwnerMask mask;
-    int selected;
-    bool accepted;
-    Instance root;
-    const catalog::Entry* entry;
-};
-AssemblyTrack tracks[512]{},previous[512]{};
-Word tracked=0,prior=0,view=0;
+template<class T> T read(Word addr) { return *reinterpret_cast<const T*>(addr); }
 
-int identify(const catalog::OwnerMask& mask) {
-    int found=-1;
-    for (int j=0;j<catalog::OCF_COUNT;++j) if (mask.bits[j/64]&(uint64_t(1)<<(j%64))) {
-        if (found>=0) return -1;
-        found=j;
+// 19321: 4B1940 stores the inverse camera sine/cosine pairs at 666AC8.
+// 52D9CD interpolates a 512-step sine table. Keep all scratch local so
+// even a culled root cannot disturb the queued child's transform.
+float sine(Word angle) {
+    Word addr=0x52cbe4+4*((angle>>16)&511);
+    double a=read<float>(addr);
+    return float(a+(read<float>(addr+4)-a)*double(angle&65535)/65536);
+}
+struct Vector { double x,y,z; };
+void camera(Vector v,const float* r,float* out) {
+    // 4B2410: yaw, pitch, roll, with two single-precision temporaries.
+    float z=float(v.z*r[1]-v.x*r[0]), x=float(v.x*r[1]+v.z*r[0]);
+    double y=z*double(r[2])+v.y*r[3];
+    out[0]=float(std::nearbyint(x*double(r[5])-y*r[4])/65536);
+    out[1]=float(std::nearbyint(x*double(r[4])+y*r[5])/65536);
+    out[2]=float(std::nearbyint(z*double(r[3])-v.y*r[2])/65536);
+}
+void rootPose(Word obj,Instance& i) {
+    Word d=obj+0x18, flags=read<Word>(d);
+    float cam[6], rot[6];
+    memcpy(cam,(void*)0x666ac8,sizeof cam);
+    auto delta=[&](Word k) { return double(int(read<Word>(obj+0x34+k)-read<Word>(0x666ab0+k))); };
+    camera({delta(0),delta(4),delta(8)},cam,i.pos);
+    for (int k=0;k<3;++k) {
+        Word a=read<Word>(obj+0x4c+4*k);
+        rot[2*k]=sine(a);
+        rot[2*k+1]=sine(a+(128<<16));
     }
-    return found;
+    // 4B3D30 scales each basis vector, applies 4B24D0 in reverse
+    // axis order, then sends each fixed-point column through 4B2410.
+    for (int k=0;k<3;++k) {
+        double scale=flags&16 ? read<int>(d+4+(flags&512 ? 4*k : 0)) : 65536;
+        float* column=i.mat+3*k;
+        if (flags&4) {
+            column[0]=column[1]=column[2]=0;
+            column[k]=float(scale/65536);
+            continue;
+        }
+        double x=k==0 ? scale : 0,y=k==1 ? scale : 0,z=k==2 ? scale : 0;
+        float u=float(x*rot[5]-y*rot[4]), v=float(y*rot[5]+x*rot[4]);
+        double w=z*rot[3]-v*double(rot[2]);
+        Vector axis={std::nearbyint(u*double(rot[1])+w*rot[0]),
+                     std::nearbyint(v*double(rot[3])+z*rot[2]),
+                     std::nearbyint(w*rot[1]-u*double(rot[0]))};
+        if (flags&256) {
+            column[0]=float(axis.x/65536);
+            column[1]=float(axis.y/65536);
+            column[2]=float(axis.z/65536);
+        } else camera(axis,cam,column);
+    }
 }
 
-bool submitAssembly(AssemblyTrack& t) {
-    auto& i=t.root;
-    const auto& e=*t.entry;
-    for (const auto& a:catalog::assemblies) {
-        if (strcmp(a.ocf,catalog::ocfs[t.selected]) ||
-            catalog::parts[a.first].pak!=&e-catalog::entries) continue;
-        for (auto& frame:frames) if (!strcmp(frame.study,a.study)) {
-            auto slot=load(a.packFile);
-            if (!slot) break;
-            auto v=frame.scale;
-            i.asset={0,{v[0],0,0,0,0,v[1],0,-v[2],0},{},&slot->mesh};
-            memcpy(i.asset.offset,frame.offset,sizeof frame.offset);
-            t.accepted=admit(i);
-            return t.accepted;
-        }
-    }
+struct Module {
+    Word root,definition,model;
+    const catalog::Assembly* study;
+    bool direct;
+};
+bool definitionName(Word def,const char* name) {
+    // Only consult bounded, NUL-terminated DES names for shared OCFs.
+    size_t n=strlen(name);
+    for (Word j=0;j+n<0x154;++j)
+        if ((!j || !read<char>(def+j-1)) && !_strnicmp((const char*)(def+j),name,n+1)) return true;
     return false;
 }
+bool resolveModule(const Capture& c,Module& m) {
+    __try {
+        Word cb=read<Word>(c.object+0x70);
+        bool station=cb==0x40acb0 || cb==0x40ac80;
+        if (!station && cb!=0x411d80 && cb!=0x411dc0 && cb!=0x411e00 &&
+            cb!=0x412a30 && cb!=0x411e30) return false;
+        Word obj=c.descriptor-0x18;
+        if (obj!=c.object && cb!=0x411e30) return false;
+        Word def=read<Word>(obj+0x8c);
+        if (!def) return false;
+        Word ocf=read<Word>(def+(station ? 0x94 : 0x154));
+        if (!ocf) return false;
+        Word n=read<Word>(ocf), array=read<Word>(ocf+4);
+        Word partOffset=station ? 0xd4 : 0xe0, link=station ? 0xdc : 0xd4;
+        Word part=read<Word>(obj+partOffset), index=(part-array)/0x80;
+        if (!array || part<array || (part-array)%0x80 || index>=n ||
+            read<Word>(part+0x44)!=index || read<Word>(part)!=c.instance.modelPtr) return false;
+        Word root=read<Word>(obj+link);
+        if (!root) root=obj;
+        if ((root==obj)!=(index==0) || read<Word>(root+0x8c)!=def ||
+            read<Word>(root+partOffset)!=array || !read<Word>(array) ||
+            (obj!=c.object && root!=c.object)) return false;
+        for (const auto& a:catalog::assemblies) {
+            if (Word(a.count)!=n || _strnicmp((const char*)(ocf+0x14),a.ocf,strlen(a.ocf)+1)) continue;
+            if (!strcmp(a.study,"galspan_carrier") && definitionName(def,"ZEUS.DES")) continue;
+            if (!strcmp(a.study,"light_freighter") && definitionName(def,"TERN.DES")) continue;
+            m={root,def,read<Word>(array),&a,obj==root};
+            return true;
+        }
+    } __except(EXCEPTION_EXECUTE_HANDLER) {}
+    return false;
+}
+bool derive(Word root,Instance& i) {
+    __try { rootPose(root,i); return true; }
+    __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
 
+struct AssemblyTrack { Module module; Word viewGen,slot; bool accepted; };
+AssemblyTrack tracks[512]{};
+Word tracked=0;
 bool assembly(Capture& c,const catalog::Entry& e) {
-    auto& i=c.instance;
-    const auto mask=catalog::owners[&e-catalog::entries];
+    Module m{};
+    if (!resolveModule(c,m)) return false;
+    const auto& source=c.instance;
+    const auto p=source.pos;
+    // Preserve the retail interior shader within 128 camera units.
+    bool bay=e.kind==catalog::LaunchBay && p[0]*p[0]+p[1]*p[1]+p[2]*p[2]<=128.f*128;
     for (Word j=0;j<tracked;++j) {
         auto& t=tracks[j];
-        if (t.object!=i.objectPtr) continue;
-        for (int k=0;k<2;++k) t.mask.bits[k]&=mask.bits[k];
-        if (t.selected<0 || !(t.mask.bits[t.selected/64]&(uint64_t(1)<<(t.selected%64)))) {
-            t.selected=-1;
-            return false;
+        if (t.viewGen!=generation || t.module.root!=m.root ||
+            t.module.definition!=m.definition || t.module.study!=m.study) continue;
+        if (t.accepted && m.direct && t.slot>=drawn) {
+            auto exact=source;
+            exact.asset=pending[t.slot].asset;
+            if (valid(exact)) pending[t.slot]=exact;
         }
-        if (e.kind==catalog::LaunchBay) return false;
-        if (!t.accepted && t.entry->kind==catalog::LaunchBay) {
-            if (!submitAssembly(t)) t.selected=-1;
-        }
-        return t.accepted;
+        return t.accepted && !bay;
     }
     if (tracked==_countof(tracks)) return false;
     auto& t=tracks[tracked++];
-    t={i.objectPtr,i.modelPtr,mask,-1,false,i,&e};
-    if (!(e.flags&catalog::Root)) return false;
-    t.selected=identify(mask);
-    if (t.selected<0) for (Word j=0;j<prior;++j) {
-        const auto& old=previous[j];
-        if (old.object==t.object && old.model==t.model) {
-            int id=identify(old.mask);
-            if (id>=0 && (mask.bits[id/64]&(uint64_t(1)<<(id%64)))) {
-                t.selected=id;
-                t.mask=old.mask;
-            }
-            break;
-        }
+    t={m,generation,count,false};
+    Instance i=source;
+    i.objectPtr=m.root;
+    i.modelPtr=m.model;
+    if (!m.direct && !derive(m.root,i)) return false;
+    for (const auto& frame:frames) if (!strcmp(frame.study,m.study->study)) {
+        auto slot=load(m.study->packFile);
+        if (!slot) return false;
+        auto v=frame.scale;
+        i.asset={0,{v[0],0,0,0,0,v[1],0,-v[2],0},{},&slot->mesh};
+        memcpy(i.asset.offset,frame.offset,sizeof frame.offset);
+        t.accepted=admit(i,Assembly);
+        return t.accepted && !bay;
     }
-    if (t.selected<0 || e.kind==catalog::LaunchBay) return false;
-    return submitAssembly(t);
+    return false;
 }
 
 bool hangar(const Instance& i) {
@@ -292,14 +364,14 @@ bool replace(Capture& c) {
     auto& i=c.instance;
     const auto e=catalog::find(c.name);
     if (c.context==SingleObject && (!e || e->kind!=catalog::SingleFlyable || !hangar(i))) return false;
-    if (c.context!=MainWorld && c.context!=SingleObject) return false;
+    if (c.context==Shipyard && (!e || e->kind!=catalog::SingleFlyable)) return false;
+    if (c.context!=MainWorld && c.context!=SingleObject && c.context!=Shipyard) return false;
     if (e && e->kind>=catalog::MultiPartUnique) return assembly(c,*e);
     return resolveModel(c.name,i.asset) && valid(i) &&
-        (i.asset.mesh || glIsList(i.asset.list)) && admit(i);
+        (i.asset.mesh || glIsList(i.asset.list)) && admit(i,c.context);
 }
 
-template<class T> T read(Word addr) { return *reinterpret_cast<const T*>(addr); }
-void capture(Word desc) {
+void capture(Word desc,Word part) {
     auto& c=current;
     c.ready=false;
     if (!desc || desc!=c.descriptor) return;
@@ -319,12 +391,14 @@ void capture(Word desc) {
         if (unit!=1.f/65536 || read<float>(0x55f238)!=65536) return;
         for (int j=0;j<3;j++) i.pos[j]=read<int>(desc+0x28+4*j)*unit;
         memcpy(i.mat,(void*)0x62c100,sizeof i.mat);
+        if ((read<Word>(desc)&4) || (part && (read<Word>(part+0x10)&0x40)))
+            i.mat[1]=i.mat[2]=i.mat[3]=i.mat[5]=i.mat[6]=i.mat[7]=0;
         i.cx=read<float>(0x6b082c);
         i.cy=read<float>(0x6b0830);
         i.focal=float(read<int>(0x6b0834));
         i.nearZ=unit*read<int>(0x666ae4);
         i.farZ=unit*read<int>(0x666ae8);
-        c.ready=(c.context==MainWorld && c.category<3) || c.context==SingleObject;
+        c.ready=(c.context==MainWorld && c.category<3) || c.context==SingleObject || c.context==Shipyard;
     } __except(EXCEPTION_EXECUTE_HANDLER) { c.ready=false; }
 }
 
@@ -334,13 +408,19 @@ void trace(const Capture& c) {
     File f(fopen("OpenGLid.log","a"),fclose);
     if (!f) return;
     const auto& i=c.instance;
-    const char* names[]={"Unknown","MainWorld","SingleObject","DirectModel"};
+    const char* names[]={"Unknown","MainWorld","SingleObject","DirectModel","Shipyard"};
     fprintf(f.get(),"Bridge: ctx=%s obj=%08x pak=%.31s model=%08x suppress=%d view=%u lens=%g,%g,%g\n",
         names[c.context],c.object,c.name,i.modelPtr,c.accepted,generation,i.cx,i.cy,i.focal);
 }
 
 // pushad order, then saved flags, event slot and original stack.
 struct Registers { Word edi,esi,ebp,esp,ebx,edx,ecx,eax,flags,event,stack[6]; };
+bool shipyardDescriptor(Word desc) {
+    constexpr Word first=0x587b7c,stride=0x1b4;
+    if (desc<first || desc>=first+5*stride || (desc-first)%stride) return false;
+    __try { return read<Word>(desc-0x118)!=0; }
+    __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
 bool observe(const Registers& r) {
     auto& c=current;
     switch (r.event) {
@@ -349,7 +429,6 @@ bool observe(const Registers& r) {
         count=drawn=0;
         ++generation;
         tracked=0;
-        if (++view>1) prior=0;
         world=true;
         c={};
         break;
@@ -367,18 +446,24 @@ bool observe(const Registers& r) {
         count=drawn=0;
         ++generation;
         c={};
+        tracked=0;
         c.context=SingleObject;
         c.object=r.stack[1];
         break;
     case Model: case Alternate:
-        if (!c.object || (r.stack[0]==0x486119 && c.context!=SingleObject)) c.context=DirectModel;
+        if (r.event==Alternate && r.stack[0]==0x486119 && shipyardDescriptor(r.stack[1])) {
+            c.context=Shipyard;
+            c.object=r.stack[1]-0x118;
+        } else if (!c.object || c.context==Shipyard || r.stack[0]==0x4860d5 ||
+                   r.stack[0]==0x4860fb || r.stack[0]==0x48348d ||
+                   r.stack[0]==0x486119) c.context=DirectModel;
         c.descriptor=r.stack[1];
         c.ready=c.decided=c.accepted=false;
         c.instance={};
         c.name[0]=0;
         break;
     case Basis: case Multipart:
-        if (!c.decided) capture(r.edi);
+        if (!c.decided) capture(r.edi,r.esi);
         break;
     case Queue:
         // The previous argument block still contains the descriptor. A
@@ -386,12 +471,12 @@ bool observe(const Registers& r) {
         if (!c.descriptor || r.stack[5]!=c.descriptor) return false;
         if (!c.decided) {
             c.decided=true;
-            c.accepted=active && c.ready && context && context==wglGetCurrentContext() &&
+            c.accepted=active() && c.ready && context && context==wglGetCurrentContext() &&
                 replace(c);
-            if (!c.accepted) ++fallback;
+            if (!c.accepted) ++totals.fallback;
             trace(c);
         }
-        if (c.accepted) ++suppressed;
+        if (c.accepted) ++totals.suppressed;
         return c.accepted;
     case Flush:
         onFlush();
@@ -527,18 +612,54 @@ void init() {
         if (!verified()) return;
         owner=GetCurrentThreadId();
         context=wglGetCurrentContext();
-        active=!env("TACHYON_ENGINE_BRIDGE","observe");
-        traceBudget=(!active || env("TACHYON_BRIDGE_TRACE","1") ||
+        claims().enabled=!env("TACHYON_ENGINE_BRIDGE","observe");
+        traceBudget=(!active() || env("TACHYON_BRIDGE_TRACE","1") ||
             GetFileAttributesA("LabBridge.trace")!=INVALID_FILE_ATTRIBUTES) ? 512 : 0;
         if (!attach()) { shutdown(); return; }
-        summaries=traceBudget;
+        tracing=traceBudget!=0;
     } catch (...) { shutdown(); }
 }
 
 void onFlush() {
     if (drawn==count || context!=wglGetCurrentContext()) return;
-    presentation::WorldView view(false,true);
-    while (drawn<count) draw(pending[drawn++]);
+    while (drawn<count) {
+        if (contexts[drawn]!=Shipyard) {
+            presentation::WorldView view(false,true);
+            do draw(pending[drawn++]); while (drawn<count && contexts[drawn]!=Shipyard);
+            continue;
+        }
+        // The shipyard uses the UI camera. Keep the game's current panel
+        // scissor and constrain the projection to the centred 640x480 UI.
+        glPushAttrib(GL_VIEWPORT_BIT|GL_TRANSFORM_BIT|GL_SCISSOR_BIT);
+        GLint box[4],clip[4];
+        glGetIntegerv(GL_VIEWPORT,box);
+        // Glide can leave the panel clip in the viewport alone.
+        if (glIsEnabled(GL_SCISSOR_TEST)) {
+            glGetIntegerv(GL_SCISSOR_BOX,clip);
+            for (int k=0;k<2;++k) {
+                int end=(std::min)(box[k]+box[k+2],clip[k]+clip[k+2]);
+                box[k]=(std::max)(box[k],clip[k]);
+                box[k+2]=(std::max)(0,end-box[k]);
+            }
+        }
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(box[0],box[1],box[2],box[3]);
+        auto area=presentation::active.safe();
+        glViewport(area.x,area.y,area.width,area.height);
+        glMatrixMode(GL_PROJECTION);
+        glPushMatrix();
+        glLoadIdentity();
+        glOrtho(0,640,480,0,-1,0);
+        do draw(pending[drawn++]); while (drawn<count && contexts[drawn]==Shipyard);
+        glMatrixMode(GL_PROJECTION);
+        glPopMatrix();
+        glPopAttrib();
+    }
+}
+void summary() {
+    File f(fopen("OpenGLid.log","a"),fclose);
+    if (f) fprintf(f.get(),"Bridge summary: active=%d singles=%u assemblies=%u shipyard=%u hangar=%u suppressed=%u fallback=%u\n",
+        active(),totals.singles,totals.assemblies,totals.shipyard,totals.hangar,totals.suppressed,totals.fallback);
 }
 bool replaced() { return claimed; }
 void onSwap() {
@@ -547,26 +668,17 @@ void onSwap() {
     ++generation;
     current={};
     count=drawn=0;
-    prior=view==1 ? tracked : 0;
-    memcpy(previous,tracks,prior*sizeof(AssemblyTrack));
-    view=tracked=claims().count=0;
-    Word residents=0;
-    for (auto& slot:cache) {
-        slot.pinned=false;
-        if (slot.path) ++residents;
-    }
-    if (summaries && (replacements || fallback)) {
-        --summaries;
-        File f(fopen("OpenGLid.log","a"),fclose);
-        if (f) fprintf(f.get(),"Bridge: active=%d replaced=%u suppressed=%u fallback=%u lru=%u\n",
-            active,replacements,suppressed,fallback,residents);
-    }
-    replacements=suppressed=fallback=0;
+    tracked=claims().count=0;
+    for (auto& slot:cache) slot.pinned=false;
+    if (tracing && ++swaps%120==0) summary();
     claimed=world=false;
 }
 void shutdown() {
     onSwap();
-    active=false;
+    if (code) summary();
+    claims().enabled=tracing=false;
+    totals={};
+    swaps=0;
     while (installed) {
         if (!patch(sites[installed-1],nullptr)) return;
         --installed;
@@ -578,7 +690,6 @@ void shutdown() {
         slot.path=nullptr;
         slot.used=0;
     }
-    prior=0;
     context=nullptr;
     owner=0;
 }

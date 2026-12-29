@@ -11,7 +11,7 @@ from tests.test_engine_bridge import FIXTURE, compile_bridge
 
 
 FULL = r"""
-    active=true;
+    claims().enabled=true;
     auto sceneStart=[]() {
         Registers r{};
         r.event=Scene;
@@ -99,39 +99,18 @@ FULL = r"""
     CHECK(submit(sector[0]->pak,10,10));
     onSwap();
     sceneStart();
-    CHECK(submit("BCARMIDB",1,100));
-    CHECK(submit("BCARHED",1,101));
-    CHECK(!submit("BCARMIDA",1,102));
+    // Module names alone never establish ownership.
+    CHECK(!submit("BCARMIDB",1,100));
     CHECK(!submit("INODE2",2,103));
-    CHECK(count==1);
+    CHECK(!count);
     onSwap();
-    for (auto name:{"MIRVISTA.OCF","GANYMEDE.OCF"}) for (auto& a:catalog::assemblies) {
-        if (strcmp(a.ocf,name)) continue;
-        for (int pass=0;pass<3;++pass) {
-            sceneStart();
-            for (int k=0;k<a.count;++k) {
-                auto& part=catalog::parts[a.first+k];
-                auto& e=catalog::entries[part.pak];
-                bool accepted=submit(e.pak,55,500+part.pak+(pass==2 ? 1000 : 0));
-                CHECK(accepted==(pass==1 && e.kind!=catalog::LaunchBay));
-            }
-            CHECK(count==unsigned(pass==1));
-            if (count) {
-                CHECK(replacedThisFrame(a.packFile));
-                pending[0].pos[2]=6000;
-                onFlush();
-                CHECK(drawn==1);
-            }
-            onSwap();
-        }
-    }
     for (auto pak:{"ORION","BLADE","PEGASUS","ORION","SABLE"}) {
         Registers r{};
         r.event=Single;
         r.stack[1]=7;
         observe(r);
         r.event=Model;
-        r.stack[0]=0x486119;
+        r.stack[0]=0x4107f6;
         r.stack[1]=77;
         observe(r);
         CHECK(current.context==SingleObject && current.object==7 && current.descriptor==77);

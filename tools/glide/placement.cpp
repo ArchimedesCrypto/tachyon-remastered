@@ -690,6 +690,12 @@ void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool e
         ((mode()==Kite && plates::enabled() && orionSurface(key)) || plates::mapped(key));
     const auto* surface=worldPass ? world_hulls::identify(raw) : nullptr;
     const bool station=surface && world_hulls::stationKit(surface->owners);
+    // The bridge already removed admitted exteriors before queuing.
+    // Remaining station batches are intentional retail (including bays).
+    if (station && !miniature && engine_bridge::claimsStations()) {
+        if (scenery.triangles) flush();
+        return;
+    }
     const bool depthWrite=!miniature && !OpenGL.Blend && Glide.State.DepthBufferWritting &&
         Glide.State.DepthBufferMode==GR_DEPTHBUFFER_WBUFFER;
     const bool opaque=worldPass && depthWrite;
@@ -725,7 +731,7 @@ void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool e
         ++worldStats.key;
         // Unknown P8 uploads (including palette remaps) remain live. Sample
         // only opaque world geometry, never discard it based on proximity.
-        if (!miniature && key.format==5 && v && count>=8 && count<=4096)
+        if (!engine_bridge::claimsStations() && !miniature && key.format==5 && v && count>=8 && count<=4096)
             for (long i=0;i<count && stationPass.unstaged.size()<1024;i+=16) {
                 const auto& t=v[i];
                 if (t.az>1.e-7 && t.az<1)

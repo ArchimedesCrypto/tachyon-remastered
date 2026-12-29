@@ -163,7 +163,7 @@ int main() {
     CHECK(!resolveModel("unknown.pak",unknown));
     Instance invalid=sample;
     invalid.mat[2]=NAN;
-    CHECK(!admit(invalid));
+    CHECK(!admit(invalid,MainWorld));
     setResolver([](const char*,Asset& a) {
         a={0,{1,0,0,0,1,0,0,0,1},{},&mesh};
         return true;
@@ -174,7 +174,7 @@ int main() {
     strcpy_s(current.name,"ORION.PAK");
     invoke(caller);
     CHECK(calls==30 && !count);
-    active=true;
+    claims().enabled=true;
     for (bool wide:{false,true}) {
         presentation::active.wide=wide;
         glViewport(0,0,320,240);
