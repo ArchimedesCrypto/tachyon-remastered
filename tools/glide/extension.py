@@ -340,8 +340,9 @@ def integrate(directory):
         return;
     }
     bool backdrop = false;
-    const bool spatial = presentation::active.wide && cabin == canopy::Original &&
-        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
+    // Classify the original W-buffer vertices before placement can defer
+    // a hull. The camera projection also applies to the eventual flush.
+    const bool spatial = cabin == canopy::Original &&
         presentation::worldBatch(material, OGLRender.TVertex, OGLRender.NumberOfTriangles,
                                  use_two_tex, canopy::wideCockpit(), backdrop);
     presentation::WorldView world(backdrop, spatial);

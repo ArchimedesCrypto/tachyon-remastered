@@ -34,7 +34,7 @@ static void batch(const materials::Key& material,TVertexStruct* v,long count,boo
         glColor3f(1,0,0);
         glBegin(GL_TRIANGLE_FAN);
         for (int i=0;i<=128;++i)
-            glVertex3d(-52+32*cos(i*.049087385),240+32*sin(i*.049087385),.1);
+            glVertex3d((shot>=2 ? 44 : -52)+32*cos(i*.049087385),240+32*sin(i*.049087385),.1);
         glEnd();
     } else {
         glColor3f(0,.5f,1);
@@ -56,8 +56,7 @@ static void inspectSwap(HDC dc) {
     std::vector<unsigned char> pixels(w*h*4);
     glReadPixels(0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
     int black=0,l=w,r=-1,t=h,b=-1;
-    const int border=shot ? h/8 : 0;
-    for (int y=border;y<h-border;++y) for (int x=0;x<w;++x) {
+    for (int y=0;y<h;++y) for (int x=0;x<w;++x) {
         auto p=&pixels[4*(y*w+x)];
         if (!p[0] && !p[1] && !p[2]) ++black;
         if (x<w/8 && p[0]>127) {
@@ -68,8 +67,14 @@ static void inspectSwap(HDC dc) {
     printf("%s %dx%d shot=%d black=%d marker=%dx%d\n",glGetString(GL_RENDERER),w,h,shot,black,r<0 ? 0 : r-l+1,b<0 ? 0 : b-t+1);
     fflush(stdout);
     if (active.wide) {
-        if (black || abs(r-l-b+t)>1 || abs(r-l+1-w*3/40)>1) ++failures;
-    } else assert(r==-1 && presentation::display.x==desktopWidth/8 && w==desktopWidth*3/4);
+        if (black || abs(r-l-b+t)>1 || abs(r-l+1-(shot>=2 ? h*64./358 : w*3./40))>1) ++failures;
+    } else {
+        assert(presentation::display.x==desktopWidth/8 && w==desktopWidth*3/4);
+        if (shot>=2) {
+            // Classic keeps the 60-unit bars and the original pixel pitch.
+            assert(black>=w*h/4 && abs(r-l+1-h*64./480)<=1 && abs(r-l-b+t)<=1);
+        } else assert(r==-1);
+    }
     assert(glGetError()==GL_NO_ERROR && SwapBuffers(dc));
 }
 
@@ -78,26 +83,33 @@ static void render(int w,int h,bool wide) {
     desktopWidth=w; desktopHeight=h;
     HWND child{}; HGLRC rc{}; HDC dc{};
     assert(tryContext(nullptr,wide ? 3840 : 2880,child,dc,rc) && scene::api.load());
-    glMatrixMode(GL_PROJECTION);
-    glOrtho(0,640,480,0,-1,1);
-    glMatrixMode(GL_MODELVIEW);
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
     OpenGL.Texture=true;
-    TVertexStruct sky[]={{1,60,0,1,639,60,0,1,1,420,0,1},
-                         {1,420,0,1,639,60,0,1,639,420,0,1}};
+    TVertexStruct sky[]={{1,61,0,1,639,61,0,1,1,419,0,1},
+                         {1,419,0,1,639,61,0,1,639,419,0,1}};
+    TVertexStruct dome[]={{1,1,0,1,639,1,0,1,1,479,0,1},
+                          {1,479,0,1,639,1,0,1,639,479,0,1}};
+    // The game clips a bay wall to the camera before submitting it to Glide.
+    TVertexStruct wall[]={{1,61,.02f,1,639,61,.02f,1,1,419,.04f,1},
+                          {1,419,.04f,1,639,61,.02f,1,639,419,.04f,1}};
     TVertexStruct bay[]={{-110,0,.02f,1,750,0,.02f,1,-110,480,.04f,1},
                          {-110,480,.04f,1,750,0,.02f,1,750,480,.04f,1}};
     TVertexStruct panels[]={{1,60,.5f,1,639,60,.5f,1,1,420,.5f,1},
                             {1,420,.4f,1,639,60,.4f,1,639,420,.4f,1}};
     const materials::Key menu{0,0,256,256,11};
-    for (int i=0;i<4;++i) {
+    for (int i=0;i<8;++i) {
         glDisable(GL_SCISSOR_TEST);
         glDepthMask(GL_TRUE);
         glClearDepth(0);
         glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
-        const int margin=i>=2 ? 60 : 1;
+        // Both grClipWindow and CPU-only clipping occur in this path.
+        const int margin=i==2 || i==3 ? 60 : i==6 ? 61 : 1;
         const auto box=active.clip(1,margin,639,480-margin,Origin::UpperLeft).viewport;
+        glMatrixMode(GL_PROJECTION);
+        glLoadIdentity();
+        glOrtho(1,639,480-margin,margin,-1,1);
+        glMatrixMode(GL_MODELVIEW);
         glViewport(box.x,box.y,box.width,box.height);
         glScissor(box.x,box.y,box.width,box.height);
         glEnable(GL_SCISSOR_TEST);
@@ -105,6 +117,9 @@ static void render(int w,int h,bool wide) {
         glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
         if (i%2) glDisable(GL_SCISSOR_TEST);
         shot=-1;
+        Glide.State.DepthBufferMode=GR_DEPTHBUFFER_DISABLE;
+        batch({},wall,2,true);
+        Glide.State.DepthBufferMode=GR_DEPTHBUFFER_WBUFFER;
         batch(menu,sky,2,false);
         batch(menu,panels,2,true);
         widePlate=true; // A station console has already supplied its wings.
@@ -120,18 +135,35 @@ static void render(int w,int h,bool wide) {
         assert(!widePlate);
         shot=i;
         OpenGL.Texture=i!=3;
-        if (i) batch(night,sky,2,false);
-        else batch({},bay,2,true);
+        if (!i) batch({},bay,2,true);
+        else if (i==1) batch(night,dome,2,false);
+        else if (i==4) batch({},wall,2,true);
+        else if (i==6) {
+            // No single batch needs to span the inset when the viewport does.
+            wall[0].cy=wall[1].ay=wall[1].cy=240;
+            batch({},wall,2,true);
+            wall[0].ay=wall[0].by=wall[1].by=240;
+            wall[0].cy=wall[1].ay=wall[1].cy=419;
+            batch({},wall,2,true);
+        } else if (i==7) {
+            wall[0].ay=wall[0].by=wall[1].by=60;
+            wall[0].cy=wall[1].ay=wall[1].cy=420;
+            batch({},wall,2,true);
+        } else batch(night,sky,2,false);
         OpenGL.Texture=true;
         assert(flight==wide && widePlate==wide);
+        // A deferred draw can see the restored full clip without the mask.
+        if (wide && i==2) glViewport(offset(),0,2880,2160);
         batch({},bay,2,true,true);
-        if (wide && i==1) {
+        if (i==2) glViewport(box.x,box.y,box.width,box.height);
+        if (wide && (i==1 || i==4)) {
             // A deferred flyby flush has no cockpit or sky argument. Verify
             // the actual SHP1 mesh writes depth beyond the old right edge.
             WorldView flyby;
+            glClear(GL_DEPTH_BUFFER_BIT);
             assert(flyby.expanded && scene::begin(true));
             static registration::DepthGrid empty;
-            registration::Frame pose{{16,0,-32},{1,0,0},{0,1,0},{0,0,1},1,0,0};
+            registration::Frame pose{{i==4 ? 12. : 16.,0,-32},{1,0,0},{0,1,0},{0,0,1},1,0,0};
             assert(airframe::draw(pose,empty));
             scene::end();
             scene::restore(false);
