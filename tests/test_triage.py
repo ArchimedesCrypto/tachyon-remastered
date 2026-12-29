@@ -74,6 +74,19 @@ class TriageTests(unittest.TestCase):
             triage.validate([replace(r, study="sable") if r.name == "AGT_ORION" else r
                              for r in self.rows])
 
+    def test_numbered_yards_require_identity_and_module_evidence(self):
+        self.assertEqual({row.name for row in self.rows} & triage.STATION_LINKS, triage.STATION_LINKS)
+        yard = next(row for row in self.rows if row.name == "INDEPENDENT_SHIPYARD")
+        definition = {"MAIN": [("DESC_TYPE", ["STARBASE"]), ("OBJECT_NAME", ["Independent_Shipyard"]),
+                               ("OCF_FILE", ["SHIPYRD3.ocf"])]}
+        assembly = {"PAKS": [("PAK", ["deck", "ideck.pak"]), ("PAK", ["hab", "iHabMain.pak"])]}
+        triage.check_station_link(yard, definition, assembly)
+        for changes, message in (({"name": "CHAMPION_SHIPYARD"}, "definition differs"),
+                                 ({"ocf": "SHIPYRD1"}, "assembly differs"),
+                                 ({"pak": "BDECK(1)"}, "does not list")):
+            with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, message):
+                triage.check_station_link(replace(yard, **changes), definition, assembly)
+
     def test_variable_entity_widths_and_untyped_record(self):
         header = struct.pack("<I4s5I", 28, b"SPD\x01", 36, 2, 28, 4, 100)
         types = struct.pack("<32s4x32s4x", b"GATE", b"HULL")

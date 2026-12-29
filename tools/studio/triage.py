@@ -182,7 +182,28 @@ def check_ship_def(entry, rows):
         raise ValueError("SHIP.DEF associations differ")
 
 
+STATION_LINKS = {
+    "CHAMPION_SHIPYARD", "RETRIBUTION_SHIPYARD", "INDEPENDENT_SHIPYARD",
+    "GANYMEDE_STATION", "MIRA_VISTA_SHIPYARD", "ATLANTIC_CASINO_STATION",
+}
+
+
+def check_station_link(row, definition, assembly):
+    """Check object identity before accepting even a shared module as evidence."""
+    main = dict(definition["MAIN"])
+    if main["OBJECT_NAME"][0].upper() != row.name or main["DESC_TYPE"] != ["STARBASE"]:
+        raise ValueError(f"{row.name}: station definition differs")
+    if main["OCF_FILE"][0].upper() != row.ocf + ".OCF":
+        raise ValueError(f"{row.name}: station assembly differs")
+    modules = {values[1].upper() for _, values in assembly["PAKS"]}
+    for key, _ in row.resources():
+        if key.endswith(".PAK") and key not in modules:
+            raise ValueError(f"{row.name}: assembly does not list {key}")
+
+
 def verify_archive(path, rows):
+    from tools.studio.ocf_probe import config
+
     baseline = json.loads((ROOT / "data/baseline.json").read_text(encoding="utf-8"))
     with path.open("rb") as stream:
         digest = sha256()
@@ -210,6 +231,8 @@ def verify_archive(path, rows):
             raise ValueError("Entity counts differ")
         for row in rows:
             obj = objects[row.name]
+            if row.name in STATION_LINKS:
+                check_station_link(row, config(entries[row.des + ".DES"]), config(entries[row.ocf + ".OCF"]))
             sectors = files[row.name]
             mp = sum(s.startswith(("BW", "DM")) for s in sectors)
             if (row.sample not in sectors or len(sectors) != int(obj["files"])
