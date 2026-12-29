@@ -207,7 +207,10 @@ The `after` count includes the triggering batch if a new batch caused
 the flush. Inspect that row and its neighbors. Up to 1,536 `ST` rows
 per frame give the one-based batch index, material tag, palette, format,
 dimensions, hexadecimal flags, active and suspended face counts **before**
-submission, incoming triangle count, logical bounds and depth range.
+submission, incoming triangle count, logical bounds, depth range and
+mean camera position of the submitted triangle corners with usable depth.
+The preceding `ST mark` rows pair local landmark candidates with observed
+camera centers. Repeated landmarks still need correspondence resolution.
 Flag bits from low to high are eligible, world pass, miniature, texture,
 blend, depth write and W-buffer. Untextured draws can carry stale keys.
 Zero depth range indicates no usable depth samples. Check `skipped` before

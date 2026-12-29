@@ -521,6 +521,14 @@ static void interrupted(bool independent) {
 
 int main() {
     static_assert(sizeof(void*)==4,"requires x86");
+    {
+        station_trace::Trace trace;
+        TVertexStruct sample{330,220,.25f,1,310,260,.25f,1,300,270,0,1};
+        trace.batch({},&sample,1,true,true,false,17,29);
+        const auto& e=trace.events.front();
+        assert(e.active==17 && e.parked==29);
+        assert((e.center-world_hulls::Landmarks::camera(320,240,.25)).length()<1.e-8);
+    }
     _setmode(_fileno(stdin),_O_BINARY); setbuf(stdout,nullptr);
     HWND window=CreateWindowA("STATIC","",WS_POPUP,0,0,640,480,nullptr,nullptr,nullptr,nullptr);
     HDC dc=GetDC(window);
