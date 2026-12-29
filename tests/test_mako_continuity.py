@@ -25,7 +25,9 @@ class MakoContinuity(unittest.TestCase):
             self.assertNotIn(b"Mako1 ", baseline)
             (work / "LabMako.trace").touch()
             trace = subprocess.check_output([exe], cwd=work, timeout=30)
-            self.assertEqual(trace.count(b"Mako1 "), 14)
+            self.assertEqual(trace.count(b"Mako1 "), 16)
+            for output in (baseline, trace):
+                self.assertIn(b"Drive: Sable side jets=2", output)
             self.assertIn(b"Mako1 present stock", trace)
             self.assertIn(b"Mako1 flush drawn", trace)
             replay = work / "replay.exe"

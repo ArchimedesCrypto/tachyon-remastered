@@ -2,6 +2,7 @@
 #include <initializer_list>
 #include "drive.h"
 #include "driver_effects.h"
+#include "layout.h"
 #include "plasma.h"
 #include "scene.h"
 
@@ -11,7 +12,7 @@ using scene::api;
 GLuint program = 0;
 GLint source, axis, lens, settings, bore;
 bool tried = false;
-unsigned drawn[5] = {}, tripled[5] = {};
+unsigned drawn[5] = {}, tripled[5] = {}, sideJets = 0;
 
 bool prepare() {
     if (tried) return program != 0;
@@ -48,12 +49,14 @@ struct Bounds {
         }
         return true;
     }
-    void emit() const {
+    void emit(bool sideCut) const {
+        const double left=std::fmax(sideCut ? presentation::Layout::L : 1.,x0);
+        const double right=std::fmin(sideCut ? presentation::Layout::R : 639.,x1);
         glBegin(GL_QUADS);
-        glVertex2d(std::fmax(1.,x0),std::fmax(1.,y0));
-        glVertex2d(std::fmin(639.,x1),std::fmax(1.,y0));
-        glVertex2d(std::fmin(639.,x1),std::fmin(479.,y1));
-        glVertex2d(std::fmax(1.,x0),std::fmin(479.,y1));
+        glVertex2d(left,std::fmax(1.,y0));
+        glVertex2d(right,std::fmax(1.,y0));
+        glVertex2d(right,std::fmin(479.,y1));
+        glVertex2d(left,std::fmin(479.,y1));
         glEnd();
     }
 };
@@ -71,12 +74,22 @@ bool boostCard(const light::Bounds& b,float& phase) {
     return true;
 }
 
-bool draw(const Frame& at, Pass pass, double power) {
+bool draw(const Frame& at, Pass pass, double power, bool sideCut) {
     if (!(power > .001 && power <= 1.001) ||
         (pass != Halo && pass != Diffuser && pass != Jet)) return false;
     const auto* hull=enginesFor(at.hull);
     if (!hull || at.view.units!=1) return false;
     const bool single=at.hull==registration::Hull::Sable;
+    if (sideCut) {
+        // Wide mode also contains safe, cinematic and inset projections.
+        // Require the actual full WorldView before taking over this pass.
+        if (!single || pass!=Jet || !presentation::active.wide) return false;
+        GLdouble m[16];
+        glGetDoublev(GL_PROJECTION_MATRIX,m);
+        if (!(std::fabs(m[0]*presentation::Layout::W-2)<1e-5 &&
+              std::fabs(m[12]+registration::centerX*m[0])<1e-5 &&
+              std::fabs(m[5]*480+2)<1e-5 && std::fabs(m[13]-1)<1e-5)) return false;
+    }
     const Cluster engines = cluster(at);
     const Vec aft = engines.aft;
     const bool fleet=!single && at.hull!=registration::Hull::Kite;
@@ -125,10 +138,11 @@ bool draw(const Frame& at, Pass pass, double power) {
     for (unsigned i = 0; i < engines.count; ++i) {
         set(source, engines.nozzles[i].mouth);
         api.setFloat(bore, GLfloat(engines.nozzles[i].bore));
-        bounds[i].emit();
+        bounds[i].emit(sideCut);
     }
     api.use(0);
     glPopAttrib();
+    if (sideCut) ++sideJets;
     if (single && !tripled[pass]++)
         GlideMsg("Drive: triple emitters active pass=%u power=%.3f\n", unsigned(pass), power);
     if (!single && !fleet && !drawn[pass]++)
@@ -141,6 +155,8 @@ void release() {
     if (tried) GlideMsg("Drive: submitted halo=%u diffuser=%u jet=%u\n", drawn[Halo], drawn[Diffuser], drawn[Jet]);
     if (tripled[Halo] || tripled[Jet])
         GlideMsg("Drive: triple halo=%u jet=%u\n", tripled[Halo], tripled[Jet]);
+    if (sideJets) GlideMsg("Drive: Sable side jets=%u\n", sideJets);
+    sideJets = 0;
     for (auto& count : tripled) count = 0;
     for (auto& count : drawn) count = 0;
     tried = false;

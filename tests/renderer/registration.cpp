@@ -2779,7 +2779,69 @@ void throughTunnel() {
     }
 }
 
+void sideClippedMako() {
+    const materials::Key jet{0xe79f86553aef16c8ULL,sable::flight,32,32,5};
+    const unsigned lit=drive::Halo|drive::fullSableHalo;
+    for (int sign:{-1,1}) {
+        const Vec f{-double(sign),0,0}, u{0,1,0};
+        Frame pose{{0,0,-10},u.cross(f),u,f,sable::size,0,0,{},Hull::Sable};
+        const auto p=drive::reference(pose);
+        const auto accepts=[&](materials::Key k,long n,unsigned seen) {
+            return drive::sideJet(pose,sable::flight,seen,k,n,false);
+        };
+        assert(!accepts(jet,14,lit) && !accepts(jet,19,lit));
+        assert(!accepts(jet,18,drive::Halo) && !accepts(jet,18,lit|drive::Jet));
+        for (auto bad:{materials::Key{jet.tag+1,sable::flight,32,32,5},
+                       materials::Key{jet.tag,sable::passage,32,32,5},
+                       materials::Key{jet.tag,sable::flight,16,16,5},
+                       materials::Key{jet.tag,sable::flight,32,16,5},
+                       materials::Key{jet.tag,sable::flight,32,32,11}})
+            assert(!accepts(bad,18,lit));
+        for (int n=15;n<=18;++n) {
+            assert(accepts(jet,n,lit) && !drive::identify(jet,sable::flight,n));
+            const double q=-1/p.z;
+            const double root=centerX+focal*p.x*q, edge=centerX+sign*319.;
+            auto sample=[&](double x,double y) {
+                drive::Sample s;
+                for (int i=0;i<n;++i) {
+                    assert(s.add(pose,root,220,q,.6,.6,.6,1));
+                    assert(s.add(pose,root,260,q,.6,.6,.6,1));
+                    assert(s.add(pose,x,y,q,.6,.6,.6,1));
+                }
+                return s;
+            };
+            auto cut=sample(edge,240);
+            assert(cut.clippedSideJet() && !cut.belongs(drive::Jet,false,true));
+            assert(!cut.clippedBell(drive::Jet) && !cut.clippedOrbitJet());
+            assert(!sample(edge-sign,240).clippedSideJet());
+            assert(!sample(640-edge,240).clippedSideJet());
+            assert(!sample(edge,479).clippedSideJet());
+            assert(!sample(edge,340).clippedSideJet());
+            cut.firstEdge=.01;
+            assert(!cut.clippedSideJet());
+            cut.firstEdge=cut.lastEdge;
+            cut.end=cut.lastEdge+1;
+            assert(!cut.clippedSideJet());
+        }
+        // On the move from F1 to F2, a verified handoff is valid
+        // only inside the same short window as the original fit.
+        pose.support=Handoff;
+        assert(!accepts(jet,18,lit));
+        assert(drive::sideJet(pose,sable::flight,lit,jet,18,true));
+        pose.support=Chase|RearZoom;
+        assert(!drive::sideJet(pose,sable::flight,lit,jet,18,true));
+        assert(!accepts(jet,18,lit));
+        pose.support=0;
+        pose.hull=Hull::Kite;
+        assert(!accepts(jet,18,lit));
+        pose.hull=Hull::Sable;
+        pose.origin.z=-30;
+        assert(!accepts(jet,18,lit));
+    }
+}
+
 void singleDriveStudy() {
+    sideClippedMako();
     beforeTunnel();
     distantSweep();
     rearZoom();

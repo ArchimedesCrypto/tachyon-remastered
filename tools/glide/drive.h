@@ -188,13 +188,38 @@ inline bool orbitJet(const Frame& pose,unsigned palette,unsigned drawn,
     return d>6.5 && d<44 && pose.forward.z<-.42;
 }
 
+// A 16px halo or a clipped rear bell must not authorize a side cut.
+// Set this alongside Halo only after the full flight lamp actually drew.
+constexpr unsigned fullSableHalo=16; // bit 8 belongs to the windshield
+inline bool sideJet(const Frame& pose,unsigned palette,unsigned drawn,
+                    const materials::Key& k,long count,bool recentCockpit) {
+    using namespace registration;
+    if (pose.hull!=Hull::Sable || pose.view.units!=1 || pose.scale!=sable::size ||
+        (pose.support!=0 && pose.support!=Edge && pose.support!=Chase &&
+         !(recentCockpit && pose.support==Handoff)) ||
+        (drawn & (Halo|fullSableHalo|Jet))!=(Halo|fullSableHalo) ||
+        palette!=sable::flight || k.palette!=palette || k.format!=5 ||
+        k.width!=32 || k.height!=32 || k.tag!=0xe79f86553aef16c8ULL ||
+        count<15 || count>18) return false;
+    // Intersect the measured aft axis with the outgoing x=1 or 639
+    // plane. The socket must be inside and the cut within jet reach.
+    const Vec p=reference(pose);
+    const double sign=pose.forward.x<0 ? 1. : -1.;
+    const double slope=319./focal;
+    const double outward=-sign*pose.forward.x-slope*pose.forward.z;
+    const double gap=-slope*p.z-sign*p.x;
+    return -p.z>6 && -p.z<14 && std::fabs(pose.forward.x)>.15 &&
+           sign*p.x>0 && outward>0 && gap>.65*outward && gap<4.55*outward;
+}
+
 struct Sample {
     Vec rgb{};
     double alpha = 0;
     double closest = 1e6, farthest = 0;
     double start = 1e6, end = -1e6, radius = 0;
     unsigned points = 0, edges = 0, bottom = 0;
-    double lastEdge = -1e6;
+    unsigned outgoing = 0;
+    double firstEdge = 1e6, lastEdge = -1e6;
 
     bool add(const Frame& at, double x, double y, double q, double r, double g, double b, double a) {
         using namespace registration;
@@ -221,6 +246,8 @@ struct Sample {
             (masked && (y<236.1 || y>243.9))) {
             ++edges;
             if (y>478.9 && x>1.1 && x<638.9) ++bottom;
+            if (y>1.1 && y<478.9 && (at.forward.x<0 ? x>638.9 : x<1.1)) ++outgoing;
+            if (axial<firstEdge) firstEdge=axial;
             if (axial>lastEdge) lastEdge=axial;
         }
         return true;
@@ -265,6 +292,14 @@ struct Sample {
         return pass==Jet && points>=36 && points<=63 && farthest<4.65 &&
                end>1.06 && end<4.55 && lastEdge>.63;
     }
+    bool clippedSideJet() const {
+        // Keep the single-bell root and radius limits. Only the far end
+        // may be shortened, with every cut on the same outgoing side.
+        return points>=45 && points<=54 && edges>=2 && edges==outgoing &&
+               closest<=1.1 && start>=-.9 && start<=.88 && radius>.11 && radius<=1.25 &&
+               farthest<4.65 && end<4.55 && end-start>.65 && firstEdge>.25 &&
+               lastEdge>.7 && lastEdge>end-.65;
+    }
     bool clippedOrbitJet() const {
         return points>96 && edges>=2 && lastEdge>2.25 && lastEdge>end-1.4 &&
                belongs(Jet,true);
@@ -272,6 +307,6 @@ struct Sample {
     double power() const { return points ? (rgb.x + rgb.y + rgb.z) / (3*points) : 0; }
 };
 
-bool draw(const Frame& at, Pass pass, double power);
+bool draw(const Frame& at, Pass pass, double power, bool sideCut=false);
 void release();
 } // namespace drive

@@ -5,12 +5,68 @@
 namespace bolts { void release() {} }
 
 enum Case { Rear, MultipleObjects, MissingDrive, BadBrace, Boundary, OtherHull, ChangedDepth,
-            EndFrame, Turn, Quarter, NoCockpit, NoSky, BadEnvelope };
+            EndFrame, Turn, Quarter, NoCockpit, NoSky, BadEnvelope, Broadside, Port };
+
+// Use the fitted live hull, actual effect dispatch and shader. The fixture's
+// WorldView is a stub, so install the flight ortho on a scaled 16:9 viewport.
+static void sidePlume(bool left) {
+    const float edge=left ? 1.f : 639.f;
+    const materials::Key lamp{0x54a4f32953fa5df2ULL,sable::flight,32,32,5};
+    const materials::Key jet{0xe79f86553aef16c8ULL,sable::flight,32,32,5};
+    const Vec p=drive::reference(placement::live);
+    const float q=float(-1/p.z), x=float(centerX+focal*p.x*q), y=float(centerY-focal*p.y*q);
+    Glide.State.DepthBufferWritting=false;
+    OpenGL.Blend=true;
+    OpenGL.SrcBlend=GL_SRC_ALPHA;
+    OpenGL.DstBlend=GL_ONE;
+    auto submit=[&](materials::Key key,int n,float tip,float power) {
+        const TVertexStruct t{x,y-18,q,1,x,y+18,q,1,tip,y,q,1};
+        const TColorStruct c{power,power,power,1,power,power,power,1,power,power,power,1};
+        std::vector<TVertexStruct> v(n,t);
+        std::vector<TColorStruct> colors(n,c);
+        return placement::effect(key,v.data(),colors.data(),n);
+    };
+    presentation::active.wide=true;
+    glViewport(0,0,640,360);
+    glMatrixMode(GL_PROJECTION);
+    glPushMatrix();
+    auto wide=[] {
+        glLoadIdentity();
+        glOrtho(presentation::Layout::L,presentation::Layout::R,480,0,-1,1);
+    };
+    wide();
+    glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+    assert(!submit(lamp,4,edge,1) && !submit(jet,18,edge,1));
+    assert(submit(lamp,4,x+18,1));
+    glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+    assert(!submit(jet,18,left ? 2.f : 638.f,1) && !submit(jet,18,edge,0));
+    OpenGL.DstBlend=GL_ONE_MINUS_SRC_ALPHA;
+    assert(!submit(jet,18,edge,1));
+    OpenGL.DstBlend=GL_ONE;
+    glLoadIdentity();
+    glOrtho(0,640,480,0,-1,1);
+    assert(!submit(jet,18,edge,1));
+    wide();
+    assert(submit(jet,18,edge,1) && !submit(jet,18,edge,1));
+    // Old boundaries are at raster x=81 and x=559. Nothing but the jet was drawn.
+    unsigned char rgb[24*64*3];
+    glReadPixels(left ? 48 : 568,148,24,64,GL_RGB,GL_UNSIGNED_BYTE,rgb);
+    unsigned lit=0;
+    for (unsigned i=0;i<sizeof(rgb);i+=3) if (rgb[i]>8) ++lit;
+    assert(lit>20 && glGetError()==GL_NO_ERROR);
+    glPopMatrix();
+    glMatrixMode(GL_MODELVIEW);
+    glViewport(0,0,640,480);
+    presentation::active.wide=false;
+    OpenGL.Blend=false;
+    Glide.State.DepthBufferWritting=true;
+}
 
 static void run(Case test) {
     const bool turn=test>=Turn;
     const bool quarter=test==Quarter;
-    const bool accept=test==Rear || test==MultipleObjects || test==Turn || quarter;
+    const bool side=test==Broadside || test==Port;
+    const bool accept=side || test==Rear || test==MultipleObjects || test==Turn || quarter;
     glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
     const unsigned before=placement::replaced;
     const unsigned held=placement::worldStats.held;
@@ -21,12 +77,12 @@ static void run(Case test) {
     }
     // Synthetic centers and hull bounds. The two moving views disagree
     // with the fixed vertical and horizontal departure offsets respectively.
-    const Vec o=!turn ? Vec{0,.17,-9.43} :
+    const Vec o=side ? Vec{0,.15,-10} : !turn ? Vec{0,.17,-9.43} :
         quarter ? Vec{-.27,.85,-40.5} : Vec{-.75,.88,-53.6};
     auto unit=[](Vec v){ return v*(1/v.length()); };
-    const Vec f=unit(!turn ? Vec{0,.19,-.982} :
+    const Vec f=unit(side ? Vec{test==Port ? 1. : -1.,0,0} : !turn ? Vec{0,.19,-.982} :
         quarter ? Vec{-.58,.47,-.66} : Vec{-.82,.44,-.36});
-    const Vec u=unit({0,-f.z,f.y});
+    const Vec u=side ? unit({0,1,.2}) : unit({0,-f.z,f.y});
     const Vec b=o-f*(sable::size*sable::nozzle-.08)+u*(sable::size*sable::height+.081);
     const Vec a=b+f*6.28;
     const Vec pod=b+f*(turn ? 4.15 : 4.10)-u*(turn ? 1.56 : 1.42);
@@ -50,6 +106,7 @@ static void run(Case test) {
                       i==6 ? b+u*.22 : i==8 ? a : b);
         if (i==1) {
             if (!turn) t={151,167,1.f/14.65f,1,487,408,1.f/5.25f,1,300,340,.10f,1};
+            else if (side) t={64,129,1.f/13,1,576,351,1.f/7,1,320,240,.1f,1};
             else if (quarter) t={271,194,.0224f,1,365,275,.02684f,1,320,240,.025f,1};
             else t={261,203,.0177f,1,358,267,.01943f,1,320,240,.018f,1};
             if (test==BadEnvelope) t.bx+=55;
@@ -87,7 +144,8 @@ static void run(Case test) {
     if (accept) {
         const auto& pose=placement::live;
         assert(pose.hull==Hull::Sable && (pose.origin-o).length()<.001);
-        assert(pose.support==(turn ? Handoff : Chase));
+        assert(pose.support==(side ? 0u : turn ? Handoff : Chase));
+        if (side) sidePlume(test==Port);
         assert(drive::cluster(pose).count==3);
     }
     if (test!=EndFrame) placement::present();
@@ -116,7 +174,7 @@ int main() {
     glMatrixMode(GL_PROJECTION); glOrtho(0,640,480,0,-1,1);
     glMatrixMode(GL_MODELVIEW); glEnable(GL_DEPTH_TEST);
     for (auto test:{Rear,MissingDrive,MultipleObjects,BadBrace,Boundary,OtherHull,ChangedDepth,EndFrame,
-                    Rear,NoCockpit,NoSky,BadEnvelope,Turn,Quarter}) run(test);
+                    Rear,NoCockpit,NoSky,BadEnvelope,Turn,Quarter,Broadside,Port}) run(test);
     placement::release();
     wglMakeCurrent(nullptr,nullptr); wglDeleteContext(context);
     ReleaseDC(window,dc); DestroyWindow(window);
