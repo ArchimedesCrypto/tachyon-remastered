@@ -131,13 +131,14 @@ void watermark() {
 void directory() {
     Draw state;
     const Tube& tube=frame.tube();
-    wings(tube.edge,tube.field,tube.line);
+    Canvas canvas;
+    const double l=canvas.left,r=canvas.right;
     const Paint black{0,0,0};
-    gradient(0,0,640,205,tube.edge,tube.field);
-    gradient(0,205,640,310,tube.field,tube.field);
-    gradient(0,310,640,480,tube.field,tube.edge);
+    gradient(l,0,r,205,tube.edge,tube.field);
+    gradient(l,205,r,310,tube.field,tube.field);
+    gradient(l,310,r,480,tube.field,tube.edge);
     color(tube.line,.03);
-    for (int x=8;x<640;x+=8) line(x,0,x,480,.4);
+    for (int x=canvas.wide ? -104 : 8;x<r;x+=8) line(x,0,x,480,.4);
     watermark();
 
     // Darken the reading areas, headers and scroll tracks under the raster.
@@ -149,7 +150,7 @@ void directory() {
     gradient(298,236,313.5,309,black,black,.75);
     gradient(298,309,313.5,382,black,black,.75);
     slab(603.5,50,618,420,{0,0,8,0},black,black,.75);
-    raster(0,0,640,480,.36);
+    raster(l,0,r,480,.36);
 
     // The display runs off the top of the screen, with curved glass each side.
     color(black);

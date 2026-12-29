@@ -9,14 +9,18 @@ constexpr Paint dark{.001,.003,.004}, violet{.66,.24,.88}, gold{.96,.62,.22};
 constexpr Paint teal{.06,.85,.53}, green{.13,.87,.17};
 constexpr Corners tight{3,3,3,3};
 
-void field(Paint lamp) {
+void field(Paint lamp,double left=0,double right=640) {
     const Paint edge=mix(dark,lamp,.046);
     const Paint center=mix(dark,lamp,.24);
-    gradient(0,0,640,255,edge,center);
-    gradient(0,255,640,480,center,edge);
+    gradient(left,0,right,255,edge,center);
+    gradient(left,255,right,480,center,edge);
     shimmer(314,219,310,218,lamp,.09);
     color(lamp,.095);
-    for (int x=4;x<640;x+=6) tile(x,0,.32,480);
+    for (int x=left<0 ? -104 : 4;x<right;x+=6) {
+        // Fade the fine vertical grid outside the network watermark.
+        if (x>=640) color(lamp,.035);
+        tile(x,0,.32,480);
+    }
     for (int x:{32,373,475,538}) {
         const int y=x==373 ? 274 : 90;
         line(x,0,x,y,.54);
@@ -49,7 +53,7 @@ void field(Paint lamp) {
         }
     }
     glPopMatrix();
-    raster(0,0,640,480,.34);
+    raster(left,0,right,480,.34);
 }
 
 void panel(double l,double t,double r,double b,double shade=.94,Paint lamp=green,
@@ -84,7 +88,8 @@ void settings(bool deathmatch) {
 
 void lobby(Screen id) {
     const bool blue=id==Screen::Connect || id==Screen::Watermark;
-    field(blue ? teal : green);
+    Canvas canvas;
+    field(blue ? teal : green,canvas.left,canvas.right);
     switch (id) {
     case Screen::Connect:
         panel(76,30,565,399,.33,teal);
@@ -169,10 +174,14 @@ void casino(bool face) {
 void render(Screen screen,unsigned texture) {
     if (screen==Screen::Count) return;
     station::Draw state;
-    const Paint lamp=screen==Screen::Wait ? ice : screen<=Screen::Face ? violet :
-                     screen==Screen::Connect || screen==Screen::Watermark ? teal : green;
-    wings(mix(dark,lamp,.046),mix(dark,lamp,.24),lamp,.34);
-    if (screen<=Screen::Face) station::picture(texture,0,0,640,480);
+    if (screen>Screen::Face) {
+        lobby(screen);
+        return;
+    }
+    const Paint lamp=screen==Screen::Wait ? ice : violet;
+    station::picture(texture,0,0,640,480);
+    extend({.004,.006,.012},mix(dark,lamp,.022),lamp,0,0,true);
+    Canvas canvas;
     switch (screen) {
     case Screen::Wait:
         for (int side:{0,1}) {
@@ -192,13 +201,13 @@ void render(Screen screen,unsigned texture) {
         break;
     case Screen::Credits:
         for (int y:{78,257}) panel(13,y,267,y+160,.97,violet,tight);
-        glowLine(0,44,640,44,slate,.52);
+        glowLine(canvas.left,44,canvas.right,44,slate,.52);
         break;
     case Screen::Cabinet: case Screen::Face:
         casino(screen==Screen::Face);
         break;
     case Screen::Count: break;
-    default: lobby(screen);
+    default: break;
     }
 }
 } // namespace frontend

@@ -23,7 +23,7 @@ class WidescreenSubscreens(unittest.TestCase):
             subprocess.run([exe], cwd=root, check=True, timeout=120)
 
 
-FIXTURE = r"""
+INCLUDES = r"""
 #include "lettering.cpp"
 #include "terminal_screens.cpp"
 #include "job_board.cpp"
@@ -37,21 +37,9 @@ namespace comm_portraits { void release() {} }
 namespace encyclopedia_plates { void release() {} }
 namespace media_plates { void release() {} }
 namespace dials { void present() {} void release() {} }
-static int expected=-1;
-static void inspectSwap(HDC) {
-    // Read the scaled or native display before SwapBuffers.
-    scene::api.bindFramebuffer(GL_READ_FRAMEBUFFER,0);
-    glReadBuffer(GL_BACK);
-    const int edge=desktopWidth/8;
-    for (int x:{0,edge/2,edge-1,desktopWidth-edge,desktopWidth-edge/2,desktopWidth-1}) {
-        unsigned char p[4];
-        glReadPixels(x,desktopHeight/2,1,1,GL_RGBA,GL_UNSIGNED_BYTE,p);
-        if (expected<0) assert(!p[0] && !p[1] && !p[2]);
-        else assert(p[expected]>p[(expected+1)%3] && p[expected]>p[(expected+2)%3]);
-    }
-    assert(glGetError()==GL_NO_ERROR);
-}
+"""
 
+GEOMETRY = r"""
 static TVertexStruct v[2];
 static TColorStruct colors[2];
 static TTextureStruct uv[2];
@@ -71,6 +59,24 @@ static void tiles(const navigation::Sheet& sheet,Submit submit) {
     }
 }
 
+"""
+
+FIXTURE = INCLUDES + GEOMETRY + r"""
+static int expected=-1;
+static void inspectSwap(HDC) {
+    // Read the scaled or native display before SwapBuffers.
+    scene::api.bindFramebuffer(GL_READ_FRAMEBUFFER,0);
+    glReadBuffer(GL_BACK);
+    const int edge=desktopWidth/8;
+    for (int x:{0,edge/2,edge-1,desktopWidth-edge,desktopWidth-edge/2,desktopWidth-1}) {
+        unsigned char p[4];
+        glReadPixels(x,desktopHeight/2,1,1,GL_RGBA,GL_UNSIGNED_BYTE,p);
+        if (expected<0) assert(!p[0] && !p[1] && !p[2]);
+        else assert(p[expected]>p[(expected+1)%3] && p[expected]>p[(expected+2)%3]);
+    }
+    assert(glGetError()==GL_NO_ERROR);
+}
+
 using Bytes=std::vector<unsigned char>;
 static Bytes read(int x,int w) {
     Bytes pixels(w*2160*3);
@@ -85,14 +91,16 @@ static void checkWing(int x,int channel) {
     for (size_t i=0;i<pixels.size();i+=3) {
         const auto* p=&pixels[i];
         lit+=p[0] || p[1] || p[2];
-        if (channel==3) themed+=p[2]>=p[1] && p[1]>p[0]; // Ice
-        else if (channel>=0)
+        if (channel>=0)
             themed+=p[channel]>p[(channel+1)%3] && p[channel]>p[(channel+2)%3];
     }
-    if (channel<0) { assert(lit>480*2160/2); return; } // Europa artwork
-    assert(lit==480*2160 && themed>480*2160*9/10);
+    if (channel<0) { assert(lit>480*2160/2); return; } // Room, chart or static sky
+    // The loadout recess now closes beyond the old edge.
+    if (lit<480*2160*98/100 || themed<=480*2160*9/10)
+        fprintf(stderr,"edge %d channel %d lit %u themed %u\n",x,channel,lit,themed);
+    assert(lit>=480*2160*98/100 && themed>480*2160*9/10);
     // Alternating logical scan rows in the middle of the glass.
-    const int i=(1080*480+235)*3+(channel==3 ? 2 : channel);
+    const int i=(1080*480+235)*3+channel;
     assert(pixels[i]>pixels[i+5*480*3]);
 }
 
@@ -149,18 +157,27 @@ static void exercise(int channel,Render render,bool compare=true,bool options=fa
             checkWing(3360,channel);
             if (compare) {
                 const auto center=read(480,2880);
+                // A single full-width projection rounds tessellated edges
+                // differently. Bound both mean error and changed geometry.
+                unsigned delta=0,changed=0;
                 for (int y=0;y<2160;++y) {
                     // The aspect label intentionally changes between modes.
                     int start=options && y>=99 && y<216 ? 1269 : 0;
                     int i=(2880*y+start)*3;
-                    assert(!memcmp(&center[i],&classic[i],(2880-start)*3));
+                    for (;i<(y+1)*2880*3;++i) {
+                        const int d=std::abs(int(center[i])-classic[i]);
+                        delta+=d;
+                        changed+=d>4;
+                    }
                 }
+                assert(delta<2880*2160 && changed<center.size()/100);
             }
         }
     }
 }
 
 int main() {
+    _set_error_mode(_OUT_TO_STDERR);
     static_assert(sizeof(void*)==4,"x86 required");
     desktopWidth=3840;
     desktopHeight=2160;
@@ -184,15 +201,15 @@ int main() {
                 bool handled=terminal_screens::draw(k,v,colors,uv,2);
                 assert(handled==(terminal_screens::frame.screen==terminal_screens::Screen::Shipyard || i==5));
             });
-        },true,index==unsigned(terminal_screens::Screen::Options));
+        },sheet.theme!=navigation::Violet,index==unsigned(terminal_screens::Screen::Options));
     }
     for (const auto& sheet:contracts::sheets) exercise(channel[sheet.theme],[&] {
         tiles(sheet,[](materials::Key k,int i) {
             assert(contracts::draw(k,v,colors,uv,2)==(i==5));
         });
         contracts::present();
-    });
-    for (const auto& sheet:navigation::sheets) exercise(channel[sheet.theme],[&] {
+    },sheet.theme!=navigation::Violet);
+    for (const auto& sheet:navigation::sheets) exercise(-1,[&] {
         tiles(sheet,[](materials::Key k,int) {
             assert(!navigation::draw(k,v,colors,uv,2,true));
         });
@@ -204,7 +221,7 @@ int main() {
         }
         navigation::present();
     },false);
-    for (unsigned i=0;i<frontend::count;++i) exercise(i==0 ? 3 : i<=4 ? 2 : 1,[&] {
+    for (unsigned i=0;i<frontend::count;++i) exercise(i<=4 ? -1 : 1,[&] {
         tiles(frontend::sheets[i],[](materials::Key k,int n) {
             const auto screen=frontend_screens::submit(k,v,colors,2,true);
             assert((screen!=frontend::Screen::Count)==(n==5));

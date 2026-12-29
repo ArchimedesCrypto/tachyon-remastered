@@ -15,7 +15,10 @@ constexpr Tube amberTube{{241./255,142./255,3./255},{.74,.39,.02},{1,.82,.32},
                          {26./255,13./255,0},{8./255,4./255,0}};
 constexpr Tube violetTube{{.6,.09,1},{.37,.1,1},{.9,.62,1},{.15,.065,.42},{.03,.012,.085}};
 
+constexpr Tube cyanTube{{.21,.8,1},{.12,.56,.93},{.7,.97,1},{.026,.13,.25},{.007,.018,.052}};
+
 inline const Tube& tube(navigation::Theme theme) {
+    if (presentation::active.wide && theme==navigation::Violet) return cyanTube;
     return theme==navigation::Amber ? amberTube : theme==navigation::Violet ? violetTube : greenTube;
 }
 
@@ -101,62 +104,136 @@ inline void glowLine(double x,double y,double u,double v,Paint p,double width=1.
     line(x,y,u,v,width);
 }
 
-// Only the glass beside the original screen uses the expanded projection.
-// Scissor each reflection independently, including halos at the inner seam.
-inline void wings(Paint edge,Paint field,Paint lamp,double scan=.36,double fade=0) {
-    if (!presentation::active.wide) return;
-    const auto pass=presentation::active.full(presentation::Pass::Wide);
-    const auto safe=presentation::active.safe();
-    const auto& o=pass.ortho;
-    const double width=-o.left;
-    Draw state;
-    glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
-    glViewport(0,0,pass.viewport.width,pass.viewport.height);
-    glEnable(GL_SCISSOR_TEST);
-    glMatrixMode(GL_PROJECTION);
-    glPushMatrix();
-    glLoadIdentity();
-    glOrtho(o.left,o.right,o.bottom,o.top,-1,1);
-    glMatrixMode(GL_MODELVIEW);
-    glPushMatrix();
-    for (bool right : {false,true}) {
-        glScissor(right ? safe.x+safe.width : 0,0,safe.x,safe.height);
-        glLoadIdentity();
-        glTranslated(right ? o.right : o.left,0,0);
-        if (right) glScaled(-1,1,1);
+// The expanded projection has the same logical origin and pixel pitch as
+// the inset. Scope it to the backdrop so subsequent game draws stay clipped.
+struct Canvas {
+    const bool wide=presentation::active.wide;
+    const double left=wide ? presentation::Layout::L : 0;
+    const double right=wide ? presentation::Layout::R : 640;
 
-        gradient(0,0,width,230,edge,field);
-        gradient(0,230,width,480,field,edge);
-        falloff(0,0,width,480,edge,.76,0);
-        color(lamp,.05);
-        for (int x=12;x<width;x+=8) tile(x,0,.35,480);
-        // Etched traces and a recessed scale, without labels or live controls.
-        color(lamp,.21);
-        for (int i=0;i<4;++i) {
-            const int x=32+6*i,y=110+14*i;
-            line(x,10,x,y,.6);
-            line(x,y,width,y+50,.6);
-            line(x,470,x,480-y,.6);
-            line(x,480-y,width,430-y,.6);
+    Canvas() {
+        if (!wide) return;
+        const auto v=presentation::active.drawable();
+        glPushAttrib(GL_TRANSFORM_BIT|GL_VIEWPORT_BIT|GL_SCISSOR_BIT|GL_COLOR_BUFFER_BIT);
+        glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+        glViewport(0,0,v.width,v.height);
+        glDisable(GL_SCISSOR_TEST);
+        glMatrixMode(GL_PROJECTION);
+        glPushMatrix();
+        glLoadIdentity();
+        glOrtho(left,right,480,0,-1,1);
+        glMatrixMode(GL_MODELVIEW);
+        glPushMatrix();
+        glLoadIdentity();
+        presentation::widePlate=true;
+    }
+    ~Canvas() {
+        if (!wide) return;
+        glMatrixMode(GL_MODELVIEW);
+        glPopMatrix();
+        glMatrixMode(GL_PROJECTION);
+        glPopMatrix();
+        glPopAttrib();
+    }
+};
+
+// Fixed sky coordinates keep stars stationary during menu transitions.
+inline void stars(double l,double t,double r,double b,Paint tint) {
+    unsigned seed=0x7856aa31;
+    auto sample=[&]() {
+        seed=1664525u*seed+1013904223u;
+        return (seed>>8)/16777216.;
+    };
+    for (int i=0;i<1600;++i) {
+        const double x=presentation::Layout::L+sample()*presentation::Layout::W;
+        const double y=sample()*480, s=sample();
+        if (x<l || x>=r || y<t || y>=b) continue;
+        color(mix(tint,white,s),.14+.63*s*s);
+        tile(x,y,.24+.45*s,.24+.45*s);
+        if (s>.965) shimmer(x+.34,y+.34,2,2,tint,.32);
+    }
+}
+
+// Original tiled art remains on the GPU. Continue its boundary colours
+// into a new sky or CRT field, without scaling any part of the composition.
+inline void extend(Paint edge,Paint field,Paint lamp,double scan,double fade,bool sky,bool match=true) {
+    if (!presentation::active.wide) return;
+    Draw state;
+    Canvas canvas;
+    const auto safe=presentation::active.safe();
+    glEnable(GL_SCISSOR_TEST);
+    GLuint strip=0;
+    if (match) {
+        glGenTextures(1,&strip);
+        glBindTexture(GL_TEXTURE_2D,strip);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+        glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
+    }
+    for (bool right : {false,true}) {
+        const int x=right ? safe.x+safe.width : 0;
+        glScissor(x,0,safe.x,safe.height);
+        const double l=right ? 640 : canvas.left,r=right ? canvas.right : 0;
+        gradient(l,0,r,220,edge,field);
+        gradient(l,220,r,480,field,edge);
+        if (sky) {
+            shimmer(right ? 713 : -59,right ? 165 : 345,128,113,lamp,.035);
+        } else {
+            color(lamp,.032);
+            for (int i=-100;i<canvas.right;i+=8) tile(i,0,.32,480);
+            raster(l,0,r,480,scan);
         }
-        for (int i=-24;i<=24;++i) {
-            const bool major=i%6==0;
-            color(lamp,major ? .52 : .23);
-            tile(15,240+6*i,major ? 11 : 5,.85);
-        }
-        raster(0,0,width,480,scan);
-        const Paint rim=mix(edge,lamp,.57);
-        glowFrame(8,8,width+12,472,rim,.85);
-        falloff(width-8,0,width,480,edge,0,.84);
         if (fade>.001) {
             color({0,0,0},fade);
-            tile(0,0,width,480);
+            tile(l,0,r-l,480);
         }
+        if (!match) continue;
+        glEnable(GL_TEXTURE_2D);
+        glCopyTexImage2D(GL_TEXTURE_2D,0,GL_RGB,right ? x-1 : safe.x,0,1,safe.height,0);
+        // Broaden the vertical sampling footprint with distance. A single
+        // repeated row would drag stars and bright lettering into streaks.
+        // Successive source-over weights average the taps at each station.
+        constexpr int taps=11;
+        const double span=r-l;
+        for (int i=1;i<=taps;++i) {
+            glBegin(GL_QUAD_STRIP);
+            for (double d:{0.,2.,6.,13.,24.,40.,66.,span}) {
+                const double u=d/span;
+                const double weight=sky ? .97*std::exp(-d/16) : .97-.65*u*u;
+                const double offset=(i-6)*d*(sky ? .22 : .044);
+                const double x=right ? l+d : r-d;
+                color({1,1,1},weight/(taps*(1-weight)+i*weight));
+                glTexCoord2d(.5,1+offset/480); glVertex2d(x,0);
+                glTexCoord2d(.5,offset/480); glVertex2d(x,480);
+            }
+            glEnd();
+        }
+        glDisable(GL_TEXTURE_2D);
+        if (sky) stars(l,0,r,480,lamp);
     }
-    glPopMatrix();
-    glMatrixMode(GL_PROJECTION);
-    glPopMatrix();
-    presentation::widePlate=true;
+    glDeleteTextures(1,&strip);
+}
+
+// A 3D preview can clear the backdrop after the terminal was drawn.
+// The pre-swap room hook can replay the same canvas outside the inset.
+inline void (*previewBackdrop)(const Canvas&,double)=nullptr;
+
+// Compatibility path for partial sheets and late room preview clears.
+inline void wings(Paint edge,Paint field,Paint lamp,double scan=.36,double fade=0) {
+    if (presentation::active.wide && presentation::widePlate && previewBackdrop) {
+        Draw state;
+        Canvas canvas;
+        const auto safe=presentation::active.safe();
+        glEnable(GL_SCISSOR_TEST);
+        for (int x:{0,safe.x+safe.width}) {
+            glScissor(x,0,safe.x,safe.height);
+            previewBackdrop(canvas,fade);
+        }
+        previewBackdrop=nullptr;
+        return;
+    }
+    extend(edge,field,lamp,scan,fade,false,false);
 }
 
 inline void slab(double l,double t,double r,double b,const Corners& c,Paint top,Paint low,double a) {

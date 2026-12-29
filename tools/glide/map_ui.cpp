@@ -42,16 +42,31 @@ void console() {
     const Tube& tube=frame.tube();
     const Paint black{0,0,0};
     Draw state;
+    Canvas canvas;
+    const double l=canvas.wide ? canvas.left : 19.5;
+    const double r=canvas.wide ? canvas.right : 620;
     // Shade only the surround. The chart is a separate, finished picture.
     const auto surround=[&](double t,double b,Paint top,Paint low) {
         gradient(0,t,19.5,b,top,low);
         gradient(620,t,640,b,top,low);
     };
-    gradient(0,0,640,32.5,tube.edge,mix(tube.edge,tube.field,.3));
-    surround(32.5,215,mix(tube.edge,tube.field,.3),tube.field);
-    surround(215,330,tube.field,tube.field);
-    surround(330,412.5,tube.field,mix(tube.edge,tube.field,.62));
-    gradient(0,412.5,640,480,mix(tube.edge,tube.field,.62),tube.edge);
+    gradient(canvas.left,0,canvas.right,32.5,tube.edge,mix(tube.edge,tube.field,.3));
+    if (canvas.wide) {
+        // The packed chart has a mechanical bezel outside its nebulae.
+        // Retain the registered clouds and continue the dark sky beyond them.
+        for (bool right : {false,true}) {
+            const double a=right ? 619.5 : l,b=right ? r : 19.5;
+            const Paint space{.006,.008,.022};
+            gradient(a,32.5,b,412.5,space,space);
+            shimmer(right ? 730 : -75,right ? 118 : 330,120,138,azure,.07);
+            stars(a,33,b,412,azure);
+        }
+    } else {
+        surround(32.5,215,mix(tube.edge,tube.field,.3),tube.field);
+        surround(215,330,tube.field,tube.field);
+        surround(330,412.5,tube.field,mix(tube.edge,tube.field,.62));
+    }
+    gradient(canvas.left,412.5,canvas.right,480,mix(tube.edge,tube.field,.62),tube.edge);
     color(tube.line,.34);
     for (int i=0;i<11;++i) for (int j=0;j<3;++j) tile(6+4.4*j,97+11*i,1.4+(i*5+j*3)%7*.35,2.6);
     listing(317,420,11,6,64,tube.line,.12,7);
@@ -62,22 +77,27 @@ void console() {
     line(0,366,19,366,.5);
     line(620,357,640,374,.5);
     slab(47,9,254.5,32.5,{8,8,0,0},black,black,.62);
-    raster(0,0,640,32.5,.34);
-    raster(0,32.5,19.5,412.5,.34);
-    raster(620,32.5,640,412.5,.34);
-    raster(0,412.5,640,480,.34);
+    raster(canvas.left,0,canvas.right,32.5,.34);
+    if (!canvas.wide) {
+        raster(0,32.5,19.5,412.5,.34);
+        raster(620,32.5,640,412.5,.34);
+    }
+    raster(canvas.left,412.5,canvas.right,480,.34);
 
     // Eight by six coordinate squares, dim enough to read through the clouds.
     color({.17,.11,.72},.5);
-    for (int x=84;x<620;x+=64) line(x,33,x,412,.42);
-    for (int y=99;y<412;y+=64) line(20,y,619,y,.42);
+    for (int x=canvas.wide ? -44 : 84;x<r;x+=64) line(x,33,x,412,.42);
+    for (int y=99;y<412;y+=64) line(canvas.wide ? l : 20,y,canvas.wide ? r : 619,y,.42);
     color({.42,.28,1},.55);
-    for (int x=84;x<620;x+=64) for (int y=99;y<412;y+=64) {
+    for (int x=canvas.wide ? -44 : 84;x<r;x+=64) for (int y=99;y<412;y+=64) {
         line(x-1.7,y,x+1.7,y,.42);
         line(x,y-1.7,x,y+1.7,.42);
     }
     glowFrame(47,9,254.5,32.5,tube.line,1.5,rounded,true);
-    glowFrame(19.5,32.5,619.5,412.5,tube.line,1.5);
+    if (canvas.wide) {
+        glowLine(l,32.5,r,32.5,tube.line,1.5);
+        glowLine(l,412.5,r,412.5,tube.line,1.5);
+    } else glowFrame(19.5,32.5,619.5,412.5,tube.line,1.5);
 }
 
 void beacon(Mark mark, double x, double y) {
@@ -235,13 +255,13 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
         glOrtho(0,640,480,0,OpenGL.ZNear,OpenGL.ZFar);
         glViewport(presentation::offset(),0,OpenGL.WindowWidth,OpenGL.WindowHeight);
         glMatrixMode(GL_MODELVIEW);
-        frame.active=backdrop(picture,2);
-        terminal::wings(frame.tube().edge,frame.tube().field,frame.tube().line,.34);
+        const bool replaced=backdrop(picture,2);
+        frame.active=replaced || presentation::active.wide;
         if (frame.active) console();
         glMatrixMode(GL_PROJECTION);
         glPopMatrix();
         glPopAttrib();
-        return frame.active;
+        return replaced; // Let the final original cloud land if no chart was installed.
     }
     if (!write) return standard && (marks(mark(key),v,c,count/2) || region(key,v,count));
     if (count!=2) return false;
@@ -259,7 +279,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     if (key.width==16 && p.read(v,c) && p.signal.same(full,full,full)) {
         const int id=corner(key,p.box,frame.sheet->theme);
         if (id<0 || (frame.corners&(1u<<id))) return false;
-        bracket(id);
+        if (!presentation::active.wide) bracket(id);
         frame.corners|=1u<<id;
         return true;
     }

@@ -12,6 +12,47 @@ using namespace terminal;
 constexpr Paint black{0,0,0};
 Sequence frame;
 bool loading=false;
+const Tube* retained=nullptr;
+bool sky=false;
+
+// Profiles are composed from PLR_BTN1..5. Both keyed and opaque uploads
+// occur in the interface. Never consume a button or move its hit target.
+bool pilotButton(const materials::Key& k) {
+    if (k.width!=256 || k.height!=128) return false;
+    switch (k.tag) {
+    case 0x67d3c89778920164ULL: case 0xb8fae53fe0fc8e4cULL:
+    case 0x2b551711dba89bc0ULL: case 0xad9d956a500336c0ULL:
+    case 0x1d42d3cf29f749d4ULL: case 0x6d39280da2b807dcULL:
+    case 0xbc2eb341aa27f6a6ULL: case 0x5607bb4cf76266e6ULL:
+    case 0xa9946da4ec149051ULL: case 0xef097e85979e5551ULL:
+        return true;
+    default: return false;
+    }
+}
+
+// Alternate static sheets outside the 24 live console sequences.
+const Tube* original(uint64_t tag) {
+    switch (tag) {
+    case 0x81451cd5be1688fcULL: // GLOADING
+    case 0x0b02c707b147083eULL: // OPTNBKGG
+    case 0x6e2f51d1d7f325c4ULL: // BKGLOD2G
+        return &greenTube;
+    case 0xa9a04da4401d4a92ULL: // ALOADING
+    case 0x1216ddcdb7b4b573ULL: // DEBRIEF2
+    case 0xe373ac009a9a2ce9ULL: // AGALMAP
+        return &amberTube;
+    case 0x5bed6ca051548c76ULL: // LOADING
+    case 0x7f732bf6b3a6c55bULL: // GPR_BKGD
+    case 0xad00e485ad7ba910ULL: // GHW_BKGD / HWR_BKGD
+    case 0x5c50fd618a156c5dULL: // BKG_STAT
+    case 0x1fb45e6f7ec350cbULL: // GAL_BKGD
+    case 0xbf2f701562e8cbb2ULL: // GNW_BKGD
+    case 0x420fe3382c907f1dULL: // GJB_BKGD
+    case 0xd68bd219c35acb30ULL: // MAP_BKGD
+        return &violetTube;
+    default: return nullptr;
+    }
+}
 constexpr instruments::Rect aspect{16,432,266,26};
 
 // Top-left 256-square ARGB1555 uploads from GLOADING, ALOADING and LOADING.
@@ -27,14 +68,14 @@ bool loadingTile(const materials::Key& k,const instruments::Rect& b) {
 struct Console {
     const Tube& p;
 
-    void field(navigation::Theme theme,double fade) const {
+    void field(navigation::Theme theme,const Canvas& canvas) const {
         const Paint center=mix(p.field,p.line,theme==navigation::Amber ? .19 : .07);
-        wings(p.edge,center,p.line,.36,fade);
-        gradient(0,0,640,220,p.edge,center);
-        gradient(0,220,640,480,center,p.edge);
+        const double l=canvas.left,r=canvas.right;
+        gradient(l,0,r,220,p.edge,center);
+        gradient(l,220,r,480,center,p.edge);
         shimmer(295,245,400,260,p.key,.11);
         color(p.line,.032);
-        for (int x=4;x<640;x+=8) tile(x,0,.32,480);
+        for (int x=canvas.wide ? -100 : 4;x<r;x+=8) tile(x,0,.32,480);
         // Ghosted docking schematic and conduit runs behind the scan lines.
         color(p.line,.14);
         glPushMatrix();
@@ -59,7 +100,7 @@ struct Console {
         line(534,222,534,345,.5);
         line(235,320,235,408,.5);
         line(92,408,235,408,.5);
-        raster(0,0,640,480,.36);
+        raster(l,0,r,480,.36);
     }
 
     void path(std::initializer_list<Point> points,double radius=8) const {
@@ -170,9 +211,10 @@ struct Console {
     }
 
     void news() const {
-        path({{12,-1},{12,52},{650,52}});
+        const double end=presentation::active.wide ? presentation::Layout::R : 640;
+        path({{12,-1},{12,52},{presentation::active.wide ? end : 650,52}});
         path({{12,5},{235,5},{235,43}},8);
-        glowLine(235,43,640,43,p.line);
+        glowLine(235,43,end,43,p.line);
         // The TNS masthead is part of the backdrop. Draw its strokes at
         // presentation resolution without changing the game's font state.
         color(p.line);
@@ -197,7 +239,7 @@ struct Console {
         tab(355,103,654,126);
         panel(328,126,623,397,{8,0,0,8});
         rail(608.5,127,396);
-        glowLine(623,397,640,397,p.line);
+        glowLine(623,397,end,397,p.line);
     }
 
     void wingmen() const {
@@ -240,10 +282,9 @@ struct Console {
     }
 };
 
-void render(Screen screen,navigation::Theme theme,double fade) {
-    Draw state;
+void paintScreen(Screen screen,navigation::Theme theme,double fade,const Canvas& canvas) {
     Console console{tube(theme)};
-    console.field(theme,fade);
+    console.field(theme,canvas);
     switch (screen) {
     case Screen::Shipyard: console.shipyard(); break;
     case Screen::Inventory: console.inventory(); break;
@@ -255,10 +296,31 @@ void render(Screen screen,navigation::Theme theme,double fade) {
     case Screen::Debriefing: console.debriefing(); break;
     case Screen::Count: break;
     }
+    if (fade>.001) {
+        color(black,fade);
+        tile(canvas.left,0,canvas.right-canvas.left,480);
+    }
 }
 } // namespace
 
-void reset() { frame={}; loading=false; }
+void reset() {
+    previewBackdrop=nullptr;
+    if (presentation::active.wide && (frame.screen==Screen::Shipyard || frame.screen==Screen::Loadout)) {
+        static Screen screen;
+        static navigation::Theme theme;
+        screen=frame.screen;
+        theme=frame.theme;
+        previewBackdrop=[](const Canvas& canvas,double fade) { paintScreen(screen,theme,fade,canvas); };
+    }
+    // All six original tiles (including the bottom right) have now landed.
+    if (presentation::active.wide && !presentation::widePlate) {
+        if (sky) extend({.006,.009,.022},midnight,ice,0,0,true);
+        else if (retained) extend(retained->edge,retained->field,retained->line,.36,0,false);
+    }
+    retained=nullptr;
+    sky=loading=false;
+    frame={};
+}
 
 bool textScreen() {
     return loading || frame.screen==Screen::Shipyard || frame.screen==Screen::Loadout ||
@@ -279,6 +341,7 @@ bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
     if (k.format==2 && textScreen())
         return lettering::draw(k,v,c,uv,count,{},false,lettering::Terminal);
     if (count!=2 || k.format!=11 || (OpenGL.Blend && OpenGL.DstBlend!=GL_ONE_MINUS_SRC_ALPHA)) return false;
+    if (presentation::active.wide && pilotButton(k) && instruments::rectangle(v,panel.box)) sky=true;
     if (frame.screen==Screen::Options && k.width==32 && k.height==32 &&
         (k.tag==0xf745085d9fee787bULL || k.tag==0x89556260e1598118ULL) &&
         panel.read(v,c) && panel.box.width==22 && panel.box.height==22) {
@@ -296,6 +359,10 @@ bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
         const auto& b=panel.box;
         if (b.left==0 && b.top==0) {
             loading=loadingTile(k,b);
+            if (k.width==256 && b.at(0,0,256,256)) {
+                retained=original(k.tag);
+                sky=k.tag==0x03b0cd98b6c7db33ULL; // FACE
+            }
             frame={};
         }
         if (loading) return false;
@@ -311,12 +378,9 @@ bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
             frame.screen=screen;
             frame.theme=sheets[frame.tiles.candidate].theme;
             const double fade=1-c->aa*std::fmin(1.,c->ar/full);
-            render(screen,frame.theme,fade);
-            if (fade>.001) {
-                Draw state;
-                color(black,fade);
-                tile(0,0,640,480);
-            }
+            Draw state;
+            Canvas canvas;
+            paintScreen(screen,frame.theme,fade,canvas);
             return true;
         }
         return false;
