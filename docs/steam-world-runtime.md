@@ -141,7 +141,7 @@ more rejections and no additional prior-stock decisions. From 9000 to 9120
 both counts rose by 120. Splits alone cannot explain every failure.
 
 * The Luna descriptor points to Mira Vista. Its 2,277-face group at
-  frames 8836–8838 reached only six or seven of 15 projected centres.
+  frames 8836â€“8838 reached only six or seven of 15 projected centres.
   A match on the towers alone cannot explain the other visible modules.
 * At Earth the same 289-face count alternated between Atlantic and
   Ganymede with two or three hits. Both have related landing platforms,
@@ -173,11 +173,11 @@ passing kits are ambiguous. No cross-frame pose authorizes these draws.
 
 The x86 WGL replay also submits parts in OCF order and reversed order.
 It projects the three kits at depth 3,222.4 and culls faces crossing the
-640 × 480 frustum. Each kit gets eight moving frames with interruptions
+640 Ã— 480 frustum. Each kit gets eight moving frames with interruptions
 at 2,277 faces for Mira Vista or 289 for the other two, alternating with
 splits at half the original face count. These are synthetic cuts based
 on logged sizes. The live order and camera rotation are unknown. For
-example, the clipped Mira Vista replay still has 5,503–5,761 faces across
+example, the clipped Mira Vista replay still has 5,503â€“5,761 faces across
 both groups. It cannot establish that the missing geometry reached Glide
 in the original pan. Red stock and green/blue intervening pixels test
 which layers survive. Separate controls remove the primary landmarks,
@@ -192,6 +192,27 @@ The detail budget is six examples per kit for each of missing pose, failed
 coverage and accepted coverage, plus eight examples per decision type.
 A submit attempt still needs a successful model draw. Check the cumulative
 `drawn` count alongside the pan and stationary footage.
+
+### Inspect an interrupted station
+
+Set `TACHYON_STATION_TRACE=1` in the game process environment before launch
+to log a bounded sample in `OpenGLid.log`. Leave it unset for normal play
+and performance measurements. The driver selects at most five frames per
+kit, taking the first example of each outcome from groups of at least 100
+faces. The outcomes are missing pose below and above the 1,000-face split,
+failed coverage with primary or alternate landmarks, and accepted coverage.
+
+Each `Station trace fit` belongs to the following `Station trace frame`.
+The `after` count includes the triggering batch if a new batch caused
+the flush. Inspect that row and its neighbors. Up to 1,536 `ST` rows
+per frame give the one-based batch index, material tag, palette, format,
+dimensions, hexadecimal flags, active and suspended face counts **before**
+submission, incoming triangle count, logical bounds and depth range.
+Flag bits from low to high are eligible, world pass, miniature, texture,
+blend, depth write and W-buffer. Untextured draws can carry stale keys.
+Zero depth range indicates no usable depth samples. Check `skipped` before
+assuming the end of a frame is present. No vertex arrays or image data
+are logged.
 
 ## Verification limits
 

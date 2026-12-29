@@ -133,6 +133,7 @@ SOURCES = (
     "airframe.h",
     "fleet_hulls.h",
     "world_hulls.h",
+    "station_trace.h",
     "world_keys.h",
     "effect_keys.h",
     "shading.h",
