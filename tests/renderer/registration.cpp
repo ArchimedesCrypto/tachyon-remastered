@@ -7,6 +7,7 @@
 #include "layout.h"
 #include "sampling.h"
 #include "chaseview.h"
+#include "orion.h"
 #include "launchmask.h"
 #include "tunnelview.h"
 #include "airframe.h"
@@ -67,6 +68,49 @@ Candidate triangle(double angle) {
         c.envelope.add(433, 259, 1.0/54);
     }
     return c;
+}
+
+void orionInterruptions() {
+    using namespace orion;
+    const materials::Key panel{0x980fb6d3514b59beULL,0x1b961449,16,8,5};
+    const materials::Key streak{0x2ea1c6c1a6015fe8ULL,0xac0bebf8,8,32,5};
+    const materials::Key grain{0xcd59fa684440955bULL,0,16,16,11};
+    assert(identify(panel,2,false,true)==Relay);
+    assert(identify({0xd83d683bde53aca3ULL,panel.palette,16,4,5},4,false,true)==Relay);
+    assert(!identify(panel,2,true,true) && !identify(panel,9,false,true));
+    assert(!identify({panel.tag,panel.palette+1,16,8,5},2,false,true));
+    assert(!identify({panel.tag,panel.palette,16,4,5},2,false,true));
+    assert(identify(streak,2,true,false)==Streak && !identify(streak,2,true,true));
+    assert(identify(grain,1,true,true)==Grain && !identify(grain,4,true,true));
+
+    auto c=triangle(.5);
+    c.palette=0x4d118319;
+    c.post=sample({2,-2,-56});
+    const auto nose=c.nose;
+    c.nose={};
+    Frame pose{};
+    assert(!c.fit(pose) && prefix(c,windows) && !prefix(c,c.palette));
+    assert(!separate(c,Relay,sample({0,0,-500})));
+    assert(!separate(c,Streak,c.drive));
+    auto broken=sample({0,0,-12});
+    broken.add(300,240,1);
+    assert(!separate(c,Grain,broken) && !c.foregroundQ && !c.backgroundQ);
+    assert(separate(c,Relay,sample({0,0,-4500})));
+    assert(separate(c,Streak,sample({0,0,-14})));
+    assert(separate(c,Grain,sample({0,0,-12})));
+    assert(!c.fit(pose));
+    c.nose=nose;
+    assert(!prefix(c,windows) && c.fit(pose));
+    c.foregroundQ=c.envelope.q1*1.01;
+    c.envelope.add(320,240,c.foregroundQ);
+    assert(!c.fit(pose));
+
+    Trace trace;
+    assert(trace.take(1,panel.tag,1) && !trace.take(120,panel.tag,1));
+    assert(trace.take(121,panel.tag,1) && trace.take(122,panel.tag,3));
+    assert(trace.take(123,streak.tag,3));
+    for (unsigned i=trace.records;i<Trace::limit;++i) assert(trace.take(124+i,i,0));
+    assert(!trace.take(9999,0,0));
 }
 
 void formationDepth() {
@@ -3755,6 +3799,7 @@ void stationLayout() {
 }
 
 int main() {
+    orionInterruptions();
     stationLayout();
     textureSampling();
     terminalThemes();

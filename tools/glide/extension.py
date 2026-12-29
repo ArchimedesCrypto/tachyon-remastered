@@ -98,6 +98,7 @@ SOURCES = (
     "plates.cpp",
     "registration.h",
     "chaseview.h",
+    "orion.h",
     "launchmask.h",
     "tunnelview.h",
     "formation.h",

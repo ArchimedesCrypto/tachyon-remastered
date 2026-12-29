@@ -95,6 +95,8 @@ class HullContinuity(unittest.TestCase):
                 data.append(replay(entries, name, by_module=True, view=(axes, origin), levels=levels))
             packet = b"".join(data)
             for setting in ("0", "1"):
+                if setting == "1":
+                    (work/"LabOrion.trace").touch()
                 subprocess.run([exe], cwd=work, input=packet, check=True, timeout=90,
                                env={**os.environ, "TACHYON_STATION_TRACE": setting})
 
@@ -218,6 +220,61 @@ static void windowsFlight(const std::vector<Batch>& batches) {
     OpenGL.Blend=false;
     placement::present();
     placement::present();
+
+    // Delay the nose until after two distant relay surfaces and the
+    // Windows dust pair. A second frame omits it despite a recent lock.
+    const bool tracing=GetFileAttributesA("LabOrion.trace")!=INVALID_FILE_ATTRIBUTES;
+    for (unsigned trial=0;trial<3;++trial) {
+        const bool complete=trial==0, overlap=trial==2;
+        glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        const auto drawn=placement::replaced, restored=placement::restored;
+        auto submit=[&](const Batch& b) {
+            auto k=b.key;
+            k.palette=windows;
+            placement::batch(k,b.triangles.data(),long(b.triangles.size()),true);
+            placement::end();
+        };
+        auto late=[&](uint64_t tag) {
+            return tag==nose.tag || tag==0xc3dfa748604f1401ULL || tag==0xc5aff3a0c8907177ULL ||
+                   tag==0x78fc2876d4907f3bULL || tag==0x5e8d0d20f063ceadULL;
+        };
+        for (const auto& b:batches)
+            if (!late(b.key.tag) && b.key.tag!=0x1dede9ff6a2433dfULL &&
+                b.key.tag!=0xeb18788d1ed4c0abULL) submit(b);
+        const auto prefix=placement::candidate.batches;
+        t.az=t.bz=t.cz=.00022f;
+        send({0x980fb6d3514b59beULL,0x1b961449,16,8,5});
+        send({0xd83d683bde53aca3ULL,0x1b961449,16,4,5});
+        assert(placement::orionGaps==orion::Relay && !placement::scenery.triangles);
+        t.az=t.bz=t.cz=overlap ? float(placement::candidate.envelope.q0) : .07f;
+        OpenGL.Blend=true;
+        OpenGL.SrcBlend=GL_SRC_ALPHA;
+        OpenGL.DstBlend=GL_ONE;
+        Glide.State.DepthBufferWritting=false;
+        placement::batch({0x2ea1c6c1a6015fe8ULL,0xac0bebf8,8,32,5},&t,1,false);
+        placement::end();
+        Glide.State.DepthBufferWritting=true;
+        if (!overlap) {
+            OpenGL.DstBlend=GL_ONE_MINUS_SRC_ALPHA;
+            placement::batch({0xcd59fa684440955bULL,0,16,16,11},&t,1,false);
+            placement::end();
+        }
+        OpenGL.Blend=false;
+        OpenGL.SrcBlend=src;
+        OpenGL.DstBlend=dst;
+        if (overlap) {
+            assert(placement::rejected && !placement::candidate.batches);
+            if (tracing) assert(placement::orionTrace.tag==0x2ea1c6c1a6015fe8ULL);
+        } else {
+            assert(placement::orionGaps==7 && placement::candidate.batches==prefix);
+            for (const auto& b:batches)
+                if (late(b.key.tag) && (complete || b.key.tag!=nose.tag)) submit(b);
+        }
+        placement::present();
+        assert(placement::replaced==drawn+unsigned(complete) &&
+               placement::restored==restored+unsigned(!complete) && !placement::orionGaps);
+    }
+    assert(bool(placement::orionTrace.records)==tracing);
     assert(glGetError()==GL_NO_ERROR);
 }
 
