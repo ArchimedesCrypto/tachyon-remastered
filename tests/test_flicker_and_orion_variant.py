@@ -73,7 +73,10 @@ class HullContinuity(unittest.TestCase):
             for name in ("mira_vista_shipyard", "ganymede_station", "atlantic_casino"):
                 data.append(replay(entries, name, by_module=True))
             data.append(replay(entries, "atlantic_casino", source="SHIPYRD3.OCF", by_module=True))
-            subprocess.run([exe], cwd=work, input=b"".join(data), check=True, timeout=90)
+            packet = b"".join(data)
+            for setting in ("0", "1"):
+                subprocess.run([exe], cwd=work, input=packet, check=True, timeout=90,
+                               env={**os.environ, "TACHYON_STATION_TRACE": setting})
 
 
 FIXTURE = r"""
@@ -547,6 +550,10 @@ int main() {
     shipyardPan();
     for (unsigned i=0;i<3;++i) splitStation();
     for (unsigned i=0;i<4;++i) interrupted(i==3);
+    const auto& trace=placement::stationTrace;
+    assert(trace.events.empty() && !trace.skipped);
+    for (unsigned seen:trace.seen)
+        assert(bool(seen & (1u<<4))==station_trace::requested());
     placement::release(); plates::release();
     assert(glGetError()==GL_NO_ERROR);
     wglMakeCurrent(nullptr,nullptr); wglDeleteContext(context);

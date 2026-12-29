@@ -26,6 +26,7 @@
 #include "GLRender.h"
 #include "scene.h"
 #include "world_hulls.h"
+#include "station_trace.h"
 #include "layout.h"
 
 namespace placement {
@@ -34,6 +35,7 @@ using namespace registration;
 Candidate candidate, wing;
 fleet::Group exterior;
 world_hulls::Group scenery, parkedStation;
+station_trace::Trace stationTrace;
 static const char* boundary="flush";
 world_hulls::History history;
 std::vector<world_hulls::Group> course;
@@ -549,6 +551,8 @@ void batch(const materials::Key& key, const TVertexStruct* v, long count, bool e
     const bool depthWrite=!miniature && !OpenGL.Blend && Glide.State.DepthBufferWritting &&
         Glide.State.DepthBufferMode==GR_DEPTHBUFFER_WBUFFER;
     const bool opaque=worldPass && depthWrite;
+    if (stationTrace.enabled)
+        stationTrace.batch(key,v,count,eligible,worldPass,miniature,scenery.triangles,parkedStation.triangles);
     // The usual untextured detail path below also applies while both
     // opaque layers are occupied. It needs neither scratch target.
     if (parkedStation.triangles && depthWrite && !OpenGL.Texture && !eligible &&
@@ -943,6 +947,8 @@ static bool drawStation(const world_hulls::Group& group) {
         const unsigned secondary=primary ? 0 : alt.rigid(trial,kit.alternate);
         const bool valid=(primary || secondary) && group.exterior(kit,trial,stationPass.unstaged,coverage);
         const unsigned category=valid ? 2 : (primary || secondary ? 1 : 0);
+        if (stationTrace.enabled)
+            stationTrace.fit(kit,group.triangles,primary,secondary,coverage,valid,boundary);
         auto& reports=stationStats.reports[&kit-world_hulls::stations][category];
         if (reports<6) {
             ++reports;
@@ -1396,6 +1402,7 @@ void present() {
     aperture::endFrame();
     if (mode() == Disabled) return;
     closeGroup("present");
+    if (stationTrace.enabled) stationTrace.present(frameNumber);
     drewTrail=false;
     if (bars || sky.full() || filePanels || (livePalette && livePalette!=sable::passage))
         trailing=0;
