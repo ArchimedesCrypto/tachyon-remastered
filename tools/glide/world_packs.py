@@ -288,6 +288,34 @@ def effect_keys(entries):
     return keys
 
 
+# Ship exhaust and dedicated jet modules. Other additive PAKs include
+# station signage, gate effects, mines and crystals.
+RETAIL_DRIVES = set(NPC_HULLS) | {stem+".PAK" for stem in (
+    "TERMITE BARSHUT TANK DRONE BOTB HAJOD1 HAJOD2 INDH CORVUS DART PIRANHA DEMON MANTA RIPPER PIR2 SHUTTLE EPOD "
+    "SOLSHUT SOLPATRL INQUIRER PIRATE BOTA BCARTRS BCTHRST BDTHST BMFTHRST BMTHRST FRIGTHR "
+    "GCARTRS GCTHRST GDTHSTA GDTHSTB GMFTST1 GMFTST2 GMTHRST HVYFRJET LTFRTJET LUXJET "
+    "MFTHRST MNLAYJET MTTHRST SCITRS SINTRS SISBRG TRTHR TYTRS"
+).split()}
+
+
+def engine_card(pak, tag, flags):
+    return bool(flags & 0x2000) or (
+        pak == "TERMITE.PAK" and flags == 8 and tag in (b"ITHRH.PCX", b"FGLOWGRN.PCX"))
+
+
+def opaque_reference(entries, pak):
+    import numpy as np
+    from tools.studio import ocf_probe as probe
+
+    meshes = probe.model(entries[pak], None)[0]
+    # Reused fleet packets fit the rigid exterior only, as in fleet_basis.
+    if pak in NPC_HULLS:
+        meshes = meshes[:1]
+    return np.concatenate([v[f[np.array([bool(tag) and not engine_card(pak, tag, flags)
+                                         for tag, _, _, flags in mats], bool)[ids]]]
+                           for v, _, f, ids, mats in meshes])
+
+
 def reference(entries, source):
     """Measured assembly in the studio frame. Geometry stays in process."""
     from tools.studio import ocf_probe as probe
@@ -296,6 +324,8 @@ def reference(entries, source):
         if source == "EDDIE.OCF":
             entries = {**entries, "TRENG.PAK": entries["TRENGN.PAK"]}
         return probe.triangles(probe.assemble(entries, source))
+    if source in RETAIL_DRIVES:
+        return opaque_reference(entries, source)
     meshes, _, _ = probe.model(entries[source], {})
     # EBEACON's animated DEBE panels form the lantern itself. Keep them in
     # the measured envelope regardless of the descriptor's palette binding.
@@ -480,11 +510,8 @@ def fit_axes(entries, name):
     source = VARIANTS.get(name, name)
     if source in ("poseidon", "independent_piranha", "hajod_barracuda"):
         # Exclude additive drive cards when comparing retail hull extents.
-        from tools.studio import ocf_probe as probe
         pak = "CLAW.PAK" if source == "poseidon" else SOURCES[source]
-        v, _, faces, slots, materials = probe.model(entries[pak], None)[0][0]
-        opaque = np.array([bool(tag) and not flags & 0x2000 for tag, _, _, flags in materials])
-        triangles = v[faces[opaque[slots]]]
+        triangles = opaque_reference(entries, pak)
     else:
         triangles = reference(entries, SOURCES[source])
     retail = np.ptp(triangles, axis=(0, 1))

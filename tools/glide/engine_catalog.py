@@ -25,14 +25,7 @@ BAYS = set("BAYCLSD GCBAY2 IBDOCK IBDBAY GCBAY1 HANGER FRNTHANG MYSTHANG BHANGB 
            "IHUBBAY HUBHANG BLANDBAY BAYOPEN IVGBAY GALSTBAY ILANDBAY BDBAY AGTHANG GALHNGA GALHNGB".split())
 
 
-# Ship exhaust and dedicated jet modules. Other additive PAKs include
-# station signage, gate effects, mines and crystals.
-RETAIL_DRIVES = set(world.NPC_HULLS) | {stem+".PAK" for stem in (
-    "BARSHUT TANK DRONE BOTB HAJOD1 HAJOD2 INDH CORVUS DART PIRANHA DEMON MANTA RIPPER PIR2 SHUTTLE EPOD "
-    "SOLSHUT SOLPATRL INQUIRER PIRATE BOTA BCARTRS BCTHRST BDTHST BMFTHRST BMTHRST FRIGTHR "
-    "GCARTRS GCTHRST GDTHSTA GDTHSTB GMFTST1 GMFTST2 GMTHRST HVYFRJET LTFRTJET LUXJET "
-    "MFTHRST MNLAYJET MTTHRST SCITRS SINTRS SISBRG TRTHR TYTRS"
-).split()}
+RETAIL_DRIVES = world.RETAIL_DRIVES
 
 
 def near(name):
@@ -102,10 +95,8 @@ def fleet_basis(name, points, ref):
 
 def calibrate(entries, name, pak):
     points = near(name)
-    if name in FLY or name == "claw_fighter" or pak in world.NPC_HULLS or pak in ("INDH.PAK", "HAJOD2.PAK"):
-        v, _, f, ids, mats = probe.model(entries[pak], None)[0][0]
-        opaque = np.array([bool(t) and not flags & 0x2000 for t, _, _, flags in mats])
-        ref = v[f[opaque[ids]]].reshape(-1, 3)
+    if name in FLY or name == "claw_fighter" or pak in RETAIL_DRIVES:
+        ref = world.opaque_reference(entries, pak).reshape(-1, 3)
     else:
         ref = world.reference(entries, pak).reshape(-1, 3)
     span = np.ptp(ref, axis=0)
@@ -272,8 +263,8 @@ def generate(entries):
     for pak in sorted(k for k in entries if k.endswith(".PAK")):
         try:
             meshes = probe.model(entries[pak], None)[0]
-            if pak in RETAIL_DRIVES and not any(f & 0x2000 for *_, mats in meshes for *_, f in mats):
-                raise ValueError(f"No additive propulsion in {pak}")
+            if pak in RETAIL_DRIVES and not any(world.engine_card(pak, t, f) for *_, mats in meshes for t, _, _, f in mats):
+                raise ValueError(f"No propulsion in {pak}")
         except FormatError:
             if not re.fullmatch("[SM]GAT(OPEN|CLSD)[.]PAK", pak):
                 raise
@@ -370,7 +361,10 @@ def generate(entries):
                               ("OwnerMask owners", masks), ("Part parts", parts),
                               ("Dock docks", docks), ("Assembly assemblies", assemblies)]:
         lines += [f"constexpr {declaration}[] = {{", *data, "};"]
-    return "\n".join([*lines, LOOKUP])
+    # The isolated x86 build stages engine_catalog.h as a single metadata
+    # unit. Embed the generated socket header so its bytes are pinned too.
+    drives = HEADER.with_name("npc_drives.h").read_text("ascii")
+    return "\n".join([*lines, LOOKUP, drives])
 
 
 def vector64(v):

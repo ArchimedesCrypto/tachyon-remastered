@@ -1,19 +1,16 @@
 """Projection, per-batch suppression and live drive state in the synthetic x86 host."""
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
 
 from tests.test_engine_bridge import FIXTURE, compile_bridge
+from tests.test_renderer import INCLUDE
 
 
-# Reserve the retail globals before the WGL driver allocates its own memory.
-LIVE = FIXTURE.split("    SetEnvironmentVariableA")[0].replace("int main() {", r"""
-#pragma comment(linker,"/BASE:0x10000000 /DYNAMICBASE:NO")
-int main() {
-    CHECK(VirtualAlloc((void*)0x5b0000,65536,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE));
-""") + r"""
+LIVE = FIXTURE.split("    SetEnvironmentVariableA")[0] + r"""
     CHECK(api.load());
     claims().enabled=true;
     static GLuint empty=glGenLists(1);
@@ -55,6 +52,8 @@ int main() {
         current.instance={generation,obj,1,{0,0,40},{0,0,1,0,1,0,-1,0,0},309,232,480,1,2000};
         strcpy_s(current.name,name);
     };
+    strcpy_s((char*)material,22,"OGLOWM");
+    put(obj+0x70,0);
     for (auto name:{"PIRATE","PIR2","SHUTTLE","BARSHUT","SOLSHUT","GCRYSTAL"}) {
         begin(name,MainWorld);
         material[23]=0;
@@ -217,6 +216,135 @@ int main() {
             last=sum;
         }
     }
+    // Exercise actual replacement packets at 4K. The unpowered frame is
+    // the silhouette mask. Count only light outside that mask.
+    glViewport(0,0,3840,2160);
+    static BYTE frame[2160][3840][3],idle[2160][3840][3];
+    auto sample=[&](int mode,unsigned long long& energy,int& end) {
+        glReadPixels(0,0,3840,2160,GL_RGB,GL_UNSIGNED_BYTE,frame);
+        if (!mode) memcpy(idle,frame,sizeof idle);
+        energy=0; end=0;
+        for (int y=0;y<2160;++y) for (int x=0;x<3840;++x) {
+            auto mask=idle[y][x], rgb=frame[y][x];
+            if (mask[0] || mask[1] || mask[2]) continue;
+            int value=rgb[0]+rgb[1]+rgb[2];
+            energy+=value;
+            if (value>12 && x>end) end=x;
+        }
+        GLboolean writes;
+        glGetBooleanv(GL_DEPTH_WRITEMASK,&writes);
+        return writes && !glIsEnabled(GL_CLIP_PLANE0) && !glIsEnabled(GL_CLIP_PLANE1)
+            && glGetError()==GL_NO_ERROR;
+    };
+    auto unpin=[]() {
+        for (auto& slot:cache) slot.pinned=false;
+        claims().count=0;
+    };
+    unpin();
+    struct Case { const char *ship,*material; };
+    for (auto test:{Case{"DART","OTHRUSTH"},Case{"TANK","ICTHR01H"},Case{"PIRATE","HJET"},
+                    Case{"CORVUS","DCORVE01"},Case{"TERMITE","ITHRH.PCX"},
+                    Case{"SHUTTLE","OGLOWM"},Case{"SOLPATRL","THST1_00"}}) {
+        auto name=test.ship;
+        auto e=catalog::find(name);
+        unsigned long long last=0;
+        int right=0;
+        bool termite=!strcmp(name,"TERMITE");
+        strcpy_s((char*)material,22,test.material);
+        put(Word(material)+0x16,termite ? 8 : 0x2000);
+        for (int mode=0;mode<4;++mode) {
+            begin(name,MainWorld);
+            current.instance.pos[2]=(e->retailMax[2]-e->retailMin[2])*3.4f;
+            ship[0xc1]=mode==3 ? 255 : 0;
+            put(obj+0xd4,mode==0 ? 0 : mode==1 ? 42 : 130);
+            CHECK(observe(q) && current.owner==DriveOwner::Authoritative);
+            CHECK(pending[0].propulsion.boost==(mode==3));
+            auto cluster=drive::authoritativeCluster(pending[0]);
+            CHECK(cluster.count && count==1);
+            if (!strcmp(name,"CORVUS") || !strcmp(name,"SOLPATRL")) CHECK(cluster.count==6);
+            unsigned emitted=npcTotals.emitters;
+            glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+            onFlush();
+            CHECK(npcTotals.emitters==emitted+(mode ? cluster.count : 0));
+            unsigned long long energy;
+            int end;
+            CHECK(sample(mode,energy,end));
+            printf("%s %d energy %llu end %d\n",name,mode,energy,end);
+            CHECK(!mode || (energy>last && end>right));
+            last=energy; right=end;
+        }
+        begin(name,MainWorld);
+        put(obj+0xd4,131);
+        CHECK(!observe(q) && current.owner==DriveOwner::RetailFallback);
+        if (termite) {
+            strcpy_s((char*)material,22,"FGLOWGRN.PCX");
+            CHECK(!observe(q));
+        }
+        strcpy_s((char*)material,22,"OIRING00.PCX");
+        CHECK(observe(q));
+        onFlush();
+    }
+
+    // Real assembly resolution with a direct root, a thruster callback,
+    // and another direct root refresh. +D4 holds a pointer throughout.
+    static BYTE root[320],jet[320],def[400],ocf[64],parts[50][128];
+    Word r=Word(root), j=Word(jet);
+    put(r+0x70,0x411d80); put(j+0x70,0x411e00);
+    put(r+0x8c,Word(def)); put(j+0x8c,Word(def));
+    put(Word(def)+0x154,Word(ocf));
+    put(Word(ocf),50); put(Word(ocf)+4,Word(parts));
+    strcpy_s((char*)ocf+0x14,32,"GALCARRI.OCF");
+    put(r+0xe0,Word(parts)); put(j+0xe0,Word(parts[1]));
+    put(j+0xd4,r); put(Word(parts),1); put(Word(parts[1]),2);
+    put(Word(parts[1])+0x44,1);
+    const catalog::Assembly* carrier=nullptr;
+    for (auto& a:catalog::assemblies) if (!strcmp(a.study,"galspan_carrier")) carrier=&a;
+    CHECK(carrier);
+    auto rootName=catalog::entries[catalog::parts[carrier->first].pak].pak;
+    auto part=[&](bool child) {
+        current={};
+        current.context=MainWorld;
+        current.object=child ? j : r;
+        current.descriptor=q.stack[5]=current.object+0x18;
+        current.ready=true;
+        current.instance={generation,current.object,child ? 2u : 1u,{0,0,4300},
+            {0,0,1,0,1,0,-1,0,0},309,232,480,1,9000};
+        strcpy_s(current.name,child ? "GCARTRS.PAK" : rootName);
+        return observe(q);
+    };
+    strcpy_s((char*)material,22,"EFRGJET");
+    put(Word(material)+0x16,0x2000);
+    unsigned long long previous=0;
+    for (int mode=0;mode<3;++mode) {
+        begin(rootName,MainWorld);
+        CHECK(part(false));
+        put(j+0x2c,mode==0 ? 189 : mode==1 ? 190 : 252);
+        unsigned roots=npcTotals.capitalRoots;
+        CHECK(part(true)==(mode!=0));
+        put(j+0x2c,190);
+        CHECK(part(true)==(mode!=0));
+        CHECK(part(false) && tracked==1 && count==1 && npcTotals.capitalRoots==roots+1);
+        CHECK(read<Word>(j+0xd4)==r && pending[0].propulsion.valid==(mode!=0));
+        if (mode) CHECK(pending[0].propulsion.intensity==(mode==1 ? 190 : 252));
+        unsigned emitted=npcTotals.emitters;
+        glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        onFlush();
+        CHECK(npcTotals.emitters==emitted+(mode ? 6 : 0));
+        unsigned long long energy;
+        int end;
+        CHECK(sample(mode,energy,end));
+        printf("GALCARRI %d energy %llu end %d\n",mode,energy,end);
+        CHECK(!mode || energy>previous);
+        previous=energy;
+    }
+    for (auto tag:npc_drives::materials) {
+        strcpy_s((char*)material,22,tag);
+        CHECK(propulsionMaterial(Word(material),false));
+        put(Word(material)+0x16,8);
+        CHECK(!propulsionMaterial(Word(material),false));
+        put(Word(material)+0x16,0x2000);
+    }
+    CHECK(npcTotals.eligible==npcTotals.authoritative+npcTotals.retailFallback);
     unsigned nonUnit=0;
     for (auto& a:catalog::assemblies) if (a.rootScale!=1) {
         if (strcmp(a.study,"zeus_carrier") && strcmp(a.study,"tern")) ++nonUnit;
@@ -253,6 +381,53 @@ int main() {
 """
 
 
+class SocketTests(unittest.TestCase):
+    def test_both_lods(self):
+        import numpy as np
+        from tools.glide import npc_drives as drives
+
+        total = 0
+        for name in sorted(drives.BELLS.keys() | drives.OVERRIDES.keys()):
+            unit = drives.registry.metres_per_unit(drives.world.packet_bounds(name))
+            sockets = list(drives.sockets(name))
+            total += len(sockets)
+            self.assertTrue(0 < len(sockets) <= 8)
+            self.assertEqual(len({s[:2] for s in sockets}), len(sockets))
+            for level in ("near", "far"):
+                triangles = np.concatenate([v for _, v in drives.geometry(name, level)]) / unit
+                for x, y, z, dx, dy, dz, radius, idle, travel in sockets:
+                    self.assertEqual((dx, dy, dz), (0, 0, -1))
+                    self.assertTrue(0 < radius < idle < travel)
+                    self.assertLess(z, drives.aft_surface(triangles, x, y), (name, level))
+        print(f"{total} clear NPC sockets on both LODs")
+
+    def test_retail_calibration(self):
+        import numpy as np
+        from tests.test_fleet_runtime import archive_path
+        from tools.glide import npc_drives as drives
+
+        if not archive_path():
+            self.skipTest("Requires local retail archive")
+        with drives.probe.retail() as entries:
+            header = Path(drives.__file__).with_suffix(".h").read_text("ascii")
+            self.assertEqual(header, drives.generate(entries))
+            self.assertIn(header, drives.catalog.HEADER.read_text("ascii"))
+            pak = "DART.PAK"
+            basis, offset, bounds, _ = drives.catalog.calibrate(entries, "merc_dart", pak)
+            self.assertAlmostEqual(bounds[0, 2], -4.1723, places=4)
+            self.assertAlmostEqual(bounds[1, 2]-bounds[0, 2], 8.3343, places=4)
+            self.assertAlmostEqual(basis[2, 2], 1., delta=.001)
+            cards = []
+            for v, _, f, ids, mats in drives.probe.model(entries[pak], None)[0]:
+                cards.extend(v[face] for face, slot in zip(f, ids) if mats[slot][3] & 0x2000)
+            self.assertEqual(len(cards), 16)
+            for level in ("near", "far"):
+                hull = np.concatenate([v for _, v in drives.geometry("merc_dart", level)]) @ basis.T + offset
+                blocked = sum(drives.aft_surface(hull, x, y) < z
+                              for x, y, z in np.mean(cards, axis=1))
+                self.assertEqual(blocked, 0, level)
+
+
 @unittest.skipUnless(os.name == "nt", "requires x86 WGL")
 class LiveTests(unittest.TestCase):
     def test_live_plumes_and_corridors(self):
@@ -262,7 +437,12 @@ class LiveTests(unittest.TestCase):
             from tools.glide.engine_catalog import FILES, FLY
             from tools.glide.registry import pack_study
 
-            compile_bridge(root, LIVE, exe)
-            for name in FLY:
+            # ASLR can place a DLL on the retail global page. Relocate
+            # the page in both the synthetic writes and bridge reads.
+            fixture = LIVE.replace('#include "engine_bridge.cpp"', (INCLUDE / "engine_bridge.cpp").read_text())
+            fixture = re.sub(r"0x5b[0-9a-f]{4}\b", lambda m: f"(unsigned(globalsPage)+{m[0]}-0x5b0000)", fixture)
+            compile_bridge(root, "alignas(16) static unsigned char globalsPage[65536];\n" + fixture, exe)
+            for name in [*FLY, "merc_dart", "bora_leviathan", "void_pirate", "merc_corvus",
+                         "bora_dagger", "shuttle_medium", "star_patrol_enforcer", "galspan_carrier"]:
                 (root / FILES[name]).write_bytes(pack_study(name))
             subprocess.run([exe], check=True, cwd=root, timeout=90)
