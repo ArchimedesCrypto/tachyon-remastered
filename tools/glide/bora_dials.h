@@ -49,14 +49,33 @@ inline bool bar(Rect b) {
 inline Gauge identify(const materials::Key& k,Panel* p,long n,Offset& offset,bool active) {
     if (!supported(k) || !p || n<1 || n>14) return Skip;
     if (!active) {
-        Offset shift{p->box.left-258,p->box.top-376};
-        if (k.tag!=wipe || n!=1 || !black(p,1) || p->box.width!=125 || p->box.height!=83 ||
-            std::abs(shift.x)>7 || std::abs(shift.y)>7) return Skip;
-        offset=shift;
-        return Backing;
+        if (k.tag==wipe && n==1 && black(p,1) && p->box.height>=42 &&
+            offset.registerRadar(HudRegistration::Bora,p->box,{258,376,125,83})) return Backing;
+        // The meter batch shares the wipe sheet. Validate every bar
+        // before accepting it in a frame without a radar draw.
+        if (!hud().current(HudRegistration::Bora)) {
+            hud().reject("Bora missing radar");
+            return Skip;
+        }
+        Offset held{hud().x,hud().y};
+        const Gauge g=identify(k,p,n,held,true);
+        if (g) offset=held;
+        else hud().reject("Bora secondary geometry");
+        return g;
     }
     for (long i=0;i<n;++i) p[i].box=offset.local(p[i].box);
+    if (k.tag==left && n==1) {
+        offset.restore(p->box,{4,337,256,137});
+        offset.restore(p->box,{449,456,171,17});
+    }
+    if (k.tag==right && n==1) offset.restore(p->box,{260,335,256,139});
+    if (k.tag==right && n==14) {
+        offset.restore(p[13].box,{5,360,100,83});
+        offset.restore(p[6].box,{495,460,115,9});
+        for (int i=11;i<=12;++i) offset.restore(p[i].box,{i==11 ? 381 : 239,376,19,96});
+    }
     if (const auto* ship=profile(k)) {
+        if (n==3) offset.restore(p[2].box,{541,386,84,51});
         const auto& b=ship->hull;
         if (n==3 && p->box.at(b.left,b.top,b.width,b.height) &&
             p[1].box.at(529,371,79,42) && p[2].box.at(541,386,84,51)) return Shields;
