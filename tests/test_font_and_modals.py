@@ -122,6 +122,19 @@ int main() {
     assert(lettering::draw(key,mesh,shades,mixed,6,{},false));
     assert(retainedCells()==kept+2 && submitted.size()==8 && submitted[0].x>139);
     assert(fabs((submitted[0].y-submitted[4].y)*4.5-3)<1e-6);
+    // Menu and loadout pages share verified columns. One unsupported
+    // word should not send the next independent label back to retail.
+    submitted.clear();
+    assert(lettering::draw(key,mesh,shades,mixed,6,{},false,Terminal));
+    assert(retainedCells()==kept+4 && submitted.size()==4 && submitted[0].x>139);
+    char columns[9]{};
+    const auto heading=terminalPage({0x9dff014f384d59c0ULL,0,128,16,2},columns);
+    assert(heading.at(34)=='d' && heading.at(59)=='g' && !heading.at(35));
+    for (unsigned id=1;id<=40;++id) {
+        assert(!lettering::draw({id,0,64,16,2},v,colors,tex,2,{},false,Terminal));
+        lettering::present();
+    }
+    assert(missedPages==16);
     colors[1].ba=.8f;
     assert(!lettering::draw(key,v,colors,tex,2,{},false));
     quad(100,100,34,20);

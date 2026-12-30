@@ -5,7 +5,7 @@
 #include "keychart.h"
 
 namespace lettering {
-enum Style { Small, Label, Speed, Weapon, Concourse, Readout, Heading, KeyTitle, ExitCell, TerminalCell };
+enum Style { Small, Label, Speed, Weapon, Concourse, Readout, Heading, KeyTitle, ExitCell, HangarCell, TerminalCell };
 
 // Keep station text tied to the live item or button that owns it. The
 // preview, both scroll tracks and the footer have independent draw calls.
@@ -44,6 +44,7 @@ struct Page {
     }
     bool validBox(const instruments::Rect& box, bool courier=false, bool bora=false) const {
         if (box.width<1) return false;
+        if (style==HangarCell) return box.height==14 && box.width<=18 && box.top>=425 && box.bottom()<=454;
         if (style==TerminalCell)
             return box.width<=34 && (box.height==10 || box.height==12 || box.height==14 ||
                 box.height==15 || box.height==16 || box.height==18 || box.height==20);
@@ -94,16 +95,16 @@ constexpr Page pages[] = {
     {0x001bea856a4b88eeULL, 64, Speed, "89", {1,8}},
     {0x059c0dd3db6bfe03ULL, 64, Weapon, "RST", {12,17,22}},
     {0x060716c98d21068fULL, 64, Label, "XYZ[]", {1,11,20,28,39}},
-    {0x0f013187786421e0ULL, 64, Label, "+-/", {17,28,37}},
+    {0x0f013187786421e0ULL, 64, Label, "*+-./", {11,17,28,33,37}},
     {0x12bcb5f457169746ULL, 64, Small, "XYZ", {1,9,16}},
-    {0x1916932f176172a7ULL, 128, Label, "HILNO", {1,10,30,48,57}},
+    {0x1916932f176172a7ULL, 128, Label, "HIKLMNO", {1,10,21,30,37,48,57}},
     {0x1d2a7c312927a94cULL, 128, Label, "HIJKLMNO", {1,10,14,21,30,38,49,58}},
     {0x1f7a3c5aa89ee4c0ULL, 64, Label, "hijklmno", {1,8,12,16,23,27,37,44}},
     {0x203eba1023957fe6ULL, 64, Small, "89:;", {1,8,15,18}},
     {0x31db39b440d25272ULL, 64, Small, " '", {1,46}},
     {0x3498f4a233dbd967ULL, 64, Small, "y", {7}},
     {0x222a73f981634c2aULL, 64, Weapon, "AE", {6,26}},
-    {0x3b5267e85c9b80d3ULL, 64, Label, "Y", {10}},
+    {0x3b5267e85c9b80d3ULL, 64, Label, "YZ[]", {10,19,27,38}},
     {0x3b58cdc4d39cc01bULL, 64, Label, "89", {1,10}},
     {0x4df57bb60cb1d67eULL, 64, Small, "01234567", {1,8,15,22,29,36,43,50}},
     {0x4e3c4d71345dab5eULL, 64, Small, "ABCDEFG", {9,17,24,31,38,44,50}},
@@ -119,7 +120,7 @@ constexpr Page pages[] = {
     {0xc38c42504725271dULL, 128, Label, "PQRSTUVW", {1,9,19,28,37,45,54,63}},
     {0xcca6ab140fdd6bd8ULL, 64, Small, "HIJKLMNO", {1,8,12,18,25,31,40,47}},
     {0xd2d617f08d6bd489ULL, 64, Weapon, "G", {38}},
-    {0xe22ea67202ef14c7ULL, 128, Label, "ACE", {11,29,47}},
+    {0xe22ea67202ef14c7ULL, 128, Label, "ABCDEFG", {11,20,29,38,47,54,61}},
     {0xe8e92b06e3aa374cULL, 128, Label, "01234567", {1,10,19,28,37,46,55,64}},
     {0xea4d6af45b89eb37ULL, 128, Label, "ABCDEFG", {11,21,30,39,48,56,63}},
     {0xecb5ccaefb63c995ULL, 64, Label, "xyz", {1,9,16}},
@@ -146,23 +147,24 @@ inline const Page* stationPage(const materials::Key& key) {
 // scoped to an active chart, even where identifiers overlap the flight HUD.
 constexpr Page chartPages[] = {
     {0x1916932f176172a7ULL,128,Readout,"HIKLMNO",{1,10,21,30,37,48,57}},
-    {0xf429ef0c42e3c913ULL,64,Readout,"hiklmno",{1,8,16,23,27,37,44}},
-    {0x05a6a8f32c201633ULL,64,Readout,"abcdeg",{6,13,20,27,34,46}},
-    {0x5326a5b0d1571816ULL,64,Readout,"prstuw",{1,15,21,28,35,49}},
+    {0xf429ef0c42e3c913ULL,64,Readout,"hijklmno",{1,8,12,16,23,27,37,44}},
+    {0x05a6a8f32c201633ULL,64,Readout,"abcdefg",{6,13,20,27,34,41,46}},
+    {0x5326a5b0d1571816ULL,64,Readout,"pqrstuvw",{1,8,15,21,28,35,42,49}},
     {0xde1070fe81765fc3ULL,64,Readout," ",{1}},
     {0x8f7d69217715e9f4ULL,128,Readout,"PRSTVW",{1,18,26,34,51,60}},
     {0xabe9cf4234fbc158ULL,64,Readout,":",{17}},
-    {0xe22ea67202ef14c7ULL,128,Readout,"ACDEFG",{11,29,38,47,54,61}},
+    {0xe22ea67202ef14c7ULL,128,Readout,"ABCDEFG",{11,20,29,38,47,54,61}},
     {0xbef288144f6e967fULL,64,Readout,"yz",{8,15}},
     {0x3b5267e85c9b80d3ULL,64,Readout,"YZ",{10,19}},
     {0x5c25866e34863105ULL,128,Heading,"ABCDEFG",{15,28,40,51,63,73,83}},
-    {0x9dff014f384d59c0ULL,128,Heading,"acef",{6,25,43,52}},
-    {0xacbd1e644c6aeb19ULL,64,Heading,"ilmno",{10,28,32,46,55}},
-    {0xd51002d659e45daaULL,128,Heading,"prtuv",{1,19,36,44,53}},
+    {0x9dff014f384d59c0ULL,128,Heading,"abcdefg",{6,15,25,34,43,52,59}},
+    {0xacbd1e644c6aeb19ULL,64,Heading,"hijlmno",{1,10,14,28,32,46,55}},
+    {0xd51002d659e45daaULL,128,Heading,"prstuv",{1,19,27,36,44,53}},
     {0xfe22909d8c493468ULL,128,Heading," ",{1}},
-    {0x8be2874a9922109cULL,128,Heading,"HILMNO",{1,13,41,51,66,78}},
-    {0x840be22d22958cf1ULL,128,Heading,"PRSTUW",{1,25,36,47,58,81}},
-    {0x5c4ecd332f2d65e4ULL,128,Heading,"X_",{1,66}},
+    {0x8be2874a9922109cULL,128,Heading,"HIJKLMNO",{1,13,20,29,41,51,66,78}},
+    {0x840be22d22958cf1ULL,128,Heading,"PQRSTUW",{1,12,25,36,47,58,81}},
+    {0x5c4ecd332f2d65e4ULL,128,Heading,"XY_",{1,14,66}},
+    {0x47ca91cec3bcd1b8ULL,64,Heading,"y",{11}},
 };
 inline const Page* chartPage(const materials::Key& key) {
     if (key.format!=2 || key.palette || key.height!=16) return nullptr;
@@ -227,7 +229,7 @@ inline const Page* exitPage(const materials::Key& key) {
 // Additional observed columns for the station. Separate these from the
 // map so a new letter on one screen cannot change the other's coverage.
 constexpr Page offerPages[] = {
-    {0x9dff014f384d59c0ULL,128,Heading,"abcef",{6,15,25,43,52}},
+    {0x9dff014f384d59c0ULL,128,Heading,"abcdefg",{6,15,25,34,43,52,59}},
     {0xd51002d659e45daaULL,128,Heading,"prstu",{1,19,27,36,44}},
     {0x8be2874a9922109cULL,128,Heading,"HIJLMNO",{1,13,20,41,51,66,78}},
     {0xdc9196d9a24e2796ULL,64,Label," ",{1}},
@@ -292,12 +294,12 @@ struct Glyph {
         // the bounds check for the two number displays needs normalization.
         if (!uv || !color) return false;
         const bool chart=p.style==Heading || p.style==Readout;
-        opacity=flight || chart || job || p.style==TerminalCell ? color->aa : 1;
+        opacity=flight || chart || job || p.style==TerminalCell || p.style==HangarCell ? color->aa : 1;
         // Names over distant contacts can straddle the view. The driver
         // clips the complete triangles in the same viewport as the world.
         // Never relax the bounds of counters, controls or menu captions.
         const int margin=flight && !job && p.style==Small ? 96 : 0;
-        if (!(opacity>=0 && opacity<=1) || !field.read(tri,color,opacity,640,margin)) return false;
+        if (!(opacity>=0 && opacity<=1) || !field.read(tri,color,opacity,p.style==HangarCell ? 654 : 640,margin)) return false;
         if (job ? !contractBox(p.style,field.box) : !p.validBox(offset.local(field.box),courier,bora)) return false;
         const auto& b = field.box;
         const bool station=p.style==Concourse;

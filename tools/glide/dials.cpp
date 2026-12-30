@@ -54,11 +54,25 @@ unsigned lists=0, cells=0, kept=0;
 unsigned confirmations=0, exitCells=0, exitRetained=0;
 
 struct Drawing {
-    bool moved;
+    bool moved, wide;
     explicit Drawing(bool fixed=false):moved(!fixed && offset.moved()) {
+        wide=!fixed && presentation::wideView() && canopy::cockpitDrawn();
+        if (!fixed) presentation::camera()={};
         // Captions save their own texture bindings and environment.
         glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT |
-                     GL_FOG_BIT | GL_LIGHTING_BIT | GL_TRANSFORM_BIT);
+                     GL_FOG_BIT | GL_LIGHTING_BIT | GL_TRANSFORM_BIT | GL_VIEWPORT_BIT | GL_SCISSOR_BIT);
+        // The artwork spans the whole raster. Keep the original 4.5x
+        // instrument pitch even when the last panel used an inset clip.
+        if (wide) {
+            const auto pass=presentation::active.full(presentation::Pass::Wide);
+            glViewport(0,0,pass.viewport.width,pass.viewport.height);
+            glDisable(GL_SCISSOR_TEST);
+            glMatrixMode(GL_PROJECTION);
+            glPushMatrix();
+            glLoadIdentity();
+            glOrtho(pass.ortho.left,pass.ortho.right,480,0,-1,1);
+            glMatrixMode(GL_MODELVIEW);
+        }
         if (moved) {
             glMatrixMode(GL_MODELVIEW);
             glPushMatrix();
@@ -78,6 +92,10 @@ struct Drawing {
     }
     ~Drawing() {
         if (moved) glPopMatrix();
+        if (wide) {
+            glMatrixMode(GL_PROJECTION);
+            glPopMatrix();
+        }
         glPopAttrib();
     }
 };

@@ -70,23 +70,31 @@ struct Drift {
         if (!moving) return std::fabs(dx[0]-dx[1])<=4 && std::fabs(y)<=12 && std::fabs(roll)<.035;
         // A tilted diagonal pillar rotates horizontally as well as vertically.
         // At the screen edge one endpoint may stop before the other.
-        const bool clipped=ref.left+dx[0]<=2 || ref.right+dx[1]>=638;
+        const bool clipped=ref.left+dx[0]<=2.75 || ref.right+dx[1]>=637.25;
         const double skew=dx[1]-dx[0];
-        return std::fabs(x)<=48 && std::fabs(y)<=34 && std::fabs(roll)<.15 &&
-               (std::fabs(skew)<=(clipped ? 36 : 12) ||
-                std::fabs(skew+roll*(ref.bottom-ref.top))<=10);
+        return std::fabs(x)<=48.75 && std::fabs(y)<=34.75 && std::fabs(roll)<.155 &&
+               (std::fabs(skew)<=(clipped ? 37 : 13) ||
+                std::fabs(skew+roll*(ref.bottom-ref.top))<=11);
     }
 };
 
 template<class Triangle>
-bool cockpitMesh(const Triangle* v,long n) {
+bool cockpitMesh(const Triangle* v,long n,Extent* bounds=nullptr) {
     if (!v || n<1 || n>512) return false;
     for (long i=0;i<n;++i) {
         const auto& t=v[i];
-        if (t.az!=1 || t.bz!=1 || t.cz!=1 ||
+        // A one-ULP depth conversion must not discard a whole cockpit.
+        const auto front=[](float z) { return std::fabs(z-1.f)<=1.2e-7f; };
+        if (!front(t.az) || !front(t.bz) || !front(t.cz) ||
             !(t.ax>=-32 && t.ax<=672 && t.ay>=-32 && t.ay<=512 &&
               t.bx>=-32 && t.bx<=672 && t.by>=-32 && t.by<=512 &&
               t.cx>=-32 && t.cx<=672 && t.cy>=-32 && t.cy<=512)) return false;
+        if (bounds) {
+            bounds->l=std::fmin(bounds->l,std::fmin(t.ax,std::fmin(t.bx,t.cx)));
+            bounds->r=std::fmax(bounds->r,std::fmax(t.ax,std::fmax(t.bx,t.cx)));
+            bounds->t=std::fmin(bounds->t,std::fmin(t.ay,std::fmin(t.by,t.cy)));
+            bounds->b=std::fmax(bounds->b,std::fmax(t.ay,std::fmax(t.by,t.cy)));
+        }
     }
     return true;
 }

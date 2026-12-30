@@ -41,12 +41,15 @@ static Rect fit(int screenW,int screenH,int width) {
 
 // A CPU-clipped camera can still have an ordinary full Glide clip. Only
 // commit its evidence after WorldView has rejected previews and subviews.
-static bool cameraBatch=false, cameraFrame=false;
+static bool cameraBatch=false;
+static bool& cameraFrame=camera().cinematic;
 bool fullFlight() { return wideView() && flight && !cameraFrame; }
 
 // The moving berth is CPU-clipped to the legacy raster. Identify its
 // indexed level-zero textures before choosing a projection for the frame.
-static bool hangarFrame=false, hangarBatch=false, interfaceBatch=false;
+static bool& hangarFrame=camera().hangar;
+static bool hangarBatch=false, interfaceBatch=false;
+static void cropEarlyWorld();
 static bool hangarMaterial(const materials::Key& k) {
     if (k.format!=5 || !k.palette) return false;
     switch (k.tag) {
@@ -163,7 +166,7 @@ bool worldBatch(const materials::Key& material,const TVertexStruct* v,long count
         }
         const bool mask=!OpenGL.Blend && count<=48 &&
             (!OpenGL.Texture || (material.format==5 && material.width==material.height));
-        if (count>=2 && (sky ? !flight : mask)) {
+        if (count>=2 && (sky || mask)) {
             // Match the same zero-depth launch masks as placement::batch.
             sable::Bars bounds;
             for (long i=0;i<count;++i) {
@@ -176,24 +179,24 @@ bool worldBatch(const materials::Key& material,const TVertexStruct* v,long count
                                                           bounds.top,bounds.right,bounds.bottom);
         }
     }
-    if (flight && hangarFrame && OpenGL.Texture && (material.format==11 || material.format==2)) {
-        // Keep screen-aligned buttons, labels and the pointer at input pitch.
+    if (flight && (hangarFrame || cockpit) && OpenGL.Texture && (material.format==11 || material.format==2)) {
+        // Keep screen-aligned buttons, gauges and labels at input pitch.
         interfaceBatch=true;
         for (long i=0;i<count;++i) {
             const auto& t=v[i];
             if (t.az!=t.bz || t.az!=t.cz) { interfaceBatch=false; break; }
         }
     }
-    if (sky || flight) return false;
-    if (cockpit) return v[0].az>0 && v[0].az<1;
-    if (multi || OpenGL.Blend || !Glide.State.DepthBufferWritting) return false;
+    if (sky || (flight && (camera().bars || hangarFrame))) return false;
+    const bool forward=cockpit && !flight && v[0].az>0 && v[0].az<1;
+    if (multi || OpenGL.Blend || !Glide.State.DepthBufferWritting) return forward;
     // A menu can write a constant W, even at different depths per quad.
     // Require perspective within a triangle, not just across the batch.
     bool slope=false;
     float top=480, bottom=0;
     for (long i=0;i<count;++i) {
         const auto& t=v[i];
-        if (!(t.az>0 && t.az<1 && t.bz>0 && t.bz<1 && t.cz>0 && t.cz<1)) return false;
+        if (!(t.az>0 && t.az<1 && t.bz>0 && t.bz<1 && t.cz>0 && t.cz<1)) return forward;
         slope|=t.az!=t.bz || t.az!=t.cz;
         top=(std::min)({top,t.ay,t.by,t.cy});
         bottom=(std::max)({bottom,t.ay,t.by,t.cy});
@@ -203,7 +206,7 @@ bool worldBatch(const materials::Key& material,const TVertexStruct* v,long count
     cameraBatch=slope && (std::abs(top-61)<.125 || std::abs(top-60)<.125) &&
         std::abs(top+bottom-480)<.25;
     hangarBatch=slope && OpenGL.Texture && hangarMaterial(material);
-    return slope;
+    return forward || (slope && !flight);
 }
 
 // Geometry already arrives projected. Ordinary flight widens its clip
@@ -243,9 +246,20 @@ WorldView::WorldView(bool sky,bool spatial) {
     // The submitted picture ends at x=1..639, y=61..419. Merely opening
     // the sides cannot recover triangles clipped by the game. Inscribe
     // 16:9 in that picture, using one pitch for sky, hulls and later flushes.
-    if (!flight) {
-        cameraFrame=inset || (masked && bottom>=int(59*Layout::s));
-        hangarFrame=berth && !masked && !cameraFrame;
+    auto& history=camera();
+    const bool bars=inset || (masked && bottom>=int(59*Layout::s) && bottom<=int(62*Layout::s));
+    if (bars) {
+        // A deferred hull can already be on the back buffer when the
+        // first CPU-clipped dome arrives. Bring its depth along with it.
+        if (flight && !cameraFrame && !hangarFrame) cropEarlyWorld();
+        history.bars=cameraFrame=true;
+        hangarFrame=false;
+    } else if (berth && !masked && !history.bars) {
+        hangarFrame=true;
+        cameraFrame=false;
+        history.hold=0;
+    } else if (!flight) {
+        cameraFrame=history.hold || history.berth;
     }
     glPushAttrib(GL_VIEWPORT_BIT|GL_TRANSFORM_BIT|GL_SCISSOR_BIT);
     if (masked && !cameraFrame) {
@@ -302,7 +316,7 @@ struct Target {
     PFNGLDELETERENDERBUFFERSPROC deleteBuffers{};
     PFNGLBLITFRAMEBUFFERPROC blit{};
 
-    bool create(int w, int h) {
+    bool create(int w, int h, GLuint& framebuffer=active.framebuffer) {
         PFNGLGENFRAMEBUFFERSPROC gen;
         PFNGLGENRENDERBUFFERSPROC genBuffers;
         PFNGLBINDRENDERBUFFERPROC bindBuffer;
@@ -319,10 +333,10 @@ struct Target {
         GLint limit=0;
         glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE,&limit);
         if (w>limit || h>limit) return false;
-        gen(1,&active.framebuffer);
+        gen(1,&framebuffer);
         genBuffers(2,buffers);
-        if (!defaultFbo() || !buffers[0] || !buffers[1]) return false;
-        bind(GL_FRAMEBUFFER,defaultFbo());
+        if (!framebuffer || !buffers[0] || !buffers[1]) return false;
+        bind(GL_FRAMEBUFFER,framebuffer);
         for (int i=0;i<2;++i) {
             bindBuffer(GL_RENDERBUFFER,buffers[i]);
             storage(GL_RENDERBUFFER,i ? GL_DEPTH_COMPONENT24 : GL_RGBA8,w,h);
@@ -333,17 +347,46 @@ struct Target {
         return check(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE && glGetError()==GL_NO_ERROR;
     }
 
-    void release() {
-        if (defaultFbo()) {
+    void release(GLuint& framebuffer=active.framebuffer) {
+        if (framebuffer) {
             bind(GL_FRAMEBUFFER,0);
-            deleteFbo(1,&active.framebuffer);
-            active.framebuffer=0;
+            deleteFbo(1,&framebuffer);
+            framebuffer=0;
         }
         if (buffers[0] || buffers[1]) deleteBuffers(2,buffers);
         *this={};
     }
 };
 static Target target;
+
+// Only the late, CPU-only entrance needs a temporary non-overlapping
+// copy. The 358-high crop at flight pitch is 2864 by 1611 raster pixels.
+static void cropEarlyWorld() {
+    GLint read=0,draw=0,buffer=0,depth=0;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&draw);
+    glGetIntegerv(GL_DEPTH_BITS,&depth);
+    if (GLuint(draw)!=defaultFbo() || depth!=24 || !scene::api.bindFramebuffer) return;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&read);
+    glGetIntegerv(GL_RENDERBUFFER_BINDING,&buffer);
+    Target scratch{};
+    GLuint temp=0;
+    glPushAttrib(GL_SCISSOR_BIT);
+    glDisable(GL_SCISSOR_TEST);
+    if (scratch.create(2864,1611,temp)) {
+        const GLbitfield mask=GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT;
+        scratch.bind(GL_READ_FRAMEBUFFER,draw);
+        scratch.blit(488,275,3352,1886,0,0,2864,1611,mask,GL_NEAREST);
+        scratch.bind(GL_READ_FRAMEBUFFER,temp);
+        scratch.bind(GL_DRAW_FRAMEBUFFER,draw);
+        scratch.blit(0,0,2864,1611,0,0,3840,2160,mask,GL_NEAREST);
+    }
+    scratch.release(temp);
+    scene::api.bindFramebuffer(GL_READ_FRAMEBUFFER,read);
+    scene::api.bindFramebuffer(GL_DRAW_FRAMEBUFFER,draw);
+    PFNGLBINDRENDERBUFFERPROC bindBuffer;
+    if (scene::entry(bindBuffer,"glBindRenderbuffer")) bindBuffer(GL_RENDERBUFFER,buffer);
+    glPopAttrib();
+}
 
 static void resolve(HDC dc) {
     if (!defaultFbo()) {
@@ -404,6 +447,7 @@ static bool toggle() {
     glGetIntegerv(GL_SCISSOR_BOX,s);
     glViewport(v[0]+dx,v[1],v[2],v[3]);
     glScissor(s[0]+dx,s[1],s[2],s[3]);
+    camera()={};
     preference=int(active.wide);
     remasterNotice=false;
     aspectStarted=GetTickCount();
@@ -426,6 +470,7 @@ static void input(bool chord,bool click,bool focused,bool wDown=false,DWORD now=
         lastQ=aspectStarted=now;
         qDebouncing=remasterNotice=aspectNotice=true;
         remastered()=!remastered();
+        camera()={};
         widePlate=flight=false;
         GlideMsg("Remaster toggle: enabled=%d aspect=%s\n",int(remastered()),wideView() ? "16:9" : "4:3");
         return;
@@ -441,6 +486,7 @@ static void input(bool chord,bool click,bool focused,bool wDown=false,DWORD now=
 
 static void swap(HDC dc) {
     resolve(dc);
+    camera().advance();
     hangarFrame=hangarBatch=interfaceBatch=cameraBatch=cameraFrame=flight=false;
     if (!drawable) return;
     DWORD process=0;
@@ -453,6 +499,7 @@ static void swap(HDC dc) {
 }
 
 static void close() {
+    camera()={};
     qHeld=qDebouncing=remasterNotice=false;
     aspectNotice=debouncing=hangarFrame=hangarBatch=interfaceBatch=false;
     cameraBatch=cameraFrame=flight=aspectHover=keyHeld=buttonHeld=false;

@@ -349,6 +349,18 @@ def integrate(directory):
         OGLRender.NumberOfTriangles = 0;
         return;
     }
+    if (overlay != frontend::Screen::Count || cabin == canopy::Staging)
+        presentation::camera()={};
+    // GNAV backgrounds use additive blending and may disable depth writes.
+    if (roomArt && presentation::camera().hangar && cabin == canopy::Original &&
+        OpenGL.Texture && !use_two_tex && OpenGL.Blend && OpenGL.SrcBlend == GL_SRC_ALPHA &&
+        Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
+        rooms::draw(material, OGLRender.TVertex, OGLRender.TColor,
+                    OGLRender.TTexture, OGLRender.NumberOfTriangles))
+    {
+        OGLRender.NumberOfTriangles = 0;
+        return;
+    }
     bool backdrop = false;
     // Classify the original W-buffer vertices before placement can defer
     // a hull. The camera projection also applies to the eventual flush.
