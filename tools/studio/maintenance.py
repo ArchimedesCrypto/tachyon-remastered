@@ -6,12 +6,15 @@ from .wings import under, across, blade_depth, edge, port, quad, seam, skin, sta
 
 # y, half-width and height of the dark belly plate.
 BELLY = [
-    (-5.42, 0.092, -0.185),
-    (-4.6, 0.185, -0.268),
-    (-2.5, 0.355, -0.425),
-    (0.5, 0.565, -0.597),
-    (3.2, 0.74, -0.728),
-    (5.86, 0.72, -0.805),
+    (-5.42, 0.092, -0.240),
+    (-4.6, 0.185, -0.342),
+    (-3.45, 0.28, -0.460),
+    (-2.5, 0.355, -0.502),
+    (-0.55, 0.49, -0.666),
+    (0.5, 0.565, -0.630),
+    (3.2, 0.74, -0.606),
+    (4.3, 0.74, -0.624),
+    (5.86, 0.72, -0.566),
 ]
 
 
@@ -21,7 +24,7 @@ def belly(x, y):
 
 
 def port_floor(x, y):
-    return port(x, y) - blade_depth(y)
+    return port(x, y) - blade_depth(x, y)
 
 
 def delta_floor(x, y):

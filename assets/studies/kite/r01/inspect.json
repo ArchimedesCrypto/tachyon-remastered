@@ -3,7 +3,7 @@
   "models": {
     "far": {
       "batches": 9,
-      "bytes": 3842900,
+      "bytes": 3844964,
       "materials": [
         "Ceramic",
         "Copper",
@@ -25,7 +25,7 @@
         -1.0,
         -6.75
       ],
-      "sha256": "eaa7edd06a41fde9022f51f88a6d5a1c2d3917fb189ff329e3b76d533e584942",
+      "sha256": "eb0609de826fe2e35189673d884f5cd4facec35160fcd40b8c13f672f693175f",
       "textures": {
         "Ceramic base": {
           "height": 512,
@@ -58,12 +58,12 @@
           "width": 1024
         }
       },
-      "triangles": 8884,
-      "vertices": 11757
+      "triangles": 8940,
+      "vertices": 11811
     },
     "near": {
       "batches": 9,
-      "bytes": 8988272,
+      "bytes": 9000632,
       "materials": [
         "Ceramic",
         "Copper",
@@ -85,7 +85,7 @@
         -1.0,
         -6.75
       ],
-      "sha256": "413d1198824b008328b33d0beeeff1251af707b8233748590e7a49b1ea15eb5b",
+      "sha256": "8fcc6ae1f4a16a4a86a6cbb893237af80df499961ab0eb04db86a7046625666a",
       "textures": {
         "Ceramic base": {
           "height": 512,
@@ -118,16 +118,16 @@
           "width": 1024
         }
       },
-      "triangles": 112260,
-      "vertices": 143384
+      "triangles": 112430,
+      "vertices": 143735
     }
   },
   "near_far_iou_2048": {
-    "front": 0.9859427255304412,
-    "hero": 0.9907730895445785,
-    "rear": 0.9861992459951462,
-    "side": 0.9888224659197382,
+    "front": 0.9859315538936845,
+    "hero": 0.9907633252595646,
+    "rear": 0.9861070591875525,
+    "side": 0.9886979463776383,
     "top": 0.9942437802335451
   },
-  "shp1_bytes": 20059076
+  "shp1_bytes": 20074748
 }
