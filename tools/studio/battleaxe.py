@@ -113,6 +113,10 @@ def spine(k):
     k.group = "03 fuselage"
 
     def section(y, a, za, b, zb, c, zc, d, zd):
+        if not k.fine:
+            za += 2
+            zb += 2
+            zd -= 2
         return both([(a, y, za), (b, y, zb), (c, y, zc), (d, y, zd)])
 
     rows = [
@@ -161,6 +165,9 @@ def spine(k):
     for s in (-1, 1):
 
         def block(y, w, z, foot=2.0):
+            if not k.fine:
+                z += 3
+                w += 3
             return [
                 (42, y, z - 14),
                 (62, y, z),
@@ -201,6 +208,8 @@ def fin(k):
         both([(12, 566, 124), (28, 568, 88), (32, 568, 66)]),
         both([(5, 648, 82), (14, 664, 72), (18, 668, 62)]),
     ]
+    if not k.fine:
+        rows = [[(x * 1.10, y, z) for x, y, z in row] for row in rows]
     k.hull(rows, "pylon", RUST, size=46, busy=0.4, trim=(0, 5), ends=("Brass", "Brass"))
     if k.fine:
         # Raised chevron ribs under the blade.
@@ -213,6 +222,10 @@ def fin(k):
     k.group = "06 axe fin"
 
     def rib(y0, z0, w0, y1, z1, w1):
+        # Include the raised blade skins in the single distant rib.
+        if not k.fine:
+            w0 += 1.3
+            w1 += 1.8
         return [(-w0, y0, z0), (-w1, y1, z1), (w1, y1, z1), (w0, y0, z0)]
 
     # Foot station, height and half-width, then the same for the crest.
@@ -268,7 +281,7 @@ BOOST = (
 
 def nacelle(k, s):
     k.group = "07 nacelle port" if s > 0 else "08 nacelle starboard"
-    rows = [oval(x, y, z, w) for y, x, z, w, _ in BOOST]
+    rows = [oval(x, y, z, w if k.fine else w + 2) for y, x, z, w, _ in BOOST]
 
     def paint(j, i):
         name = BOOST[j][4]
@@ -311,6 +324,8 @@ def wing(k, s):
         [(88, y, -86), (x - 14, y, -96), (x, y, -104), (x - 6, y, -118), (88, y, -132)]
         for y, x in ((222, 208), (300, 259), (466, 224), (588, 168), (650, 106))
     ]
+    if not k.fine:
+        rows = [[(x, y, z + (2 if i < 2 else -2)) for i, (x, y, z) in enumerate(row)] for row in rows]
     f = k.hull(rows, "root", PALE, s, 58, 0.4, ends=("Titanium", "Titanium"), trim=(1, 2))
     k.louvre(f[1, 0], (0.60, 0.3, 0.86, 0.62), 6, upright=False, high=4.0)
     k.hatch(f[2, 0], (0.42, 0.2, 0.8, 0.6), "Titanium")
@@ -318,6 +333,8 @@ def wing(k, s):
     k.group = "10 wing " + side
 
     def rib(x, lead, trail, z, thick):
+        if not k.fine:
+            thick += 3
         chord = trail - lead
         return [
             (x, lead, z - 0.35 * thick),
@@ -344,10 +361,12 @@ def wing(k, s):
             k.band("Titanium", f[j, 1], (0.84, 0, 0.87, 1), 3.5, 3)
         k.slots(f[1, 2], (0.55, 0.22, 0.85, 0.36), 3)
         k.port_ring(f[0, 2], 0.72, 0.62, 9, 4.2)
-        # The actuator and a flap hinge line sit behind the mustard edge.
-        k.pipe("Titanium", [(230, 392, -100), (320, 420, -128), (404, 452, -156)], 6, s)
-        for x, y, z in ((250, 400, -108), (322, 422, -130), (392, 448, -153)):
-            k.box("Brass", (s * x, y, z), (12, 16, 14), 0.02)
+    # The actuator stands above the wing even at a distance.
+    actuator = flip(s, [(230, 392, -100), (320, 420, -128), (404, 452, -156)])
+    for a, b in zip(actuator, actuator[1:]):
+        k.beam("Titanium", a, b, 6, 6, 0.012)
+    for x, y, z in ((250, 400, -108), (322, 422, -130), (392, 448, -153)):
+        k.box("Brass", (s * x, y, z), (12, 16, 14), 0.02)
     k.lamp(f[1, 1], 0.45, 0.93)
 
 
@@ -383,7 +402,7 @@ def gun(k, s):
         name = table[j][2]
         return PALE if name == "Ceramic" else (("Titanium", 0.8), ("Brass", 0.2)) if name == "Titanium" else name
 
-    rows = [oval(x, y, z, w) for y, w, _ in table]
+    rows = [oval(x, y, z, w if k.fine else w + 1.6) for y, w, _ in table]
     f = k.hull(rows, "gun", paint, s, 50, 0.6, trim=range(8) if k.fine else (), ends=("Ink", "Titanium"))
     top = f[1, 1]
     k.slots(top, (0.2, 0.16, 0.8, 0.42), 3)
@@ -414,6 +433,8 @@ def keel(k):
         [(-26, 214, z), (0, 186, z), (26, 214, z), (30, 372, z), (0, 432, z), (-30, 372, z)]
         for z in (-100, -140, -178)
     ]
+    if not k.fine:
+        rows = [[(x * 1.07, y, z) for x, y, z in row] for row in rows]
     k.hull(rows, "neck", STEEL, size=50, busy=0.4, trim=(1,))
 
     k.group = "14 ventral thruster"
@@ -423,7 +444,7 @@ def keel(k):
         name = table[j][2]
         return STEEL if name == "Titanium" else name
 
-    rows = [oval(0, y, KEEL, w) for y, w, _ in table]
+    rows = [oval(0, y, KEEL, w if k.fine else w + 1.8) for y, w, _ in table]
     f = k.hull(rows, "ventral", paint, 1, 48, 0.5, trim=range(8) if k.fine else (), ends=("Ochre", "Titanium"))
     k.muzzle("Ochre", 0, 142, KEEL, 27, 37, 34)
     for i in (0, 2, 4, 6):
@@ -435,6 +456,8 @@ def keel(k):
         for z in (-236, -270)
     ]
     rows.append([(-9, 192, -306), (0, 182, -306), (9, 192, -306), (10, 380, -302), (0, 392, -302), (-10, 380, -302)])
+    if not k.fine:
+        rows = [[(x * 1.18, y, z) for x, y, z in row] for row in rows]
     f = k.hull(rows, "keel", STEEL, size=50, busy=0.3, ends=(False, "Titanium"), trim=(1,))
     if k.fine:
         for i in (2, 5):
@@ -445,6 +468,8 @@ def keel(k):
         k.group = "15 strut port" if s > 0 else "16 strut starboard"
 
         def rib(x, lead, trail, z, thick, tilt=0.0):
+            if not k.fine:
+                thick += 2
             return [
                 (x, lead, z - 0.1 * thick),
                 (x + tilt, lead + 10, z + 0.6 * thick),
@@ -468,6 +493,9 @@ def keel(k):
             [(384, 440, -296), (380, 452, -270), (380, 584, -270), (384, 592, -296)],
             [(430, 456, -248), (414, 464, -232), (414, 574, -232), (430, 582, -248)],
         ]
+        if not k.fine:
+            # Include both trim rails on the upward turn.
+            rows = [[(x, y, z + (-2 if i in (0, 3) else 2)) for i, (x, y, z) in enumerate(row)] for row in rows]
         f = k.hull(rows, "elbow", lambda j, i: PALE if i == 3 else "Brass" if i == 0 else STEEL, s, 60, 0.2, ends=("Titanium", False), trim=(0, 3))
         k.louvre(f[1, 1], (0.3, 0.3, 0.7, 0.6), 5, high=3.6)
         k.pipe("Titanium", [(40, 408, -228), (180, 490, -252), (346, 600, -284)], 5, s)

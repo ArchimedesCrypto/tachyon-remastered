@@ -234,6 +234,8 @@ def shoulder(k, s):
     k.group = "06 stub wing " + side
 
     def rib(x, lead, trail, top, low):
+        if not k.fine:
+            low -= 2
         return [
             (x, lead, top - 3),
             (x, lead + 26, top + 4),
@@ -254,6 +256,11 @@ def pod(k, s):
     k.group = "07 weapon pod port" if s > 0 else "08 weapon pod starboard"
 
     def section(y0, y1, a, b, za, zb, thick, lift=6):
+        # Fold the upper and lower armour into the distant pod section.
+        if not k.fine:
+            za += 1
+            zb += 1
+            thick += 3
         m = (a + b) / 2
         return [
             (a, y0, za),
@@ -300,6 +307,10 @@ def gun(k, s):
     k.group = "09 gun pod port" if s > 0 else "10 gun pod starboard"
 
     def section(y0, y1, a, b, top, low):
+        if not k.fine:
+            a -= 2
+            b += 2
+            low -= 2.5
         return [(a, y0, top), (b - 8, y1, top + 2), (b, y1, top - 14), (b, y1, low + 14), (b - 10, y1, low), (a, y0, low)]
 
     rows = [
@@ -336,6 +347,11 @@ def engines(k, s):
     k.group = "11 engine deck " + side
 
     def section(y, a, za, b, zb, c, zc, d, zd):
+        if not k.fine:
+            zb += 2
+            zc += 2
+            c += 1
+            d += 2
         return [(a, y, za - 12), (a + 8, y, za), (b, y, zb), (c, y, zc), (d, y, zd), (d - 8, y, zd - 34), (a, y, -92)]
 
     rows = [
@@ -395,7 +411,7 @@ def engines(k, s):
         name = table[j][2]
         return dark if name == "Titanium" else name
 
-    rows = [oval(SIDE[0], y, SIDE[1], r, count=12) for y, r, _ in table]
+    rows = [oval(SIDE[0], y, SIDE[1], r if k.fine else r + 1.5, count=12) for y, r, _ in table]
     f = k.hull(rows, "thruster", shade, s, 50, 0.35, bolts=False, ends=("Titanium", "Titanium"))
     c = (s * SIDE[0], 0, SIDE[1])
     for y in (908, 960, 1008, 1072, 1136, 1186, 1254, 1290) if k.fine else ():
@@ -441,6 +457,8 @@ def stern(k):
         [(-10, 1160, 138), (-5, 1156, 182), (5, 1156, 182), (10, 1160, 138)],
         [(-4, 1232, 132), (-2, 1200, 170), (2, 1200, 170), (4, 1232, 132)],
     ]
+    if not k.fine:
+        rows = [[(x + (2 if x > 0 else -2), y, z) for x, y, z in row] for row in rows]
     k.hull(rows, "mast", RUST, size=40, busy=0.3, trim=(1, 2), ends=("Brass", "Brass"))
     rows = [
         [(-2, 1064, 206), (-1.5, 1066, 210), (1.5, 1066, 210), (2, 1064, 206)],
@@ -448,6 +466,8 @@ def stern(k):
         [(-6, 1164, 178), (-3, 1168, 206), (3, 1168, 206), (6, 1164, 178)],
         [(-3, 1206, 164), (-2, 1226, 176), (2, 1226, 176), (3, 1206, 164)],
     ]
+    if not k.fine:
+        rows = [[(x + (2 if x > 0 else -2), y, z) for x, y, z in row] for row in rows]
     k.hull(rows, "mast head", RUST, size=40, busy=0.2, trim=(1, 2), ends=("Brass", "Brass"))
     # Center drive.
     rows = [oval(0, y, CENTER[1], r, count=12) for y, r in ((1272, 50), (1300, 50), (1326, 47))]
@@ -462,6 +482,9 @@ def fin(k, s):
     k.group = "14 tail fin port" if s > 0 else "15 tail fin starboard"
 
     def rib(lead, trail, z0, z1, thick):
+        if not k.fine:
+            thick += 1.6
+
         def at(t, h):
             return (*(p + (q - p) * t for p, q in zip(lead, trail)), z0 + (z1 - z0) * t + h)
 
@@ -488,6 +511,8 @@ def keel(k):
     k.group = "16 keel"
 
     def section(y, a, b, zb, c, zc):
+        if not k.fine:
+            zc -= 2
         return both([(a, y, 40), (b, y, 30), (b + 4, y, zb), (c, y, zc)])
 
     rows = [
