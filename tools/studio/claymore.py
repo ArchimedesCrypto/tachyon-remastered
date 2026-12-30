@@ -11,8 +11,9 @@ Stations are in layout units of 1.104 cm. Y starts just ahead of the nose.
 
 from math import cos, sin, tau
 
-from .bora_heavy import RUST, STEEL, TILING, Forge, oval, weather
+from .bora_heavy import RUST, STEEL, TILING, lerp, oval, weather
 from .sable import Face, both, flip, mix
+from .warhammer import ProfileForge
 
 ORIGIN = (691.0, -10.0)  # Layout station and height placed at the studio origin.
 SIDE = (184.0, -99.0)
@@ -162,6 +163,8 @@ def spine(k):
             return SMOKE
         return (("Titanium", 0.60), ("Ceramic", 0.32), ("Brass", 0.08))
 
+    if not k.fine:
+        rows = [[(x, y, z + (5 if y == 842 else 0)) for x, y, z in row] for row in rows]
     f = k.hull(rows, "spine", paint, size=58, busy=0.35, skip=((5, 7),), trim=(0, 7))
     k.band("Ochre", f[0, 7], (0.16, 0.0, 0.84, 1), 3.5, 2)
     k.band("Ink", f[0, 7], (0.0, 0.97, 1.0, 1.0), 3.8)
@@ -299,8 +302,8 @@ def pod(k, s):
     k.lamp(f[1, 2], 0.5, 0.5)
     # Missile tubes behind the red lip.
     for x, y, z in ((330, 350, -140), (360, 355, -151), (391, 360, -162)):
-        k.ring("Titanium", (s * x, y - 1, z), 9, 6, 7, "y", 0, 18 if k.fine else 10)
-        k.drum("Ink", (s * x, y, z), 7, 4, "y", 0, 18 if k.fine else 8)
+        k.ring("Titanium", (s * x, y - 1, z), 9, 6, 7, "y", 0, 16 if k.fine else 10)
+        k.drum("Ink", (s * x, y, z), 7, 4, "y", 0, 16 if k.fine else 8)
 
 
 def gun(k, s):
@@ -335,11 +338,12 @@ def gun(k, s):
         k.beam("Brass", (s * (112 + 4 * i), 372 + 20 * i, -106 + 5 * i), (s * (190 - i), 372 + 20 * i, -106 + 5 * i), 5, 6)
     # Four barrels leave the slanted front, two over two.
     for x, tip, root in ((165, 33, 122), (122, 45, 138)):
-        for z in (-156, -184):
-            k.barrel(s * x, tip, z, root - tip + 6, 5.2)
+        k.group = "17 outer cannon" if x == 165 else "18 inner cannon"
+        for z in (-164, -176):
+            k.barrel(s * x, tip, z, root - tip + 6, 4)
             if k.fine:
-                k.ring("Ink", (s * x, root - 2, z), 11, 5, 12, "y", 0, 16)
-                k.ring("Titanium", (s * x, root - 7, z), 12, 9, 6, "y", 0, 16)
+                k.ring("Ink", (s * x, root - 2, z), 5.9, 4.5, 12, "y", 0, 16)
+                k.ring("Titanium", (s * x, root - 7, z), 6, 5, 6, "y", 0, 16)
 
 
 def engines(k, s):
@@ -419,7 +423,8 @@ def engines(k, s):
     for i in (0, 3, 6, 9):
         k.louvre(f[4, i], (0.2, 0.2, 0.8, 0.8), 7, upright=False, high=4.4)
     # Finned collar around the burning nozzle.
-    k.lathe("Ink", c, "y", [(1324, 58), (1356, 58), (1356, 48), (1324, 48)], 36)
+    collar = 58 if k.fine else 62
+    k.lathe("Ink", c, "y", [(1324, collar), (1356, collar), (1356, 48), (1324, 48)], 36 if k.fine else 20)
     k.lathe("Titanium", c, "y", [(1352, 61), (1361, 60), (1361, 50), (1352, 50)], 36, 0.008)
     for i in range(22 if k.fine else 0):
         q = tau * (i + 0.5) / 22
@@ -441,6 +446,8 @@ def stern(k):
         section(1236, 42, 138, 84, 116, 104, 56),
         section(1290, 34, 116, 56, 104, 70, 50, 0),
     ]
+    if not k.fine:
+        rows = [[(x, y, z + (2 if z > 100 else 0)) for x, y, z in row] for row in rows]
     f = k.hull(rows, "stern", RUST, size=46, busy=0.45, trim=(0, 1, 5, 6), ends=("Brass", "Titanium"))
     for i, flat in ((0, 0), (6, 1)):
         box = side_box(flat)
@@ -458,7 +465,7 @@ def stern(k):
         [(-4, 1232, 132), (-2, 1200, 170), (2, 1200, 170), (4, 1232, 132)],
     ]
     if not k.fine:
-        rows = [[(x + (2 if x > 0 else -2), y, z) for x, y, z in row] for row in rows]
+        rows = [[(x + (3 if x > 0 else -3), y, z + 2) for x, y, z in row] for row in rows]
     k.hull(rows, "mast", RUST, size=40, busy=0.3, trim=(1, 2), ends=("Brass", "Brass"))
     rows = [
         [(-2, 1064, 206), (-1.5, 1066, 210), (1.5, 1066, 210), (2, 1064, 206)],
@@ -467,7 +474,7 @@ def stern(k):
         [(-3, 1206, 164), (-2, 1226, 176), (2, 1226, 176), (3, 1206, 164)],
     ]
     if not k.fine:
-        rows = [[(x + (2 if x > 0 else -2), y, z) for x, y, z in row] for row in rows]
+        rows = [[(x + (3 if x > 0 else -3), y, z + 2) for x, y, z in row] for row in rows]
     k.hull(rows, "mast head", RUST, size=40, busy=0.2, trim=(1, 2), ends=("Brass", "Brass"))
     # Center drive.
     rows = [oval(0, y, CENTER[1], r, count=12) for y, r in ((1272, 50), (1300, 50), (1326, 47))]
@@ -483,7 +490,7 @@ def fin(k, s):
 
     def rib(lead, trail, z0, z1, thick):
         if not k.fine:
-            thick += 1.6
+            thick += 2
 
         def at(t, h):
             return (*(p + (q - p) * t for p, q in zip(lead, trail)), z0 + (z1 - z0) * t + h)
@@ -521,7 +528,10 @@ def keel(k):
         section(1040, 60, 108, -84, 60, -118),
         section(1290, 46, 72, -40, 40, -62),
     ]
-    f = k.hull(rows, "keel", STEEL, size=66, busy=0.5, skip=tuple((j, i) for j in range(3) for i in (0, 6, 7)), ends=(False, "Titanium"))
+    if not k.fine:
+        # Carry the break in slope under the forward engine saddles.
+        rows.insert(2, section(858, 60, 110, -98, 63, -131))
+    f = k.hull(rows, "keel", STEEL, size=66, busy=0.5, skip=tuple((j, i) for j in range(len(rows) - 1) for i in (0, 6, 7)), ends=(False, "Titanium"))
     for j in range(2):
         k.louvre(f[j, 3], (0.25, 0.2, 0.75, 0.7), 10, upright=False, high=5)
     if k.fine:
@@ -535,8 +545,65 @@ def keel(k):
             k.box("Brass", (s * 132, y, -72), (52, 36, 40), 0.03)
 
 
+# Far shells include the thickness of omitted trim. Values are span scale,
+# height scale and vertical offset in metres, keyed by assembly number.
+FAR_TRIM = {
+    1: (.98, 1.015, -.01),    # nose
+    2: (1, 1.05, .003),
+    4: (1.01, 1, .008),
+    5: (1.01, .95, .03),      # shoulder armour
+    7: (1, 1, -.008),
+    8: (1, 1, -.008),
+    12: (1, 1, -.008),
+    14: (1, 1, -.015),
+    15: (1, 1, -.015),
+}
+
+
+def section(group, point):
+    """Loft the assembled plating and fittings together in studio metres."""
+    x, y, z = point
+    r = abs(x)
+    side = 1 if x >= 0 else -1
+    if group in (1, 2):
+        low, high = lerp(((-7.6, .19, -.14), (-6.2, .38, -.16), (-5.6, .43, .06),
+                          (-4.75, .45, .04), (-3.55, -.14, -.05)), y)
+        z += lerp(((-1.1, low), (.5, high)), z)[0]
+    elif group == 4:
+        z -= lerp(((-3, .12), (-1.27, .20), (0, .18), (.9, .12), (2, .33), (4, .26)), y)[0] * max(0, z / 1.6)
+    elif group == 5:
+        z *= .94
+    elif group in (7, 8):
+        lip = lerp(((-3.55, .39), (-3.35, .43), (-2.85, 0)), y)[0]
+        z += lip - lerp(((3.2, .22), (3.95, .29), (4.6, .13)), r)[0] * min(1, max(0, -z - .8))
+    elif group in (9, 10):
+        # Ease the gun fairing up behind the fixed muzzle plane.
+        z += lerp(((-7.2, 0), (-6.45, .35), (-5.6, .36), (-4.8, .44), (-2.6, .31)), y)[0]
+    elif group in (11, 12):
+        x -= side * lerp(((1, .13), (2.1, .20), (2.8, .04), (3.5, 0)), y)[0]
+        if group == 12:
+            z = -.98 + (z + .98) * .87
+    elif group == 13:
+        z -= lerp(((5.3, 0), (6.15, -.08), (7, 0)), y)[0] * min(1, max(0, z - .6))
+        z -= lerp(((.35, 0), (.45, .17)), r)[0] * max(0, min(1, z - .55))
+        z -= lerp(((.75, 0), (1.58, .12), (2.45, .01)), z)[0]
+    elif group in (14, 15):
+        y += lerp(((5.2, 0), (6.2, .22), (7, -.08)), y)[0]
+        z -= lerp(((3.04, .19), (3.3, 0)), r)[0]
+    elif group == 16:
+        rise, = lerp(((-2.8, -.12), (0, -.17), (.75, -.045), (2, .65),
+                      (3.5, .49), (4.85, .34), (6.2, .09)), y)
+        z += rise * min(1, max(0, -z / .8))
+    elif group in (17, 18):
+        # The full barrel and bore share one straight rake into the raised fairing.
+        tip = -7.26 if group == 17 else -7.13
+        z += .35 * (y - tip)
+    return x, y, z
+
+
 def build(fine):
-    k = Forge(fine, ORIGIN, idle=True)
+    k = ProfileForge(fine, ORIGIN, idle=True)
+    k.sharp_caps.add("13 stern housing")
     nose(k)
     spine(k)
     stern(k)
@@ -547,4 +614,4 @@ def build(fine):
         gun(k, sign)
         engines(k, sign)
         fin(k, sign)
-    return k
+    return k.fit(section, FAR_TRIM)

@@ -11,8 +11,9 @@ Stations are in layout units of 1.104 cm. Y starts at the tip of the cockpit.
 
 from math import cos, sin, tau
 
-from .bora_heavy import RUST, STEEL, TILING, Forge, oval, weather
+from .bora_heavy import RUST, STEEL, TILING, lerp, oval, weather
 from .sable import Face, both, flip
+from .warhammer import ProfileForge
 
 ORIGIN = (572.0, -8.0)  # Layout station and height placed at the studio origin.
 GUN = (447.0, -200.0)
@@ -36,6 +37,8 @@ def head(k):
         [(14, 185, -128), (13, 190, 46), (-98, 186, 17), (-111, 182, -50), (-104, 180, -122)],
         [(14, 272, -128), (13, 272, 60), (-103, 264, 22), (-113, 260, -50), (-106, 256, -122)],
     ]
+    if not k.fine:
+        rows = [[(x, y, z - (3 if z < -90 else 0)) for x, y, z in row] for row in rows]
     f = k.hull(
         rows, "head", skip=((0, 1), (1, 1)), ends=("Brass", False), trim=(1, 2, 4), size=48, busy=0.5
     )
@@ -114,9 +117,9 @@ def spine(k):
 
     def section(y, a, za, b, zb, c, zc, d, zd):
         if not k.fine:
-            za += 2
+            za += 3 if y < 894 else .5
             zb += 2
-            zd -= 2
+            zd -= 6 if y >= 894 else 2
         return both([(a, y, za), (b, y, zb), (c, y, zc), (d, y, zd)])
 
     rows = [
@@ -166,8 +169,8 @@ def spine(k):
 
         def block(y, w, z, foot=2.0):
             if not k.fine:
-                z += 3
-                w += 3
+                z += 2
+                w += 1
             return [
                 (42, y, z - 14),
                 (62, y, z),
@@ -206,10 +209,10 @@ def fin(k):
         both([(17, 336, 158), (34, 310, 86), (38, 306, 66)]),
         both([(17, 470, 138), (34, 460, 92), (38, 460, 70)]),
         both([(12, 566, 124), (28, 568, 88), (32, 568, 66)]),
-        both([(5, 648, 82), (14, 664, 72), (18, 668, 62)]),
+        both([(5, 662, 82), (14, 662, 72), (18, 662, 62)]),
     ]
     if not k.fine:
-        rows = [[(x * 1.10, y, z) for x, y, z in row] for row in rows]
+        rows = [[(x * 1.07, y, z) for x, y, z in row] for row in rows]
     k.hull(rows, "pylon", RUST, size=46, busy=0.4, trim=(0, 5), ends=("Brass", "Brass"))
     if k.fine:
         # Raised chevron ribs under the blade.
@@ -224,8 +227,9 @@ def fin(k):
     def rib(y0, z0, w0, y1, z1, w1):
         # Include the raised blade skins in the single distant rib.
         if not k.fine:
-            w0 += 1.3
-            w1 += 1.8
+            w0 += 1.35
+            w1 += 1.85
+            z1 += 2
         return [(-w0, y0, z0), (-w1, y1, z1), (w1, y1, z1), (w0, y0, z0)]
 
     # Foot station, height and half-width, then the same for the crest.
@@ -353,6 +357,8 @@ def wing(k, s):
             return "Ochre"
         return RUST if i == 2 else STEEL
 
+    if not k.fine:
+        rows = [[(x, y + (2 if i in (3, 4) else 0), z) for i, (x, y, z) in enumerate(row)] for row in rows]
     f = k.hull(rows, "wing", paint, s, 60, 0.2, trim=(3,), ends=(False, "Titanium"))
     if k.fine:
         for j in (0, 1):
@@ -420,7 +426,7 @@ def gun(k, s):
     k.exhaust(s * x, 676, z, 35, 34)
     k.ring("Titanium", (s * x, 688, z), 40, 34.5, 8, "y", 0.01, 36)
     k.ring("Brass", (s * x, 648, z), 43, 34, 6, "y", 0.008, 36)
-    for i in range(12 if k.fine else 0):
+    for i in range(12):
         q = tau * (i + 0.5) / 12
         a, b = 38.6 * cos(q), 38.6 * sin(q)
         k.beam("Ceramic", (s * x + a, 646, z + b), (s * x + a * 0.985, 688, z + b * 0.985), 7, 5, 0.012)
@@ -469,7 +475,7 @@ def keel(k):
 
         def rib(x, lead, trail, z, thick, tilt=0.0):
             if not k.fine:
-                thick += 2
+                thick += 3
             return [
                 (x, lead, z - 0.1 * thick),
                 (x + tilt, lead + 10, z + 0.6 * thick),
@@ -501,8 +507,59 @@ def keel(k):
         k.pipe("Titanium", [(40, 408, -228), (180, 490, -252), (346, 600, -284)], 5, s)
 
 
+# Far shells include the thickness of omitted trim. Values are span scale,
+# height scale and vertical offset in metres, keyed by assembly number.
+FAR_TRIM = {
+    4: (1.005, 1.015, -.013),  # engine blocks
+    5: (1, 1.08, -.07),        # pylon
+    6: (.98, 1, -.008),        # blade
+    7: (1, 1, .008),
+    8: (1, 1, .008),
+    9: (1.01, 1.03, .033),     # root
+    10: (.995, 1, .008),
+}
+
+
+def section(group, point):
+    """Loft the assembled plating and fittings together in studio metres."""
+    x, y, z = point
+    r = abs(x)
+    side = 1 if x >= 0 else -1
+    if group <= 2:
+        if group == 1:
+            y -= lerp(((-5.6, .1), (-5, 0)), y)[0]
+        z -= lerp(((-6, .09), (-5, .05), (-4, 0)), y)[0] * max(0, min(1, z + 1))
+    elif group == 3:
+        # Boom underside and dorsal rail converge at the exhaust.
+        low, high = lerp(((-2, 0, 0), (-.55, .13, 0), (.6, -.06, 0),
+                          (1.75, -.04, -.14), (2.9, -.09, -.26),
+                          (4, -.18, -.26), (5.2, -.13, -.19), (6.34, 0, 0)), y)
+        z += lerp(((-.45, low), (.45, high)), z)[0]
+        x *= lerp(((.75, 1), (3.55, .95)), y)[0]
+    elif group == 4:
+        z *= 1 + lerp(((.7, .23), (1.55, .045)), r)[0]
+    elif group in (5, 6):
+        y -= lerp(((-4.7, .32), (-3.8, .42), (-2.85, 0)), y)[0]
+        z += lerp(((-4, 0), (-2, -.06), (-.5, -.14), (.5, -.04)), y)[0]
+    elif group in (7, 8):
+        x -= side * lerp(((-5.3, .06), (-4.5, 0)), y)[0]
+    elif group in (9, 10):
+        y -= lerp(((1, .27), (4.5, -.065)), r)[0]
+        z += lerp(((1.1, 0), (2.89, .095), (4.57, -.08)), r)[0]
+    elif group in (11, 12):
+        z = -2.12 + (z + 2.12) * .88
+        y += lerp(((1.15, 0), (1.32, .1)), y)[0]
+    elif group == 14:
+        z -= lerp(((-4.3, .13), (-3.8, .08), (-2.85, 0), (-2.5, .02), (-1.7, .14), (-1.26, 0)), y)[0]
+    elif group >= 15:
+        z += lerp(((.3, -.09), (1.99, -.135), (3.89, -.04), (4.23, -.03), (4.7, .13)), r)[0]
+        y -= lerp(((1.99, .04), (3.89, .29), (4.75, 0)), r)[0]
+    return x, y, z
+
+
 def build(fine):
-    k = Forge(fine, ORIGIN, idle=True)
+    k = ProfileForge(fine, ORIGIN, idle=True)
+    k.sharp_caps.update(("05 fin pylon", "06 axe fin"))
     head(k)
     cockpit(k)
     spine(k)
@@ -512,4 +569,4 @@ def build(fine):
         nacelle(k, sign)
         wing(k, sign)
         gun(k, sign)
-    return k
+    return k.fit(section, FAR_TRIM)
