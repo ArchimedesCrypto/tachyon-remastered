@@ -498,15 +498,20 @@ class Yard(Kit):
                 ]
                 self.pad("Titanium", frame, spot, lift, lift + 0.037)
 
-    def spar(self, finish, beam, s=1, frame="Ink"):
+    def spar(self, finish, beam, s=1, frame="Ink", *, plating=0.0):
         """The solid core of a beam. Distant levels paint the core and carry no plates."""
+        if plating and not self.fine:
+            # Include the missing cladding in the distant core.
+            dx = plating / UNIT
+            beam = Spar([(y, a - dx, b + dx, lo - plating, hi + plating, c + 0.5 * plating)
+                         for y, a, b, lo, hi, c in beam.table])
         rows = [beam.ring(row[0]) for row in beam.table]
         self.loft(frame if self.fine else finish, [[(s * x, y, z) for x, y, z in r] for r in rows])
 
-    def vane(self, finish, wing, s=1, frame="Ink"):
+    def vane(self, finish, wing, s=1, frame="Ink", *, plating=0.0):
         """The solid core of a lifting surface. Distant levels paint it and carry no plates."""
         spots = [row[0] for row in wing.table]
-        count, shrink = (12, 0.008) if self.fine else (4, 0.0)
+        count, shrink = (12, 0.008) if self.fine else (4, -plating)
         rings = [[(s * x, y, z) for x, y, z in wing.ring(spot, count, shrink)] for spot in spots]
         self.loft(frame if self.fine else finish, rings)
 
@@ -554,9 +559,9 @@ class Yard(Kit):
                     depth=0.03,
                 )
 
-    def body(self, hull, stations, opening=None, sink=0.8):
+    def body(self, hull, stations, opening=None, sink=0.8, *, far_segments=8):
         """The dark core of a fuselage, hollowed under a canopy given as (y, half-breadth)."""
-        n = 18 if self.fine else 8
+        n = 18 if self.fine else far_segments
         rings = []
         for y in stations:
             w, deck, chine, skirt, bw, bottom = hull.row(y)
@@ -592,9 +597,9 @@ class Yard(Kit):
         for i in (-1, 0, 1):
             self.box("Drive", spot(i * 0.15, -0.415, -0.21), (0.11 * q, 0.012, 0.07 * q))
 
-    def bell(self, x, z, radius, end, long=1.3, count=44):
-        """A recessed exhaust: ribbed petals, a dark throat and a glowing deck deep inside."""
-        n, r = count if self.fine else 36, radius
+    def bell(self, x, z, radius, end, long=1.3, count=44, *, idle=False):
+        """A recessed exhaust: ribbed petals, a dark throat and an optional glowing deck."""
+        n, r = count if self.fine else (18 if idle else 36), radius
         p = (x, along(end), z)
         self.lathe(
             "Titanium",
@@ -615,9 +620,13 @@ class Yard(Kit):
         self.lathe(
             "Ink", p, "y", [(-0.04, r * 0.90), (-0.04, r * 0.85), (-deep, r * 0.72), (-deep, r * 0.95)], n
         )
-        # A glowing dish: hot rim up the throat wall, brightest on the axis.
+        # A recessed dish behind the liner. Idle engines leave emission to flight effects.
         dish = [(-deep - 0.03, r * 0.80), (-0.46 * deep, r * 0.80), (-0.52 * deep, r * 0.76)]
-        self.lathe("Signal", p, "y", [*dish, (-deep, r * 0.62)], n, 0, False)
+        if idle and not self.fine:
+            # The liner hides the rim at distance. Only close the back of the throat.
+            self.drum("Ink", (x, p[1] - deep, z), r * 0.80, 0.03, "y", 0, n)
+        else:
+            self.lathe("Ink" if idle else "Signal", p, "y", [*dish, (-deep, r * 0.62)], n, 0, False)
         if not self.fine:
             return
         self.ring("Titanium", (x, p[1] - deep * 0.82, z), r * 0.66, r * 0.60, 0.05, "y", 0, n)
@@ -733,9 +742,10 @@ def density(surface, region, grain):
     return max(1, min(24, round(w / grain))), max(1, min(40, round(h / grain)))
 
 
-def weather(paints, seed, flame=None):
+def weather(paints, seed, flame=None, *, palette=None, trim=None):
     """Cool worn alloy, gunmetal and patchy GalSpan teal for one hull. Runs inside Blender.
 
+    Palette selects steel, charcoal and enamel base colors. Trim overrides the pale inlays.
     Flame gives the pitch between exhausts and the height of their axis in metres. One tile of
     the light map spans that pitch, so its hot spot lands on every nozzle.
     """
@@ -744,6 +754,7 @@ def weather(paints, seed, flame=None):
 
     from .finishes import brushed, linear, rgb, texture
 
+    steel, charcoal, enamel = palette or ("b9bbb9", "7c7f86", "1b6d88")
     size = 1024
     rng = np.random.default_rng(seed)
     fy, fx = np.meshgrid(np.fft.fftfreq(size) * size, np.fft.rfftfreq(size) * size, indexing="ij")
@@ -794,9 +805,15 @@ def weather(paints, seed, flame=None):
     worn = step(cloud(5, 1.4) + 0.55 * fleck + 0.35 * streak, 1.7, 3.4)
     bright = step(cloud(18, 1.1) + 0.3 * grit, 1.7, 2.5)
 
+    if palette:
+        # Long oil runs collect in the coarse mottling and dull the exposed alloy.
+        oil = step(cloud(9, 1.25, 12) + 0.7 * drift, 0.85, 2.8)
+        soot = 1 - (1 - soot) * (1 - 0.68 * oil)
+        streak = 1.45 * streak - 1.8 * oil
+
     # Pale armour: silver alloy, faint brown grime and rubbed highlights.
-    pale = np.array(rgb("b9bbb9")) * (1 + 0.055 * mottle + 0.045 * streak + 0.035 * grit)
-    pale = blend(blend(pale, "5d5953", 0.42 * soot), "dfe2e1", 0.5 * bright)
+    pale = np.array(rgb(steel)) * (1 + 0.055 * mottle + 0.045 * streak + 0.035 * grit)
+    pale = blend(blend(pale, "332f29" if palette else "5d5953", 0.42 * soot), "dfe2e1", 0.5 * bright)
     surface(
         "Ceramic",
         pale,
@@ -804,7 +821,7 @@ def weather(paints, seed, flame=None):
         0.72 - 0.25 * soot + 0.12 * bright,
     )
     # Outer plates: cooler, darker gunmetal with streaks of soot.
-    gun = np.array(rgb("7c7f86")) * (1 + 0.075 * mottle + 0.06 * streak + 0.05 * grit)
+    gun = np.array(rgb(charcoal)) * (1 + 0.075 * mottle + 0.06 * streak + 0.05 * grit)
     gun = blend(blend(gun, "2f2e30", 0.45 * soot), "aab0b6", 0.5 * bright)
     surface(
         "Titanium",
@@ -814,8 +831,8 @@ def weather(paints, seed, flame=None):
     )
     # Teal enamel: sun-bleached clouds, dark oil and chips down to the alloy.
     bleach = step(0.6 * mottle + 0.45 * drift + 0.45 * fleck + 0.3 * streak, -0.6, 2.6)
-    teal = np.array(rgb("1b6d88")) * (1 + 0.05 * grit + 0.06 * streak)
-    teal = blend(blend(teal, "5fa6bc", 0.6 * bleach), "0b3445", 0.6 * soot)
+    teal = np.array(rgb(enamel)) * (1 + 0.05 * grit + 0.06 * streak)
+    teal = blend(blend(teal, "566c71" if palette else "5fa6bc", 0.6 * bleach), "192428" if palette else "0b3445", 0.6 * soot)
     teal = blend(teal, "a9b6b8", 0.8 * worn)
     surface(
         "Lagoon",
@@ -826,7 +843,7 @@ def weather(paints, seed, flame=None):
     for name, code, metallic, roughness in (
         ("Ink", "1d2126", 0.7, 0.5),
         ("Glass", "101a22", 0.4, 0.06),
-        ("Pearl", "d6dad9", 0.45, 0.40),
+        ("Pearl", trim or ("b3b3b6" if palette else "d6dad9"), 0.72 if trim else 0.45, 0.40),
     ):
         shader = paints[name].node_tree.nodes["Principled BSDF"]
         shader.inputs["Base Color"].default_value = (*linear(rgb(code)), 1)
