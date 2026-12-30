@@ -70,6 +70,7 @@ inline const fleet_drives::Hull* enginesFor(registration::Hull hull) {
 }
 struct Cluster { Nozzle nozzles[4]; unsigned count=0; Vec aft{}; };
 Cluster authoritativeCluster(const engine_bridge::Instance& i);
+bool authoritativeReady();
 unsigned drawAuthoritative(const engine_bridge::Instance& i);
 
 inline Cluster cluster(const Frame& measured) {

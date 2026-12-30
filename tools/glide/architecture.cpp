@@ -96,7 +96,7 @@ yard::Finish launchBay(const materials::Key& k,const TVertexStruct* v,long count
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return yard::None;
     for (long i=0;i<count;++i) {
         const auto& t=v[i];
-        if (t.az>1./500 || t.bz>1./500 || t.cz>1./500) return finish;
+        if (t.az>1./1600 || t.bz>1./1600 || t.cz>1./1600) return finish;
     }
     return yard::None;
 }
