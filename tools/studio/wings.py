@@ -91,9 +91,9 @@ def starboard(x, y):
     return -0.11 - 0.125 * span + lift + 0.024 * 4 * chord * (1 - chord)
 
 
-def skin(k, finish, rows, height, lift, depth, bevel=0):
+def skin(k, finish, rows, height, lift, depth, bevel=0, *, keep_span=False):
     """A closed sheet draped over a surface. Rows are equal runs of (x, y)."""
-    if not k.fine and len(rows[0]) > 2:
+    if not k.fine and not keep_span and len(rows[0]) > 2:
         # Distant sheets keep their edges, and one middle line only on the wide panels.
         last = len(rows[0]) - 1
         rows = [[r[i] for i in ((0, (last + 1) // 2, last) if last > 2 else (0, last))] for r in rows]
@@ -496,7 +496,7 @@ def scythe(k):
         )
     ]
     # Coarse distant plates need more clearance below the paint.
-    clear = 0 if k.fine else 0.05
+    clear = 0 if k.fine else 0.02
     skin(k, "Lagoon", rows, port, 0.050 + clear, 0.045 + clear, 0.004)
     for fraction, tip in ((0.78, -3.56), (0.48, -2.26), (0.18, -1.42)):
         outer, inner_edge = trace(CRESCENT, tip)
@@ -657,7 +657,7 @@ def delta(k):
         ((-3.40, -1.47), (-4.44, -1.47), (-4.44, -0.56), (-3.40, 0.36)),
         ((-4.47, -1.47), (-5.42, -1.47), (-5.30, -1.40), (-4.47, -0.60)),
     ):
-        skin(k, "Titanium", quad(a, b, c, d, 2, 2), starboard, 0.038, 0.05, 0.009)
+        skin(k, "Titanium", quad(a, b, c, d, 2, 2), starboard, 0.038, 0.05, 0.009, keep_span=True)
     skin(
         k,
         "Ink",

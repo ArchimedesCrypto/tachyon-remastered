@@ -48,6 +48,16 @@ class KiteGeometry(unittest.TestCase):
                     self.assertAlmostEqual(min(axis), limits[0], delta=0.002)
                     self.assertAlmostEqual(max(axis), limits[1], delta=0.002)
                 ink = points("Ink")
+                for side in ("port", "starboard"):
+                    cx, end, cy = anchors[f"muzzle.{side}"]
+                    rim = [
+                        (x, y)
+                        for x, y, z in ink
+                        if abs(z + end) < 0.0001 and abs(x - cx) < 0.25 and abs(y - cy) < 0.06
+                    ]
+                    self.assertGreaterEqual(len(rim), 8)
+                    for axis, center in zip(zip(*rim), (cx, cy)):
+                        self.assertAlmostEqual((min(axis) + max(axis)) / 2, center, delta=0.001)
                 self.assertTrue(all(z > -6 for x, y, z in points("Signal")))
                 for name, (cx, end, cy) in exhaust.items():
                     lower = name.endswith(".lower")
@@ -105,7 +115,7 @@ class KiteGeometry(unittest.TestCase):
             with self.subTest(view=view):
                 camera = ocf_probe.frame(near, direction)
                 a, b = (ocf_probe.mask(mesh, camera, 2048) for mesh in (near, far))
-                self.assertGreaterEqual((a & b).sum() / (a | b).sum(), 0.95)
+                self.assertGreaterEqual((a & b).sum() / (a | b).sum(), 0.98)
 
     def test_full_resolution_driver_packet(self):
         with tempfile.TemporaryDirectory() as work:

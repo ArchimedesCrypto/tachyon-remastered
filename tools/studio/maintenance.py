@@ -144,6 +144,8 @@ def service(k):
                 for t in steps(t0 + 0.02, t1 - 0.02, k.fine)
             ]
             skin(k, "Titanium", rows, port_floor, 0.02, 0.046, 0.008)
+    # Keep the midspan sample at both LODs so the panel follows the wing
+    # instead of bridging straight down from the root to the drooping tip.
     skin(
         k,
         "Ink",
@@ -151,12 +153,13 @@ def service(k):
         delta_floor,
         0.03,
         0.040,
+        keep_span=True,
     )
     for a, b, c, d in (
         ((-2.56, -2.16), (-3.92, -2.16), (-3.92, -0.20), (-2.56, 0.40)),
         ((-3.95, -2.16), (-5.56, -2.16), (-5.56, -1.76), (-3.95, -0.24)),
     ):
-        skin(k, "Titanium", quad(a, b, c, d, 2, 2), delta_floor, 0.02, 0.046, 0.008)
+        skin(k, "Titanium", quad(a, b, c, d, 2, 2), delta_floor, 0.02, 0.046, 0.008, keep_span=True)
     if k.fine:
         for a, b in (((3.05, -0.9), (4.4, -0.9)), ((3.05, -0.6), (4.4, -0.6)), ((3.2, 0.5), (3.2, 1.6))):
             seam(k, port_floor, a, b, 0.03, -0.022, depth=0.012)
