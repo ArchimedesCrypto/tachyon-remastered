@@ -1,6 +1,6 @@
 """The Orion planform: port scythe, starboard delta with its boom, and the stern engine cluster.
 
-Metres in the Blender frame. Port is +X, the bow is -Y. Heights come from small surface
+Metres in the Blender frame. Templates use +X for port before assembly, with the bow at -Y. Heights come from small surface
 functions so that raised panels, paint and seams follow the droop and rise of each wing.
 """
 
@@ -74,6 +74,10 @@ def port(x, y):
     """The scythe droops outboard and rises again toward the bow."""
     rise = 0.26 * ease((-1.6 - y) / 2.6) * clamp((x - 0.4) / 3.0)
     return 0.05 - 0.188 * max(0.0, x - ROOT) + rise + 0.20 * ease((-5.2 - y) / 2.6)
+
+
+def blade_depth(y):
+    return CHORD - 0.095 * ease((-y - 4.5) / 3)
 
 
 def starboard(x, y):
@@ -213,6 +217,8 @@ def crown(k, finish, rows, bevel):
 
         def at(s, drop):
             x, y = a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s
+            if height is port:
+                drop *= blade_depth(y) / CHORD
             return x, y, height(x, y) - drop
 
         rings.append(
@@ -482,8 +488,12 @@ def scythe(k):
     # Coarse distant plates need more clearance below the paint.
     clear = 0 if k.fine else 0.05
     skin(k, "Lagoon", rows, port, 0.050 + clear, 0.045 + clear, 0.004)
-    for x, tip, width in ((4.05, -3.56, 0.18), (3.63, -2.26, 0.18), (3.24, -1.42, 0.18)):
-        dagger(k, port, (x + 0.01, tip), (x, -0.36), width, 0.056 + clear)
+    for fraction, tip in ((0.78, -3.56), (0.48, -2.26), (0.18, -1.42)):
+        outer, inner_edge = trace(CRESCENT, tip)
+        start = inner_edge + fraction * (outer - inner_edge)
+        outer, inner_edge = trace(CRESCENT, -0.36)
+        end = inner_edge + fraction * (outer - inner_edge)
+        dagger(k, port, (start, tip), (end, -0.36), 0.16, 0.056 + clear)
 
     # Outboard mechanical bay, half open above the underslung gun.
     bay = quad((4.80, -0.82), (5.14, -0.82), (5.04, 0.56), (4.78, 0.56), 3, 1)
@@ -805,7 +815,7 @@ def drive(k):
     """Two primary bells side by side, with two smaller bells below and outboard."""
     k.group = "05 Engines"
     for s in (-1, 1):
-        for x, z, r, end in ((0.375, 0.02, 0.325, 6.75), (0.675, -0.385, 0.170, 6.62)):
+        for x, z, r, end in ((0.375, 0.02, 0.325, 6.75), (0.675, -0.385, 0.170, 6.25)):
             x *= s
             n = 48 if r > 0.2 else 32
             p = (x, end, z)
@@ -836,7 +846,7 @@ def drive(k):
                 n,
                 0.003,
             )
-            k.drum("Signal", (x, end - 0.60 * q, z), r * 0.70, 0.05 * q, "y", 0, n)
+            k.drum("Ink", (x, end - 0.60 * q, z), r * 0.70, 0.05 * q, "y", 0, n)
             if k.fine:
                 k.ring("Copper", (x, end - 0.54 * q, z), r * 0.665, r * 0.58, 0.05 * q, "y", 0.004, n)
                 k.lathe(
@@ -848,7 +858,7 @@ def drive(k):
                     0.003,
                     False,
                 )
-                k.ring("Signal", (x, end - 0.30 * q, z), r * 0.735, r * 0.69, 0.020 * q, "y", 0, n)
+                k.ring("Titanium", (x, end - 0.30 * q, z), r * 0.735, r * 0.69, 0.020 * q, "y", 0, n)
                 petals = 20 if r > 0.2 else 12
                 for i in range(petals):
                     a = tau * (i + 0.5) / petals

@@ -6,7 +6,19 @@ screen. All geometry and materials are authored here. No retail mesh, texture or
 
 from .maintenance import service
 from .parts import Kit
-from .wings import bolt, dagger, delta, drive, inner, quad, scythe, seam, skin, trace, wear
+from .wings import (
+    bolt,
+    dagger,
+    delta,
+    drive,
+    inner,
+    quad,
+    scythe,
+    seam,
+    skin,
+    trace,
+    wear,
+)
 
 # y, then half-width and height of the spine edge, then half-width and height of the chine.
 CHINE = [
@@ -30,15 +42,11 @@ STERN = [
 ]
 
 
-# Metres across one Signal tile. Each of the four burners has its own hot spot in the tile.
-# At this period the mirrored discs and their neighbors never overlap.
-BURN = 1.6
-BURNERS = ((0.375, 0.02, 0.2275), (0.675, -0.385, 0.119))
 # Both shoulder covers fit in one repeat, with the centerline service plates between them.
 HATCH_X, HATCH_Y = 1.74, -0.53
 # Preserve the original SHP1 vertex budget at beveled UV seams.
 PERIOD = 2.504
-TILING = {"Titanium": 0.4, "Lagoon": 0.4, "Signal": 1 / BURN, "Ceramic": 1 / PERIOD}
+TILING = {"Titanium": 0.4, "Lagoon": 0.4, "Ceramic": 1 / PERIOD}
 
 
 def shoulder_paint(steel, enamel, scuff):
@@ -48,8 +56,8 @@ def shoulder_paint(steel, enamel, scuff):
     size = len(steel)
     v, u = (np.mgrid[:size, :size] + 0.5) / size * PERIOD
     # Box projection wraps the positive-X hatch into the right quarter of the tile.
-    x = np.abs(v - (PERIOD + HATCH_Y)) / 0.39
-    y = (np.abs(u - PERIOD / 2) - (HATCH_X - PERIOD / 2)) / 0.34
+    x = np.abs(v - (PERIOD + HATCH_Y)) / 0.36
+    y = (np.abs(u - PERIOD / 2) - (HATCH_X - PERIOD / 2)) / 0.32
     radius = np.hypot(x, y)
     # The short foot of the blue disc points toward the wingtip. Leave a bright
     # strip of exposed metal between the disc and the two black return strokes.
@@ -66,12 +74,12 @@ def shoulder_paint(steel, enamel, scuff):
     )
 
     def coat(base, paint, distance):
-        opacity = np.clip(0.5 + distance * (size * 0.34 / PERIOD), 0, 1)[..., None]
+        opacity = np.clip(0.5 + distance * (size * 0.46 / PERIOD), 0, 1)[..., None]
         return base + (paint - base) * opacity * (1 - 0.34 * scuff)
 
     plate = coat(steel * 1.36, steel * 0.94, 1.04 - radius)
-    plate = coat(plate, steel * 0.055, wing)
-    plate = coat(plate, enamel * (0.84, 1.06, 1.28), crown)
+    plate = coat(plate, steel * 0.035, wing)
+    plate = coat(plate, enamel * (0.72, 0.94, 1.12), crown)
     plate = coat(plate, plate * 0.62, np.minimum(0.016 - x, 0.96 - abs(y)))
     # Four subpixel samples per texel on the original 512-square ceramic map.
     return plate.reshape(size // 2, 2, size // 2, 2, 3).mean(axis=(1, 3))
@@ -121,15 +129,20 @@ def dress(paints):
     scuff = step(cloud(24, 1.05, 3.0) + 0.3 * grit, 1.8, 2.6)
 
     # Neutral rolled plate under smoke, with small rubbed marks. This hull has no rust.
-    steel = np.array(rgb("8c8b89")) * (1 + 0.06 * mottle + 0.06 * streak + 0.055 * grit)
+    steel = np.array(rgb("757c82")) * (1 + 0.06 * mottle + 0.06 * streak + 0.055 * grit)
     steel = blend(blend(steel, "20262d", 0.38 * soot), "c9c9c5", 0.5 * scuff)
     swap("Titanium", "Base Color", steel)
     rough = 0.46 + 0.05 * grit + 0.03 * mottle + 0.15 * soot - 0.09 * scuff
     metal = 0.62 - 0.2 * soot + 0.1 * scuff
-    swap("Titanium", "Roughness", np.concatenate([grit * 0 + 1, rough, metal], axis=2), False)
+    swap(
+        "Titanium",
+        "Roughness",
+        np.concatenate([grit * 0 + 1, rough, metal], axis=2),
+        False,
+    )
 
     # Slate blue with the same rolled grain and edge wear as the exposed plate.
-    enamel = np.array(rgb("1a354a")) * (1 + 0.06 * mottle + 0.05 * streak + 0.035 * grit)
+    enamel = np.array(rgb("123449")) * (1 + 0.06 * mottle + 0.05 * streak + 0.035 * grit)
     enamel = blend(blend(enamel, "101923", 0.35 * soot), "71828c", 0.4 * scuff)
     swap("Lagoon", "Base Color", enamel)
     swap("Ceramic", "Base Color", shoulder_paint(steel, enamel, scuff))
@@ -137,24 +150,12 @@ def dress(paints):
         ("Lagoon", None, 0.58, 0.76),
         ("Ceramic", None, 0.43, 0.63),
         ("Pearl", "cfd3d3", 0.15, 0.48),
-        ("Ink", "181a1e", 0.46, 0.58),
+        ("Ink", "17202c", 0.72, 0.48),
     ):
         if code:
             shader(name).inputs["Base Color"].default_value = (*linear(rgb(code)), 1)
         shader(name).inputs["Metallic"].default_value = metallic
         shader(name).inputs["Roughness"].default_value = roughness
-
-    # A white-gold core and amber rim, centered on each burner by TILING.
-    v, u = (np.mgrid[:256, :256] + 0.5) / 256 * BURN
-    radius = np.ones_like(u)
-    for x, z, reach in BURNERS:
-        for side in (-1, 1):
-            a, b = ((d + BURN / 2) % BURN - BURN / 2 for d in (u - side * x, v - z))
-            radius = np.minimum(radius, np.hypot(a, b) / reach)
-    stops = [rgb(code) for code in ("fff0bd", "ffc250", "ff8a1a", "f05a0a")]
-    fire = np.stack([np.interp(radius, (0.1, 0.42, 0.75, 1), c) for c in zip(*stops)], axis=2)
-    swap("Signal", "Emission", fire)
-    shader("Signal").inputs["Emission Strength"].default_value = 4.2
 
 
 class Assembly(Kit):
@@ -171,7 +172,11 @@ class Assembly(Kit):
         elif self.group in {"09 Port gun", "11 Shoulder nacelle", "19 Lower wings"}:
             if finish == "Titanium":
                 finish = "Ink"
-        super().raw(finish, vertices, faces, bevel if bevel >= 0.005 else 0)
+        # The panel templates measure positive distances toward port. Convert
+        # every part, including the service panels, before building Blender meshes.
+        points = [(-x, y, z) for x, y, z in vertices]
+        winding = [tuple(reversed(face)) for face in faces]
+        super().raw(finish, points, winding, bevel if bevel >= 0.005 else 0)
 
 
 def slope(table):
@@ -419,17 +424,19 @@ def spine(k):
             rows.append([(w * (a + (b - a) * j / 2), y) for j in range(3)])
         skin(k, finish, rows, flank, lift, depth, bevel)
 
-    # Bow spine, optics turret, two silver strips and the bright block below the windscreen.
+    # Sensor grille ahead of the inset flight deck.
     ridge("Titanium", -6.20, -5.18, -0.92, 0.92, 0.018)
     ridge("Ink", -5.98, -5.46, -0.42, 0.42, 0.028)
-    ridge("Ink", -5.16, -4.02, -0.95, 0.95, 0.010)
+    k.group = "13 Flight deck"
+    # Beveled coaming with a narrow lip proud of the glazing on each side.
     hull(
         k,
-        "Titanium",
+        "Ink",
         [
-            (-5.14, [(0.030, 0.515), (0.055, 0.485), (0.062, 0.44)]),
-            (-4.86, [(0.060, 0.620), (0.095, 0.560), (0.105, 0.47)]),
-            (-4.64, [(0.065, 0.645), (0.108, 0.590), (0.118, 0.50)]),
+            (-5.14, [(0.09, 0.52), (0.12, 0.48), (0.14, 0.36)]),
+            (-4.72, [(0.16, 0.61), (0.20, 0.56), (0.21, 0.39)]),
+            (-4.10, [(0.19, 0.66), (0.24, 0.59), (0.25, 0.42)]),
+            (-3.99, [(0.15, 0.62), (0.20, 0.56), (0.23, 0.44)]),
         ],
         0.008,
     )
@@ -437,86 +444,69 @@ def spine(k):
         k,
         "Glass",
         [
-            (-4.655, [(0.060, 0.635), (0.098, 0.585), (0.105, 0.52)]),
-            (-4.46, [(0.072, 0.655), (0.112, 0.605), (0.120, 0.52)]),
+            (-5.08, [(0.075, 0.553), (0.11, 0.52), (0.12, 0.49)]),
+            (-4.72, [(0.125, 0.658), (0.17, 0.61), (0.18, 0.55)]),
+            (-4.16, [(0.145, 0.692), (0.195, 0.64), (0.20, 0.58)]),
         ],
-        0.004,
+        0.005,
     )
-    hull(
-        k,
-        "Titanium",
-        [
-            (-4.47, [(0.076, 0.665), (0.120, 0.610), (0.128, 0.52)]),
-            (-4.02, [(0.085, 0.650), (0.142, 0.605), (0.150, 0.55)]),
-        ],
-        0.008,
-    )
-    k.box("Drive", (0, -4.948, 0.592), (0.030, 0.030, 0.018), 0.003)
+    for side in (-1, 1):
+        k.beam(
+            "Lagoon",
+            (side * 0.12, -5.09, 0.526),
+            (side * 0.21, -4.09, 0.653),
+            0.034,
+            0.044,
+            0.006,
+        )
+    k.group = "13 Spine"
     for s in (-1, 1):
         ridge("Titanium", -3.96, -1.28, s * 0.34, s * 1.12, 0.026)
     ridge("Lagoon", -3.96, -1.28, -0.27, 0.27, 0.020)
     ridge("Lagoon", -1.24, -0.98, -0.95, 0.95, 0.030)
-    ridge("Titanium", -0.95, -0.66, -0.95, 0.95, 0.030)
-    ridge("Ceramic", -0.63, -0.18, -0.95, 0.95, 0.036)
+    ridge("Lagoon", -0.95, -0.66, -0.95, 0.95, 0.030)
+    ridge("Lagoon", -0.63, -0.18, -0.95, 0.95, 0.036)
     if k.fine:
         ridge("Ink", -5.90, -5.54, -0.16, 0.16, 0.034)
         for i in range(6):
             y = -5.90 + i * 0.07
             k.box("Titanium", (0, y, flank(0, y) + 0.030), (0.058, 0.026, 0.016), 0.003)
-        for i in range(4):
-            k.box("Ink", (0, -4.37 + i * 0.085, 0.660), (0.11, 0.030, 0.012), 0.002)
         for i in range(5):
             y = -0.90 + i * 0.05
             k.box("Ink", (0, y, flank(0, y) + 0.032), (0.40, 0.014, 0.012))
         for s in (-1, 1):
             for y in (-0.55, -0.48, -0.41, -0.34):
-                k.box("Ink", (s * 0.135, y, flank(0, y) + 0.036), (0.18, 0.026, 0.014), 0.003)
+                k.box(
+                    "Ink",
+                    (s * 0.135, y, flank(0, y) + 0.036),
+                    (0.18, 0.026, 0.014),
+                    0.003,
+                )
             for y in (-3.62, -2.94, -2.30, -1.70):
                 w = trace(CHINE, y)[0]
-                k.box("Ink", (s * w * 0.73, y, flank(0, y) + 0.026), (w * 0.72, 0.014, 0.012))
+                k.box(
+                    "Ink",
+                    (s * w * 0.73, y, flank(0, y) + 0.026),
+                    (w * 0.72, 0.014, 0.012),
+                )
                 bolt(k, s * w * 0.73, y + 0.10, flank(0, y + 0.1) + 0.026)
         ridge("Ink", -2.85, -2.35, -0.14, 0.14, 0.028)
 
-    k.group = "14 Canopy"
-    # The raked windscreen has two dark side quarters and a low, narrow roof.
+    k.group = "14 Armored fairing"
     hull(
         k,
-        "Ink",
+        "Lagoon",
         [
-            (-0.18, [(0.285, 0.850), (0.365, 0.800), (0.37, 0.70)]),
-            (0.70, [(0.270, 1.235), (0.365, 1.05), (0.45, 0.76)]),
-            (1.0, [(0.270, 1.235), (0.375, 1.05), (0.47, 0.76)]),
+            (-0.22, [(0.26, 0.878), (0.34, 0.80), (0.37, 0.70)]),
+            (0.32, [(0.29, 1.03), (0.37, 0.95), (0.44, 0.72)]),
+            (0.82, [(0.30, 1.25), (0.42, 1.08), (0.49, 0.76)]),
+            (1.04, [(0.31, 1.29), (0.43, 1.11), (0.52, 0.80)]),
         ],
-        0.010,
+        0.012,
     )
-    hull(
-        k,
-        "Glass",
-        [
-            (-0.125, [(0.262, 0.895), (0.350, 0.850), (0.362, 0.80)]),
-            (0.30, [(0.258, 1.090), (0.352, 0.985), (0.392, 0.83)]),
-            (0.745, [(0.250, 1.282), (0.352, 1.110), (0.432, 0.84)]),
-        ],
-        0.010,
-    )
-    k.group = "14 Canopy frame"
-    hull(
-        k,
-        "Ink",
-        [
-            (0.735, [(0.262, 1.300), (0.366, 1.125), (0.462, 0.82)]),
-            (0.985, [(0.310, 1.292), (0.420, 1.110), (0.492, 0.82)]),
-        ],
-        0.010,
-    )
-    k.beam("Ink", (-0.30, -0.150, 0.880), (0.30, -0.150, 0.880), 0.055, 0.042, 0.008)
-    for s in (-1, 1):
-        k.beam("Ink", (s * 0.272, -0.13, 0.893), (s * 0.262, 0.74, 1.284), 0.030, 0.028, 0.005)
-        k.beam("Ink", (s * 0.360, -0.13, 0.832), (s * 0.430, 0.74, 0.862), 0.034, 0.046, 0.007)
     if k.fine:
-        k.beam("Ink", (-0.262, 0.30, 1.092), (0.262, 0.30, 1.092), 0.020, 0.020, 0.004)
-        for s in (-1, 1):
-            k.beam("Ink", (s * 0.262, 0.30, 1.088), (s * 0.394, 0.30, 0.850), 0.020, 0.020, 0.004)
+        for y in (0.40, 0.50, 0.60, 0.70):
+            k.box("Ink", (0, y, 1.03 + (y - 0.32) * 0.44), (0.36, 0.027, 0.018))
 
     k.group = "15 Roof"
     top = [
@@ -524,7 +514,12 @@ def spine(k):
         (2.0, 0.335, 1.205, 0.455, 1.05, 0.555, 0.84),
         (3.42, 0.395, 1.055, 0.515, 0.955, 0.600, 0.78),
     ]
-    hull(k, "Ink", [(y, [(a, b), (c, d), (e, f)]) for y, a, b, c, d, e, f in top], 0.012)
+    hull(
+        k,
+        "Lagoon",
+        [(y, [(a, b), (c, d), (e, f)]) for y, a, b, c, d, e, f in top],
+        0.012,
+    )
     hull(
         k,
         "Titanium",
@@ -563,7 +558,13 @@ def spine(k):
             skin(
                 k,
                 "Titanium",
-                quad((s * 0.03, 1.66), (s * 0.135, 1.66), (s * 0.14, 2.86), (s * 0.03, 2.86), 4),
+                quad(
+                    (s * 0.03, 1.66),
+                    (s * 0.135, 1.66),
+                    (s * 0.14, 2.86),
+                    (s * 0.03, 2.86),
+                    4,
+                ),
                 roof,
                 0.030,
                 0.03,
@@ -572,7 +573,12 @@ def spine(k):
             seam(k, roof, (s * 0.262, 1.06), (s * 0.300, 3.34), 0.010, 0.006)
             for i in range(9):
                 y = 1.72 + i * 0.135
-                k.box("Ink", (s * 0.084, y, roof(0, y) + 0.031), (0.075, 0.050, 0.010), 0.002)
+                k.box(
+                    "Ink",
+                    (s * 0.084, y, roof(0, y) + 0.031),
+                    (0.075, 0.050, 0.010),
+                    0.002,
+                )
         for i in range(3):
             y = 3.05 + i * 0.1
             k.box("Ink", (0, y, roof(0, y) + 0.018), (0.30, 0.024, 0.012), 0.002)

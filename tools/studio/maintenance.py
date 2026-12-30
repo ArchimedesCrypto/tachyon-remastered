@@ -2,7 +2,7 @@
 
 from math import cos, pi, sin
 
-from .wings import CHORD, FLOOR, across, edge, port, quad, seam, skin, starboard, steps, trace
+from .wings import FLOOR, across, blade_depth, edge, port, quad, seam, skin, starboard, steps, trace
 
 # y, half-width and height of the dark belly plate.
 BELLY = [
@@ -25,7 +25,7 @@ def under(x, y):
 
 
 def port_floor(x, y):
-    return port(x, y) - CHORD
+    return port(x, y) - blade_depth(y)
 
 
 def delta_floor(x, y):
@@ -45,7 +45,7 @@ def service(k):
         skin(k, "Titanium", rows, belly, 0.02, 0.045, 0.008)
     k.drum("Ink", (0, -2.25, belly(0, -2.25) - 0.02), 0.19, 0.09, bevel=0.012)
     k.ring("Titanium", (0, -2.25, belly(0, -2.25) - 0.062), 0.165, 0.115, 0.035, bevel=0.006)
-    k.drum("Glass", (0, -2.25, belly(0, -2.25) - 0.062), 0.105, 0.04, bevel=0.008)
+    k.drum("Ink", (0, -2.25, belly(0, -2.25) - 0.062), 0.105, 0.04, bevel=0.008)
     k.drum("Drive", (0, -2.25, belly(0, -2.25) - 0.078), 0.030, 0.02, count=12)
     k.box("Ink", (0, 1.70, belly(0, 1.70) - 0.022), (0.66, 1.50, 0.05), 0.014)
     k.box("Titanium", (0, 1.70, belly(0, 1.70) - 0.036), (0.54, 1.36, 0.05), 0.016)
