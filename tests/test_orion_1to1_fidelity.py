@@ -43,7 +43,7 @@ class KiteGeometry(unittest.TestCase):
                 self.assertFalse(any(x > 2 and z > 6 for x, y, z in steel))
                 self.assertTrue(any(x > 5.6 and z > 4 for x, y, z in steel))
                 for axis, limits in zip(
-                    zip(*points("Glass")), [(-0.2, 0.2), (0.49, 0.692), (4.16, 5.08)]
+                    zip(*points("Glass")), [(-0.2, 0.2), (0.49, 0.808), (4.16, 5.08)]
                 ):
                     self.assertAlmostEqual(min(axis), limits[0], delta=0.002)
                     self.assertAlmostEqual(max(axis), limits[1], delta=0.002)

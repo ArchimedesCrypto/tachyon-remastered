@@ -45,11 +45,13 @@ class KitePolishTests(unittest.TestCase):
                         and abs(v - (1 + c * repeat)) < 1e-5
                     ]
                     self.assertGreaterEqual(len(lid), 12)
-                    # Blue disk and outward foot, silver gap and dark swept wings.
+                    # Petrol crown and outward foot on a charcoal surround.
                     for offset in (0, 0.21):
                         r, g, b = pixel(x + side * offset, y + 0.03)
+                        self.assertTrue(45 < b < 130)
                         self.assertGreater(b, g)
                         self.assertGreater(g, r)
-                    self.assertGreater(min(pixel(x, y + 0.24)), 75)
+                    self.assertLess(max(pixel(x - side * 0.21, y + 0.03)), 45)
+                    self.assertLess(max(pixel(x, y + 0.24)), 45)
                     for dy in (-0.33, 0.33):
                         self.assertLess(max(pixel(x, y + dy)), 45)

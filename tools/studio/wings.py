@@ -10,7 +10,7 @@ from random import Random
 from .parts import axis_point
 
 ROOT = 2.45  # Shoulder panel edge. Each side carries a different outer wing from here.
-FLOOR = -0.17
+DELTA = [(ROOT, 2.36), (3.40, 1.62), (3.43, 0.56), (5.80, -1.62)]
 CHORD = 0.19
 
 # Matching inner and outer edges of the scythe, from the bow blade to the trailing corner.
@@ -67,21 +67,28 @@ def trace(table, at):
 
 def shoulder(x, y):
     """Upper skin of the two mirrored inner panels."""
-    return 0.31 - 0.045 * abs(x)
+    return 0.31 - 0.045 * abs(x) + 0.035 * (1 - ((y - 0.3) / 2.7) ** 2)
+
+
+def under(x, y):
+    return -0.17 + 0.13 * clamp((abs(x) - 0.82) / (ROOT - 0.82))
 
 
 def port(x, y):
     """The scythe droops outboard and rises again toward the bow."""
-    rise = 0.26 * ease((-1.6 - y) / 2.6) * clamp((x - 0.4) / 3.0)
-    return 0.05 - 0.188 * max(0.0, x - ROOT) + rise + 0.20 * ease((-5.2 - y) / 2.6)
+    rise = 0.21 * ease((-1.6 - y) / 2.6) * clamp((x - 0.4) / 3.0)
+    return 0.05 - 0.145 * max(0.0, x - ROOT) + rise + 0.20 * ease((-5.2 - y) / 2.6)
 
 
 def blade_depth(y):
-    return CHORD - 0.095 * ease((-y - 4.5) / 3)
+    return CHORD - 0.11 * ease((-y - 4.5) / 3)
 
 
 def starboard(x, y):
-    return -0.11 - 0.125 * (abs(x) - ROOT)
+    span = abs(x) - ROOT
+    lift = (0.13 + 0.11 * ease(span / 0.95)) * ease((3.35 - span) / 0.94)
+    chord = clamp((y + 2.33) / (trace(DELTA, abs(x))[0] + 2.33))
+    return -0.11 - 0.125 * span + lift + 0.024 * 4 * chord * (1 - chord)
 
 
 def skin(k, finish, rows, height, lift, depth, bevel=0):
@@ -279,12 +286,13 @@ def inner(k, s):
 
     def frame(y0, y1, inset):
         a, b = 0.82 + inset, ROOT + 0.02 - inset
-        top = [shoulder(x, 0) - inset * 1.1 for x in (a, b)]
+        top = [shoulder(x, y1) - inset * 1.1 for x in (a, b)]
         return [
             (s * a, y1, top[0]),
-            (s * b, y1, top[1]),
-            (s * b, y0, FLOOR + inset * 0.8),
-            (s * a, y0, FLOOR + inset * 0.8),
+            (s * (b - 0.06), y1, top[1]),
+            (s * b, y1, top[1] - 0.05),
+            (s * b, y0, under(b, y0) + inset * 0.8),
+            (s * a, y0, under(a, y0) + inset * 0.8),
         ]
 
     # The lower lip leads the upper by half a metre, exposing the vanes from above.
@@ -303,7 +311,7 @@ def inner(k, s):
     outline = [(0.82, -1.11), (0.82, 3.05), (1.50, 2.97), (ROOT + 0.02, 2.41), (ROOT + 0.02, -1.11)]
     k.loft(
         "Titanium",
-        [[(s * x, y, shoulder(x, y) if high else FLOOR) for x, y in outline] for high in (False, True)],
+        [[(s * x, y, shoulder(x, y) if high else under(x, y)) for x, y in outline] for high in (False, True)],
         0.012,
     )
     for i in range(4):
@@ -313,7 +321,7 @@ def inner(k, s):
             "Titanium",
             [
                 [
-                    (s * (x + d), y, z)
+                    (s * (x + d), y, max(z, under(x, y) + 0.025))
                     for y, z in ((-2.3, -0.12), (-1.2, -0.12), (-1.2, 0.17), (-1.78, 0.17))
                 ]
                 for d in (-0.014, 0.014)
@@ -363,18 +371,20 @@ def inner(k, s):
         0.009,
     )
     # Teal sweeps around the round hatch and narrows toward the stern.
-    n = 24 if k.fine else 8
+    n = 24 if k.fine else 6
+    divisions = 6 if k.fine else 3
     columns = []
     limit = [(0.0, 2.42), (1.60, 2.42), (1.66, 2.27), (2.03, 1.28), (2.26, 0.54), (2.34, 0.10)]
     for i in range(n + 1):
         x = 0.62 + (2.32 - 0.62) * i / n
-        near = -0.42 + sqrt(max(0.0, 0.62**2 - (x - 1.80) ** 2)) if x > 1.20 else -0.27 - (1.20 - x)
+        near = -0.42 + sqrt(max(0.0, 0.62**2 - (x - 1.80) ** 2)) if x > 1.20 else -0.42 - 1.65 * (1.20 - x)
         far = max(near + 0.04, trace(limit, x)[0])
-        columns.append([(s * x, near + (far - near) * j / 6) for j in range(7)])
+        columns.append([(s * x, near + (far - near) * j / divisions) for j in range(divisions + 1)])
     skin(k, "Lagoon", columns, shoulder, 0.046, 0.045, 0.004)
-    hatch(k, s * 1.74, -0.53, shoulder(1.74, 0) + 0.036)
+    hatch(k, s * 1.74, -0.53, shoulder(1.74, -0.53) + 0.036)
     if not k.fine:
         return
+    seam(k, shoulder, (s * 1.01, -1.42), (s * 1.15, 0.48), 0.021, 0.048)
     seam(k, shoulder, (s * 1.18, 0.572), (s * 2.24, 0.572), 0.02, 0.05)
     seam(k, shoulder, (s * 1.93, 0.60), (s * 1.93, 1.48), 0.012, 0.05)
     seam(k, shoulder, (s * 1.46, 0.25), (s * 1.46, 2.25), 0.012, 0.05)
@@ -588,8 +598,8 @@ def scythe(k):
         "Titanium",
         [
             (-7.40, 0, 0.07, 0.01, 0.2),
-            (-9.0, 0, 0.11, -0.05, 0.22),
-            (-10.30, 0, 0.10, -0.03, 0.26),
+            (-9.0, 0, 0.11, 0.005, 0.22),
+            (-10.30, 0, 0.10, 0.018, 0.26),
             (-10.78, 0, 0.055, 0.03, 0.20),
         ],
         0.010,
@@ -627,9 +637,10 @@ def delta(k):
     """Starboard side: straight trapezoid, square shoulder nacelle and the hanging tip boom."""
     k.group = "10 Starboard delta"
     rows = []
-    for t in (0, 0.27, 0.62, 1):
-        x = -(ROOT + (5.80 - ROOT) * t)
-        aft = trace([(ROOT, 2.36), (3.40, 1.62), (3.43, 0.56), (5.80, -1.62)], -x)[0]
+    for radius in (ROOT, 3.40, 3.43, 4.86, 5.36, 5.80):
+        x = -radius
+        t = (radius - ROOT) / (5.80 - ROOT)
+        aft = trace(DELTA, radius)[0]
         rows.append((((x, -2.33), (x, aft)), starboard, 0.17 - 0.03 * t))
     crown(k, "Titanium", rows, 0.010)
     skin(
@@ -646,8 +657,7 @@ def delta(k):
         ((-3.40, -1.47), (-4.44, -1.47), (-4.44, -0.56), (-3.40, 0.36)),
         ((-4.47, -1.47), (-5.42, -1.47), (-5.30, -1.40), (-4.47, -0.60)),
     ):
-        finish = "Lagoon" if a[0] == -3.40 else "Titanium"
-        skin(k, finish, quad(a, b, c, d, 2, 2), starboard, 0.038, 0.05, 0.009)
+        skin(k, "Titanium", quad(a, b, c, d, 2, 2), starboard, 0.038, 0.05, 0.009)
     skin(
         k,
         "Ink",
@@ -658,6 +668,9 @@ def delta(k):
         0.004,
     )
     if k.fine:
+        wear(
+            k, starboard, lambda u, v: (-3.45 - 2.08 * u, -2.23 + 0.05 * v), 24, 184, "Titanium", 0.041, 0.12
+        )
         for i in range(7):
             y = -1.88 + i * 0.19
             seam(k, starboard, (-2.62, y), (-3.24, y), 0.075, 0.040, "Titanium", 0.03)
@@ -684,18 +697,18 @@ def delta(k):
     def mouth(y, a, b, c, d, low, high, inset=0, rake=0.05):
         """Inner foot, inner roof, outer roof and outer foot. The inner foot leads the opening."""
         return [
-            (-a - inset, y + rake, low + inset),
+            (-a - inset, y + rake, low + 0.205 + inset),
             (-b - inset, y, high - inset),
             (-c + inset, y, high - inset),
-            (-d + inset, y + 0.02, low + inset),
+            (-d + inset, y + 0.02, low + 0.23 + inset),
         ]
 
     k.loft(
-        "Lagoon",
+        "Titanium",
         [
             mouth(-0.52, 2.62, 2.70, 3.17, 3.26, -0.30, 0.54, 0, -0.42),
             mouth(0.6, 2.60, 2.72, 3.20, 3.38, -0.34, 0.51),
-            mouth(1.52, 2.55, 2.77, 3.19, 3.47, -0.36, 0.40),
+            mouth(1.52, 2.55, 2.81, 3.15, 3.42, -0.36, 0.40),
             mouth(1.40, 2.65, 2.77, 3.16, 3.30, -0.30, 0.30),
             mouth(-0.50, 2.62, 2.70, 3.17, 3.26, -0.30, 0.54, 0.05, -0.40),
         ],
@@ -707,16 +720,17 @@ def delta(k):
     k.loft(
         "Titanium",
         [
-            [(-2.55, 1.50, -0.36), (-2.77, 1.48, 0.38), (-3.19, 1.48, 0.39), (-3.47, 1.50, -0.36)],
-            [(-2.53, 2.38, -0.34), (-2.70, 2.02, 0.08), (-3.12, 1.76, 0.08), (-3.48, 1.60, -0.34)],
+            [(-2.55, 1.50, -0.14), (-2.77, 1.48, 0.38), (-3.19, 1.48, 0.39), (-3.47, 1.50, -0.14)],
+            [(-2.53, 2.38, -0.12), (-2.70, 2.02, 0.08), (-3.12, 1.76, 0.08), (-3.48, 1.60, -0.12)],
         ],
         0.014,
     )
     for i in range(3):
         k.box("Ink", (-2.94, 0.18 + i * 0.52, 0.526 - i * 0.026), (0.36, 0.028, 0.02))
     if k.fine:
+        k.beam("Ink", (-2.73, -0.49, 0.485), (-3.14, -0.49, 0.485), 0.045, 0.026)
         for i in range(5):
-            k.box("Titanium", (-2.94, -0.15, -0.16 + i * 0.13), (0.44, 0.10, 0.022), 0.004)
+            k.box("Titanium", (-2.94, -0.15, 0.06 + i * 0.09), (0.44, 0.10, 0.022), 0.004)
         for i in range(6):
             k.box("Ink", (-2.94, 0.80 + i * 0.065, 0.490 - i * 0.008), (0.24, 0.030, 0.014), 0.002)
         for y in (-0.36, 0.06, 0.36, 1.10):
@@ -756,10 +770,10 @@ def boom(k):
         k.loft(finish, rings, bevel)
 
     pod(
-        "Lagoon",
+        "Titanium",
         [
             (-3.66, 0.035, -0.20, -0.08),
-            (-3.45, 0.13, -0.30, 0.02),
+            (-3.45, 0.11, -0.27, 0.02),
             (-3.0, 0.215, -0.42, 0.12),
             (-2.70, 0.238, -0.46, 0.155),
         ],
@@ -781,8 +795,8 @@ def boom(k):
         "Ink",
         [
             (-3.40, 0.15, -0.60, -0.22),
-            (-3.1, 0.225, -0.69, -0.28),
-            (-1.4, 0.245, -0.93, -0.36),
+            (-3.1, 0.195, -0.66, -0.28),
+            (-1.4, 0.215, -0.89, -0.36),
             (-0.55, 0.200, -1.00, -0.44),
             (-0.22, 0.13, -0.92, -0.50),
         ],

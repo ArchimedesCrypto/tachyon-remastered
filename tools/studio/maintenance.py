@@ -2,7 +2,7 @@
 
 from math import cos, pi, sin
 
-from .wings import FLOOR, across, blade_depth, edge, port, quad, seam, skin, starboard, steps, trace
+from .wings import under, across, blade_depth, edge, port, quad, seam, skin, starboard, steps, trace
 
 # y, half-width and height of the dark belly plate.
 BELLY = [
@@ -16,12 +16,8 @@ BELLY = [
 
 
 def belly(x, y):
-    return trace(BELLY, y)[1]
-
-
-def under(x, y):
-    """Lower skin of the shoulder box."""
-    return FLOOR
+    width, height = trace(BELLY, y)
+    return height + 0.06 * abs(x) / width
 
 
 def port_floor(x, y):
@@ -101,15 +97,7 @@ def service(k):
             (0.9, 2.38, -0.72, 1.15),
             (0.9, 2.38, 1.18, 2.28),
         ):
-            skin(
-                k,
-                "Titanium",
-                flip(quad((a, y0), (b, y0), (b, y1), (a, y1), 2, 2)),
-                under,
-                0.02,
-                0.052,
-                0.008,
-            )
+            skin(k, "Titanium", flip(quad((a, y0), (b, y0), (b, y1), (a, y1))), under, 0.02, 0.052, 0.008)
         # Broad arc under each shoulder, visible in low passes.
         count = 24 if k.fine else 6
         rings = []
@@ -117,18 +105,20 @@ def service(k):
             a = pi * (0.08 + 0.84 * i / count)
             rings.append(
                 [
-                    (s * (1.64 + r * cos(a)), -0.55 + r * sin(a), z)
-                    for r, z in ((0.64, -0.205), (0.70, -0.205), (0.70, -0.236), (0.64, -0.236))
+                    (s * (1.64 + r * cos(a)), -0.55 + r * sin(a), under(1.64 + r * cos(a), 0) + z)
+                    for r, z in ((0.64, -0.035), (0.70, -0.035), (0.70, -0.066), (0.64, -0.066))
                 ]
             )
         k.loft("Ink", rings, 0.003)
-        k.box("Copper", (s * 1.64, 1.72, FLOOR - 0.036), (0.30, 0.05, 0.016), 0.004)
+        k.box("Copper", (s * 1.64, 1.72, under(1.64, 1.72) - 0.036), (0.30, 0.05, 0.016), 0.004)
         if k.fine:
             for i in range(6):
-                k.box("Ink", (s * 1.64, 0.10 + i * 0.09, FLOOR - 0.034), (0.62, 0.045, 0.016), 0.003)
+                k.box(
+                    "Ink", (s * 1.64, 0.10 + i * 0.09, under(1.64, 0.10) - 0.034), (0.62, 0.045, 0.016), 0.003
+                )
             for x in (1.04, 2.24):
                 for y in (-2.05, -0.9, -0.55, 1.0, 1.32, 2.12):
-                    k.drum("Ink", (s * x, y, FLOOR - 0.034), 0.022, 0.012, count=12)
+                    k.drum("Ink", (s * x, y, under(x, y) - 0.034), 0.022, 0.012, count=12)
 
     skin(
         k,
@@ -138,6 +128,7 @@ def service(k):
         0.03,
         0.040,
     )
+    divisions = 3 if k.fine else 1
     for t0, t1, cuts in (
         (1.6, 3.2, (0.1, 0.9)),
         (3.2, 4.8, (0.1, 0.5, 0.9)),
@@ -149,7 +140,7 @@ def service(k):
         for a, b in zip(cuts, cuts[1:]):
             pad = 0.02 / max(0.5, edge(t0)[1][0] - edge(t0)[0][0])
             rows = [
-                [across(t, a + pad + (b - a - 2 * pad) * i / 3) for i in range(4)]
+                [across(t, a + pad + (b - a - 2 * pad) * i / divisions) for i in range(divisions + 1)]
                 for t in steps(t0 + 0.02, t1 - 0.02, k.fine)
             ]
             skin(k, "Titanium", rows, port_floor, 0.02, 0.046, 0.008)
