@@ -54,6 +54,7 @@ struct Effect {
     Pass pass=Other;
     float phase=0;
     float centerX=0,centerY=0,radius=0;
+    bool wrappedTunnel=false;
 };
 constexpr uint64_t fronts[]={
     0x3b09eb254a89b94aULL,0x5ddebc51b423fa23ULL,0x98e19396e8f09e6eULL,
@@ -87,6 +88,17 @@ constexpr uint64_t beacons[] = {
 };
 // The two tunnel layers advance independently, often skipping a frame
 // on the faster inner layer. A phase is local to exactly one light draw.
+// WRPTUBE2 has independent WRPT2_00..15 and WZAP_01..08 sequences.
+constexpr uint64_t wall2[] = {
+    0xf0f8df22e1951594ULL,0x6f00c5b51a82b156ULL,0x3434ec43222d8d5fULL,0x9fe5b9eadaa64f06ULL,
+    0xd25aa810d9400d51ULL,0x26a74192d2bdca7fULL,0xeb733c557fbd3951ULL,0x33f34e5247e28e0fULL,
+    0xc66aa7299afe979eULL,0xced05d21f20d04e9ULL,0x3d3165f3fd465f6eULL,0x470c6e47061778beULL,
+    0x84146eea555742a0ULL,0xfaf65d089d3d6166ULL,0x27b617c31d3a30f5ULL,0xac6f798fbfc9eca5ULL
+};
+constexpr uint64_t zap2[] = {
+    0xd40c619ece6ab9faULL,0xcacbf89cf72aa107ULL,0xd0244fd6c64c86a2ULL,0xff6cfccaa444212dULL,
+    0xa22da67b488aa904ULL,0xbf209e05324d4917ULL,0xe4eb1fae42ed6202ULL,0xfea18d3b1876ff2aULL
+};
 constexpr uint64_t outer[] = {
     0x34068808ba32466dULL,0x88d828e2ea8b2cb1ULL,0xf57e1fc95113c4ccULL,0x301ac5e0f0de3a3aULL,
     0xeff6e75386465e43ULL,0x2f77886a7575dff6ULL,0x972412da96fadca2ULL,0x4daf6b9731e9e10aULL,
@@ -168,7 +180,15 @@ inline Effect identify(const materials::Key& k,long n,bool blended,bool depthWri
         if (key==light::Overlay::Lattice) return {Lattice};
         return {};
     }
-    if (k.format!=5 || n<=0 || n>256) return {};
+    if (k.format!=5 || n<=0) return {};
+    // Each WRPTUBE2 layer has 552 faces before clipping.
+    if (blended && k.palette==0xf13837bb && k.height==64 && n<=552 &&
+        (k.width==64 || k.width==32)) {
+        Effect fx=k.width==64 ? cycle(Tunnel,k.tag,wall2) : cycle(Wake,k.tag,zap2);
+        fx.wrappedTunnel=fx.pass!=Other;
+        return fx;
+    }
+    if (n>256) return {};
     if (k.palette==0x24057737 && k.width==128 && k.height==128 && n<=12) {
         if (!blended && k.tag==0x3cb6df30f3075f98ULL) return {Sun};
         if (blended && k.tag==0x894f8343075a77b9ULL) return {Corona};

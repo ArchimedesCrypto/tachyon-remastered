@@ -8,6 +8,8 @@ struct Key;
 const Key& selected();
 bool surveyFrame();
 void release();
+// P8 keys carry the neutral palette identity. The driver keeps its original
+// palette and texture cache binding independently of recognition.
 void upload(unsigned texture, unsigned width, unsigned height, int format,
             unsigned palette, const unsigned char* pixels, unsigned available);
 void forget(unsigned texture);

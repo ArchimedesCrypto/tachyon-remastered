@@ -27,7 +27,7 @@ BAYS = set("BAYCLSD GCBAY2 IBDOCK IBDBAY GCBAY1 HANGER FRNTHANG MYSTHANG BHANGB 
 
 # Ship exhaust and dedicated jet modules. Other additive PAKs include
 # station signage, gate effects, mines and crystals.
-RETAIL_DRIVES = {stem+".PAK" for stem in (
+RETAIL_DRIVES = set(world.NPC_HULLS) | {stem+".PAK" for stem in (
     "BARSHUT TANK DRONE BOTB HAJOD1 CORVUS DART PIRANHA DEMON MANTA RIPPER PIR2 SHUTTLE EPOD "
     "SOLSHUT SOLPATRL INQUIRER PIRATE BOTA BCARTRS BCTHRST BDTHST BMFTHRST BMTHRST FRIGTHR "
     "GCARTRS GCTHRST GDTHSTA GDTHSTB GMFTST1 GMFTST2 GMTHRST HVYFRJET LTFRTJET LUXJET "
@@ -102,7 +102,7 @@ def fleet_basis(name, points, ref):
 
 def calibrate(entries, name, pak):
     points = near(name)
-    if name in FLY or name == "claw_fighter":
+    if name in FLY or name == "claw_fighter" or pak in world.NPC_HULLS:
         v, _, f, ids, mats = probe.model(entries[pak], None)[0][0]
         opaque = np.array([bool(t) and not flags & 0x2000 for t, _, _, flags in mats])
         ref = v[f[opaque[ids]]].reshape(-1, 3)
@@ -110,7 +110,7 @@ def calibrate(entries, name, pak):
         ref = world.reference(entries, pak).reshape(-1, 3)
     span = np.ptp(ref, axis=0)
     flat = span < .001 * span.max()
-    if name in FLY:
+    if name in FLY and pak not in world.NPC_HULLS:
         basis = fleet_basis(name, points, ref)
     else:
         size = np.ptp(points, axis=0)
@@ -159,7 +159,10 @@ def studies(groups):
     for name, key in sources.items():
         if key in groups and len(groups[key]) == 1:
             key = next(iter(groups[key].values()))[0]
-        yield name, key
+        if key not in world.PASSTHROUGH:
+            yield name, key
+    for pak, name in world.NPC_HULLS.items():
+        yield name, pak
 
 
 STARBASES = {f"SBASE_{k}.OCF" for k in "BEFGMN"} | {"MIRVISTA.OCF", "GANYMEDE.OCF", "ATLCITY.OCF"}
@@ -305,7 +308,7 @@ def generate(entries):
         if pak in singles:
             for i, name in enumerate(by_source[pak]):
                 basis, offset, bounds, flat = calibrate(entries, name, pak)
-                kind = "SingleFlyable" if name in FLY else "SingleWorld"
+                kind = "SingleFlyable" if name in FLY and pak not in world.NPC_HULLS else "SingleWorld"
                 flags = drive + 2*int(flat) + 4*(len(by_source[pak]) > 1)
                 values = ",".join(map(vector, (basis, offset, *bounds)))
                 (variants if i else rows).append(
@@ -344,14 +347,19 @@ def generate(entries):
                          f'{vector64(origin)},{vector64(local)}}},')
         ref = world.reference(entries, ocf).reshape(-1, 3)
         for name in by_source[ocf]:
-            points = near(name)
+            # The bridge skips the default row for ZEUS.DES. Keep its selector
+            # distinct but use the same GalSpan packet and fit for both rows.
+            hull = "galspan_carrier" if name == "zeus_carrier" else name
+            points = near(hull)
             scale = np.ptp(ref, axis=0) / np.ptp(points, axis=0)
             offset = center(ref) - center(points * scale)
-            assemblies.append(f'    {{"{ocf}",{identity(name)},{first},{len(ids)},{vector(scale)},{vector(offset)},'
+            selector = f'"{name}","{FILES[hull]}"'
+            assemblies.append(f'    {{"{ocf}",{selector},{first},{len(ids)},{vector(scale)},{vector(offset)},'
                               f'{literal(root_scale)},{first_dock},{len(docks)-first_dock}}},')
 
+    # Library counts include offline studies. Extra NPC bindings reuse studies.
     counts = dict(STUDY_COUNT=len(FILES), SINGLE_PAK_COUNT=len(singles),
-                  SINGLE_STUDY_COUNT=len(singles)+len(variants), MULTI_PAK_COUNT=len(assemblies),
+                  SINGLE_STUDY_COUNT=len(FILES)-len(assemblies), MULTI_PAK_COUNT=len(assemblies),
                   ASSEMBLY_COUNT=len(multi), ENTRY_COUNT=len(rows), PART_COUNT=len(parts),
                   OCF_COUNT=len(ocfs), SINGLE_FLYABLE_COUNT=counts["SingleFlyable"],
                   SINGLE_WORLD_COUNT=counts["SingleWorld"], UNIQUE_COUNT=counts["MultiPartUnique"],

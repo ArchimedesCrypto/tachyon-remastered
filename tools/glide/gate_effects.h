@@ -56,11 +56,12 @@ vec3 vortex(vec2 p,float r,float px) {
     float bands=.82+.18*cos(rings)*(1.0-smoothstep(.02,.05,px));
     float ray=noiseField(32.0*dir+1.3*q);
     float streak=pow(ray,6.0)*spot(fract(1.6*r-innerPhase+ray)-.5,.18);
-    vec3 field=gateColor*(.27+.86*spot(d-.83,.15));
+    float arcs=pow(.5+.5*cos(3.0*atan(p.y,p.x+.00001)+tau*phase),6.0);
+    vec3 field=gateColor*(.035+.13*arcs*spot(d-.83,.15));
     field+=vec3(.19,.49,1.0)*spot(d,.34);
     vec3 core=vec3(1.04,1.28,1.34)*spot(d,.15);
     vec3 rim=gateColor*strand(r-.894,.043,px)+vec3(.72,.96,1.0)*strand(r-.89,.012,px);
-    return field*bands+core+rim+vec3(.68,.81,1.0)*streak*detail*2.8;
+    return field*bands+core+rim*(.025+.16*arcs)+vec3(.68,.81,1.0)*streak*detail*.85;
 }
 
 vec3 boost(float x,float y,vec2 px) {

@@ -89,6 +89,10 @@ bool valid(Effect& fx,const TVertexStruct* v,const TColorStruct* c,const TTextur
     if ((fx.pass==Shell || fx.pass==Front) &&
         !radial(fx,box.x.lo,box.y.lo,box.x.hi,box.y.hi,-box.dz.hi,-box.dz.lo,box.edges))
         return false;
+    // WRPTUBE2 wraps across the U seam and uses signed V coordinates.
+    // The two WZAP cylinders repeat the same sequence twice and three times.
+    if (fx.wrappedTunnel)
+        return box.u.lo>=-.254 && box.u.hi<=3.004 && box.v.lo>=-1.004 && box.v.hi<=1.004;
     const bool corridor=fx.pass==Tunnel || fx.pass==Wake;
     return box.u.lo>=-.004 && box.v.lo>=-.004 && box.u.hi<=(corridor ? 2.004 : 1.004) &&
            box.v.hi<=1.004;

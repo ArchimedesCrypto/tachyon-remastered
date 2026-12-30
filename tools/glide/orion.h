@@ -17,10 +17,10 @@ inline bool prefix(const registration::Candidate& c,unsigned source) {
 
 inline Gap identify(const materials::Key& k,long n,bool blend,bool write) {
     if (n<1 || n>8) return None;
-    if (!blend && write && k.format==5 && k.palette==0x1b961449 && k.width==16 &&
+    if (!blend && write && k.format==5 && (k.palette==0xf43f6dde || k.palette==0x1b961449) && k.width==16 &&
         ((k.tag==0x980fb6d3514b59beULL && k.height==8) ||
          (k.tag==0xd83d683bde53aca3ULL && k.height==4))) return Relay;
-    if (blend && !write && k.format==5 && k.palette==0xac0bebf8 && k.width==8 &&
+    if (blend && !write && k.format==5 && (k.palette==0x85d20256 || k.palette==0xac0bebf8) && k.width==8 &&
         k.height==32 && k.tag==0x2ea1c6c1a6015fe8ULL) return Streak;
     if (blend && write && n<=3 && k.format==11 && !k.palette && k.width==16 &&
         k.height==16 && k.tag==0xcd59fa684440955bULL) return Grain;

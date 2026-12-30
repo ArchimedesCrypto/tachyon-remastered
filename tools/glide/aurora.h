@@ -53,6 +53,8 @@ vec3 veil(vec2 p,float r,float px,float a,float phase) {
     result+=vec3(.08,.58,1)*(.13+.22*arcs)*spot(throat,.092);
     result+=vec3(.68,.93,1.0)*strand(throat,.006,px)*(.28+.27*pulse);
     result+=vec3(.94,.48,.13)*strand(r-.349,.005,px)*wave(12.0*a+phase);
+    // Keep the aperture dark between the three moving highlights.
+    result*=mix(.13,.52,pulse)*mix(1.0,.46,smoothstep(.65,.88,r));
     return result*smoothstep(.247,.315,r)*(1.0-smoothstep(.94,1.0,r));
 }
 
@@ -318,7 +320,7 @@ void main() {
         float tip=strand(p.x,.17,px)*spot(p.y+.26,.39);
         float tail=strand(p.x,.33,px)*spot(p.y,.56);
         vec3 glimmer=vec3(.81,.92,1.0)*tip+vec3(.26,.54,.92)*tail*.63;
-        gl_FragColor=vec4(glimmer*tint.rgb*tint.a*.49*(1.0-smoothstep(.73,.98,abs(p.y))),0.0);
+        gl_FragColor=vec4(glimmer*tint.rgb*tint.a*.035*(1.0-smoothstep(.73,.98,abs(p.y))),0.0);
         return;
     }
     if (optic.x>6.5) {
