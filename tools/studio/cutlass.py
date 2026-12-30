@@ -10,7 +10,7 @@ One plan unit is 6.29 cm. Station 0 is the cannon tip, 230 the tail and 115 the 
 """
 
 from .bora import RUST, Deck, level, weather
-from .sable import UNIT, both, mix
+from .sable import UNIT, both, fair, mix, station
 
 SCALE = 5.7
 METRE = SCALE * UNIT
@@ -416,6 +416,12 @@ def tail(k):
     if k.fine:
         k.louvre(deck, (0.2, 0.66, 0.8, 0.8), 9, high=2.8)
     k.tile("Ochre", deck, (0.02, 0.84, 0.98, 0.99), -0.4, 4.6, 0.014)
+    # Low sill below the open arch and a thin tie between the bell collars.
+    k.solid("Titanium", [
+        both(level(187, (10, 11), (10, -1.3))),
+        both(level(202, (8, 10.8), (8, -1.3))),
+    ])
+    k.block("Titanium", (0, 220, 4.9), (15, 2, 0.7))
     # The recessed stern wall between the booms.
     wall = k.facet((-9.4, 188.4, 0), (9.4, 188.4, 0), (10, 188.4, 28), (-10, 188.4, 28), (0, 1, 0))
     k.tile("Titanium", wall, (0, 0, 1, 1), -0.6, 1.2, 0.01)
@@ -525,6 +531,67 @@ def service(k):
     k.disc("Drive", (0, 58, -18.4), 0.6, 0.5, "z", 14)
 
 
+def profile(part, x, y, z):
+    """Sweep the forebody into the neck and draw the stern into two narrow blades."""
+    r = abs(x)
+    if part in ("nose", "chin scoop", "cockpit", "fuselage", "fittings"):
+        # Carry the glazing and crew aft as one unit. Ease back to the old
+        # station spacing at the tail bridge, leaving the gun datum fixed.
+        advance = station(
+            y, (-6.4, 0.72), (-5.91, 0.945), (-5.08, 0.945), (-3.65, 0.58), (-2.14, 0.34), (0.75, 0), (2.2, 0)
+        )
+        if part == "nose":
+            advance += station(r, (0.3, 0), (0.46, -0.35 if x > 0 else -0.04))
+        y += advance
+        if part == "nose":
+            x *= station(y, (-5.25, 1), (-4.76, 1.31), (-4.1, 1.16))
+        elif part == "cockpit":
+            z += station(z, (0.43, 0), (0.62, 0.155))
+        elif part == "fuselage":
+            x *= station(y, (-4.22, 1.12), (-3.25, 1.11), (-2.7, 1))
+        elif part == "fittings" and y < -2.7:
+            z += 0.1
+        if part in ("fuselage", "fittings"):
+            crown = station(
+                y, (-4.2, 0), (-3.6, -0.07), (-1.8, -0.31), (-0.8, -0.12), (1.5, -0.2), (2.25, -0.04)
+            )
+            keel = station(y, (-4.2, 0), (-3.1, -0.15), (-1.85, -0.45), (0.75, -0.44), (2.2, -0.04))
+            z += keel + (crown - keel) * station(z, (-0.1, 0), (1.1, 1))
+    elif part.startswith("cowl"):
+        y += station(y, (-3.65, 0.55), (-2, 0.37), (0.8, 0.1))
+        z -= station(z, (0.1, 0), (1.6, 0.135))
+    elif part.startswith("wing"):
+        # Rotate the leading edge farther aft than the flaps.
+        sweep = station(r, (2.3, 0.85), (3.25, 0.8), (4.2, 0.43), (5, 0.3))
+        y += station(y, (-1.45, sweep), (0.3, 0.23))
+        z += station(r, (2.3, 0.04), (3.2, 0.11), (4.15, 0.18), (4.5, 0)) * station(z, (0, 1), (0.6, 0))
+        z -= station(r, (2.8, 0), (3.25, 0.06), (4.15, 0)) * station(z, (0.3, 0), (0.8, 1))
+    elif part.startswith("rocket box"):
+        y += station(y, (-1.4, 0.42), (1, 0.24))
+        z += station(y, (0, -0.04), (0.67, 0.19), (1.25, 0)) * station(z, (-0.8, 1), (-0.3, 0))
+    elif part.startswith("belly pod"):
+        x *= station(z, (-0.56, 0.935), (-0.32, 1.016))
+        z -= station(z, (-1.2, 0.18), (0, 0))
+        y += station(y, (-4.5, 0.38), (-2.1, 0.66))
+    elif part == "chin cannon":
+        y += station(y, (-6.4, 0), (-6.16, 0.43), (-5.3, 0.5), (-4.3, 0.63))
+        z += station(y, (-7.24, 0), (-6.55, 0.05), (-5.85, 0.05), (-5.6, 0))
+    elif part == "tail bridge":
+        y -= station(y, (3, 0), (4.74, 0.35))
+    elif part.startswith("tail "):
+        width = station(y, (2.9, 1), (3.25, 1.02), (4.55, 0.94))
+        x *= width if x > 0 else station(y, (2.35, 1), (3, 0.71), (4.6, 0.85))
+        z -= station(z, (0, 0.065), (1, 0))
+    elif part.startswith("blade"):
+        x *= station(y, (4.8, 1), (5.27, 1), (5.9, 0.79), (7.2, 0.95))
+    elif part.startswith("thruster"):
+        # Reduce the collars inboard without disturbing the burner axes.
+        axis = TUBE * METRE
+        x = (1 if x > 0 else -1) * (axis + (r - axis) * station(y, (5.7, 1), (6.1, 0.88)))
+        z = AXIS * METRE + (z - AXIS * METRE) * station(y, (5.4, 1), (5.85, 0.74))
+    return x, y, z
+
+
 def build(fine):
     k = Deck(fine, SCALE, 115, 0, patina=0.13)
     nose(k)
@@ -538,4 +605,5 @@ def build(fine):
         belly_pod(k, sign)
         flank(k, sign)
     service(k)
+    fair(k, profile)
     return k

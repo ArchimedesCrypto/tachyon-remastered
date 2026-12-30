@@ -17,7 +17,7 @@
   "required_materials": ["Ochre", "Ink", "Pearl", "Brass", "Titanium", "Vermilion", "Ceramic", "Glass", "Drive", "Signal"],
   "anchors": {
     "bow": [0, -6.14, -0.35],
-    "pilot": [0, -4.3, 0.541],
+    "pilot": [0, -3.04, 1.221],
     "muzzle.port": [3.864, -4.019, -1.005],
     "muzzle.starboard": [-3.864, -4.019, -1.005],
     "muzzle.light.port": [2.442, -4.869, -0.603],
