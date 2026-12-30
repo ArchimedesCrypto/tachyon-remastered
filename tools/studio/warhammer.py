@@ -12,7 +12,7 @@ Stations are in layout units of 1.104 cm. Y starts near the cannon tips.
 from math import cos, sin, tau
 
 from .bora_heavy import RUST, STEEL, TILING, Forge, lerp, oval, weather
-from .sable import Face, both, flip
+from .sable import Face, both, cross, flip, minus
 
 ORIGIN = (724.0, 4.0)  # Layout station and height placed at the studio origin.
 CANNON = (327.0, -92.0)
@@ -26,6 +26,60 @@ __all__ = ["TILING", "build", "dress"]
 
 def dress(paints):
     weather(paints, 41907, palette=("463627", "3e3938", "635a50"))
+
+
+class ProfileForge(Forge):
+    """Keep opposite faces of thin, twisted armour panels on matching diagonals."""
+
+    def __init__(self, fine, origin, *, idle):
+        super().__init__(fine, origin, idle=idle)
+        self.panels = []
+        self.sharp_caps = set()
+
+    def fit(self, section, trim):
+        for (label, _, _), body in self.bodies.items():
+            group = int(label[:2])
+            body.points[:] = [section(group, point) for point in body.points]
+            if not self.fine and group in trim:
+                width, height, lift = trim[group]
+                body.points[:] = [(x * width, y, z * height + lift) for x, y, z in body.points]
+
+        # Keep the chamfer between parallel faces, even across a change of slope.
+        for points, start in self.panels:
+            a, b, c, d = points[start:start + 4]
+            normal = cross(minus(c, a), minus(d, b))
+            norm = sum(x * x for x in normal)
+            if norm < 1e-16:
+                continue
+            for i in range(start, start + 12, 4):
+                ring = points[i:i + 4]
+                depths = [sum(x * y for x, y in zip(p, normal)) for p in ring]
+                mean = sum(depths) / 4
+                for j, (p, depth) in enumerate(zip(ring, depths)):
+                    points[i + j] = tuple(x + (mean - depth) * y / norm for x, y in zip(p, normal))
+        return self
+
+    def loft(self, finish, rings, bevel=0, loop=False):
+        # Short blade caps can taper to less than two bevel radii.
+        if bevel and len(rings) == 2 and len(rings[0]) <= 6 and self.group in self.sharp_caps:
+            bevel = 0
+        super().loft(finish, rings, bevel, loop)
+        n = len(rings[0])
+        if loop or len(rings) > 3 or n != 4 or bevel:
+            return
+        # Only plate layers separated by at most ten layout units need this treatment.
+        if any(sum((a - b) ** 2 for a, b in zip(p, q)) > 100 for p, q in zip(rings[0], rings[1])):
+            return
+        body = self.bodies[self.group, finish, 0]
+        if len(rings) == 3:
+            self.panels.append((body.points, len(body.points) - 12))
+            return
+        first = len(body.faces) - (len(rings) - 1) * n - 2
+        base, lid = body.faces[first:first + 2]
+        # The base winding runs in the opposite direction from the lid.
+        a, b, c, d = reversed(base)
+        e, f, g, h = lid
+        body.faces[first:first + 2] = [(a, c, b), (e, f, g), (a, d, c), (e, g, h)]
 
 
 def nose(k):
@@ -213,7 +267,7 @@ def hips(k):
 
     rows = [rib(*row) for row in WAIST]
     k.hull(rows, "waist", lambda j, i: "Ink" if i in (0, 1, 7, 8) else SMOKE if i in (2, 6) else STEEL, size=60)
-    count = 13 if k.fine else 7
+    count = 13
     for s in (-1, 1):
         for i in range(count):
             y = 893 + 229 * (i + 0.5) / count
@@ -268,6 +322,8 @@ def tail(k):
             return RUST
         return (("Titanium", 0.42), ("Ceramic", 0.26), ("Brass", 0.32)) if i in (0, 8) else SMOKE
 
+    if not k.fine:
+        rows = [[(x * 1.014, y, z + (0 if z > 40 else -1)) for x, y, z in row] for row in rows]
     f = k.hull(rows, "tail", paint, size=52, busy=0.45, trim=(0, 1, 8, 9), ends=("Titanium", "Titanium"))
     for i, flat in ((0, 0), (8, 1)):
 
@@ -295,7 +351,7 @@ def tail(k):
     ]
     # Carry the edge trim in the distant blade and wing sections.
     if not k.fine:
-        rows = [[(x + (2 if x > 0 else -2), y, z) for x, y, z in row] for row in rows]
+        rows = [[(x + (1.3 if x > 0 else -1.3), y, z + (3 if z > 100 else 0)) for x, y, z in row] for row in rows]
     f = k.hull(rows, "dorsal", STEEL, size=44, busy=0.2, trim=(1, 2), ends=("Brass", "Titanium"))
     k.band("Ochre", f[1, 0], (0.72, 0.05, 0.92, 0.95))
     k.band("Ochre", f[1, 2], (0.08, 0.05, 0.28, 0.95))
@@ -307,7 +363,7 @@ def tail(k):
 
         def rib(lead, trail, z, thick):
             if not k.fine:
-                thick += 2.5
+                thick += 3.5
             a = tuple(p + (q - p) * 0.17 for p, q in zip(lead, trail))
             return [
                 (*lead, z),
@@ -327,7 +383,7 @@ def tail(k):
         k.hatch(g[0, 1], (0.3, 0.2, 0.75, 0.6), "Titanium", 4.0)
         k.slots(g[1, 1], (0.2, 0.3, 0.6, 0.44), 3)
         # The pivot shows through the gap at the fin root.
-        k.drum("Ink", (s * 206, 1196, 42), 7, 46, "x", 0.01, 18)
+        k.drum("Ink", (s * 191, 1196, 49), 11, 82, "x", 0.01, 18)
         k.lamp(g[1, 2], 0.9, 0.5)
 
 
@@ -380,8 +436,11 @@ def weapon(k, s):
     k.slots(f[0, 2], (0.2, 0.2, 0.8, 0.7), 3)
     for i in (4, 5):
         k.hatch(f[2, i], (0.25, 0.3, 0.75, 0.6), "Titanium", 4.0)
-    if k.fine:
-        # The aft edge carries two small vernier jets.
+    # The aft edge carries two small vernier jets.
+    if not k.fine:
+        for x in (400, 440):
+            k.drum("Titanium", (s * x, 795, -66), 13, 12, "y", 0, 10)
+    else:
         for x in (400, 440):
             k.ring("Titanium", (s * x, 795, -66), 13, 9, 12, "y", 0.006, 24)
             k.drum("Ink", (s * x, 793, -66), 10, 8, "y", 0, 20)
@@ -409,9 +468,11 @@ def weapon(k, s):
     k.group = "11 cannon " + side
     x, z = s * CANNON[0], CANNON[1]
     c = (x, 0, z)
-    k.barrel(x, -4, z, 162, 5.2)
+    k.barrel(x, -4, z, 162, 3.7)
     k.lathe("Titanium", c, "y", [(146, 13), (150, 20), (158, 24), (158, 8), (146, 8)], 28, 0.006)
     shroud = ((156, 24), (185, 35), (225, 45), (262, 50), (298, 52))
+    if not k.fine:
+        shroud = tuple((y, radius + 1.6) for y, radius in shroud)
     k.lathe("Titanium", c, "y", [*shroud, (298, 30), (156, 14)], 36, 0.008)
     # Dark flutes sink between bright ribs along the ogive.
     for i in range(14 if k.fine else 0):
@@ -444,20 +505,84 @@ def belly(k):
     rows = [both([(20, y, -116), (w, y, -128), (0.6 * w, y, -136)]) for y, w in ((316, 14), (344, 24), (500, 24), (532, 14))]
     k.hull(rows, "sensor", SMOKE, size=50, busy=0.2, skip=tuple((j, 5) for j in range(3)), ends=("Titanium", "Titanium"))
     if not k.fine:
-        return
-    k.drum("Titanium", (0, 350, -136), 15, 10, "z", 0.012, 24)
-    k.drum("Glass", (0, 350, -141), 11, 8, "z", 0, 24)
+        k.drum("Titanium", (0, 350, -140), 15, 10, "z", 0, 12)
+    else:
+        k.drum("Titanium", (0, 350, -136), 15, 10, "z", 0.012, 24)
+        k.drum("Glass", (0, 350, -141), 11, 8, "z", 0, 24)
     for s in (-1, 1):
         k.pipe("Brass", [(36, 330, -126), (40, 460, -128), (60, 640, -114), (60, 860, -110)], 6, s)
         k.pipe("Titanium", [(46, 330, -124), (50, 460, -127), (70, 640, -113), (70, 860, -109)], 6, s)
         for y in (420, 560, 720):
             k.box("Titanium", (s * 52, y, -116), (34, 8, 16), 0.01)
+    if not k.fine:
+        return
     floor = Face((-40, 640, -106), (40, 640, -106), (40, 860, -106), (-40, 860, -106), (0, 0, -1))
     k.louvre(floor, (0.1, 0.05, 0.9, 0.9), 12, upright=False, high=6)
 
 
+# Far shells include the thickness of omitted trim. Values are span scale,
+# height scale and vertical offset in metres, keyed by assembly number.
+FAR_TRIM = {
+    1: (1.01, 1, -.005),      # wedge
+    2: (1, 1.05, 0),          # canopy
+    3: (1, 1.015, .009),      # engine hips
+    4: (1, 1.015, -.017),     # radiator
+    6: (1.005, 1.015, -.014),
+    7: (1, 1.015, -.028),
+    8: (1, 1.015, -.028),
+    9: (1, 1.015, 0),
+    10: (1.01, 1, .015),
+}
+
+
+def section(group, point):
+    """Loft the assembled plating and fittings together in studio metres."""
+    x, y, z = point
+    r = abs(x)
+    side = 1 if x >= 0 else -1
+    if group in (1, 2, 3, 12):
+        # Keel rise, shoulder rise and crown drop along the wedge and drive hips.
+        keel, flank, crown = lerp((
+            (-6.5, .34, .21, .05), (-5.1, .45, .30, .09),
+            (-4.4, .68, .39, .24), (-3.6, .68, .40, .25),
+            (-2.2, .72, .31, .17), (-1.6, .69, .28, .20),
+            (-.8, .54, .32, .22), (1.8, .62, .26, .22),
+        ), y)
+        rise, = lerp(((.35, keel), (1.2, flank), (1.45, .24)), r)
+        drop, = lerp(((2, crown), (2.4, .38)), r)
+        if group == 3:
+            z += lerp(((-1.24, keel), (-.68, .28), (0, 0), (.53, -drop)), z)[0]
+        else:
+            z += lerp(((-1.3, rise), (0, 0), (.53, -drop)), z)[0]
+        y += lerp(((-6.4, .08), (-5, 0)), y)[0]
+    elif group in (4, 5):
+        bottom, top = lerp(((-3, .14, -.17), (1, .17, -.22), (3.5, .22, -.30)), y)
+        z += lerp(((-.5, bottom), (1, top)), z)[0]
+        if group == 4:
+            x *= 1.075
+    elif group == 6:
+        # Advance the leading edge of the dorsal blade. Keep the nozzle axis fixed.
+        y -= lerp(((1.1, 0), (1.9, .42)), z)[0]
+        y -= lerp(((1.1, 0), (1.5, .22 + .1 * side), (2.4, 0)), r)[0]
+        z += lerp(((-.2, .16), (.38, 0), (1.05, -.29), (2.08, -.09)), z)[0]
+    elif group in (7, 8):
+        z -= .21
+        y -= lerp(((3.2, 0), (4.5, .135)), r)[0]
+    elif group == 9:
+        dz, dx = lerp(((-3, .37, .20), (-2.2, .22, .19), (-.84, .045, .12), (.73, -.18, 0)), y)
+        x -= side * dx
+        z += dz + lerp(((3.5, 0), (4.97, .45)), r)[0]
+    elif group == 11:
+        lift, inset = lerp(((-8.04, 0, 0), (-6.55, .17, 0),
+                            (-5.1, .44, .10), (-4.4, .45, .05), (-2.7, .48, .03)), y)
+        x -= (x - side * 3.61) * inset / .6
+        y += lerp(((-7, 0), (-6.3, .07 * side), (-5.5, 0)), y)[0]
+        z += lift
+    return x, y, z
+
+
 def build(fine):
-    k = Forge(fine, ORIGIN, idle=True)
+    k = ProfileForge(fine, ORIGIN, idle=True)
     nose(k)
     hips(k)
     spine(k)
@@ -465,6 +590,4 @@ def build(fine):
     belly(k)
     for sign in (-1, 1):
         weapon(k, sign)
-    return k
-
-
+    return k.fit(section, FAR_TRIM)
