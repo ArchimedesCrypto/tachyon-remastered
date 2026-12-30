@@ -1,8 +1,10 @@
 """Contract, C++ transport, privacy and local silhouette checks for the TCG studies."""
 
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 from PIL import Image
@@ -30,6 +32,50 @@ class GateStudies(unittest.TestCase):
                     radius = 25 if key == "relay" else 50
                     self.assertGreater(np.linalg.norm(tris[:, :, :2], axis=2).min(), radius)
 
+    def test_closed_reference_assembles_all_three_bases(self):
+        # Synthetic PAK with coincident houses and zero child deltas. Only
+        # frame 00 should be needed to spread the bases around the transit axis.
+        class Entry:
+            def fields(self, at, fmt):
+                if fmt == "I":
+                    return {56: (100,), 104: (200,), 208: (12,)}[at]
+                if fmt == "I28xII":
+                    return 1000 + (at - 212) // 44 * 200, 0, 44
+                if fmt == "I20xI":
+                    return (3 if at == 1060 else 0), 100
+                if fmt == "3i":
+                    return 0, 0, 0
+                raise AssertionError(fmt)
+
+        angles = (0, 120, -120)
+        config = {
+            "DEFINES": [("PART_DEFINE", (str(j), j)) for j in (1, 2, 3)],
+            "GATE_OPEN_FRAME_00": [
+                ("PART_DEST", (str(j), 0, 0, angle)) for j, angle in enumerate(angles, 1)
+            ],
+        }
+        points = np.array([[-40., 0, 0], [-39., 1, 0], [-39., -1, 0]])
+        faces = np.array([[0, 1, 2]])
+        meshes = [(points, None, faces[:0], None, None)] + [(points, None, faces, None, None)] * 3
+        with patch.object(ocf_probe, "model", return_value=(meshes,)), patch.object(
+            ocf_probe, "config", return_value=config
+        ), patch.object(ocf_probe, "visible", return_value=slice(None)):
+            for stem in gates.GATES.values():
+                entries = {stem + ".PAK": Entry(), stem + ".ANM": None}
+                ref = gates.assembled_closed_reference(entries, stem + ".PAK")
+                self.assertEqual(ref.shape, (9, 3))
+                np.testing.assert_allclose(ref.mean(0), 0, atol=1e-12)
+                np.testing.assert_allclose(ref[::3, 0], [-40, 20, 20])
+
+    def test_joint_ranges_match_evaluated_blender_objects(self):
+        for key in gates.GATES:
+            subprocess.run(
+                [scrub.blender_path(), "-b", "--factory-startup", "--disable-autoexec",
+                 gates.folder(key) / "source.blend", "--python-exit-code", "1",
+                 "--python", gates.__file__, "--", "verify-ranges", key],
+                check=True, timeout=180, stdout=subprocess.DEVNULL,
+            )
+
     def test_reader(self):
         # Exercise the production packing path including its common power-of-two
         # position scale for both LODs and the compiled shape.cpp fixture.
@@ -43,6 +89,7 @@ class GateStudies(unittest.TestCase):
                 self.assertEqual(
                     (row.near, row.far), (stats["near"]["triangles"], stats["far"]["triangles"])
                 )
+                self.assertEqual(row.reduced, ())
                 self.assertLess(row.size, model.MAX_PAYLOAD)
                 self.assertEqual(row.metres_per_unit, 2 if row.name == "relay" else 4)
                 for level in stats.values():
@@ -73,6 +120,9 @@ class GateStudies(unittest.TestCase):
             self.skipTest(str(exc))
         with tempfile.TemporaryDirectory() as tmp, ocf_probe.retail() as entries:
             for key in gates.GATES:
+                ref = gates.assembled_closed_reference(entries, gates.GATES[key] + ".PAK")
+                bounds = (-40.87, 27.79) if key == "relay" else (-103.05, 75.86)
+                np.testing.assert_allclose([ref[:, 0].min(), ref[:, 0].max()], bounds, atol=.02)
                 path = Path(tmp) / (key + ".glb")
                 gates.export_open(key, path)
                 for opened, glb in [(False, gates.folder(key) / "near.glb"), (True, path)]:

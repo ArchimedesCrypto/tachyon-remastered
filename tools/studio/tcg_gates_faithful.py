@@ -1,4 +1,4 @@
-"""Original TCG gate studies for the static SHP1 profile.
+"""Articulated TCG gate studies for the existing SHP1 profile.
 
 python -m tools.studio.tcg_gates_faithful            rebuild both bundles in Blender
 python -m tools.studio.tcg_gates_faithful --compare  local PAK/ANM audit only
@@ -22,6 +22,12 @@ from tools.studio.capital import IRON, LIGHT, DARK, OXIDE
 ROOT = Path(__file__).resolve().parents[2]
 GATES = {"relay": "STARGATE", "mega_gate": "MEGAGATE"}
 PRIVATE = ROOT / ".local/starbase-review"
+
+
+def assembled_closed_reference(entries, pak):
+    """Visible retail points with all three houses mounted, in model units."""
+    key = {stem + ".PAK": key for key, stem in GATES.items()}[pak.upper()]
+    return reference(entries, key, False).reshape(-1, 3)
 
 
 def reference(entries, key, opened):
@@ -424,7 +430,12 @@ def author_gate(key, render):
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(target / "source.blend"), compress=True)
     for level in ("far", "near"):
+        # Hidden collections otherwise retain the last assigned open transform.
+        bpy.data.collections[level].hide_viewport = False
+        scene.frame_set(1)
         author.export_level(design, level, target / (level + ".glb"))
+    index_ranges(key)
+    bpy.data.collections["far"].hide_viewport = True
     scene.frame_set(2)
     author.export_level(design, "near", PRIVATE / (key + "_open.glb"))
     if not render:
@@ -532,6 +543,81 @@ def export_open(key, destination):
     )
 
 
+def joint_index(name):
+    mount, group = name.split(" | ")[0].split()
+    house = int(mount[0]) - 1
+    side = 2 * house + int(mount[1] == "B")
+    if group in ("Bow", "Nacelle"):
+        return 1 + house
+    if group == "Knuckle":
+        return 4 + side
+    if group in ("Carriage", "Blade"):
+        return 10 + side * 2 + int(group == "Blade")
+    return 10 + side + 6 * ("Shoulder", "Elbow", "Tendon", "Iris").index(group)
+
+
+def index_ranges(key, verify=False):
+    """Match exported triangles to evaluated source objects before material merging."""
+    import bpy
+    from itertools import groupby
+    from mathutils.kdtree import KDTree
+    from tools.probe import accessor, unpack_glb
+
+    bpy.context.scene.frame_set(1)
+    for level in ("near", "far"):
+        bpy.data.collections[level].hide_viewport = False
+        bpy.context.scene.frame_set(1)
+        bpy.context.view_layer.update()
+        deps = bpy.context.evaluated_depsgraph_get()
+        owners = {}
+        for obj in bpy.data.collections[level].objects:
+            joint = joint_index(obj.name)
+            ev = obj.evaluated_get(deps)
+            mesh = ev.to_mesh()
+            try:
+                mesh.transform(bpy.data.objects[key].matrix_world.inverted() @ ev.matrix_world)
+                for v in mesh.vertices:
+                    x, y, z = v.co
+                    owners.setdefault((x, z, -y), set()).add(joint)
+            finally:
+                ev.to_mesh_clear()
+        tree = KDTree(len(owners))
+        labels = list(owners.values())
+        for i, v in enumerate(owners):
+            tree.insert(v, i)
+        tree.balance()
+        path = folder(key) / (level + ".glb")
+        raw = bytearray(path.read_bytes())
+        doc, blob = unpack_glb(bytes(raw))
+        rows = []
+        for mesh in doc["meshes"]:
+            prim, = mesh["primitives"]
+            points = accessor(doc, blob, prim["attributes"]["POSITION"], "VEC3")
+            joints = [set().union(*(labels[i] for _, i, _ in tree.find_range(v, 0.0002))) for v in points]
+            acc = doc["accessors"][prim["indices"]]
+            view = doc["bufferViews"][acc["bufferView"]]
+            offset = len(raw) - len(blob) + view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+            dtype = {5123: "<u2", 5125: "<u4"}[acc["componentType"]]
+            faces = np.frombuffer(raw, dtype, acc["count"], offset).reshape(-1, 3)
+            ids = []
+            for a, b, c in faces:
+                joint, = joints[a] & joints[b] & joints[c]
+                ids.append(joint)
+            faces[:] = faces[np.argsort(ids, kind="stable")]
+            ranges = [(j, 3 * len(list(g))) for j, g in groupby(sorted(ids))]
+            if len(ranges) >= 28 or max(n for _, n in ranges) > 65535:
+                raise ValueError("Gate material exceeds the rigid range table")
+            rows.append("    {" + ", ".join(f"{{{j},{n}}}" for j, n in ranges) + "},")
+        table = f"constexpr Range {key}_{level}[][28]={{\n" + "\n".join(rows) + "\n};"
+        if verify:
+            header = (ROOT / "tools/glide/gate_rig.h").read_text()
+            if table not in header or raw != path.read_bytes():
+                raise ValueError(f"Stale rigid ranges for {key} {level}")
+        else:
+            print(table)
+            path.write_bytes(raw)
+
+
 def compare():
     """Local inspection plate. Fit paired silhouettes to the same retail camera."""
     from PIL import Image, ImageDraw, ImageFont
@@ -587,7 +673,9 @@ def compare():
 
 if __name__ == "__main__":
     if "--" in sys.argv:
-        if sys.argv[-3] == "open":
+        if sys.argv[-2] == "verify-ranges":
+            index_ranges(sys.argv[-1], verify=True)
+        elif sys.argv[-3] == "open":
             import bpy
             from tools.studio import author
             from tools.studio.contract import read_design
