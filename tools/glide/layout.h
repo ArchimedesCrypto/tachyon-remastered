@@ -103,6 +103,22 @@ extern bool widePlate;
 // button edge at swap, even when Options is not being displayed.
 extern bool aspectHover, flight;
 bool fullFlight();
+// Projection evidence survives swap independently of drawable ownership.
+// Never carry widePlate into a new frame (it also gates world detection).
+struct CameraHistory {
+    unsigned hold=0, buttons=0;
+    bool berth=false, hangar=false, bars=false, cinematic=false;
+    void advance() {
+        hold=bars ? 2 : hold ? hold-1 : 0;
+        buttons=0;
+        berth=hangar;
+        hangar=bars=cinematic=false;
+    }
+};
+inline CameraHistory& camera() {
+    static CameraHistory history;
+    return history;
+}
 // Indexed SPACE03, 05 and 07..20 PAK level-zero signatures. Some of
 // these have no SKY1 replacement. Keep the original texture for those.
 template<class Key>

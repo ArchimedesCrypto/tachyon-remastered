@@ -47,6 +47,8 @@ unsigned layers=0, extra=0;
 uint64_t frameTag=0;
 bool borrowedFrame=false;
 Drift frame, glass;
+Drift earlyGlass;
+bool measuredGlass=false;
 Courier courier;
 bool showingCourier=false, showingKite=false, wideShown=false, previousWide=false;
 unsigned postGlass=0;
@@ -57,7 +59,16 @@ unsigned moving = 0;
 unsigned interruptions = 0;
 unsigned reported = 0;
 unsigned frameNumber=0, diagnostics=0, sequence=1;
-int survey=-1;
+// One bounded stream per ship. Keep rejection reasons distinct even
+// after thousands of successful draws with the same texture.
+struct Trace {
+    struct Event { const char* reason; uint64_t tag; };
+    Event events[16]{};
+    unsigned used=0;
+};
+Trace traces[2+pillarCount]{};
+materials::Key sample{};
+
 const char* selectedPack=nullptr;
 constexpr unsigned holdFrames=8;
 
@@ -84,6 +95,26 @@ struct Continuity {
         return plate && !drawn && age<holdFrames && hull==kind;
     }
 } last;
+
+void trace(Hull hull,const Pillar* pillar,const char* reason) {
+    if (hull==Pillared && !pillar) return;
+    auto& log=traces[hull==Pillared ? 2+(pillar-pillars) : int(hull)];
+    if (log.used>=16) return;
+    for (unsigned i=0;i<log.used;++i)
+        if (log.events[i].tag==sample.tag && !std::strcmp(log.events[i].reason,reason)) return;
+    log.events[log.used++]={reason,sample.tag};
+    GLint v[4]{};
+    glGetIntegerv(GL_VIEWPORT,v);
+    const char* ship=hull==Kite ? "Orion" : hull==Sable ? "Mako" : pillar->path+3;
+    const char* suffix=std::strstr(ship,"Cabin.pack");
+    const double x=hull==Kite ? motion.x : hull==Sable ? courier.x : frame.x;
+    const double y=hull==Kite ? motion.y : hull==Sable ? courier.y : frame.y;
+    GlideMsg("Cockpit: ship=%.*s event=%s tag=%016llx size=%ux%u drift=%.2f,%.2f "
+             "blend=%d depth=%d write=%d viewport=%d,%d,%d,%d wide=%d\n",
+             suffix ? int(suffix-ship) : int(std::strlen(ship)),ship,reason,sample.tag,
+             sample.width,sample.height,x,y,int(OpenGL.Blend),int(Glide.State.DepthBufferMode),
+             int(Glide.State.DepthBufferWritting),v[0],v[1],v[2],v[3],int(presentation::active.wide));
+}
 
 bool load(FILE* file,GLuint& image,const Format& format) {
     const unsigned size=format.width*format.rows*4;
@@ -312,6 +343,7 @@ void paint(const Plate& plate,Hull hull,const presentation::Ortho& o) {
 
 void display(const Plate& plate,Hull hull) {
     using namespace presentation;
+    camera()={};
     auto& hud=instruments::hud();
     using Registration=instruments::HudRegistration;
     const auto family=hull==Sable ? Registration::Mako :
@@ -333,7 +365,9 @@ void display(const Plate& plate,Hull hull) {
 }
 
 void complete(Plate plate,Hull hull,uint64_t glassTag) {
+    trace(hull,staging,"glass");
     display(plate,hull);
+    trace(hull,staging,plate.wide ? "wide composite" : "safe composite");
     last={plate,hull,staging,frameTag,glassTag,motion,courier,frame,glass,0,true};
     showingKite=hull==Kite;
     showingCourier=hull==Sable;
@@ -358,6 +392,7 @@ bool resume(Hull hull) {
     frame=last.frame;
     glass=last.glass;
     staging=last.pillar;
+    trace(hull,staging,"pose recovery");
     display(last.plate,hull);
     showingKite=hull==Kite;
     showingCourier=hull==Sable;
@@ -407,8 +442,13 @@ bool tint(const TVertexStruct* v,long count,bool exterior) {
 } // namespace
 
 void fallback(const char* reason) {
-    if (survey<0) survey=GetFileAttributesA("LabSurvey.enabled")!=INVALID_FILE_ATTRIBUTES;
-    if (!survey || diagnostics>=16) return;
+    if (selectedPack) {
+        if (selectedPack==front.path || selectedPack==wideFront.path) trace(Kite,nullptr,reason);
+        else if (selectedPack==cabin.path || selectedPack==wideCabin.path) trace(Sable,nullptr,reason);
+        else for (const auto& p:pillars)
+            if (selectedPack==p.path || selectedPack==p.wide) trace(Pillared,&p,reason);
+    }
+    if (diagnostics>=16) return;
     ++diagnostics;
     GLint v[4]={}, s[4]={};
     glGetIntegerv(GL_VIEWPORT,v);
@@ -431,7 +471,7 @@ unsigned cockpitSequence() { return last.drawn ? sequence : 0; }
 // from a different camera. No untagged frame can paint a cockpit.
 void leaveView() {
     instruments::hud()={};
-    borrowedFrame=false;
+    measuredGlass=borrowedFrame=false;
     frameTag=0;
     ++sequence;
     selectedPack=nullptr;
@@ -481,10 +521,16 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
         Glide.State.DepthBufferMode==GR_DEPTHBUFFER_WBUFFER &&
         Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT;
     const bool write=Glide.State.DepthBufferWritting!=0, blend=OpenGL.Blend!=0;
+    if (textured && key.format==5) sample=key;
     const auto sable=state && write!=blend ? Courier::material(key,blend) : Courier::Empty;
     const Layer kite=state ? material(key,write,blend) : NoLayer;
-    if ((kite || sable) && cockpitMesh(v,count)) {
+    Extent mako;
+    const bool registered=(kite || sable) && cockpitMesh(v,count,sable ? &mako : nullptr);
+    if ((kite || sable) && !registered)
+        trace(kite ? Kite : Sable,nullptr,"rejected cockpit geometry");
+    if (registered) {
         if (last.plate && last.hull!=(kite ? Kite : Sable)) leaveView();
+        if (kite==Overhead || sable==Courier::Shelf) trace(kite ? Kite : Sable,nullptr,"frame");
         if (presentation::active.wide && !fullView(true)) {
             selectedPack=kite ? wideFront.path : wideCabin.path;
             fallback("masked cockpit material");
@@ -508,10 +554,24 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
         const bool pane=mesh && OpenGL.Blend && !Glide.State.DepthBufferWritting;
         // Reordered glass may already have consumed this frame's hold.
         // Suppress its late opaque layer only on an exact learned tag.
-        if (last.drawn && last.age && last.pillar && key.tag &&
-            ((opaque && key.tag==last.frameTag && key.width==last.pillar->w && key.height==last.pillar->h) ||
-             (pane && key.tag==last.glassTag && key.width==last.pillar->gw && key.height==last.pillar->gh)))
-            return Displayed;
+        if (last.drawn && last.age && last.pillar && key.tag) {
+            const auto& p=*last.pillar;
+            if (pane && key.tag==last.glassTag && key.width==p.gw && key.height==p.gh)
+                return Displayed;
+            if (opaque && key.tag==last.frameTag && key.width==p.w && key.height==p.h) {
+                // Only a newly measured pair can renew the bounded hold.
+                // The image was already drawn, so update next frame's pose.
+                Drift late;
+                if (measuredGlass && late.fit(p.frame,v,count,true) &&
+                    std::fabs(late.x-earlyGlass.x)<37 && std::fabs(late.y-earlyGlass.y)<29) {
+                    last.frame=late;
+                    last.glass=earlyGlass;
+                    last.age=0;
+                    trace(Pillared,&p,"reordered pair");
+                }
+                return Displayed;
+            }
+        }
         if (displayed) {
             // Edge clipping can remove the first of two smaller panes.
             if (pane) for (;extra<2;++extra) {
@@ -522,10 +582,12 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
             displayed=nullptr;
         }
         if (staging) {
+            if (!mesh && key.width==staging->gw && key.height==staging->gh)
+                trace(Pillared,staging,"rejected glass state or geometry");
             Plate plate;
             if (!borrowedFrame && pane && key.width==staging->gw && key.height==staging->gh &&
-                glass.fit(staging->glass,v,count,true) && std::fabs(frame.x-glass.x)<36 &&
-                std::fabs(frame.y-glass.y)<28 && (plate=pillared(*staging))) {
+                glass.fit(staging->glass,v,count,true) && std::fabs(frame.x-glass.x)<37 &&
+                std::fabs(frame.y-glass.y)<29 && (plate=pillared(*staging))) {
                 complete(plate,Pillared,key.tag);
                 displayed=staging;
                 extra=0;
@@ -547,7 +609,10 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
         if (pane && last.pillar && key.tag && key.tag==last.glassTag &&
             last.pillar->gw==key.width && last.pillar->gh==key.height) {
             placement::flush();
-            if (resume(Pillared)) return Displayed;
+            if (resume(Pillared)) {
+                measuredGlass=earlyGlass.fit(last.pillar->glass,v,count,true);
+                return Displayed;
+            }
             fallback("pillar glass without valid frame");
         }
         if (opaque && !sable && !kite) for (unsigned i=0;i<pillarCount;++i) {
@@ -563,6 +628,7 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
                 frame=last.frame;
             }
             if (last.plate && last.pillar!=&p) leaveView();
+            trace(Pillared,&p,borrowedFrame ? "clipped frame" : "frame");
             if (presentation::active.wide && !fullView(true)) {
                 selectedPack=p.wide;
                 fallback("masked pillar frame");
@@ -595,7 +661,7 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
             return Displayed;
         }
         Courier next=courier;
-        if (!state || !next.match(key,v,count,write,blend)) {
+        if (!registered || !sable || count>64 || !next.accept(key,count,write,blend,mako,true)) {
             if (sable && last.ready(Sable) && cockpitMesh(v,count)) {
                 if (first) placement::flush();
                 if (resume(Sable)) return Displayed;
@@ -706,6 +772,7 @@ void flush() {
         (samePillar && resume(Pillared))) return;
     courier={};
     if (!staging && !pending && !partial) return;
+    trace(staging ? Pillared : pending ? Kite : Sable,staging,"retail restoration");
     staging=nullptr;
     fallback("incomplete cockpit sequence");
     scene::restore();
@@ -717,6 +784,7 @@ void flush() {
 void present() {
     if (staging || pending || courier.phase) flush();
     displayed=nullptr;
+    measuredGlass=false;
     ++frameNumber;
     auto& hud=instruments::hud();
     hud.visible=false;
@@ -745,7 +813,7 @@ void release() {
     last={};
     staging=nullptr;
     displayed=nullptr;
-    borrowedFrame=false;
+    measuredGlass=borrowedFrame=false;
     frameTag=0;
     discard(nullptr);
     // Try rejected files again in the next context.
@@ -759,7 +827,8 @@ void release() {
     moving=0;
     ++sequence;
     selectedPack=nullptr;
-    survey=-1;
+    for (auto& log:traces) log.used=0;
+    sample={};
     frameNumber=diagnostics=0;
     interruptions=0;
     pending = NoLayer;

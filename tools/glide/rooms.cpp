@@ -873,6 +873,42 @@ void observe(const materials::Key& k,const TVertexStruct* v,const TColorStruct* 
     }
 }
 
+// GNAVBTN7 and GNAVBTN3 end at the original screen edge. Their
+// labels arrive later on separate type pages. Keep retail input untouched.
+static bool hangarButton(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c,
+                         const TTextureStruct* uv,long count) {
+    if (key.format==2 && key.height==16)
+        return lettering::draw(key,v,c,uv,count,{},false,lettering::Terminal);
+    if (count!=2 || key.format!=11 || key.palette || key.width!=256 ||
+        (key.height!=32 && key.height!=128)) return false;
+    const bool left=key.tag==0xede7ad582c42d171ULL || key.tag==0xc153d2391fff4fa9ULL;
+    if (!left && key.tag!=0x8cb709b739d48411ULL && key.tag!=0x2f318a33cf75f4c1ULL) return false;
+    instruments::Panel panel;
+    if (!panel.read(v,c,c->aa,654) || !panel.box.at(left ? 0 : 514,425,140,29)) return false;
+    const double x=left ? 70 : 570, y=439.5;
+    const bool hot=c->aa>.65f || c->ar>.96f;
+    const bool pressed=hot && (GetAsyncKeyState(VK_LBUTTON)&0x8000);
+    const double fade=std::fmin(1.,c->aa*255./150.);
+    Draw state;
+    const auto pill=[&](double radius,Paint ink) {
+        color(ink,fade);
+        glBegin(GL_TRIANGLE_FAN);
+        glVertex2d(x,y);
+        for (int side:{1,-1}) for (int i=0;i<=40;++i) {
+            const double angle=(i-20)*3.141592653589793/40;
+            glVertex2d(x+side*(55.5+radius*std::cos(angle)),y+side*radius*std::sin(angle));
+        }
+        glVertex2d(x+55.5,y-radius);
+        glEnd();
+    };
+    pill(14.5,hot ? Paint{.52,1,.54} : Paint{.14,.75,.32});
+    pill(13.4,pressed ? Paint{.06,.22,.09} : hot ? Paint{.05,.34,.14} : Paint{.009,.09,.04});
+    color(hot ? Paint{1,1,.8} : Paint{.77,1,.82},fade);
+    caption(left ? "Configure Ship" : "Control Room",x,y+(pressed ? .65 : 0),10,118,.065);
+    presentation::camera().buttons|=left ? 1u : 2u;
+    return true;
+}
+
 // With blending disabled Glide need not populate alpha. Never modify the
 // submitted colors, since the game still draws the first five tiles.
 static const TColorStruct* wallColors(const TColorStruct* c,TColorStruct (&opaque)[2]) {
@@ -892,6 +928,8 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return false;
     TVertexStruct pair[2];
     if (count==2 && instruments::stationPair(v,pair)) v=pair;
+    if (presentation::camera().hangar && !frame.active)
+        return hangarButton(key,v,c,uv,count);
     if (frame.active && (key.format==2 || (key.width==32 && key.height==32)))
         return menu(key,v,c,uv,count);
     const unsigned minWidth=!frame.active || frame.room==deck::Alpha ? 64u : frame.sevenControls() ? 16u : 32u;
@@ -987,8 +1025,10 @@ static void aspectIndicator(DWORD now) {
 void present() {
     // Resolve physical scenes intact. Only flat terminals can repaint glass.
     const bool paint=presentation::remastered() && margins.repaint();
+    if (frame.active || paint || margins.source==Evidence::Physical) presentation::camera()={};
     reportMargins(paint);
-    const bool clear=presentation::active.wide && (!presentation::widePlate || !presentation::remastered()) && !paint;
+    const bool clear=presentation::active.wide && (!presentation::remastered() ||
+        (!presentation::widePlate && !presentation::flight)) && !paint;
     if (paint || clear || presentation::aspectNotice) {
         // Resolve reads the presentation attachment, irrespective of the draw
         // target left by the last preview. Leave the read binding alone.

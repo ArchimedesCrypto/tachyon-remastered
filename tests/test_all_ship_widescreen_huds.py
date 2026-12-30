@@ -76,11 +76,31 @@ void stress() {
         const GLuint resident=last.plate.image->texture;
         wing(0,true);
         wing(3360,true);
+        assert(traces[ship].used>=3 && traces[ship].used<=16);
         controls(ship,-16,-16,0);
         nextFrame();
         assert(draw()==Displayed);
         controls(ship,16,16,0);
         nextFrame();
+        if (p) {
+            // Reversed complete pairs can refresh registration for longer
+            // than the clipped-pose limit. Test subpixel drift at both ends.
+            for (int i=0;i<10;++i) {
+                for (bool pane:{true,false}) {
+                    const auto a=pane ? p->glass : p->frame;
+                    auto tri=flight::triangle(a.left+.32,a.top-.25,a.right-.32,a.bottom+.25,
+                                              320,240,.99999994);
+                    OpenGL.Blend=pane;
+                    Glide.State.DepthBufferWritting=!pane;
+                    assert(submit({1,7,pane ? p->gw : p->w,pane ? p->gh : p->h,5},
+                                  &tri,1,true)==Displayed);
+                    end();
+                }
+                assert(!last.age && traces[ship].used<=16);
+                controls(ship,16,16,0);
+                nextFrame();
+            }
+        }
         for (int i=1;i<=8;++i) {
             glViewport(408,36,3024,2100);
             glEnable(GL_SCISSOR_TEST);

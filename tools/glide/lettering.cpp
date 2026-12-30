@@ -20,19 +20,19 @@ using instruments::Paint;
 unsigned missedPages=0;
 uint64_t misses[16]{};
 
-// On an explicitly surveyed frame record the first unsuccessful cell
-// on each page. Do not log a run of text, atlas contents or strings.
+// Bound diagnostics per context, even with LabSurvey disabled. Never log strings.
 void rejected(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c,
               const TTextureStruct* t,instruments::Offset offset,long count) {
-    if (!materials::surveyFrame() || missedPages>=16) return;
+    if (missedPages>=16 || key.format!=2 || key.palette || !key.tag ||
+        (key.width!=64 && key.width!=128) || (key.height!=16 && key.height!=32)) return;
     for (unsigned i=0;i<missedPages;++i) if (misses[i]==key.tag) return;
     misses[missedPages++]=key.tag;
     instruments::Panel panel{};
     const bool flat=panel.read(v,c,c->aa,640,96);
     const auto box=flat ? offset.local(panel.box) : instruments::Rect{};
     const double s=t->aoow>0 ? key.width*std::fmin(t->as,std::fmin(t->bs,t->cs))/t->aoow : -1;
-    GlideMsg("Type miss: page=%016llx column=%.2f count=%ld flat=%d local=%d,%d,%d,%d "
-             "alpha=%.3f offset=%d,%d\n",key.tag,s,count/2,int(flat),box.left,box.top,
+    GlideMsg("Type miss: page=%016llx size=%ux%u column=%.2f count=%ld flat=%d local=%d,%d,%d,%d "
+             "alpha=%.3f offset=%d,%d\n",key.tag,key.width,key.height,s,count/2,int(flat),box.left,box.top,
              box.width,box.height,c->aa,offset.x,offset.y);
 }
 
@@ -119,6 +119,10 @@ void letter(const Glyph& glyph, Style style, bool shadow, Context context, navig
             double pen,double scale) {
     const bool bindings=context==Bindings, job=context==Offers;
     const auto& box = glyph.field.box;
+    if (style==HangarCell) {
+        const unsigned sides=presentation::camera().buttons;
+        if (((sides&1) && box.right()<=140) || ((sides&2) && box.left>=514)) return;
+    }
     // The game's black text pass sits two pixels below the foreground. The
     // overlay uses a single fine shadow in its place at both resolutions.
     if ((bindings || context==ExitPrompt) && glyph.field.signal.same(0,0,0)) return;
@@ -208,12 +212,16 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     Page terminal{};
     if (context==Terminal) {
         terminal=terminalPage(key,chars);
-        if (!chars[0]) return false;
+        if (presentation::camera().hangar) terminal.style=HangarCell;
     }
     const Page* p = context==Terminal ? &terminal : context==ExitPrompt ? exitPage(key) :
                     bindings ? bindingPage(key) : deck ? stationPage(key) :
                     context==Chart ? chartPage(key) : context==Offers ? offerPage(key) : page(key);
-    if (!p || !v || !c || !uv || count < 2 || count > 384 || count % 2) return false;
+    if (!v || !c || !uv || count < 2 || count > 384 || count % 2) return false;
+    if (!p || (context==Terminal && !chars[0])) {
+        rejected(key,v,c,uv,offset,count);
+        return false;
+    }
     const bool flight=context==Flight || context==BoraFlight;
     Glyph run[192]{};
     unsigned valid=0;
@@ -226,7 +234,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
             (context==ExitPrompt &&
              keychart::exitRole(cell.field.box,cell.field.signal.same(0,0,0))==keychart::Unused)) {
             rejected(key,v+2*i,c+2*i,uv+2*i,offset,count);
-            if (flight && cell.field.box.width>0) {
+            if ((flight || context==Terminal) && cell.field.box.width>0) {
                 cell.code=0;
                 run[i]=cell;
                 continue;
@@ -269,16 +277,11 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
             glPopAttrib();
             continue;
         }
-        auto step=[&](int i) {
-            const unsigned id=run[i].code;
-            const unsigned next=i+1<last ? run[i+1].code : 0;
-            return em*(advance[id]*run[i].copies+kern[id][next]);
-        };
-        double span=0;
-        for (int i=first;i<last;++i) span+=step(i);
-        const double width=run[last-1].field.box.right()-start.left;
-        const double scale=std::fmin(scaleFor(run[first],p->style,context),width/span);
-        const double origin=snap(start.left+.5*(width-span*scale));
+        // Retail submits a word as several texture batches. Its cell
+        // positions already include the complete line's advances. Use
+        // those anchors and a single em per style/height, independent
+        // of page breaks, even for isolated punctuation or narrow i's.
+        const double scale=scaleFor(run[first],p->style,context);
         glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT |
                      GL_FOG_BIT | GL_TEXTURE_BIT);
         glDisable(GL_CULL_FACE);
@@ -295,10 +298,12 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
         glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
         glBegin(GL_QUADS);
         for (int pass=context==Terminal ? 1 : 0;pass<2;++pass) {
-            double pen=origin;
             for (int i=first;i<last;++i) {
-                letter(run[i],p->style,pass==0,context,theme,pen,scale);
-                pen+=scale*step(i);
+                const auto& cell=run[i];
+                const auto& box=cell.field.box;
+                const double width=em*advance[unsigned(cell.code)]*cell.copies*scale;
+                const double pen=snap(box.left+.5*(box.width-width));
+                letter(cell,p->style,pass==0,context,theme,pen,scale);
             }
         }
         glEnd();
@@ -353,7 +358,6 @@ void present() {
     if (uses && (++frames == 1 || frames % 240 == 0))
         GlideMsg("Type: displays=%u cells=%u fallback=%u last=%u\n",frames,drawn,original,uses);
     uses = 0;
-    missedPages = 0;
 }
 
 void release() {
