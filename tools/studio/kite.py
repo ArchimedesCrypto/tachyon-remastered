@@ -11,14 +11,14 @@ from .wings import bolt, dagger, delta, drive, ease, inner, quad, scythe, seam, 
 # y, then half-width and height of the spine edge, then half-width and height of the chine.
 CHINE = [
     (-6.36, 0.050, 0.275, 0.090, 0.205),
-    (-5.60, 0.080, 0.420, 0.190, 0.270),
-    (-4.76, 0.120, 0.545, 0.295, 0.310),
-    (-4.04, 0.150, 0.658, 0.332, 0.335),
-    (-3.60, 0.180, 0.790, 0.365, 0.350),
-    (-2.50, 0.235, 0.916, 0.470, 0.380),
-    (-1.50, 0.280, 0.934, 0.610, 0.390),
-    (-0.80, 0.310, 0.894, 0.770, 0.375),
-    (-0.15, 0.335, 0.880, 0.920, 0.350),
+    (-5.60, 0.080, 0.430, 0.190, 0.270),
+    (-4.76, 0.120, 0.580, 0.295, 0.310),
+    (-4.04, 0.150, 0.710, 0.332, 0.335),
+    (-3.60, 0.180, 0.800, 0.365, 0.350),
+    (-2.50, 0.235, 0.945, 0.470, 0.380),
+    (-1.50, 0.280, 0.940, 0.610, 0.390),
+    (-0.80, 0.310, 0.920, 0.770, 0.375),
+    (-0.15, 0.335, 0.900, 0.920, 0.350),
     (0.60, 0.360, 0.900, 1.080, 0.310),
     (1.85, 0.410, 0.936, 1.350, 0.278),
     (2.98, 0.440, 0.930, 1.540, 0.245),
@@ -437,44 +437,61 @@ def spine(k):
     ridge("Titanium", -6.20, -5.18, -0.92, 0.92, 0.018)
     ridge("Ink", -5.98, -5.46, -0.42, 0.42, 0.028)
     k.group = "13 Flight deck"
-    # Beveled coaming with a narrow lip proud of the glazing on each side.
+    # Station, crown, half-width and sill. The coaming follows the glazing
+    # all the way to the fairing, with the rail just outside the glass.
+    canopy = [
+        (-5.080, 0.574, 0.100, 0.490),
+        (-4.930, 0.612, 0.120, 0.510),
+        (-4.670, 0.691, 0.155, 0.550),
+        (-4.380, 0.763, 0.180, 0.600),
+        (-4.030, 0.847, 0.210, 0.665),
+        (-3.630, 0.883, 0.220, 0.755),
+    ]
     hull(
         k,
         "Ink",
         [
-            (-5.14, [(0.09, 0.52), (0.12, 0.48), (0.14, 0.36)]),
-            (-4.72, [(0.16, 0.61), (0.20, 0.56), (0.21, 0.39)]),
-            (-4.10, [(0.19, 0.66), (0.24, 0.59), (0.25, 0.42)]),
-            (-3.99, [(0.15, 0.62), (0.20, 0.56), (0.23, 0.44)]),
+            (y, [(w, sill + 0.012), (w + 0.025, sill - 0.015), (w + 0.030, sill - 0.16)])
+            for y, _, w, sill in canopy
         ],
-        0.008,
+        0.005,
     )
-    bubble = [
-        (-5.08, 0.12, 0.49, 0.555),
-        (-4.93, 0.15, 0.515, 0.660),
-        (-4.72, 0.18, 0.550, 0.790),
-        (-4.49, 0.20, 0.570, 0.882),
-        (-4.32, 0.20, 0.585, 0.862),
-        (-4.16, 0.19, 0.595, 0.694),
-    ]
     hull(
         k,
         "Glass",
         [
-            (y, [(w * 0.24, top), (w * 0.8, top * 0.72 + sill * 0.28), (w, sill)])
-            for y, w, sill, top in bubble
+            (y, [(w * 0.27, top), (w * 0.8, top * 0.72 + sill * 0.28), (w, sill)])
+            for y, top, w, sill in canopy
         ],
     )
     for side in (-1, 1):
-        k.beam("Titanium", (side * 0.12, -5.09, 0.515), (side * 0.22, -4.09, 0.625), 0.03, 0.038, 0.006)
-        k.beam("Ink", (0, -5.08, 0.557), (side * 0.12, -5.08, 0.507), 0.018, 0.022)
+        rail = [(side * (w + 0.009), y, sill) for y, _, w, sill in canopy]
+        if k.fine:
+            for start, end in zip(rail, rail[1:]):
+                k.beam("Titanium", start, end, 0.022, 0.026, 0.004)
+        k.beam("Ink", (0, -5.08, 0.568), rail[0], 0.014, 0.016)
+
     k.group = "13 Spine"
-    for s in (-1, 1):
-        ridge("Lagoon", -3.99, -1.28, s * 0.265, s * 1.12, 0.026)
-    ridge("Lagoon", -3.99, -1.28, -0.27, 0.27, 0.020)
-    ridge("Lagoon", -1.24, -0.98, -0.95, 0.95, 0.030)
-    ridge("Lagoon", -0.95, -0.66, -0.95, 0.95, 0.030)
-    ridge("Titanium", -0.63, 0.47, -0.95, 0.95, 0.036)
+    # Match the aft glass section, then broaden into the service deck.
+    fairing = [
+        (-3.630, 0.883, 0.060),
+        (-3.480, 0.897, 0.100),
+        (-3.000, 0.934, 0.155),
+        (-2.350, 0.984, 0.235),
+        (-1.500, 0.966, 0.280),
+        (-0.800, 0.952, 0.310),
+        (-0.150, 0.938, 0.335),
+        (0.440, 0.919, 0.350),
+        (0.780, 0.905, 0.360),
+    ]
+
+    def section(y, top, w):
+        edge = max(0.220, trace(CHINE, y)[0] * 1.12)
+        return y, [(w, top), (w + (edge - w) * 0.725, top - 0.036), (edge, top - 0.128)]
+
+    sections = [section(*row) for row in fairing]
+    hull(k, "Lagoon", sections[:6])
+    hull(k, "Titanium", sections[5:])
     if k.fine:
         for side in (-1, 1):
             wear(
@@ -519,32 +536,40 @@ def spine(k):
     # the throat, leaving the entire mouth open down to the spine.
     def duct(y, crown, width, inset=0, rake=0):
         half = [
-            (width - 0.13 - inset, y, crown - inset),
-            (width - 0.060 - inset, y - rake * 0.18, crown - 0.035 - inset),
+            (width - 0.13 - 0.235 * rake - inset, y, crown - inset),
+            (width - 0.060 - 0.11 * rake - inset, y - rake * 0.18, crown - 0.035 - inset),
             (width - 0.025 - inset, y - rake * 0.45, crown - 0.125 - inset * 0.5),
-            (width - inset, y - rake, 0.858 + inset),
+            (width - inset, y - rake, 0.858 + inset * 0.75),
         ]
         return half + [(-x, v, z) for x, v, z in reversed(half)]
 
-    rim = duct(0.85, 1.274, 0.49, rake=0.40)
-    opening = duct(0.85, 1.274, 0.49, 0.052, 0.40)
+    rim = duct(0.845, 1.329, 0.49, rake=0.40)
+    opening = duct(0.845, 1.329, 0.49, 0.052, 0.40)
     throat = duct(1.16, 1.284, 0.49, 0.065)
-    k.loft("Lagoon", [rim, duct(1.21, 1.29, 0.51), throat, opening], 0.009, loop=True)
+    k.loft("Lagoon", [rim, duct(1.21, 1.29, 0.51), throat, opening], 0.004, loop=True)
     k.loft("Ink", [throat, duct(1.20, 1.284, 0.49, 0.065)])
     k.loft(
         "Ink",
         [
-            duct(0.89, 1.274, 0.49, 0.049, 0.36),
+            duct(0.885, 1.322, 0.49, 0.049, 0.36),
             throat,
             duct(1.16, 1.284, 0.49, 0.078),
-            duct(0.89, 1.274, 0.49, 0.062, 0.36),
+            duct(0.885, 1.322, 0.49, 0.062, 0.36),
         ],
         loop=True,
     )
     for x in (-0.21, 0, 0.21):
-        k.beam("Ink", (x, 0.64, 0.90), (x, 0.93, 1.226), 0.028, 0.115, 0.006)
+        # Recess the center stay behind the lip so the deck stays clear to the opening.
+        foot, depth = (0.64, 0.115) if x else (0.879, 0.064)
+        k.beam("Ink", (x, foot, 0.90), (x, 0.915, 1.280), 0.028, depth, 0.006)
         if k.fine:
-            k.beam("Titanium", (x, 0.599, 0.931), (x, 0.862, 1.225), 0.012, 0.017)
+            k.beam(
+                "Titanium",
+                (x, foot - depth * 0.36, 0.931),
+                (x, 0.915 - depth * 0.44, 1.269),
+                0.012,
+                0.017,
+            )
     if k.fine:
         for i in range(6):
             k.box("Ink", (0, 1.10, 0.945 + 0.049 * i), (0.68, 0.105, 0.021), 0.005)

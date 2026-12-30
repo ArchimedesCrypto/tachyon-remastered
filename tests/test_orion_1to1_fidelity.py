@@ -28,7 +28,7 @@ class KiteGeometry(unittest.TestCase):
                 self.assertLessEqual(stats["triangles"], limit)
                 for actual, expected in zip(
                     stats["minimum"] + stats["maximum"],
-                    (-5.34, -1, -6.75, 6.26, 1.31, 11.62),
+                    (-5.34, -1, -6.75, 6.26, 1.329, 11.62),
                 ):
                     self.assertAlmostEqual(actual, expected, delta=0.01)
                 doc, blob = unpack_glb((self.folder / f"{level}.glb").read_bytes())
@@ -43,7 +43,7 @@ class KiteGeometry(unittest.TestCase):
                 self.assertFalse(any(x > 2 and z > 6 for x, y, z in steel))
                 self.assertTrue(any(x > 5.6 and z > 4 for x, y, z in steel))
                 for axis, limits in zip(
-                    zip(*points("Glass")), [(-0.2, 0.2), (0.49, 0.882), (4.16, 5.08)]
+                    zip(*points("Glass")), [(-0.22, 0.22), (0.49, 0.883), (3.63, 5.08)]
                 ):
                     self.assertAlmostEqual(min(axis), limits[0], delta=0.002)
                     self.assertAlmostEqual(max(axis), limits[1], delta=0.002)
@@ -76,6 +76,40 @@ class KiteGeometry(unittest.TestCase):
                             0.17 if lower else 0.325,
                             delta=0.01,
                         )
+
+    @unittest.skipUnless(find_spec("numpy"), "Requires NumPy")
+    def test_canopy_and_scoop_profile(self):
+        import numpy as np
+        from tools.studio.ocf_probe import glb_triangles
+
+        # Millimetres aft and up. Keep the deck and the open lip discontinuous.
+        stations = [
+            (-5080, 574), (-4930, 612), (-4670, 691), (-4380, 763), (-4030, 847),
+            (-3630, 883), (-3480, 897), (-3000, 934), (-2350, 984), (-1500, 966),
+            (-800, 952), (-150, 938), (440, 919), (844, 903), (845, 1329), (860, 1328),
+        ]
+        aft = np.arange(-5080, 861)
+        expected = np.interp(aft, *zip(*stations))
+        for level in ("near", "far"):
+            faces = glb_triangles(self.folder / f"{level}.glb")
+            # Cast vertical rays only against triangles crossing the center plane.
+            x = faces[:, :, 0]
+            a, b, c = faces[(x.min(1) <= 0) & (x.max(1) >= 0)].transpose(1, 0, 2)
+            u, v = b - a, c - a
+            det = u[:, 0] * v[:, 2] - u[:, 2] * v[:, 0]
+
+            def crown(y):
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    dz = -y / 1000 - a[:, 2]
+                    s = (-a[:, 0] * v[:, 2] - dz * v[:, 0]) / det
+                    t = (u[:, 0] * dz + a[:, 0] * u[:, 2]) / det
+                    hit = (s >= -1e-6) & (t >= -1e-6) & (s + t <= 1.000001)
+                    return 1000 * (a[:, 1] + s * u[:, 1] + t * v[:, 1])[hit].max()
+
+            with self.subTest(level=level):
+                profile = np.array([crown(y) for y in aft])
+                np.testing.assert_allclose(profile, expected, atol=15, rtol=0)
+                self.assertGreaterEqual(np.diff(profile[aft <= -2350]).min(), -0.01)
 
     @unittest.skipUnless(find_spec("numpy"), "Requires NumPy")
     def test_studio_envelopes(self):
@@ -151,7 +185,7 @@ class KiteGeometry(unittest.TestCase):
             with self.subTest(level=level):
                 for x in (-0.31, -0.10, 0.10, 0.31):
                     self.assertLess(first_hit(x, 1.075), -1.0)
-                    self.assertGreater(first_hit(x, 1.25), -0.90)
+                    self.assertGreater(first_hit(x, 1.30), -0.90)
                 for x in (-0.21, 0, 0.21):
                     self.assertGreater(first_hit(x, 1.075), -0.90)
 

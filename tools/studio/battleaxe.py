@@ -25,7 +25,7 @@ __all__ = ["TILING", "build", "dress"]
 
 
 def dress(paints):
-    weather(paints, 27101, palette=("453524", "3e3938", "456d39"))
+    weather(paints, 27101, palette=("453524", "3e3938", "555038"))
 
 
 def head(k):

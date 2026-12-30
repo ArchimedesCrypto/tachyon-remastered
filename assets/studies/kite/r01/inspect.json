@@ -3,7 +3,7 @@
   "models": {
     "far": {
       "batches": 9,
-      "bytes": 3844964,
+      "bytes": 3841204,
       "materials": [
         "Ceramic",
         "Copper",
@@ -17,7 +17,7 @@
       ],
       "maximum": [
         6.257999897003174,
-        1.3108292818069458,
+        1.3289999961853027,
         11.619999885559082
       ],
       "minimum": [
@@ -25,7 +25,7 @@
         -1.0,
         -6.75
       ],
-      "sha256": "eb0609de826fe2e35189673d884f5cd4facec35160fcd40b8c13f672f693175f",
+      "sha256": "1a498547c15151527759d8a87d82bf2ce2bd3bd9b14adee6acca6bce73448fa6",
       "textures": {
         "Ceramic base": {
           "height": 512,
@@ -58,12 +58,12 @@
           "width": 1024
         }
       },
-      "triangles": 8940,
-      "vertices": 11811
+      "triangles": 8932,
+      "vertices": 11695
     },
     "near": {
       "batches": 9,
-      "bytes": 9000632,
+      "bytes": 8903824,
       "materials": [
         "Ceramic",
         "Copper",
@@ -77,7 +77,7 @@
       ],
       "maximum": [
         6.26300048828125,
-        1.3108292818069458,
+        1.3289999961853027,
         11.619999885559082
       ],
       "minimum": [
@@ -85,7 +85,7 @@
         -1.0,
         -6.75
       ],
-      "sha256": "8fcc6ae1f4a16a4a86a6cbb893237af80df499961ab0eb04db86a7046625666a",
+      "sha256": "80280a604c0e66faf37ed0dfdfe34eb2f62d79a301bd46c65c66ac6e66c24ded",
       "textures": {
         "Ceramic base": {
           "height": 512,
@@ -118,16 +118,16 @@
           "width": 1024
         }
       },
-      "triangles": 112430,
-      "vertices": 143735
+      "triangles": 110390,
+      "vertices": 141159
     }
   },
   "near_far_iou_2048": {
-    "front": 0.9859315538936845,
-    "hero": 0.9907633252595646,
-    "rear": 0.9861070591875525,
-    "side": 0.9886979463776383,
+    "front": 0.9863908090569232,
+    "hero": 0.9907590889968853,
+    "rear": 0.9865539253720815,
+    "side": 0.9906075661518451,
     "top": 0.9942437802335451
   },
-  "shp1_bytes": 20074748
+  "shp1_bytes": 19964028
 }
