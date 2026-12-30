@@ -4,7 +4,7 @@
   "revision": "r01",
   "label": "Sistine Barge",
   "type": "flight-study",
-  "source": "Original Blender geometry and materials for this project",
+  "source": "Original Blender geometry and exterior materials. Ceiling adapted from Michelangelo, Sistine Chapel ceiling (1508–1512), Wikimedia Commons File:Sistine_ceiling.jpg (1766×4000, Public Domain). https://commons.wikimedia.org/wiki/File:Sistine_ceiling.jpg",
   "reference": "Studio CAD stations",
   "units": "m",
   "axes": {
@@ -30,14 +30,27 @@
   ],
   "max_texture": 1024,
   "required_materials": [
-    "Titanium",
-    "Ceramic",
-    "Ochre",
-    "Ink",
-    "Pearl",
     "Glass",
     "Drive",
-    "Signal"
+    "Signal",
+    "Titanium",
+    "Recess",
+    "Gunmetal",
+    "Hoist",
+    "Safety",
+    "Caution",
+    "Fresco 1",
+    "Fresco 2",
+    "Fresco 3",
+    "Fresco 4",
+    "Fresco 5",
+    "Fresco 6",
+    "Fresco 7",
+    "Fresco 8",
+    "Roof tile",
+    "Stucco",
+    "Masonry",
+    "Gilt"
   ],
   "anchors": {
     "bow": [
@@ -51,14 +64,14 @@
       42.927
     ],
     "exhaust.port": [
-      47,
-      105.8375,
-      -31
+      -31.75,
+      101.2,
+      -26.1
     ],
     "exhaust.starboard": [
-      -47,
-      105.8375,
-      -31
+      31.75,
+      101.2,
+      -26.1
     ]
   }
 }
