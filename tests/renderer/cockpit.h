@@ -61,12 +61,13 @@ inline canopy::Result mako() {
     return last;
 }
 inline canopy::Result pillared(const canopy::Pillar& p) {
-    auto draw=[](unsigned w,unsigned h,canopy::Pair a,bool blend) {
+    auto draw=[&](unsigned w,unsigned h,canopy::Pair a,bool blend) {
         OpenGL.Texture=true;
         OpenGL.Blend=blend;
         Glide.State.DepthBufferWritting=!blend;
         const auto t=triangle(a.left,a.top,a.right,a.bottom,320,240,1);
-        const auto result=canopy::submit({1,7,w,h,5},&t,1,true);
+        const auto* m=canopy::surface(unsigned(&p-canopy::pillars)+2,blend ? canopy::Glazing : canopy::Frame);
+        const auto result=canopy::submit({m->tag,7,w,h,5},&t,1,true);
         canopy::end();
         return result;
     };
@@ -86,5 +87,27 @@ inline canopy::Result finish(float level,double right=639) {
     Mesh mesh;
     quad(mesh,0,0,right,479);
     return canopy::submit({},mesh.data(),2,false);
+}
+}
+
+// The original single-triangle sway fixture uses symbolic material IDs
+// 7/8. Translate them here so production never accepts a placeholder tag.
+namespace canopy {
+inline Result submit(materials::Key k,const TVertexStruct* v,int n,bool textured) {
+    static unsigned ship=0;
+    if (n==1 && v && (k.tag==7 || k.tag==8)) {
+        if (k.tag==7) {
+            for (unsigned i=0;i<pillarCount;++i) {
+                const auto& p=pillars[i];
+                Drift pose;
+                if (p.w==k.width && p.h==k.height && pose.fit(p.frame,v,n,true)) {
+                    ship=i+2;
+                    break;
+                }
+            }
+        }
+        if (ship) k.tag=surface(ship,k.tag==7 ? Frame : Glazing)->tag;
+    }
+    return submit(k,v,long(n),textured);
 }
 }

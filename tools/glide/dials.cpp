@@ -1330,6 +1330,8 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
         if (lettering::retainedCells()!=before) canopy::fallback("unsupported flight text cell");
         return ok;
     }
+    if (const auto* shield=profile(key)) canopy::shieldProfile(shield->icon);
+    else if (key.tag==courier::profile && courier::supported(key)) canopy::shieldProfile(Mako);
     if (canopy::courierView()) return courierDraw(key,v,c,count);
     if (boraActive || (!seen && bora::supported(key))) return boraDraw(key,v,c,count);
     if (count > 20) return false;

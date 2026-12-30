@@ -43,6 +43,89 @@ CAB2 = {
 }
 
 
+ROSTER = (
+    ("ORN_VC", "ORION", "CORN65"), ("WASPCPIT", "WASP", "OCPGLAS"),
+    ("PHOXCPIT", "PHOENIX", "OCPGLAS"), ("MACECPIT", "MACE", "IGLASFNT"),
+    ("WHCPIT", "WARHAMMR", "IREFFRNT"), ("CLAW_VC", "CLAW", "DCLAWVC4"),
+    ("BL_CPIT", "BLADE", "KBLGLASS"), ("PEGAS_VC", "PEGASUS", "CPGLASS"),
+    ("CUT_CAN", "CUTLESS", "IREF02"), ("MHCPIT", "MOHAWK", "IGBTSIDH"),
+    ("SCB_C", "SCARAB", "ITOPGLSH"),
+)
+
+
+def project(points, faces, dx, dy):
+    """Clip each camera-space triangle before dividing by depth."""
+    import math
+    import numpy as np
+
+    focal = 320 / math.tan(math.radians(25))
+    x, y, z = points.T
+    homogeneous = np.column_stack((focal*x + (319.5+dx)*z, -focal*y + (239.5+dy)*z, z))
+    for face in faces:
+        poly = list(homogeneous[face])
+        for axis, limit, sign in ((0, 1, 1), (0, 639, -1), (1, 1, 1), (1, 479, -1)):
+            if not poly:
+                break
+            clipped = []
+            a = poly[-1]
+            da = sign * (a[axis] - limit*a[2])
+            for b in poly:
+                db = sign * (b[axis] - limit*b[2])
+                if (da < 0) != (db < 0):
+                    clipped.append(a + (b-a)*(da/(da-db)))
+                if db >= 0:
+                    clipped.append(b)
+                a, da = b, db
+            poly = clipped
+        xy = [v[:2]/v[2] for v in poly if v[2] > 0]
+        for i in range(2, len(xy)):
+            yield (*xy[0], *xy[i-1], *xy[i])
+
+
+def palette_hash(rgb, brightness):
+    delta = brightness//2 - 64
+    lut = [i + (-1 if delta < 0 else 1)*((round((255*i)**.5)-i)*abs(delta)//128)
+           for i in range(256)]
+    value = 0
+    for r, g, b in zip(*[iter(rgb)]*3):
+        word = 0xff000000 | lut[r] << 16 | lut[g] << 8 | lut[b]
+        value = (((value << 5) | (value >> 27)) + word) & 0xffffffff
+    return value
+
+
+def retail_batches(entries, ship, brightness, sway):
+    from tools.glide.combat_vfx_keys import planes, fnv
+    from tools.glide.world_packs import textures
+    from tools.studio.ocf_probe import model
+
+    cabin_name, hull, window = ROSTER[ship]
+    entry = entries[cabin_name + ".PAK"]
+    camera = model(entries[hull + ".PAK"], {})[1][0]
+    keys = {name: (fnv(data), w, h, palette_hash(rgb, brightness))
+            for name, w, h, data, rgb in planes(entry)}
+    # Also exercise the reserved-colour remaps seen in the Orion survey.
+    if sway:
+        for name, (tag, w, h) in sorted(textures(entry, per_texture=True)):
+            name = name.decode().split(".")[0]
+            old = keys[name]
+            if tag != old[0]:
+                keys[name] = tag, w, h, old[3]
+    batches = []
+    for vertices, _, faces, ids, materials in model(entry, {})[0]:
+        for i, (name, alpha, _, flags) in enumerate(materials):
+            name = name.decode().split(".")[0]
+            shift = (.46, -34.06) if sway else (0, 0)
+            mesh = list(project(vertices-camera, faces[ids == i], *shift))
+            # Above-roof panes clip entirely in a level view. Inject their
+            # real triangles from a raised view to exercise reordered panes.
+            if not mesh and alpha and name != window:
+                mesh = list(project(vertices-camera, faces[ids == i], 0, 80))
+            if mesh:
+                phase = 3 if name == "OCPITPAN" else 2 if name == window else int(bool(alpha))
+                batches.append((phase, name, keys[name], mesh))
+    return sorted(batches, key=lambda batch: batch[0])
+
+
 def wide_mace(path, image=None):
     """A stand-in with solid wings, so this works before a ship has its wide render."""
     from PIL import Image
@@ -118,6 +201,31 @@ class WidePackets(TestCase):
                 magic = b"CAB3" if name in cabin.WIDE_PACKS else b"CAB4"
                 self.assertEqual(packet[:4], magic)
                 self.assertEqual(cabin.HEADER.unpack_from(packet)[-1], crc32(packet[24:]))
+
+
+class RetailCockpits(TestCase):
+    @skipUnless(find_spec("numpy"), "Retail mesh inspection requires NumPy")
+    def test_material_inventory(self):
+        from tools.glide.world_packs import textures
+        from tools.studio.ocf_probe import retail
+
+        table = (INCLUDE / "pillars.h").read_text("utf8")
+        try:
+            with retail() as entries:
+                for index, (ship, _, window) in enumerate(ROSTER):
+                    with self.subTest(ship):
+                        rows = [line for line in table.splitlines()
+                                if line.startswith("    {" + str(index) + ",0x")]
+                        entry = entries[ship + ".PAK"]
+                        for name, (tag, w, h) in textures(entry, per_texture=True):
+                            name = name.decode().split(".")[0]
+                            self.assertTrue(any(
+                                line.endswith("// " + name) and f"0x{tag:016x}ULL" in line
+                                and f",{w},{h}," in line and (",Glazing," in line) == (name == window)
+                                for line in rows
+                            ), (ship, name, hex(tag)))
+        except FileNotFoundError as exc:
+            self.skipTest(str(exc))
 
 
 class WideStaging(TestCase):
