@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from tests import test_cockpit_and_3d_shields as wgl
 from tests.test_wide_cockpit_runtime import CAB1, ROSTER, retail_batches
-from tools.glide import cabin, sources, typeface
+from tools.glide import cabin, extension, sources, typeface
 from tools.probe import compiler_environment
 
 
@@ -57,10 +57,14 @@ void controls(int ship,int x,int y,int age) {
     dials::present();
 }
 
-void wing(int x,bool lit) {
+unsigned wing(int x,bool lit) {
     std::vector<unsigned char> pixels(480*2160*3);
     glReadPixels(x,0,480,2160,GL_RGB,GL_UNSIGNED_BYTE,pixels.data());
-    assert((std::count_if(pixels.begin(),pixels.end(),[](unsigned char c){return c>2;})>1000)==lit);
+    unsigned count=0;
+    for (size_t i=0;i<pixels.size();i+=3)
+        if (pixels[i]>2 || pixels[i+1]>2 || pixels[i+2]>2) ++count;
+    assert((count>1000)==lit);
+    return count;
 }
 
 
@@ -70,9 +74,13 @@ void retailReplay() {
     using namespace presentation;
     const char* names[]={"orion.pak","WASP.PAK","PHX.PAK","MACE.PAK","WARHAMMR.PAK",
         "CLAW.PAK","BLADE.PAK","PEGASUS.PAK","CUTLESS.PAK","MOHAWK.PAK","SCARAB.PAK"};
+    const char* interiors[]={"ORN_VC.PAK","WASPCPIT.PAK","PHOXCPIT.PAK","MACECPIT.PAK",
+        "WHCPIT.PAK","CLAW_VC.PAK","bl_cpit.pak","PEGAS_VC.PAK","CUT_CAN.PAK","MHCPIT.PAK","SCB_C.PAK"};
     for (unsigned i=0;i<11;++i) {
+        hintPlayerShip(interiors[i]);
+        assert(playerHint==bit(i) && interiorHint);
         hintPlayerShip(names[i]);
-        assert(playerHint==bit(i));
+        assert(playerHint==bit(i) && !interiorHint);
     }
     clearPlayerHint();
     assert(!playerHint);
@@ -85,10 +93,16 @@ void retailReplay() {
         glViewport(active.safe().x,0,2880,2160);
         std::rewind(input);
         for (int brightness:{67,128}) for (int sway:{0,1}) for (unsigned ship=0;ship<11;++ship) {
+          for (int mode=0;mode<4;++mode) {
+            leaveView();
+            if (mode) hintPlayerShip(interiors[ship]);
+            else clearPlayerHint();
             const auto before=traces[ship].displayed;
             unsigned batches;
             read(&batches,4);
-            std::fprintf(stderr,"retail ship=%u wide=%d brightness=%d sway=%d\n",ship,wide,brightness,sway);
+            std::fprintf(stderr,"retail ship=%u wide=%d brightness=%d sway=%d mode=%d\n",
+                         ship,wide,brightness,sway,mode);
+            glClearColor(0,0,0,1);
             glClear(GL_COLOR_BUFFER_BIT);
             for (unsigned i=0;i<batches;++i) {
                 materials::Key k{};
@@ -105,37 +119,138 @@ void retailReplay() {
                 OpenGL.Texture=true;
                 OpenGL.Blend=phase==1 || phase==2;
                 Glide.State.DepthBufferWritting=!OpenGL.Blend || (ship>=2 && brightness==67);
-                if (phase==2) {
-                    const bool write=Glide.State.DepthBufferWritting;
-                    Glide.State.DepthBufferWritting=true;
-                    for (int format:{2,5,11}) {
-                        assert(submit({42,0,256,256,format},mesh.data(),long(n),true)==Original);
-                        end();
-                    }
-                    Glide.State.DepthBufferWritting=write;
-                }
+                glDepthMask(Glide.State.DepthBufferWritting ? GL_TRUE : GL_FALSE);
                 auto result=submit(k,mesh.data(),long(n),true);
                 end();
-                if (phase==2 && result!=Displayed)
-                    std::fprintf(stderr,"missed glass %016llx n=%u\n",k.tag,n);
-                if (phase) assert(result==Displayed);
+                GLboolean mask;
+                glGetBooleanv(GL_DEPTH_WRITEMASK,&mask);
+                assert(bool(mask)==bool(Glide.State.DepthBufferWritting));
+                glDepthMask(GL_TRUE);
+                if (mode==2 && !i) assert(result==Staging && earlyGlassCaptured);
+                if (phase==2) assert(result!=Original);
+                if (mode && phase==1) assert(result!=Original);
+                if (mode && last.drawn) assert(result==Displayed);
+                if (result==Staging || (phase==2 && ship>=2)) {
+                    // Model the driver's placement call, including its implicit flush.
+                    for (int format:{2,5,11}) {
+                        const auto cabin=submit({42,0,256,256,format},mesh.data(),long(n),true);
+                        assert(cabin==Original);
+                        const bool remaster=presentation::remastered();
+                        // GENERATED_PLACEMENT_GUARD
+                            placement::flush();
+                        end();
+                    }
+                }
             }
+            if (mode==3 && sway) hintPlayerShip(names[ship]); // engine restores obj+0x58
             flush();
             assert(last.drawn && last.plate.wide==wide && !last.age);
             assert(last.pillar==(ship>=2 ? pillars+ship-2 : nullptr));
             assert(traces[ship].displayed==before+1 && !traces[ship].restored && !restored);
+            if (wide) {
+                const unsigned left=wing(0,true),right=wing(3360,true);
+                if ((ship==6 || ship==7) && !sway)
+                    std::fprintf(stderr,"pixels ship=%u mode=%d brightness=%d left=%u right=%u\n",
+                                 ship,mode,brightness,left,right);
+            }
             controls(ship,-16,-16,0);
             present();
+            assert(!stagingActive());
             widePlate=false;
+          }
+          clearPlayerHint();
         }
     }
     std::fclose(input);
     for (unsigned ship=0;ship<11;++ship) {
-        assert(traces[ship].matched==8 && traces[ship].displayed==8 && !traces[ship].restored);
+        assert(traces[ship].matched==32 && traces[ship].displayed==32 && !traces[ship].restored);
         std::fprintf(stderr,"retail ship=%u matched=%u displayed=%u restored=%u\n",ship,
             traces[ship].matched,traces[ship].displayed,traces[ship].restored);
     }
     leaveView();
+}
+
+void registrationChecks() {
+    using namespace presentation;
+    auto anchor=[](Pair a,double depth) {
+        return flight::triangle(a.left,a.top,a.right,a.bottom,320,240,depth);
+    };
+    auto draw=[](const CockpitMaterial& m,flight::Mesh mesh,bool exterior=false) {
+        OpenGL.Texture=true;
+        OpenGL.Blend=m.role==Glazing || m.role==Pane;
+        Glide.State.DepthBufferWritting=!OpenGL.Blend;
+        const auto result=submit({m.tag,7,m.w,m.h,5},mesh.data(),long(mesh.size()),true,exterior);
+        end();
+        return result;
+    };
+    // Both valid anchor pairs in a single batch make the shared tag
+    // genuinely ambiguous. Only the interior PAK decides the winner.
+    const auto& framePart=*surface(6,Frame);
+    assert(framePart.tag==surface(7,Frame)->tag);
+    const flight::Mesh both={anchor(pillars[4].frame,1),anchor(pillars[5].frame,1)};
+    for (unsigned ship:{6u,7u}) {
+        leaveView();
+        hintPlayerShip(ship==6 ? "BL_CPIT.PAK" : "PEGAS_VC.PAK");
+        assert(draw(framePart,both)==Staging && candidates==bit(ship));
+        flush();
+        assert(last.drawn && last.pillar==pillars+ship-2 && !last.glassTag);
+        present();
+        widePlate=false;
+    }
+    leaveView();
+    glClear(GL_COLOR_BUFFER_BIT);
+    const auto before=completed;
+    const auto& window=*surface(6,Glazing);
+    const flight::Mesh pane={anchor(pillars[4].glass,1)};
+    hintPlayerShip("PEGAS_VC.PAK");
+    assert(draw(window,pane)==Original && !stagingActive());
+    hintPlayerShip("BLADE.PAK");
+    assert(draw(framePart,both,true)==Original); // exterior camera
+    assert(draw(framePart,both)==Staging);
+    flush();
+    clearPlayerHint();
+    assert(draw(framePart,both)==Staging);
+    flush();
+    hintPlayerShip("BL_CPIT.PAK");
+    assert(draw(framePart,{anchor(pillars[4].frame,.99)})==Original);
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(1120,240,640,480); // target MFD
+    assert(draw(framePart,both)==Original && draw(window,pane)==Original);
+    glDisable(GL_SCISSOR_TEST);
+    plates::shipyardFrame()=true;
+    assert(draw(framePart,both)==Original);
+    plates::shipyardFrame()=false;
+    remastered()=false;
+    assert(draw(framePart,both)==Original && draw(window,pane)==Original);
+    remastered()=true;
+    const auto& trim=*surface(6,Trim);
+    const flight::Mesh rib={anchor(trim.anchors[0],1)};
+    assert(draw(trim,rib)==Staging && draw(trim,rib)==Staging);
+    flush(); // repeats are not two distinct opaque materials
+    assert(draw(window,pane)==Staging);
+    flight::Mesh room;
+    flight::quad(room,0,0,640,480);
+    assert(submit({42,0,256,256,2},room.data(),2L,true)==Original);
+    assert(!stagingActive()); // station background
+    assert(draw(window,pane)==Staging);
+    active.wide=false;
+    assert(submit({},nullptr,0L,false)==Original && !stagingActive());
+    active.wide=true;
+    assert(draw(window,pane)==Staging);
+    present();
+    assert(!stagingActive() && !earlyGlassCaptured);
+    clearPlayerHint();
+    assert(draw(framePart,both)==Staging);
+    flush();
+    assert(!last.drawn && completed==before);
+    wing(0,false);
+    wing(3360,false);
+    assert(draw(window,pane)==Staging);
+    leaveView();
+    assert(!stagingActive());
+    assert(draw(window,pane)==Staging);
+    release();
+    assert(!stagingActive());
 }
 
 void stress() {
@@ -247,6 +362,7 @@ void stress() {
         nextFrame();
         leaveView();
     }
+    registrationChecks();
 }
 """
 
@@ -269,7 +385,20 @@ class AllShipHuds(unittest.TestCase):
                 path.write_bytes(header.read(cache / sources.REVISION, False))
             (work / "GlOgl.h").write_text(wgl.GLOGL, encoding="ascii")
             (work / "GLRender.h").write_text(wgl.GLRENDER, encoding="ascii")
-            (work / "driver.cpp").write_text(DRIVER, encoding="ascii")
+            # Compile the generated placement predicate in the WGL driver.
+            # Treat every forwarded batch as a flush to test the worst case.
+            with tempfile.TemporaryDirectory() as build:
+                root = Path(build)
+                sources.unpack(sources.ARCHIVE.read(cache / sources.REVISION, False), root)
+                extension.integrate(root)
+                hook = (root / "GLRender.cpp").read_text("latin1")
+            start = hook.index("const bool place =")
+            guard = hook[start:hook.index(";", start) + 1]
+            self.assertIn("if (place &&", hook[start:hook.index("placement::collectLight(")])
+            batch = hook.index("placement::batch(", start)
+            guard += "\n" + hook[hook.rindex("if (", start, batch):batch]
+            driver = DRIVER.replace("// GENERATED_PLACEMENT_GUARD", guard)
+            (work / "driver.cpp").write_text(driver, encoding="ascii")
             with patch.object(typeface, "CACHE", cache / "type"):
                 typeface.embed(work)
             subprocess.run([
@@ -291,11 +420,23 @@ class AllShipHuds(unittest.TestCase):
                         for sway in (False, True):
                             for ship in range(len(ROSTER)):
                                 batches = retail_batches(entries, ship, brightness, sway)
-                                output.write(struct.pack("<I", len(batches)))
-                                for phase, _, key, mesh in batches:
-                                    output.write(struct.pack("<Q5I", *key, phase, len(mesh)))
-                                    for triangle in mesh:
-                                        output.write(struct.pack("<6f", *triangle))
+                                if ship in (6, 7) and not sway:
+                                    order = [b[1] for b in batches]
+                                    expected = ("KBLCOCK3 KBLGLASS KBLCOCK2 KBLCOCK4 KBLCOCK1" if ship == 6 else
+                                                "CPMTL CPANFNT SPANFNT SPANBAK CPGLASS CPGLASS2 PEGPIT2")
+                                    self.assertEqual(order, expected.split())
+                                variants = (
+                                    sorted(batches, key=lambda b: b[0]),  # original unhinted regression
+                                    batches,
+                                    sorted(batches, key=lambda b: b[0] != 2),
+                                    [b for b in batches if b[0] not in (1, 2)],
+                                )
+                                for draws in variants:
+                                    output.write(struct.pack("<I", len(draws)))
+                                    for phase, _, key, mesh in draws:
+                                        output.write(struct.pack("<Q5I", *key, phase, len(mesh)))
+                                        for triangle in mesh:
+                                            output.write(struct.pack("<6f", *triangle))
             except FileNotFoundError:
                 if (work / "cockpit.bin").exists():
                     raise

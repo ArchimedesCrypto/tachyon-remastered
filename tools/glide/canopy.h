@@ -279,6 +279,7 @@ unsigned cockpitSequence();
 bool courierView();
 bool kiteView();
 bool cockpitDrawn();
+bool stagingActive();
 Result submit(const materials::Key& key, const TVertexStruct* v, long count, bool textured,
               bool exterior=false);
 void end();
