@@ -41,7 +41,7 @@ inline Frame modelFrame(Frame at) {
         at.origin=pivot + at.across*.0101 - at.up*(.0854+sable::height*at.scale)
                         + at.forward*(sable::nozzle*at.scale+.1078);
     }
-    const double height=kite ? 1.016925 : .96404;
+    const double height=kite ? 1.003423 : .96404;
     const double slope=kite ? .0049 : -.21171;
     at.across=at.across*(kite ? .98865 : .99868);
     at.forward=at.forward+at.up*((1-height)*slope);
