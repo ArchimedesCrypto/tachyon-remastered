@@ -33,8 +33,8 @@ class Sol(specialty.Specialty):
     def berth(self):
         """Recessed hangar with a ribbed roof, runway lights and approach markers."""
         self.box(STEEL, (0, -5, -38), (356, 59, 632))
-        self.box(DARK, (0, 26, 75), (207, 5, 407))
-        self.box("Glass", (0, 79, -122), (204, 110, 8))
+        self.box(DARK, (0, 26, -38), (207, 5, 632))
+        self.box("Glass", (0, 79, -365), (204, 110, 8))
         self.box(FACIA, (0, 138, 0), (239, 24, 416))
         for s in (-1, 1):
             self.loft(
@@ -160,6 +160,9 @@ def worker(name, action):
         {m: 0.63 for m in spec["required_materials"]},
         lambda materials: base.dress(materials, name, palette=PALETTES[name]),
     )
+    from tools.studio.starbase_docks import register
+
+    register(name, parts)
     scene = base.stage(probe.triangles(parts) / SCALE, probe.VIEWS["hero"], 3840, 128)
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(out / "source.blend"), compress=True)

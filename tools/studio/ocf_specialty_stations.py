@@ -253,26 +253,20 @@ class Specialty(base.Station):
         elif key.startswith("PCHUN") or key in ("PMED", "PARM", "BRACK"):
             self.pirate(key, size)
         elif key == "ILANDBAY":
+            # Split the glazed terminal into two galleries around the runway.
             self.box(STEEL, (0, -4, -38), (360, 61, 632))
-            self.loft(
-                FACIA,
-                [
-                    [
-                        (s * w, h, z)
-                        for s, h, w in [
-                            (-1, 24, 178),
-                            (1, 24, 178),
-                            (1, 150, 115),
-                            (-1, 150, 115),
-                        ]
-                    ]
-                    for z in (-211, 210)
-                ],
-            )
-            self.box("Glass", (0, 86, 211), (208, 75, 8))
-            for x in range(-100, 101, 40):
-                self.box(DARK, (x, 86, 216), (5, 78, 5))
-            self.box("Drive", (0, 35, 217), (217, 7, 6))
+            self.box(DARK, (0, 26, -38), (207, 5, 632))
+            self.box(FACIA, (0, 138, 0), (239, 24, 420))
+            for side in (-1, 1):
+                self.loft(
+                    FACIA,
+                    [[(side * w, h, z) for w, h in
+                      [(99, 24), (178, 24), (115, 150), (99, 150)]]
+                     for z in (-211, 210)],
+                )
+                self.box("Glass", (side * 121, 86, 211), (43, 75, 8))
+                self.box(DARK, (side * 121, 86, 216), (5, 78, 5))
+                self.box("Drive", (side * 95, 35, 15), (5, 7, 405))
             for x in (-205, 205):
                 self.box(PAINT, (x, 7, -21), (86, 46, 270))
                 if self.fine:
@@ -437,6 +431,10 @@ def worker(name, action):
         {m: 0.63 for m in spec["required_materials"]},
         lambda mats: dress(mats, name),
     )
+    if name == "atlantic_casino":
+        from tools.studio.starbase_docks import register
+
+        register(name, parts)
     view = (1, 0.52, 0.43) if name == "mad_pirate_station" else probe.VIEWS["hero"]
     scene = stage(ref / SCALE, view, 3840, 128)
     if action == "draft":

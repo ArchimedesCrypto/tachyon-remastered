@@ -60,10 +60,10 @@ def slab(k, mat, rows, bevel=0):
 
 def flight_deck(k):
     """Dock-local +Z points out. Keep even the lamps below the retail sill."""
-    k.box("Deck", (0, -16.4, -25.3), (78, 4, 409.4))
-    k.box("Deck", (0, 18, -42), (78, 4, 376))
+    k.box("Deck", (0, -16.4, -57.5), (78, 4, 475))
+    k.box("Deck", (0, 33, -74), (78, 4, 440))
     for s in (-1, 1):
-        k.box("Ink", (s * 42, 0, -42), (6, 36, 376))
+        k.box("Ink", (s * 42, 8, -74), (6, 50, 440))
         k.box("Brass", (s * 19, -14.37, -14), (0.32, 0.08, 386))
         k.box("Ceramic", (s * 18.4, -14.37, -14), (0.12, 0.08, 386))
         k.box("Ink", (s * 29, -14.37, -14), (2.5, 0.08, 386))
@@ -100,10 +100,10 @@ def flight_deck(k):
             k.box("Deck", (s * 36, -12, z), (4, 4, 17.5))
             k.box("Brass", (s * 33.9, -10.6, z), (0.3, 0.45, 17))
             k.beam("Titanium", (s * 35, 10, z - 9), (s * 33.7, 15, z - 9), 1.2, 1.2)
-            k.box("Titanium", (s * 17, 15, z - 9), (34, 1.65, 1.4))
-            k.beam("Ceramic", (s * 5, 15, z - 9), (s * 25, 15, z + 9), 1, 1)
-            k.box("Ink", (s * 13, 14.9, z), (2.6, 1.6, 14))
-            k.box("Drive", (s * 13, 14.08, z), (1.2, 0.16, 12))
+            k.box("Titanium", (s * 17, 30, z - 9), (34, 1.65, 1.4))
+            k.beam("Ceramic", (s * 5, 30, z - 9), (s * 25, 30, z + 9), 1, 1)
+            k.box("Ink", (s * 13, 29.9, z), (2.6, 1.6, 14))
+            k.box("Drive", (s * 13, 29.08, z), (1.2, 0.16, 12))
     for j in range(20):
         z = 169 - j * 19
         k.box("Brass", (2.52, -14.37, z - 3), (0.55, 0.08, 10))
@@ -241,7 +241,7 @@ def sol(k, key):
                     "Titanium", (52 * cos(a), 52 * sin(a), 176.5), (8, 7, 2), 0.5, yaw=a
                 )
                 k.box("Signal", (52 * cos(a), 52 * sin(a), 178), (2, 5, 1), yaw=a)
-        k.box("Ink", (0, 0, -230), (110, 56, 10))
+        k.box("Ink", (0, 0, -300), (110, 72, 10))
     elif key == "AGTAHBTWR":
         k.box("Titanium", (0, 0, 0), (25, 44, 78), 1)
     elif key == "AGTAARM2":
@@ -610,15 +610,15 @@ def galspan(k, key):
                 )
                 k.box("Drive", (s * 38, 18, z - 0.4), (2, 36, 1))
                 k.box("Signal", (s * 40, -5, z - 0.4), (5, 2, 1))
-            runway(k, "galspan", z + 184, z, -9.82, 36, 10)
+            runway(k, "galspan", z + 338, z, -9.82, 36, 10)
             bulkheads(k, "galspan", z + 184, z + 4, -9.65, 42.74, 36.4, 29.1, 10)
             k.box("Deck", (0, 43.6, z + 94), (58.8, 1, 180))
-            k.box("Ink", (0, 18, z + 188), (80, 58, 6))
+            k.box("Ink", (0, 18, z + 343), (80, 58, 6))
             if k.fine:
                 for s in (-1, 1):
-                    k.box("Deck", (s * 14, 16, z + 185), (27, 51, 1))
-                    k.box("Drive", (s * 16, 8, z + 184), (18, 0.5, 1))
-                    k.box("Brass", (s * 2, 10, z + 184), (0.8, 39, 1))
+                    k.box("Deck", (s * 14, 16, z + 340), (27, 51, 1))
+                    k.box("Drive", (s * 16, 8, z + 339), (18, 0.5, 1))
+                    k.box("Brass", (s * 2, 10, z + 339), (0.8, 39, 1))
         else:
             slab(k, "Ceramic", [(y, 58.88, z, z + 94), (y + 83, 55, z, z + 131)], 1)
             for s in (-1, 1):
@@ -642,12 +642,12 @@ def galspan(k, key):
         k.loft(
             "Titanium",
             [
-                [(s * w, y + dy, z + d) for s, dy in [(-1, 0), (1, 0), (1, h), (-1, h)]]
-                for d, w, h in [
-                    (190 if port else 89, 42 if port else 49, 78),
-                    (280, 29, 50),
-                    (407, 16, 116),
-                    (530, 3, 49),
+                [(s * w, y + dy, z + d) for s, dy in [(-1, sill), (1, sill), (1, h), (-1, h)]]
+                for d, w, h, sill in [
+                    (190 if port else 89, 42 if port else 49, 78, 55 if port else 0),
+                    (280, 29, 50, 46 if port else 0),
+                    (407, 16, 116, 42 if port else 0),
+                    (530, 3, 49, 0),
                 ]
             ],
             1,
@@ -933,6 +933,9 @@ def create(name, parts):
         lambda mats: weather(mats, name.split("_")[0]),
     )
     station_finishes(name)
+    from tools.studio.starbase_docks import register
+
+    register(name, parts)
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(folder / "source.blend"), compress=True)
     export(design, folder)
