@@ -56,8 +56,8 @@ def shoulder_paint(steel, enamel, scuff):
     size = len(steel)
     v, u = (np.mgrid[:size, :size] + 0.5) / size * PERIOD
     # Box projection wraps the positive-X hatch into the right quarter of the tile.
-    x = np.abs(v - (PERIOD + HATCH_Y)) / 0.36
-    y = (np.abs(u - PERIOD / 2) - (HATCH_X - PERIOD / 2)) / 0.32
+    x = np.abs(v - (PERIOD + HATCH_Y)) / 0.29
+    y = (np.abs(u - PERIOD / 2) - (HATCH_X - PERIOD / 2)) / 0.26
     radius = np.hypot(x, y)
     # The short foot of the blue disc points toward the wingtip. Leave a bright
     # strip of exposed metal between the disc and the two black return strokes.
@@ -129,7 +129,7 @@ def dress(paints):
     scuff = step(cloud(24, 1.05, 3.0) + 0.3 * grit, 1.8, 2.6)
 
     # Neutral rolled plate under smoke, with small rubbed marks. This hull has no rust.
-    steel = np.array(rgb("757c82")) * (1 + 0.06 * mottle + 0.06 * streak + 0.055 * grit)
+    steel = np.array(rgb("878c90")) * (1 + 0.06 * mottle + 0.06 * streak + 0.055 * grit)
     steel = blend(blend(steel, "20262d", 0.38 * soot), "c9c9c5", 0.5 * scuff)
     swap("Titanium", "Base Color", steel)
     rough = 0.46 + 0.05 * grit + 0.03 * mottle + 0.15 * soot - 0.09 * scuff
@@ -141,16 +141,19 @@ def dress(paints):
         False,
     )
 
-    # Slate blue with the same rolled grain and edge wear as the exposed plate.
-    enamel = np.array(rgb("123449")) * (1 + 0.06 * mottle + 0.05 * streak + 0.035 * grit)
+    # Mean hull enamel in display sRGB, rounded to the nearest byte. Center
+    # weathering around that target so scuffs and soot do not shift the hue.
+    petrol = np.array(rgb("264a57"))
+    enamel = petrol * (1 + 0.06 * mottle + 0.05 * streak + 0.035 * grit)
     enamel = blend(blend(enamel, "101923", 0.35 * soot), "71828c", 0.4 * scuff)
+    enamel += petrol - enamel.mean(axis=(0, 1))
     swap("Lagoon", "Base Color", enamel)
     swap("Ceramic", "Base Color", shoulder_paint(steel, enamel, scuff))
     for name, code, metallic, roughness in (
-        ("Lagoon", None, 0.58, 0.76),
+        ("Lagoon", None, 0.44, 0.56),
         ("Ceramic", None, 0.43, 0.63),
         ("Pearl", "cfd3d3", 0.15, 0.48),
-        ("Ink", "17202c", 0.72, 0.48),
+        ("Ink", "1b2025", 0.72, 0.48),
     ):
         if code:
             shader(name).inputs["Base Color"].default_value = (*linear(rgb(code)), 1)
@@ -461,11 +464,11 @@ def spine(k):
         )
     k.group = "13 Spine"
     for s in (-1, 1):
-        ridge("Titanium", -3.96, -1.28, s * 0.34, s * 1.12, 0.026)
-    ridge("Lagoon", -3.96, -1.28, -0.27, 0.27, 0.020)
+        ridge("Lagoon", -3.99, -1.28, s * 0.265, s * 1.12, 0.026)
+    ridge("Lagoon", -3.99, -1.28, -0.27, 0.27, 0.020)
     ridge("Lagoon", -1.24, -0.98, -0.95, 0.95, 0.030)
     ridge("Lagoon", -0.95, -0.66, -0.95, 0.95, 0.030)
-    ridge("Lagoon", -0.63, -0.18, -0.95, 0.95, 0.036)
+    ridge("Lagoon", -0.63, 0.47, -0.95, 0.95, 0.036)
     if k.fine:
         ridge("Ink", -5.90, -5.54, -0.16, 0.16, 0.034)
         for i in range(6):
@@ -492,27 +495,46 @@ def spine(k):
                 bolt(k, s * w * 0.73, y + 0.10, flank(0, y + 0.1) + 0.026)
         ridge("Ink", -2.85, -2.35, -0.14, 0.14, 0.028)
 
-    k.group = "14 Armored fairing"
-    hull(
-        k,
-        "Lagoon",
+    k.group = "14 Ram intake"
+
+    # The sill projects forward of the crown. Return the outer skin through
+    # the throat, leaving the entire mouth open down to the spine.
+    def duct(y, crown, width, inset=0, rake=0):
+        half = [
+            (width - 0.13 - inset, y, crown - inset),
+            (width - 0.025 - inset, y - rake * 0.45, crown - 0.125 - inset * 0.5),
+            (width - inset, y - rake, 0.858 + inset),
+        ]
+        return half + [(-x, v, z) for x, v, z in reversed(half)]
+
+    rim = duct(0.85, 1.274, 0.49, rake=0.40)
+    opening = duct(0.85, 1.274, 0.49, 0.052, 0.40)
+    throat = duct(1.16, 1.284, 0.49, 0.065)
+    k.loft("Lagoon", [rim, duct(1.21, 1.29, 0.51), throat, opening], 0.009, loop=True)
+    k.loft("Ink", [throat, duct(1.20, 1.284, 0.49, 0.065)])
+    k.loft(
+        "Ink",
         [
-            (-0.22, [(0.26, 0.878), (0.34, 0.80), (0.37, 0.70)]),
-            (0.32, [(0.29, 1.03), (0.37, 0.95), (0.44, 0.72)]),
-            (0.82, [(0.30, 1.25), (0.42, 1.08), (0.49, 0.76)]),
-            (1.04, [(0.31, 1.29), (0.43, 1.11), (0.52, 0.80)]),
+            duct(0.89, 1.274, 0.49, 0.049, 0.36),
+            throat,
+            duct(1.16, 1.284, 0.49, 0.078),
+            duct(0.89, 1.274, 0.49, 0.062, 0.36),
         ],
-        0.012,
+        loop=True,
     )
+    for x in (-0.21, 0, 0.21):
+        k.beam("Ink", (x, 0.64, 0.90), (x, 0.93, 1.226), 0.028, 0.115, 0.006)
+        if k.fine:
+            k.beam("Titanium", (x, 0.599, 0.931), (x, 0.862, 1.225), 0.012, 0.017)
     if k.fine:
-        for y in (0.40, 0.50, 0.60, 0.70):
-            k.box("Ink", (0, y, 1.03 + (y - 0.32) * 0.44), (0.36, 0.027, 0.018))
+        for i in range(6):
+            k.box("Ink", (0, 1.10, 0.945 + 0.049 * i), (0.68, 0.105, 0.021), 0.005)
 
     k.group = "15 Roof"
     top = [
-        (0.99, 0.310, 1.285, 0.425, 1.10, 0.515, 0.84),
-        (2.0, 0.335, 1.205, 0.455, 1.05, 0.555, 0.84),
-        (3.42, 0.395, 1.055, 0.515, 0.955, 0.600, 0.78),
+        (1.18, 0.350, 1.270, 0.480, 1.15, 0.515, 0.84),
+        (2.0, 0.395, 1.205, 0.490, 1.115, 0.555, 0.84),
+        (3.42, 0.395, 1.080, 0.515, 0.965, 0.600, 0.78),
     ]
     hull(
         k,
@@ -522,7 +544,7 @@ def spine(k):
     )
     hull(
         k,
-        "Titanium",
+        "Lagoon",
         [
             (3.41, [(0.392, 1.045), (0.512, 0.945), (0.59, 0.74)]),
             (3.56, [(0.405, 0.960), (0.520, 0.890), (0.59, 0.72)]),
@@ -535,7 +557,7 @@ def spine(k):
 
     skin(
         k,
-        "Titanium",
+        "Lagoon",
         quad((-0.215, 1.44), (0.215, 1.44), (0.225, 3.36), (-0.225, 3.36), 4),
         roof,
         0.016,
@@ -570,7 +592,7 @@ def spine(k):
                 0.03,
                 0.006,
             )
-            seam(k, roof, (s * 0.262, 1.06), (s * 0.300, 3.34), 0.010, 0.006)
+            seam(k, roof, (s * 0.262, 1.21), (s * 0.300, 3.34), 0.010, 0.006)
             for i in range(9):
                 y = 1.72 + i * 0.135
                 k.box(
@@ -594,6 +616,123 @@ def spine(k):
                 0.026,
                 0.006,
             )
+
+
+def manifold(k, side):
+    """Twin return lines, accumulator and a ribbed bypass on each sloping cowl."""
+    from math import cos, sin, tau
+
+    k.group = "17 Manifold"
+
+    def deck(x, y, lift):
+        return side * x, y, cowl(x, y) + lift
+
+    for finish, margin, lift in (("Titanium", 0, 0.045), ("Ink", 0.028, 0.048)):
+        rows = []
+        for i in range(7):
+            y = 3.97 + margin + (1.48 - 2 * margin) * i / 6
+            t = (y - 3.97) / 1.48
+            rows.append([(side * x, y) for x in (0.60 - 0.07 * t + margin, 1.235 - 0.335 * t - margin)])
+        skin(k, finish, rows, cowl, lift, 0.05, 0.006)
+
+    def tube(finish, path, count=12):
+        # Parallel XZ sections allow elbows and swaged fittings to share rings.
+        rings = []
+        for (x, y, z), radius in path:
+            rings.append(
+                [
+                    (
+                        x + radius * cos(tau * i / count),
+                        y,
+                        z + radius * sin(tau * i / count),
+                    )
+                    for i in range(count)
+                ]
+            )
+        k.loft(finish, rings)
+
+    for line, (start, end, radius) in enumerate(
+        ((0.72, 0.63, 0.043), (0.90, 0.746, 0.033), (1.09, 0.835, 0.032))
+    ):
+
+        def point(t, lift=0.088):
+            return deck(start + (end - start) * t, 4.03 + 1.36 * t, lift)
+
+        metal = "Ink" if line == 1 else "Titanium"
+        tube(
+            metal,
+            [
+                (point(t, h), radius)
+                for t, h in (
+                    (0, 0.038),
+                    (0.035, 0.075),
+                    (0.065, 0.088),
+                    (0.50, 0.088),
+                    (0.94, 0.088),
+                    (0.97, 0.075),
+                    (1, 0.035),
+                )
+            ],
+        )
+        if line == 2:
+            tube(
+                "Titanium",
+                [
+                    (point(t), r)
+                    for t, r in (
+                        (0.14, 0.045),
+                        (0.165, 0.062),
+                        (0.19, 0.071),
+                        (0.48, 0.071),
+                        (0.505, 0.062),
+                        (0.53, 0.045),
+                    )
+                ],
+                16,
+            )
+            for t in (0.21, 0.46):
+                tube("Ink", [(point(t + d), 0.076) for d in (-0.014, 0.014)])
+        if line == 1:
+            for i in range(21):
+                t = 0.18 + i * 0.029
+                tube("Titanium", [(point(t + d), 0.039) for d in (0, 0.009)], 8)
+        for t in (0.095, 0.81, 0.89):
+            tube("Ink", [(point(t + d), radius + 0.014) for d in (-0.022, 0.022)])
+            for d in (-0.014, 0.014):
+                tube(
+                    "Titanium",
+                    [(point(t + d + u), radius + 0.017) for u in (-0.005, 0.005)],
+                )
+
+        # Counter-wound wire strands wrap the accumulator bands.
+        if line == 2:
+            for t in (0.21, 0.46):
+                for winding in (-1, 1):
+                    for i in range(16):
+                        strand = []
+                        for j in range(3):
+                            angle = tau * (i + winding * j * 0.5) / 16
+                            x, y, z = point(t + (j - 1) * 0.013)
+                            strand.append((x + 0.077 * cos(angle), y, z + 0.077 * sin(angle)))
+                        for a, b in zip(strand, strand[1:]):
+                            k.beam("Titanium", a, b, 0.005, 0.005)
+
+    # Flank feed beneath the outer deck flange.
+    for z in (0.20, 0.32):
+
+        def flank_point(t, inset=0):
+            return side * (1.258 - 0.20 * t - inset), 4.40 + 1.02 * t, z + 0.06 * t
+
+        tube(
+            "Ink",
+            [
+                (flank_point(t, inset), 0.047)
+                for t, inset in ((0, 0.065), (0.06, 0), (0.94, 0), (1, 0.065))
+            ],
+        )
+        for t in (0.08, 0.14, 0.51, 0.85, 0.91):
+            tube("Titanium", [(flank_point(t + d), 0.057) for d in (-0.016, 0.016)])
+    k.group = "17 Stern deck"
 
 
 def stern(k):
@@ -652,7 +791,7 @@ def stern(k):
     k.group = "17 Stern armor"
     skin(
         k,
-        "Titanium",
+        "Lagoon",
         quad((-0.528, 3.78), (0.528, 3.78), (0.452, 5.87), (-0.452, 5.87), 6 if k.fine else 2, 2),
         cowl,
         0.040,
@@ -660,7 +799,7 @@ def stern(k):
         0.008,
     )
     k.group = "17 Stern deck"
-    # Pale recessed service hatch with a raised maintenance plate.
+    # Stepped enamel cap inside the titanium rails.
     skin(
         k,
         "Lagoon",
@@ -680,7 +819,7 @@ def stern(k):
     )
     skin(
         k,
-        "Ceramic",
+        "Lagoon",
         quad((-0.250, 3.95), (0.250, 3.95), (0.234, 5.01), (-0.234, 5.01), 3),
         cowl,
         0.076,
@@ -692,7 +831,7 @@ def stern(k):
             skin(k, "Ink", quad((-w, a), (w, a), (w, b), (-w, b)), cowl, 0.080, 0.03, 0.002)
             skin(
                 k,
-                "Titanium",
+                "Lagoon",
                 quad(
                     (-w + 0.016, a + 0.016),
                     (w - 0.016, a + 0.016),
@@ -717,7 +856,7 @@ def stern(k):
         for y in (5.24, 5.52):
             seam(k, cowl, (-0.40, y), (0.40, y), 0.012, 0.044)
     for s in (-1, 1):
-        # Paired steel plates and a bright dagger on each sloping shoulder.
+        # Sloping steel cowls support the recessed manifold trays.
         for y0, y1 in ((3.62, 4.58), (4.61, 5.56)):
             rows = []
             for i in range(5):
@@ -731,12 +870,8 @@ def stern(k):
                 shift = 0.018 if i == 0 else -0.018 if i == 4 else 0
                 inset.append([(x + s * d, y + shift) for (x, y), d in zip(r, (0.018, 0, 0, -0.018))])
             skin(k, "Titanium", inset, cowl, 0.026, 0.05, 0.008)
-        dagger(k, cowl, (s * 0.82, 3.80), (s * 0.70, 5.30), 0.105, 0.032, rim=0.014)
         if k.fine:
-            seam(k, cowl, (s * 1.05, 3.70), (s * 0.95, 4.54), 0.012, 0.030)
-            seam(k, cowl, (s * 0.92, 4.66), (s * 0.80, 5.50), 0.012, 0.030)
-            for x, y in ((1.32, 3.72), (1.10, 4.48), (1.05, 4.74), (0.86, 5.46), (0.62, 5.46)):
-                bolt(k, s * x, y, cowl(x, y) + 0.027)
+            manifold(k, s)
             for i in range(4):
                 k.beam(
                     "Ink",

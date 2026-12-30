@@ -67,6 +67,33 @@ class KiteGeometry(unittest.TestCase):
                             delta=0.01,
                         )
 
+    @unittest.skipUnless(find_spec("numpy"), "Requires NumPy")
+    def test_open_intake(self):
+        import numpy as np
+        from tools.studio.ocf_probe import glb_triangles
+
+        for level in ("near", "far"):
+            faces = glb_triangles(self.folder / f"{level}.glb")
+            a, b, c = faces.transpose(1, 0, 2)
+            u, v = b - a, c - a
+            det = u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]
+            valid = abs(det) > 1e-10
+
+            def first_hit(x, height):
+                # Cast from the bow along native -Z. Skip edge-on triangles.
+                dx, dy = x - a[:, 0], height - a[:, 1]
+                s = np.divide(dx * v[:, 1] - dy * v[:, 0], det, where=valid, out=np.zeros_like(det))
+                t = np.divide(dy * u[:, 0] - dx * u[:, 1], det, where=valid, out=np.zeros_like(det))
+                hit = valid & (s >= 0) & (t >= 0) & (s + t <= 1)
+                return (a[:, 2] + s * u[:, 2] + t * v[:, 2])[hit].max()
+
+            with self.subTest(level=level):
+                for x in (-0.31, -0.10, 0.10, 0.31):
+                    self.assertLess(first_hit(x, 1.075), -1.0)
+                    self.assertGreater(first_hit(x, 1.25), -0.90)
+                for x in (-0.21, 0, 0.21):
+                    self.assertGreater(first_hit(x, 1.075), -0.90)
+
     @unittest.skipUnless(find_spec("cv2") and find_spec("numpy"), "Requires OpenCV and NumPy")
     def test_lod_silhouettes(self):
         from tools.studio import ocf_probe

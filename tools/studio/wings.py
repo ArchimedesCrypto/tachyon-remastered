@@ -493,7 +493,7 @@ def scythe(k):
         start = inner_edge + fraction * (outer - inner_edge)
         outer, inner_edge = trace(CRESCENT, -0.36)
         end = inner_edge + fraction * (outer - inner_edge)
-        dagger(k, port, (start, tip), (end, -0.36), 0.16, 0.056 + clear)
+        dagger(k, port, (start, tip), (end, -0.36), 0.15, 0.059 + clear, rim=0.014)
 
     # Outboard mechanical bay, half open above the underslung gun.
     bay = quad((4.80, -0.82), (5.14, -0.82), (5.04, 0.56), (4.78, 0.56), 3, 1)
@@ -646,7 +646,8 @@ def delta(k):
         ((-3.40, -1.47), (-4.44, -1.47), (-4.44, -0.56), (-3.40, 0.36)),
         ((-4.47, -1.47), (-5.42, -1.47), (-5.30, -1.40), (-4.47, -0.60)),
     ):
-        skin(k, "Titanium", quad(a, b, c, d, 2, 2), starboard, 0.038, 0.05, 0.009)
+        finish = "Lagoon" if a[0] == -3.40 else "Titanium"
+        skin(k, finish, quad(a, b, c, d, 2, 2), starboard, 0.038, 0.05, 0.009)
     skin(
         k,
         "Ink",
@@ -690,7 +691,7 @@ def delta(k):
         ]
 
     k.loft(
-        "Titanium",
+        "Lagoon",
         [
             mouth(-0.52, 2.62, 2.70, 3.17, 3.26, -0.30, 0.54, 0, -0.42),
             mouth(0.6, 2.60, 2.72, 3.20, 3.38, -0.34, 0.51),
@@ -755,7 +756,7 @@ def boom(k):
         k.loft(finish, rings, bevel)
 
     pod(
-        "Titanium",
+        "Lagoon",
         [
             (-3.66, 0.035, -0.20, -0.08),
             (-3.45, 0.13, -0.30, 0.02),
