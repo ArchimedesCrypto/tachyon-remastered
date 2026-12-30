@@ -34,6 +34,8 @@ def compile_bridge(root, fixture, exe):
 
 FIXTURE = r"""
 #include "engine_bridge.cpp"
+static void (*drainTriangles)();
+void RenderDrawTriangles() { if (drainTriangles) drainTriangles(); }
 #pragma comment(linker,"/STACK:65536")
 #pragma comment(lib,"bcrypt")
 #pragma comment(lib,"user32")

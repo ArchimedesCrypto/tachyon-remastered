@@ -9,6 +9,8 @@
 #include <cstdlib>
 #include <memory>
 
+void RenderDrawTriangles();
+
 namespace engine_bridge {
 namespace {
 using Word = unsigned;
@@ -123,6 +125,10 @@ static_assert(_countof(cache)==_countof(claims().paths),"claim capacity");
 uint64_t tick=0;
 struct Totals { Word singles,assemblies,shipyard,hangar,suppressed,fallback,hulls,emitters,boost,npcPreserved; };
 Totals totals{};
+struct Fallbacks {
+    Word cbReject,partInvalid,noAssembly,dockProtected,loadFail,admitFail;
+} reasons{};
+bool reject(Word& reason) { ++reason; return false; }
 Word swaps=0;
 bool tracing=false;
 
@@ -179,7 +185,7 @@ struct Capture {
     Word object,category,descriptor;
     char name[32];
     Instance instance;
-    bool ready,decided,accepted,npc;
+    bool ready,decided,accepted,npc,retailExhaust;
     bool resolved,attempted;
 };
 Capture current{};
@@ -321,44 +327,35 @@ struct Module {
     const catalog::Assembly* study;
     bool direct,scaled;
 };
-bool definitionName(Word def,const char* name) {
-    // Only consult bounded, NUL-terminated DES names for shared OCFs.
-    size_t n=strlen(name);
-    for (Word j=0;j+n<0x154;++j)
-        if ((!j || !read<char>(def+j-1)) && !_strnicmp((const char*)(def+j),name,n+1)) return true;
-    return false;
-}
 bool resolveModule(const Capture& c,Module& m) {
     __try {
         Word cb=read<Word>(c.object+0x70);
         bool station=cb==0x40acb0 || cb==0x40ac80;
         if (!station && cb!=0x411d80 && cb!=0x411dc0 && cb!=0x411e00 &&
-            cb!=0x412a30 && cb!=0x411e30) return false;
+            cb!=0x412a30 && cb!=0x411e30) return reject(reasons.cbReject);
         Word obj=c.descriptor-0x18;
-        if (obj!=c.object && cb!=0x411e30) return false;
+        if (obj!=c.object && cb!=0x411e30) return reject(reasons.partInvalid);
         Word def=read<Word>(obj+0x8c);
-        if (!def) return false;
+        if (!def) return reject(reasons.partInvalid);
         Word ocf=read<Word>(def+(station ? 0x94 : 0x154));
-        if (!ocf) return false;
+        if (!ocf) return reject(reasons.partInvalid);
         Word n=read<Word>(ocf), array=read<Word>(ocf+4);
         Word partOffset=station ? 0xd4 : 0xe0, link=station ? 0xdc : 0xd4;
         Word part=read<Word>(obj+partOffset), index=(part-array)/0x80;
         if (!array || part<array || (part-array)%0x80 || index>=n ||
-            read<Word>(part+0x44)!=index || read<Word>(part)!=c.instance.modelPtr) return false;
+            read<Word>(part+0x44)!=index || read<Word>(part)!=c.instance.modelPtr) return reject(reasons.partInvalid);
         Word root=read<Word>(obj+link);
         if (!root) root=obj;
         if ((root==obj)!=(index==0) || read<Word>(root+0x8c)!=def ||
             read<Word>(root+partOffset)!=array || !read<Word>(array) ||
-            (obj!=c.object && root!=c.object)) return false;
+            (obj!=c.object && root!=c.object)) return reject(reasons.partInvalid);
         for (const auto& a:catalog::assemblies) {
             if (Word(a.count)!=n || _strnicmp((const char*)(ocf+0x14),a.ocf,strlen(a.ocf)+1)) continue;
-            if (!strcmp(a.study,"galspan_carrier") && definitionName(def,"ZEUS.DES")) continue;
-            if (!strcmp(a.study,"light_freighter") && definitionName(def,"TERN.DES")) continue;
             m={root,def,read<Word>(array),&a,obj==root,(read<Word>(root+0x18)&16)!=0};
             return true;
         }
-    } __except(EXCEPTION_EXECUTE_HANDLER) {}
-    return false;
+    } __except(EXCEPTION_EXECUTE_HANDLER) { return reject(reasons.partInvalid); }
+    return reject(reasons.noAssembly);
 }
 bool derive(Word root,Instance& i) {
     __try { rootPose(root,i); return true; }
@@ -386,6 +383,20 @@ Asset assemblyAsset(const catalog::Assembly& a,const Resident* mesh) {
 // freeze the first decision even when a culled root appears after its children.
 struct Occupancy { Word root,definition; const catalog::Assembly* study; };
 Occupancy occupied[512]{};
+// Distances in unscaled station coordinates from each catalog bay mouth.
+// The camera follows the runway and can pan well off its centerline.
+struct Envelope { const char* study; double axial,radial; };
+constexpr Envelope envelopes[]={
+    {"sol_starbase",600,256},       // Includes the 95-unit lateral taxi.
+    {"alpha_starbase",512,320},
+    {"frontier_starbase",864,320},  // 720-unit approach.
+    {"galspan_station",480,288},    // 319.7-unit departure.
+    {"bora_station",512,320},
+    {"mystery_starbase",640,576},   // 418.7-unit lateral approach.
+    {"mira_vista_shipyard",512,320},
+    {"ganymede_station",640,384},
+    {"atlantic_casino",640,384},
+};
 bool protectedDock(const Module& m,const Instance& i) {
     const auto& a=*m.study;
     if (!a.dockCount) return false;
@@ -401,12 +412,25 @@ bool protectedDock(const Module& m,const Instance& i) {
         if (!o.root) empty=&o;
         if (o.root==m.root && o.definition==m.definition && o.study==m.study) prior=&o;
     }
-    const double depth=prior ? 260 : 220, radius=prior ? 160 : 128;
+    const Envelope* path=nullptr;
+    for (const auto& e:envelopes) if (!strcmp(e.study,a.study)) { path=&e; break; }
+    if (!path) return true;
+    // Lock retail across views until outside every bay and transfer corridor.
+    const double depth=path->axial+(prior ? 160 : 0), radius=path->radial+(prior ? 128 : 0);
+    const bool transfer=!strcmp(a.study,"ganymede_station") || !strcmp(a.study,"atlantic_casino");
     for (int k=0;k<a.dockCount;++k) {
         const auto& d=catalog::docks[a.firstDock+k];
         Vec delta=eye-Vec{d.point[0],d.point[1],d.point[2]};
         Vec axis={d.outward[0],d.outward[1],d.outward[2]};
-        if (std::abs(dot(delta,axis))<=depth && delta.cross(axis).length()<=radius) {
+        bool inside=std::abs(dot(delta,axis))<=depth && delta.cross(axis).length()<=radius;
+        // The separate arrival and launch bays share a single occupancy lock.
+        for (int j=0;transfer && !inside && j<k;++j) {
+            const auto& b=catalog::docks[a.firstDock+j];
+            Vec line={b.point[0]-d.point[0],b.point[1]-d.point[1],b.point[2]-d.point[2]};
+            double along=dot(delta,line);
+            if (along>0 && along<dot(line,line)) inside=delta.cross(line).length()<=radius*line.length();
+        }
+        if (inside) {
             if (!prior && empty) *empty={m.root,m.definition,m.study};
             return true;
         }
@@ -431,19 +455,20 @@ bool assembly(Capture& c) {
         }
         return t.accepted;
     }
-    if (tracked==_countof(tracks)) return false;
+    if (tracked==_countof(tracks)) return reject(reasons.admitFail);
     auto& t=tracks[tracked++];
     t={m,generation,count,false};
     Instance i=source;
     i.objectPtr=m.root;
     i.modelPtr=m.model;
-    if (!m.direct && !derive(m.root,i)) return false;
+    if (!m.direct && !derive(m.root,i)) return reject(reasons.partInvalid);
     assemblyScale(i,m);
-    if (protectedDock(m,i)) return false;
+    if (protectedDock(m,i)) return reject(reasons.dockProtected);
     auto slot=load(m.study->packFile);
-    if (!slot) return false;
+    if (!slot) return reject(reasons.loadFail);
     i.asset=assemblyAsset(*m.study,&slot->mesh);
     t.accepted=admit(i,Assembly);
+    if (!t.accepted) ++reasons.admitFail;
     return t.accepted;
 }
 
@@ -504,23 +529,48 @@ bool hangar(const Instance& i) {
     return presentation::active.coversSafe(box);
 }
 
+Propulsion playerDrive(Word obj,Word cb,unsigned hull,int flicker) {
+    if (read<Word>(0x5b3300)!=obj || read<Word>(obj+0x5c)!=0x452e40 ||
+        !(cb==0x452d10 || (cb==0x42e3b0 && read<Word>(0x5b00b8)==0x452d10))) return {};
+    int level=read<int>(obj+0x100), throttle=read<int>(0x5b1ee0);
+    if (unsigned(level)>255 || unsigned(throttle)>1024) return {};
+    bool boost=read<int>(0x5b1ee8)!=0 || read<int>(0x5b9094)!=0;
+    // The packet's signed byte is NPC-only. Never narrow the player throttle.
+    return {hull,0,level,flicker,boost,true};
+}
+
+Propulsion npcDrive(Word obj,unsigned hull,int flicker) {
+    if (read<Word>(obj+0x5c)!=0x462fd0) return {};
+    int8_t cmd=read<int8_t>(obj+0xc1);
+    int level=read<int>(obj+0xd4);
+    if (unsigned(level)>255) return {};
+    return {hull,cmd,level,flicker,cmd==-1 || level==255,true};
+}
+
 Propulsion snapshot(Word obj,Word desc,unsigned hull) {
     __try {
-        if (!obj || desc!=obj+0x18 || read<Word>(obj+0x70)!=0x4634e0 ||
-            read<Word>(obj+0x5c)!=0x462fd0 || read<Word>(obj+0x60)!=obj) return {};
-        int8_t cmd=read<int8_t>(obj+0xc1);
-        int level=read<int>(obj+0xd4), flicker=read<int>(desc+0x14);
-        if (cmd < -1 || unsigned(level)>255 || unsigned(flicker)>255) return {};
-        return {hull,cmd,level,flicker,cmd==-1 || level==255,true};
+        if (!obj || desc!=obj+0x18 || read<Word>(obj+0x60)!=obj) return {};
+        int flicker=read<int>(desc+0x14);
+        if (unsigned(flicker)>255) return {};
+        Word cb=read<Word>(obj+0x70);
+        if (cb==0x4634e0) return npcDrive(obj,hull,flicker);
+        return playerDrive(obj,cb,hull,flicker);
     } __except(EXCEPTION_EXECUTE_HANDLER) { return {}; }
 }
 
-bool additive(Word material) {
+bool additive(Word material,bool exhaustOnly) {
     // 4B4EFE resolves the animated 28-byte material into EBX.
     __try {
         if (!material || !(read<uint16_t>(material+0x16)&0x2000)) return false;
         // Keep unrelated animated rings and hull lighting suppressed.
         const char* name=reinterpret_cast<const char*>(material);
+        if (exhaustOnly) {
+            for (auto stem:{"DCLAWE","DCLAWG","DCLAWF","OGLOWH","OTHRUSTH"}) {
+                size_t n=strlen(stem);
+                if (!_strnicmp(name,stem,n) && (!name[n] || name[n]=='.')) return true;
+            }
+            return false;
+        }
         return _strnicmp(name,"OIRING",6) && _strnicmp(name,"SOLP3_H.PCX",11);
     }
     __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
@@ -532,17 +582,21 @@ bool replace(Capture& c) {
     if (c.context==SingleObject && (!e || e->kind!=catalog::SingleFlyable || !hangar(i))) return false;
     if (c.context==Shipyard && (!e || e->kind!=catalog::SingleFlyable)) return false;
     if (c.context!=MainWorld && c.context!=SingleObject && c.context!=Shipyard) return false;
+    c.retailExhaust=false;
     c.npc=c.context==MainWorld && e && (e->flags&catalog::RetailDrive);
     if (e && e->kind>=catalog::MultiPartUnique) return assembly(c);
-    if (c.context==MainWorld && e && e->kind==catalog::SingleFlyable) {
+    c.attempted=true;
+    c.resolved=resolveModel(c.name,i.asset);
+    if (!c.resolved) return reject(e ? reasons.loadFail : reasons.noAssembly);
+    if (c.context!=Shipyard && e && e->kind==catalog::SingleFlyable) {
         for (unsigned k=0;k<_countof(fleet_drives::hulls);++k)
             if (!strcmp(e->study,fleet_drives::hulls[k].name))
                 i.propulsion=snapshot(c.object,c.descriptor,k);
+        c.retailExhaust=!i.propulsion.valid || !drive::authoritativeReady();
+        if (c.retailExhaust) i.propulsion.valid=false;
     }
-    c.attempted=true;
-    c.resolved=resolveModel(c.name,i.asset);
-    return c.resolved && valid(i) &&
-        (i.asset.mesh || glIsList(i.asset.list)) && admit(i,c.context);
+    if (!valid(i) || (!i.asset.mesh && !glIsList(i.asset.list)) || !admit(i,c.context)) return reject(reasons.admitFail);
+    return true;
 }
 
 void capture(Word desc,Word part) {
@@ -678,7 +732,7 @@ bool observe(const Registers& r) {
             if (!c.accepted) ++totals.fallback;
             trace(c);
         }
-        if (c.accepted && c.context!=TargetMfd && c.npc && additive(r.ebx)) {
+        if (c.accepted && c.context!=TargetMfd && (c.npc || c.retailExhaust) && additive(r.ebx,!c.npc)) {
             ++totals.npcPreserved;
             return false;
         }
@@ -866,17 +920,27 @@ void init() {
 }
 
 void onFlush() {
+    static bool draining=false;
+    if (draining) return;
     const Word before=drawn;
     if (!presentation::remastered() || drawn==count || context!=wglGetCurrentContext()) {
         flushYard(before);
         return;
     }
     while (drawn<count) {
+        const bool singleView=contexts[drawn]==SingleObject;
+        if (singleView || contexts[drawn]==Shipyard) {
+            // Commit ALWAYS-depth shadows with Glide's original camera and clip.
+            draining=true;
+            RenderDrawTriangles();
+            draining=false;
+        }
         if (contexts[drawn]!=Shipyard) {
             presentation::WorldView view(false,true);
             Word first=drawn;
-            do draw(pending[drawn++]); while (drawn<count && contexts[drawn]!=Shipyard);
-            for (Word j=first;j<drawn;++j) if (contexts[j]==MainWorld && pending[j].propulsion.valid) {
+            do draw(pending[drawn++]); while (drawn<count && contexts[drawn]!=Shipyard &&
+                (contexts[drawn]==SingleObject)==singleView);
+            for (Word j=first;j<drawn;++j) if (pending[j].propulsion.valid) {
                 unsigned n=drive::drawAuthoritative(pending[j]);
                 if (!n) continue;
                 ++totals.hulls;
@@ -919,6 +983,8 @@ void summary() {
     if (f) fprintf(f.get(),"Bridge summary: active=%d singles=%u assemblies=%u shipyard=%u hangar=%u suppressed=%u fallback=%u mfd_ok=%u mfd_fallback=%u mfd_rejected=%u\n",
         active(),totals.singles,totals.assemblies,totals.shipyard,totals.hangar,totals.suppressed,totals.fallback,
         mfd.ok,mfd.fallback,mfd.rejected);
+    if (f) fprintf(f.get(),"Bridge fallback: cbReject=%u partInvalid=%u noAssembly=%u dockProtected=%u loadFail=%u admitFail=%u\n",
+        reasons.cbReject,reasons.partInvalid,reasons.noAssembly,reasons.dockProtected,reasons.loadFail,reasons.admitFail);
     if (f) fprintf(f.get(),"Bridge thrusters: hulls=%u emitters=%u boost=%u npcPreserved=%u\n",
         totals.hulls,totals.emitters,totals.boost,totals.npcPreserved);
 }
@@ -941,6 +1007,7 @@ void shutdown() {
     claims().enabled=tracing=false;
     yardCount=yardMask=0;
     totals={};
+    reasons={};
     for (auto& o:occupied) o={};
     mfd={};
     mfdScope()=false;

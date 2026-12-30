@@ -224,11 +224,13 @@ void main() {
 }
 }
 
+bool authoritativeReady() { return api.createShader && prepareLive(); }
+
 unsigned drawAuthoritative(const engine_bridge::Instance& i) {
     const auto& p=i.propulsion;
-    if (!p.valid || (!p.boost && (p.command<=0 || p.brightness<=0))) return 0;
+    if (!p.valid || (!p.boost && p.brightness<=0)) return 0;
     Cluster c=authoritativeCluster(i);
-    if (!c.count || !prepareLive()) return 0;
+    if (!c.count || !authoritativeReady()) return 0;
     const auto& hull=fleet_drives::hulls[p.hullId];
     double power=p.boost ? 1. : std::fmin(1.,p.brightness/129.);
     double gain=std::sqrt(power)*(.75+.25*p.intensity/255.)*(p.boost ? 1.45 : .85);
