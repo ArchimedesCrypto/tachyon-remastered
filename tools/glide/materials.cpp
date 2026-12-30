@@ -56,6 +56,27 @@ struct Hash {
 };
 using Table=std::unordered_map<Tile,uint64_t,Hash>;
 Table aliases;
+using Palettes=std::unordered_map<unsigned,unsigned>;
+Palettes palettes;
+
+void indexPalette(Palettes& out,const uint8_t* rgb,const uint8_t* lut) {
+    // Interior lighting scales the channels before the slider. Bays and
+    // world textures also use the unscaled palette. P8 is opaque ARGB.
+    for (unsigned gain : {256u,200u}) {
+        unsigned normal=0,adjusted=0;
+        for (unsigned i=0;i<768;i+=3) {
+            const unsigned r=rgb[i]*gain/256,g=rgb[i+1]*gain/256,b=rgb[i+2]*gain/256;
+            normal=((normal<<5)|(normal>>27))+(0xff000000u|(r<<16)|(g<<8)|b);
+            adjusted=((adjusted<<5)|(adjusted>>27))+
+                (0xff000000u|(unsigned(lut[r])<<16)|(unsigned(lut[g])<<8)|lut[b]);
+        }
+        // Placement uses the measured Windows GALSPAL identity to distinguish
+        // camera profiles, then normalizes only confirmed Orion hull draws.
+        if (adjusted==0x52ce5c3b && normal==0x4d118319) continue;
+        auto result=out.emplace(adjusted,normal);
+        if (!result.second && result.first->second!=normal) result.first->second=0;
+    }
+}
 int activeSetting=-1;
 
 unsigned read16(const uint8_t* p) { return p[0]+256u*p[1]; }
@@ -188,6 +209,7 @@ struct Image {
         // Individual sprite cells are also uploaded independently of the sheet.
         struct Strip { const char* name; unsigned step,count; };
         static const Strip strips[]={
+            {"GNAVBTN3",29,4},{"GNAVBTN5",29,4},{"GNAVBTN7",29,4},
             {"AGLDSPR7",60,4},{"GGLDSPR7",60,4},{"GLD_SPR7",60,4},
             {"GLD_SPR1",50,4},{"GLD_SPR2",22,4},{"GLD_SPR3",40,4},{"GLD_SPR4",66,4},
             {"SCR1_SPR",48,4},{"SCR2_SPR",48,2},{"SCR3_SPR",48,4},{"SCR4_SPR",32,4},
@@ -209,8 +231,22 @@ void scan(const char* path,bool eager) {
         fseek(file,header[4],SEEK_SET)) { fclose(file); return; }
     std::vector<uint8_t> directory(header[2]*header[3]);
     const auto bytes=fread(directory.data(),1,directory.size(),file);
+    if (bytes!=directory.size()) { fclose(file); return; }
+    // Read only the PCX palette trailer. Never retain or change GPU colours.
+    for (unsigned i=0;i<header[2];++i) {
+        const auto* entry=directory.data()+i*header[3];
+        char name[17]={};
+        memcpy(name,entry+16,16);
+        const auto dot=strrchr(name,'.');
+        if (!dot || _stricmp(dot,".PAL") || read32(entry)) continue;
+        const unsigned start=read32(entry+4),size=read32(entry+8);
+        uint8_t trailer[769];
+        if (start<20 || start>header[4] || size>header[4]-start || size<sizeof(trailer)) continue;
+        if (!fseek(file,start+size-sizeof(trailer),SEEK_SET) &&
+            fread(trailer,1,sizeof(trailer),file)==sizeof(trailer) && trailer[0]==12)
+            indexPalette(palettes,trailer+1,curve);
+    }
     fclose(file);
-    if (bytes!=directory.size()) return;
     std::atomic<unsigned> next{0};
     auto worker=[&](Table& table,Index& index) {
         FILE* input=fopen(path,"rb");
@@ -290,6 +326,7 @@ int live(const volatile unsigned* address) {
 
 void load(uint8_t setting,const char* path,bool eager) {
     aliases.clear();
+    palettes.clear();
     candidates.clear();
     loaded.clear();
     activeSetting=setting;
@@ -435,6 +472,14 @@ void upload(unsigned texture, unsigned width, unsigned height, int format,
         tag *= 1099511628211ULL;
     }
     Key key{tag,palette,width,height,format};
+    if (format==5 && palette) {
+        gamma_alias::refresh();
+        const auto it=gamma_alias::palettes.find(palette);
+        if (it!=gamma_alias::palettes.end() && it->second) key.palette=it->second;
+        // Legacy world tables include MOVROIDH as a whole asteroid. Leave
+        // this unique dust card unregistered even with an older table.
+        if (width==16 && height==16 && tag==0xf0be4a3cd3269d51ULL) return;
+    }
     if (format==11 && !palette) {
         gamma_alias::refresh();
         gamma_alias::resolve(pixels,width,height);
@@ -456,7 +501,7 @@ void select(unsigned texture) {
     current = it == identifiers.end() ? Key{} : it->second.key;
     currentRaw = it == identifiers.end() ? 0 : it->second.raw;
     // Cached pixels retain the identity established at upload across slider changes.
-    if (current.format==11 && !current.palette) gamma_alias::refresh();
+    if (current.format==5 || (current.format==11 && !current.palette)) gamma_alias::refresh();
 }
 
 void batch(const TVertexStruct* triangles, const TColorStruct* colors, const TTextureStruct* uv,

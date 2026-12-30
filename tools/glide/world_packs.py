@@ -148,6 +148,10 @@ SOURCES = {name: stem + ext for table, ext in ((ASSEMBLIES, ".OCF"), (PACKAGES, 
 
 
 SOURCES.update(DEPLOYED)
+# Keep study references for offline sizing, but never substitute the dust billboard.
+PASSTHROUGH = {"MOVEROID.PAK"}
+NPC_HULLS = {"GALSHUTT.PAK": "shuttle_medium", "BORASHUT.PAK": "shuttle_medium",
+             "SUSANB.PAK": "warhammer"}
 # Descriptor exterior PAK/PAL pairs. The runtime hashes the uploaded index
 # plane, so a palette substitution matters only when indices are translated.
 TRAINING = {"PIRANHA.PAK": "PIRANHA.PAL", "SGPOD.PAK": "SGPOD.PAL",
@@ -237,6 +241,8 @@ def surfaces(entries):
     cache = {}
     mira = {row[1].upper(): row[2].upper() for _, row in config(entries["MIRVISTA.OCF"])["PAKS"]}
     for study, source in SOURCES.items():
+        if source in PASSTHROUGH:
+            continue
         owner = VARIANTS.get(study, study)
         # One kit can be installed with different palettes on different stations.
         # Cache the pair or a previous assembly silently wins.
@@ -260,8 +266,6 @@ def surfaces(entries):
                     continue
                 if source.startswith("DEBRIS") and name != b"DB1_H.PCX":
                     continue
-                if source == "MOVEROID.PAK" and name != b"MOVROIDH.PCX":
-                    continue
                 if key[0] not in blocked:
                     table.setdefault(key, set()).add(owner)
     return table
@@ -272,9 +276,10 @@ def effect_keys(entries):
     for effect, stems in enumerate(("GATE_WAY MGATEWAY", "BURNCARD", "MISLSMOK SMISSMOK TMISSMOK HROKSMOK SROKSMOK",
                                     "EMPBURST", "GATE_FLR MGATEFLR")):
         for stem in stems.split():
-            for _, key in textures(entries[stem+".PAK"]):
+            for name, key in textures(entries[stem+".PAK"]):
+                role = 4 if effect == 0 and name.startswith((b"GFLARE", b"MFLARE")) else effect
                 if key[0] not in blocked:
-                    if keys.setdefault(key, effect) != effect:
+                    if keys.setdefault(key, role) != role:
                         raise ValueError("Shared effect texture")
     return keys
 
