@@ -1,6 +1,6 @@
 """Poseidon. A like-for-like modern rebuild of the GalSpan heavy fighter, authored from scratch.
 
-The silhouette follows proportions measured by eye from reference screenshots: a needle-nosed
+The silhouette follows proportions refined from orthographic profile measurements: a needle-nosed
 fuselage under a broad domed carapace, two wedge intakes slung below the leading edge, a long
 lance on each wingtip and four engines in an armoured stern. All meshes, panel layouts and
 finishes are original. Nothing is read from an installed game.
@@ -14,7 +14,7 @@ from math import exp, pi, sin
 from .galspan import Hull, Spar, Surface, Yard, across, along, curve, plan, strip, weather
 from .wings import ease, trace
 
-# Exhaust axes sit at odd halves of one tile, so the light map is centered on all four.
+# Bell spacing and height are shared with the in-flight plasma emitters.
 PITCH = 1.16
 AXIS = -0.10
 TILING = {"Ceramic": 0.24, "Titanium": 0.27, "Lagoon": 0.22, "Signal": 1 / PITCH}
@@ -22,7 +22,37 @@ TILING = {"Ceramic": 0.24, "Titanium": 0.27, "Lagoon": 0.22, "Signal": 1 / PITCH
 
 def dress(paints):
     """Worn silver alloy, cool gunmetal and patchy teal for this hull. Runs inside Blender."""
-    weather(paints, 40721, (PITCH, AXIS))
+    import bpy
+    import numpy as np
+
+    from .finishes import texture
+
+    weather(paints, 40721)
+    # Preserve the procedural wear and the corresponding roughness/metal maps.
+    # Deepen longitudinal oil streaks without adding a texture slot.
+    rng = np.random.default_rng(40722)
+    for finish, target in (
+        ("Ceramic", (120, 117, 117)),
+        ("Titanium", (61, 59, 59)),
+        ("Lagoon", (47, 78, 91)),
+    ):
+        shader = paints[finish].node_tree.nodes["Principled BSDF"]
+        node = shader.inputs["Base Color"].links[0].from_node
+        old = node.image
+        w, h = old.size
+        pixels = np.empty(w * h * 4, np.float32)
+        old.pixels.foreach_get(pixels)
+        base = pixels.reshape(h, w, 4)[:, :, :3]
+        oil = rng.normal(size=(h, w))
+        for step in (1, 2, 4, 8, 16, 32, 64):
+            oil += np.roll(oil, step, axis=0)
+        oil = np.maximum(oil / oil.std() - 0.65, 0)[:, :, None]
+        wear = 0.88 * base - 0.05 * oil
+        tone = wear - wear.mean(axis=(0, 1)) + np.array(target) / 255
+        label = old.name
+        old.name += " superseded"
+        node.image = texture(label, tone)
+        bpy.data.images.remove(old)
 
 
 FUSELAGE = Hull(
@@ -91,7 +121,16 @@ ARC = [
     (167, 55.9),
 ]
 INNER = [(118.5, 24.6), (122, 29), (128, 35.6), (134, 41), (140, 45.3), (148, 50.0), (158, 54), (167, 55.6)]
-BELLY = [(0, -0.97), (30, -0.86), (45, -0.60), (55, -0.52), (64, -0.76), (74, -1.26)]
+BELLY = [
+    (0, -0.86),
+    (18, -0.72),
+    (27, -0.49),
+    (36, -0.87),
+    (45, -0.83),
+    (52, -0.53),
+    (64, -0.72),
+    (74, -1.16),
+]
 
 
 def crown(x, y):
@@ -100,7 +139,9 @@ def crown(x, y):
 
 
 def belly(x, y):
-    return trace(BELLY, abs(x))[0]
+    # Reinforced central keel and scalloped bays either side of the intakes.
+    keel = 0.37 * exp(-(((y - 179) / 27) ** 2)) * (1 - ease((abs(x) - 11) / 11))
+    return trace(BELLY, abs(x))[0] - keel
 
 
 SHELL = plan(crown)
@@ -361,7 +402,7 @@ def carapace(k):
     knots = {x for x, *_ in RIM if x > 18}
     columns = sorted({*(-x for x in knots), *(-x for x in range(20, 74, 2)), -17, -12, -6})
     if not k.fine:
-        columns = [-74, -64, -54, -45.5, -36.5, -26, -17, -8]
+        columns = [-74, -64, -52, -45.5, -36.5, -27, -19, -12, -8]
     columns = [*columns, 0, *(-x for x in reversed(columns))]
     n = 20 if k.fine else 7
     top, bottom = [], []
@@ -591,7 +632,7 @@ def carapace(k):
                 0.02,
                 0.6,
                 0.3 if key > 1 else 0,
-                coarse=(1, 2),
+                coarse=(3 if key in (2, 4) else 1, 2),
                 depth=0.04,
             )
     if k.fine:
@@ -605,34 +646,35 @@ def carapace(k):
 def intakes(k):
     k.group = "10 Wedge intakes"
     for s in (-1, 1):
-        k.scoop(s, (80, 37.3, 45.0), (104, 35.0, 49.4), (152, 38, 47), -1.12, -0.02)
+        k.scoop(s, (81, 37.3, 45), (106, 35, 48.5), (157, 38, 47), -0.91, 0.09)
 
 
 def lances(k):
     k.group = "11 Wingtip lances"
     body = Spar(
         [
-            (94.5, 64.6, 73.4, -1.52, -1.06, 0.09),
-            (110, 64.4, 76.4, -1.66, -0.99, 0.13),
-            (134, 64.2, 79.3, -1.84, -0.98, 0.18),
-            (170, 65.0, 79.5, -1.86, -1.00, 0.18),
-            (184, 65.6, 78.6, -1.62, -1.00, 0.16),
-            (196, 67.6, 77.4, -1.24, -1.02, 0.08),
+            (94.5, 64.8, 72.2, -0.94, -0.41, 0.10),
+            (110, 64.6, 75, -1.16, -0.36, 0.14),
+            (128, 65, 79, -1.5, -0.38, 0.16),
+            (132, 64.5, 79.6, -1.84, -0.39, 0.15),
+            (168, 64.5, 79.6, -1.95, -0.43, 0.15),
+            (176, 64.9, 79, -1.42, -0.45, 0.16),
+            (195.4, 67.6, 77, -0.88, -0.62, 0.08),
         ]
     )
     jaw = Spar(
         [
-            (41, 68.4, 70.0, -1.42, -1.35, 0.03),
-            (70, 66.6, 71.7, -1.48, -1.32, 0.05),
-            (96, 65.0, 73.0, -1.52, -1.28, 0.06),
+            (41, 67.7, 69.6, -0.63, -0.51, 0.03),
+            (70, 65.9, 71.2, -0.81, -0.57, 0.05),
+            (96, 64.8, 72.2, -0.97, -0.62, 0.06),
         ]
     )
     spear = Spar(
         [
-            (39.5, 68.3, 70.1, -1.38, -1.25, 0.04),
-            (60, 67.4, 71.0, -1.40, -1.14, 0.08),
-            (88, 66.4, 72.0, -1.44, -1.05, 0.12),
-            (95, 66.3, 72.1, -1.44, -1.05, 0.12),
+            (39.5, 67.6, 69.6, -0.58, -0.40, 0.04),
+            (60, 66.7, 70.7, -0.64, -0.35, 0.08),
+            (88, 65.8, 71.6, -0.71, -0.38, 0.12),
+            (95, 65.7, 71.9, -0.73, -0.39, 0.12),
         ]
     )
     for s in (-1, 1):
@@ -656,7 +698,7 @@ def lances(k):
             )
         for facet in (0, 1, 2, 6, 7):
             k.scuffs(spear.facet(facet).flip(s), strip(44, 86, 0.1, 0.9), 5, facet, "Ceramic", 0.0)
-        k.cannon(s * across(69.2), -1.32, 41, 22, 0.032)
+        k.cannon(s * across(68.5), -0.45, 41, 23.5, 0.047)
         # Outboard teal inlay, a dark service slot inboard and two pale slashes below.
         out = body.facet(1).flip(s)
         k.drape(
@@ -674,7 +716,7 @@ def lances(k):
             for i in range(5 if k.fine else 0):
                 a = y + 0.5 + i * 1.1
                 k.drape("Titanium", deck, strip(a, a + 0.6, 0.43, 0.57), 0.036, 9, depth=0.04)
-        k.box("Signal", (s * across(72.5), along(196.1), -1.12), (0.16, 0.05, 0.05), 0.006)
+        k.box("Signal", (s * across(72.5), along(195.5), -0.75), (0.16, 0.05, 0.05), 0.006)
 
 
 def saddle(x, y):
@@ -688,7 +730,7 @@ def saddle(x, y):
 
 
 ROOF = plan(saddle)
-SIDE = [(209, 36.4), (214, 35.4), (220, 34.2), (226, 33.0), (230, 30.6), (232, 28.6)]
+SIDE = [(209, 36.4), (214, 38.3), (220, 36.5), (226, 33.7), (230, 30.6), (232, 28.6)]
 
 
 def stern(k):
@@ -813,12 +855,71 @@ def stern(k):
     k.beam("Titanium", (0, along(232), 0.44), (0, along(232), -0.66), 0.08, 0.14, 0.01)
 
 
+class PoseidonYard(Yard):
+    def lathe(self, finish, *args, **kwargs):
+        # Keep the petal assembly and recessed dish. Plasma is drawn in flight.
+        if self.group == "13 Engines" and finish == "Signal":
+            finish = "Ink"
+        super().lathe(finish, *args, **kwargs)
+
+
+def form(group, x, y, z):
+    """Camber the assembled skins and their fittings together at each station."""
+    u, v = abs(x) / 0.075, y / 0.075 + 118.5
+    if group in ("01 Fuselage", "02 Cockpit"):
+        lift, chin = trace(
+            [
+                (0, 0.15, 0.23),
+                (30, 0.09, 0.33),
+                (50, 0.08, 0.31),
+                (85, 0.28, 0.24),
+                (112, 0.30, 0.18),
+            ],
+            v,
+        )
+        z += lift + (chin - lift) * ease((0.3 - z) / 0.7)
+        x *= 1 - 0.11 * (1 - ease((v - 10) / 10))
+    elif group == "03 Shoulder nacelles":
+        z += trace([(49, 0.24), (70, 0.38), (90, 0.21), (112, 0.09)], v)[0]
+        z += 0.20 * ease((u - 15) / 11)
+        x *= 0.982
+        y += 0.25 * ease((u - 13) / 5) * (1 - ease((v - 52) / 34))
+    elif group == "10 Wedge intakes":
+        z += 0.07 + 0.30 * (1 - ease((v - 81) / 29))
+    elif group == "11 Wingtip lances":
+        x *= 1 - 0.002 * (1 - ease((v - 85) / 40))
+    elif group[:2] in ("04", "05", "06", "07", "08", "09", "12"):
+        lift = trace(
+            [
+                (88, 0.26),
+                (120, 0.20),
+                (140, 0.14),
+                (165, 0.02),
+                (200, -0.10),
+                (220, -0.17),
+                (232, -0.04),
+            ],
+            v,
+        )[0]
+        z += lift * ease((z + 0.4) / 1.5) * (1 - ease((u - 7) / 30))
+        z -= 0.077 * ease((u - 10) / 12) * (1 - ease((u - 32) / 9)) * ease(z / 1.1)
+        z += 0.36 * ease((u - 53) / 21) * ease((z + 1.3) / 0.65)
+    return x, y, z
+
+
 def build(fine):
-    k = Yard(fine)
+    k = PoseidonYard(fine)
     fuselage(k)
     nacelles(k)
     carapace(k)
     intakes(k)
     lances(k)
     stern(k)
+    for (group, _, _), body in k.bodies.items():
+        body.points = [form(group, *point) for point in body.points]
+        if not fine and group == "11 Wingtip lances":
+            # Stand the distant spar in for the thickness of the armour.
+            body.points = [(x, y, z - 0.024 * ease((-z - 0.7) / 0.3)) for x, y, z in body.points]
+        if not fine and group == "04 Carapace frame":
+            body.points = [(x, y, z - 0.032 * ease((-z - 0.85) / 0.27)) for x, y, z in body.points]
     return k
