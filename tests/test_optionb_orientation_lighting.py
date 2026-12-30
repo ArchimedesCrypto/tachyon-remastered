@@ -40,21 +40,27 @@ class Projection(unittest.TestCase):
                     basis = np.diag(basis)
                 else:
                     basis = basis.reshape(3, 3)
-                if name in cat.FLY or name == "claw_fighter" or source in cat.world.NPC_HULLS or name in ("independent_piranha", "hajod_barracuda"):
+                if name in ("relay", "mega_gate"):
+                    from tools.studio.tcg_gates_faithful import assembled_closed_reference
+                    ref = assembled_closed_reference(entries, source).reshape(-1, 3)
+                elif name in cat.FLY or name == "claw_fighter" or source in cat.world.NPC_HULLS or name in ("independent_piranha", "hajod_barracuda"):
                     p, _, f, ids, mats = probe.model(entries[source], None)[0][0]
                     opaque = np.array([bool(t) and not flags & 0x2000 for t, _, _, flags in mats])
                     ref = p[f[opaque[ids]]].reshape(-1, 3)
                 else:
                     ref = cat.world.reference(entries, source).reshape(-1, 3)
                 span = np.ptp(ref, axis=0)
-                if name in cat.FLY and source not in cat.world.NPC_HULLS:
+                if name in ("relay", "mega_gate"):
+                    target = v * (2 if name == "relay" else 4)
+                elif name in cat.FLY and source not in cat.world.NPC_HULLS:
                     target = v @ cat.fleet_basis(name, v, ref).T
+                    target += cat.center(ref) - cat.center(target)
                 else:
                     size = np.ptp(v, axis=0)
                     scale = np.divide(span, size, where=span >= .001*span.max(),
                                       out=np.full(3, np.linalg.norm(span)/np.linalg.norm(size)))
                     target = v * scale
-                target += cat.center(ref) - cat.center(target)
+                    target += cat.center(ref) - cat.center(target)
                 mapped = v @ basis.T + offset
                 depth = 2*np.linalg.norm(span)
                 translation = [.06*depth, -.04*depth, depth] - matrix @ cat.center(ref)

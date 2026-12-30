@@ -125,6 +125,14 @@ class Retail(unittest.TestCase):
                     self.assertEqual(pak, source)
                     ref = fleet.retail_hull(entries[pak])[0].reshape(-1, 3)*[-1, 1, 1]
                     np.testing.assert_allclose(m, np.diag(np.linalg.norm(m, axis=0)))
+                elif study in ("relay", "mega_gate"):
+                    from tools.studio.tcg_gates_faithful import assembled_closed_reference
+                    self.assertEqual(pak, world.SOURCES[study])
+                    ref = assembled_closed_reference(entries, pak).reshape(-1, 3)
+                    np.testing.assert_allclose(m, np.eye(3) * (2 if study == "relay" else 4))
+                    np.testing.assert_allclose(offset, np.zeros(3))
+                    np.testing.assert_allclose([low, high], [ref.min(0), ref.max(0)], atol=1e-6)
+                    continue
                 else:
                     source = world.SOURCES.get(study) or world.SOURCES[world.VARIANTS[study]]
                     ref = world.reference(entries, source).reshape(-1, 3)

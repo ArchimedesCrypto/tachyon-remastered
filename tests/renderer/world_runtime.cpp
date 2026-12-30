@@ -79,7 +79,7 @@ static void effects() {
         assert(driver_effects::begin(key,v,c,uv,2));
         ++dispatched;
         const bool beacon=s.effect==combat_vfx::Beacon;
-        const bool mesh=beacon || s.effect==combat_vfx::Tractor;
+        const bool mesh=beacon || s.effect==combat_vfx::Tractor || s.effect==combat_vfx::ShieldHit;
         if (!(seen&(1u<<s.effect)) && (beacon || (!s.layer && s.u>.2f && s.u<.8f))) {
             glClear(GL_COLOR_BUFFER_BIT);
             glBegin(GL_QUADS);
@@ -110,7 +110,7 @@ static void effects() {
             assert(!driver_effects::begin(key,v,c,uv,1));
         }
     }
-    assert(seen==1023 && dispatched==608);
+    assert(seen==1023 && dispatched==sizeof(combat_vfx::keys)/sizeof(combat_vfx::Key));
     driver_effects::release();
     assert(SetEnvironmentVariableA("TACHYON_VFX","0"));
     const auto& s=combat_vfx::keys[0];

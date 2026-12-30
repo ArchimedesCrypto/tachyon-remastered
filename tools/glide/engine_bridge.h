@@ -38,6 +38,7 @@ void shutdown();
 void onFlush();
 void onSwap();
 bool replaced();
+const char* playerShipPak();
 // Placement can also be linked alone for the pure-Glide renderer.
 struct FrameClaims {
     const char* paths[12];

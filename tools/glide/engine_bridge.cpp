@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "engine_render.h"
+#include "gate_rig.h"
 #include "layout.h"
 #include "drive.h"
 #include "target_mfd_bridge.h"
@@ -203,10 +204,12 @@ struct Capture {
     bool ready,decided,accepted,termite,jetModule;
     DriveOwner owner;
     bool resolved,attempted;
+    gate_rig::GatePose gatePose;
 };
 Capture current{};
 Instance pending[512];
 Context contexts[512];
+gate_rig::GatePose pendingGates[512];
 Word count=0,drawn=0,generation=0,owner=0,traceBudget=0;
 bool world=false,claimed=false;
 HGLRC context=nullptr;
@@ -264,13 +267,14 @@ void flushYard(Word first) {
     yardMask=0;
 }
 
-bool admit(const Instance& i,Context kind) {
+bool admit(const Instance& i,Context kind,const gate_rig::GatePose& gate={}) {
     for (Word j=0;j<count;j++) {
         const auto& p=pending[j];
         if (kind!=Assembly && contexts[j]==kind && p.viewGen==i.viewGen && p.objectPtr==i.objectPtr) return p.modelPtr==i.modelPtr;
     }
     if (count==_countof(pending) || !valid(i)) return false;
     contexts[count]=kind;
+    pendingGates[count]=gate;
     pending[count++]=i;
     for (auto& slot:cache) if (&slot.mesh==i.asset.mesh) {
         if (!slot.pinned) claims().paths[claims().count++]=slot.path;
@@ -662,13 +666,16 @@ bool replace(Capture& c) {
         }
         c.owner=ownDrive(i.propulsion,worldNpc || i.propulsion.npc);
     }
-    if (!valid(i) || (!i.asset.mesh && !glIsList(i.asset.list)) || !admit(i,c.context)) return reject(reasons.admitFail);
+    if (c.gatePose.kind!=gate_rig::Kind::None && !gate_rig::compatible(c.gatePose,i))
+        return reject(reasons.partInvalid);
+    if (!valid(i) || (!i.asset.mesh && !glIsList(i.asset.list)) || !admit(i,c.context,c.gatePose)) return reject(reasons.admitFail);
     return true;
 }
 
-void capture(Word desc,Word part) {
+void capture(Word desc,Word part,Word ebp=0) {
     auto& c=current;
     c.ready=false;
+    c.gatePose={};
     if (!desc || desc!=c.descriptor) return;
     __try {
         auto& i=c.instance;
@@ -681,6 +688,10 @@ void capture(Word desc,Word part) {
             if (!ch) { c.name[j]=0; break; }
             if (j==31 || ch<32 || ch>126) return;
             c.name[j]=ch;
+        }
+        const auto gateKind=gate_rig::classify(c.name);
+        if (gateKind!=gate_rig::Kind::None && c.context==MainWorld) {
+            if (!ebp || !gate_rig::capturePose(gateKind,desc,part,ebp,c.gatePose)) return;
         }
         float unit=read<float>(0x666aec);
         if (unit!=1.f/65536 || read<float>(0x55f238)!=65536) return;
@@ -774,7 +785,7 @@ bool observe(const Registers& r) {
         c.name[0]=0;
         break;
     case Basis: case Multipart:
-        if (!c.decided) capture(r.edi,r.esi);
+        if (!c.decided) capture(r.edi,r.esi,r.event==Multipart ? r.ebp : 0);
         break;
     case Queue:
         // The previous argument block still contains the descriptor. A
@@ -1006,7 +1017,12 @@ void onFlush() {
         if (contexts[drawn]!=Shipyard) {
             presentation::WorldView view(false,true);
             Word first=drawn;
-            do draw(pending[drawn++]); while (drawn<count && contexts[drawn]!=Shipyard &&
+            do {
+                const Word idx=drawn++;
+                if (pendingGates[idx].kind!=gate_rig::Kind::None)
+                    gate_rig::draw(pendingGates[idx],pending[idx]);
+                else draw(pending[idx]);
+            } while (drawn<count && contexts[drawn]!=Shipyard &&
                 (contexts[drawn]==SingleObject)==singleView);
             for (Word j=first;j<drawn;++j) if (pending[j].propulsion.valid) {
                 unsigned n=drive::drawAuthoritative(pending[j]);
@@ -1063,6 +1079,23 @@ void summary() {
         totals.hulls,totals.emitters,totals.boost,totals.npcPreserved);
 }
 bool replaced() { return claimed; }
+const char* playerShipPak() {
+    static char pak[32]{};
+    if (!code || !active()) return nullptr;
+    __try {
+        const Word obj=read<Word>(0x5b3300);
+        if (obj<0x10000 || read<Word>(obj+0x60)!=obj || read<Word>(obj+0x5c)!=0x452e40) return nullptr;
+        const Word model=read<Word>(obj+0x58);
+        if (model<0x10000) return nullptr;
+        for (Word j=0;j<sizeof pak;++j) {
+            const char ch=read<char>(model+0x70+j);
+            if (!ch) { pak[j]=0; return j ? pak : nullptr; }
+            if (j==31 || ch<32 || ch>126) return nullptr;
+            pak[j]=ch;
+        }
+    } __except(EXCEPTION_EXECUTE_HANDLER) {}
+    return nullptr;
+}
 void onSwap() {
     if (!code) return;
     onFlush();

@@ -126,6 +126,8 @@ SOURCES = (
     "plasma.h",
     "engine_bridge.h",
     "target_mfd_bridge.h",
+    "gate_rig.h",
+    "npc_drives.h",
     "engine_bridge.cpp",
     "engine_render.h",
     "engine_catalog.h",
@@ -341,6 +343,10 @@ def integrate(directory):
         OGLRender.NumberOfTriangles, art && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && Glide.State.DepthBufferWritting &&
         OpenGL.SrcBlend == GL_SRC_ALPHA && OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA);
+    if (engine_bridge::active()) {
+        if (const char* hull = engine_bridge::playerShipPak()) canopy::hintPlayerShip(hull);
+        else canopy::clearPlayerHint();
+    }
     const canopy::Result cabin = canopy::submit(material, OGLRender.TVertex,
         OGLRender.NumberOfTriangles, OpenGL.Texture && !use_two_tex,
         !OpenGL.Texture && !use_two_tex && presentation::fullFlight() && placement::sableExterior());

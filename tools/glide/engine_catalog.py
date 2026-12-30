@@ -94,6 +94,15 @@ def fleet_basis(name, points, ref):
 
 
 def calibrate(entries, name, pak):
+    if name in ("relay", "mega_gate"):
+        from tools.studio.tcg_gates_faithful import assembled_closed_reference
+        ref = assembled_closed_reference(entries, pak)
+        return (
+            np.eye(3, dtype="f") * (2 if name == "relay" else 4),
+            np.zeros(3, dtype="f"),
+            np.array([ref.min(0), ref.max(0)]),
+            False,
+        )
     points = near(name)
     if name in FLY or name == "claw_fighter" or pak in RETAIL_DRIVES:
         ref = world.opaque_reference(entries, pak).reshape(-1, 3)
