@@ -465,7 +465,7 @@ constexpr Entry entries[] = {
     {"MTMID2.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"MTTHRST.PAK",nullptr,nullptr,MultiPartUnique,16,{},{},{},{}},
     {"MYSTHANG.PAK",nullptr,nullptr,LaunchBay,1,{},{},{},{}},
-    {"ORION.PAK","kite","LabShape.pack",SingleFlyable,0,{1.07429743f,-0.0059756618f,0.0027686411f,0.00589155033f,1.11120963f,-0.0503122397f,-0.00246711122f,0.0515214615f,1.08545041f},{-0.00468008453f,-0.267120153f,0.465236336f},{-5.73428345f,-1.37142944f,-6.87789917f},{6.73144531f,1.25177002f,13.0855713f}},
+    {"ORION.PAK","kite","LabShape.pack",SingleFlyable,0,{1.07429743f,-0.00597554073f,0.00276864041f,0.00589155033f,1.1111871f,-0.0503121316f,-0.00246711122f,0.0515203029f,1.08545041f},{-0.00468003983f,-0.267142773f,0.465236247f},{-5.73428345f,-1.37142944f,-6.87789917f},{6.73144531f,1.25177002f,13.0855713f}},
     {"PARM.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
     {"PCHUN0A.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
     {"PCHUN0B.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
