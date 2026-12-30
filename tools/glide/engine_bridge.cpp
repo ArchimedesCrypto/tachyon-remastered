@@ -125,6 +125,20 @@ static_assert(_countof(cache)==_countof(claims().paths),"claim capacity");
 uint64_t tick=0;
 struct Totals { Word singles,assemblies,shipyard,hangar,suppressed,fallback,hulls,emitters,boost,npcPreserved; };
 Totals totals{};
+struct NpcTotals { Word eligible,authoritative,retailFallback,emitters,boost,capitalRoots; };
+NpcTotals npcTotals{};
+enum class DriveOwner { None, Authoritative, RetailFallback };
+
+DriveOwner ownDrive(Propulsion& p,bool npc,bool capital=false) {
+    p.valid=p.valid && drive::authoritativeReady();
+    if (npc) {
+        ++npcTotals.eligible;
+        if (p.valid) ++npcTotals.authoritative;
+        else ++npcTotals.retailFallback;
+        if (capital) ++npcTotals.capitalRoots;
+    }
+    return p.valid ? DriveOwner::Authoritative : DriveOwner::RetailFallback;
+}
 struct Fallbacks {
     Word cbReject,partInvalid,noAssembly,dockProtected,loadFail,admitFail;
 } reasons{};
@@ -173,6 +187,7 @@ bool single(const catalog::Entry& e,Asset& result,bool miniature=false) {
     if (!slot) return false;
     result={};
     result.mesh=&slot->mesh;
+    result.study=e.study;
     for (int j=0;j<9;++j) result.axes[j]=e.basis[3*(j%3)+j/3];
     memcpy(result.offset,e.offset,sizeof result.offset);
     return true;
@@ -185,7 +200,8 @@ struct Capture {
     Word object,category,descriptor;
     char name[32];
     Instance instance;
-    bool ready,decided,accepted,npc,retailExhaust;
+    bool ready,decided,accepted,termite,jetModule;
+    DriveOwner owner;
     bool resolved,attempted;
 };
 Capture current{};
@@ -362,7 +378,7 @@ bool derive(Word root,Instance& i) {
     __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 
-struct AssemblyTrack { Module module; Word viewGen,slot; bool accepted; };
+struct AssemblyTrack { Module module; Word viewGen,slot; bool accepted; DriveOwner owner; };
 AssemblyTrack tracks[512]{};
 Word tracked=0;
 // 412B07..412B1F copies part+0xC into descriptor+4 with flag 0x10.
@@ -439,6 +455,31 @@ bool protectedDock(const Module& m,const Instance& i) {
     return false;
 }
 
+int capitalIntensity(const Capture& c) {
+    __try {
+        Word obj=c.descriptor-0x18;
+        if (read<Word>(obj+0x70)!=0x411e00) return 0;
+        int value=read<int>(c.descriptor+0x14);
+        return value>=190 && value<=252 ? value : 0;
+    } __except(EXCEPTION_EXECUTE_HANDLER) { return 0; }
+}
+
+// Freeze ownership at the first thruster batch. Once retail has passed
+// through, no later sibling can also enable the root's volume.
+void capitalDrive(Capture& c,AssemblyTrack& t) {
+    const auto e=catalog::find(c.name);
+    if (!t.accepted || !e || !(e->flags&catalog::RetailDrive)) return;
+    c.jetModule=true;
+    auto& p=pending[t.slot].propulsion;
+    int intensity=capitalIntensity(c);
+    if (t.owner==DriveOwner::None) {
+        auto hull=npc_drives::find(t.module.study->study);
+        p={0,0,130,intensity,false,hull && intensity && t.slot>=drawn,hull,true};
+        t.owner=ownDrive(p,true,true);
+    } else if (p.valid && intensity>p.intensity) p.intensity=intensity;
+    c.owner=t.owner;
+}
+
 bool assembly(Capture& c) {
     Module m{};
     if (!resolveModule(c,m)) return false;
@@ -451,8 +492,10 @@ bool assembly(Capture& c) {
             auto exact=source;
             assemblyScale(exact,m);
             exact.asset=pending[t.slot].asset;
+            exact.propulsion=pending[t.slot].propulsion;
             if (valid(exact)) pending[t.slot]=exact;
         }
+        capitalDrive(c,t);
         return t.accepted;
     }
     if (tracked==_countof(tracks)) return reject(reasons.admitFail);
@@ -469,6 +512,7 @@ bool assembly(Capture& c) {
     i.asset=assemblyAsset(*m.study,&slot->mesh);
     t.accepted=admit(i,Assembly);
     if (!t.accepted) ++reasons.admitFail;
+    capitalDrive(c,t);
     return t.accepted;
 }
 
@@ -543,37 +587,46 @@ Propulsion npcDrive(Word obj,unsigned hull,int flicker) {
     if (read<Word>(obj+0x5c)!=0x462fd0) return {};
     int8_t cmd=read<int8_t>(obj+0xc1);
     int level=read<int>(obj+0xd4);
-    if (unsigned(level)>255) return {};
-    return {hull,cmd,level,flicker,cmd==-1 || level==255,true};
+    if (unsigned(level)>130 && level!=255) return {};
+    return {hull,cmd,level,flicker,cmd==-1 || level==255,true,nullptr,true};
 }
 
-Propulsion snapshot(Word obj,Word desc,unsigned hull) {
+Propulsion snapshot(Word obj,Word desc,unsigned hull,bool npcOnly=false) {
     __try {
         if (!obj || desc!=obj+0x18 || read<Word>(obj+0x60)!=obj) return {};
         int flicker=read<int>(desc+0x14);
         if (unsigned(flicker)>255) return {};
         Word cb=read<Word>(obj+0x70);
         if (cb==0x4634e0) return npcDrive(obj,hull,flicker);
-        return playerDrive(obj,cb,hull,flicker);
+        return npcOnly ? Propulsion{} : playerDrive(obj,cb,hull,flicker);
     } __except(EXCEPTION_EXECUTE_HANDLER) { return {}; }
 }
 
-bool additive(Word material,bool exhaustOnly) {
+bool propulsionMaterial(Word material,bool termite,bool jetModule=false) {
     // 4B4EFE resolves the animated 28-byte material into EBX.
     __try {
-        if (!material || !(read<uint16_t>(material+0x16)&0x2000)) return false;
-        // Keep unrelated animated rings and hull lighting suppressed.
+        if (!material) return false;
+        unsigned flags=read<uint16_t>(material+0x16);
         const char* name=reinterpret_cast<const char*>(material);
-        if (exhaustOnly) {
-            for (auto stem:{"DCLAWE","DCLAWG","DCLAWF","OGLOWH","OTHRUSTH"}) {
-                size_t n=strlen(stem);
-                if (!_strnicmp(name,stem,n) && (!name[n] || name[n]=='.')) return true;
-            }
-            return false;
+        if (termite && flags==8)
+            return !_strnicmp(name,"ITHRH.PCX",10) || !_strnicmp(name,"FGLOWGRN.PCX",12);
+        if (!(flags&0x2000)) return false;
+        // Dedicated jet PAKs can submit unnamed additive faces. Never
+        // accept an unnamed batch from a mixed hull or a station.
+        if (!name[0]) return jetModule;
+        for (auto stem:npc_drives::materials) {
+            size_t n=strlen(stem);
+            if (!_strnicmp(name,stem,n) && (!name[n] || name[n]=='.')) return true;
         }
-        return _strnicmp(name,"OIRING",6) && _strnicmp(name,"SOLP3_H.PCX",11);
-    }
-    __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
+        // Animated cards may be resolved to a bare stem or another frame.
+        for (auto stem:{"DCLAWE","DCLAWG","DCLAWF","DCORVE","DCORVG","SCTH1_","THST1_"}) {
+            size_t n=strlen(stem);
+            if (_strnicmp(name,stem,n)) continue;
+            if (name[n]>='0' && name[n]<='9' && name[n+1]>='0' && name[n+1]<='9') n+=2;
+            return !name[n] || name[n]=='.';
+        }
+        return false;
+    } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 
 bool replace(Capture& c) {
@@ -582,18 +635,32 @@ bool replace(Capture& c) {
     if (c.context==SingleObject && (!e || e->kind!=catalog::SingleFlyable || !hangar(i))) return false;
     if (c.context==Shipyard && (!e || e->kind!=catalog::SingleFlyable)) return false;
     if (c.context!=MainWorld && c.context!=SingleObject && c.context!=Shipyard) return false;
-    c.retailExhaust=false;
-    c.npc=c.context==MainWorld && e && (e->flags&catalog::RetailDrive);
+    c.owner=DriveOwner::None;
+    c.jetModule=false;
+    c.termite=e && !strcmp(e->pak,"TERMITE.PAK");
     if (e && e->kind>=catalog::MultiPartUnique) return assembly(c);
     c.attempted=true;
     c.resolved=resolveModel(c.name,i.asset);
     if (!c.resolved) return reject(e ? reasons.loadFail : reasons.noAssembly);
-    if (c.context!=Shipyard && e && e->kind==catalog::SingleFlyable) {
-        for (unsigned k=0;k<_countof(fleet_drives::hulls);++k)
-            if (!strcmp(e->study,fleet_drives::hulls[k].name))
-                i.propulsion=snapshot(c.object,c.descriptor,k);
-        c.retailExhaust=!i.propulsion.valid || !drive::authoritativeReady();
-        if (c.retailExhaust) i.propulsion.valid=false;
+    const bool worldNpc=c.context==MainWorld && e && (e->flags&catalog::RetailDrive);
+    if (c.context!=Shipyard && e && (worldNpc || e->kind==catalog::SingleFlyable)) {
+        for (Word j=0;j<count;++j) {
+            const auto& prev=pending[j];
+            if (contexts[j]==c.context && prev.viewGen==i.viewGen && prev.objectPtr==i.objectPtr) {
+                c.owner=prev.propulsion.valid ? DriveOwner::Authoritative : DriveOwner::RetailFallback;
+                return prev.modelPtr==i.modelPtr;
+            }
+        }
+        if (worldNpc) {
+            i.propulsion=snapshot(c.object,c.descriptor,0,true);
+            i.propulsion.sockets=npc_drives::find(i.asset.study ? i.asset.study : e->study);
+            if (!i.propulsion.sockets) i.propulsion.valid=false;
+        } else {
+            for (unsigned k=0;k<_countof(fleet_drives::hulls);++k)
+                if (!strcmp(e->study,fleet_drives::hulls[k].name))
+                    i.propulsion=snapshot(c.object,c.descriptor,k);
+        }
+        c.owner=ownDrive(i.propulsion,worldNpc || i.propulsion.npc);
     }
     if (!valid(i) || (!i.asset.mesh && !glIsList(i.asset.list)) || !admit(i,c.context)) return reject(reasons.admitFail);
     return true;
@@ -732,7 +799,8 @@ bool observe(const Registers& r) {
             if (!c.accepted) ++totals.fallback;
             trace(c);
         }
-        if (c.accepted && c.context!=TargetMfd && (c.npc || c.retailExhaust) && additive(r.ebx,!c.npc)) {
+        if (c.accepted && c.context!=TargetMfd && c.owner==DriveOwner::RetailFallback &&
+            propulsionMaterial(r.ebx,c.termite,c.jetModule)) {
             ++totals.npcPreserved;
             return false;
         }
@@ -946,6 +1014,10 @@ void onFlush() {
                 ++totals.hulls;
                 totals.emitters+=n;
                 totals.boost+=pending[j].propulsion.boost;
+                if (pending[j].propulsion.npc) {
+                    npcTotals.emitters+=n;
+                    npcTotals.boost+=pending[j].propulsion.boost;
+                }
             }
             continue;
         }
@@ -985,6 +1057,8 @@ void summary() {
         mfd.ok,mfd.fallback,mfd.rejected);
     if (f) fprintf(f.get(),"Bridge fallback: cbReject=%u partInvalid=%u noAssembly=%u dockProtected=%u loadFail=%u admitFail=%u\n",
         reasons.cbReject,reasons.partInvalid,reasons.noAssembly,reasons.dockProtected,reasons.loadFail,reasons.admitFail);
+    if (f) fprintf(f.get(),"Bridge NPC drives: eligible=%u authoritative=%u retailFallback=%u emitters=%u boost=%u capitalRoots=%u\n",
+        npcTotals.eligible,npcTotals.authoritative,npcTotals.retailFallback,npcTotals.emitters,npcTotals.boost,npcTotals.capitalRoots);
     if (f) fprintf(f.get(),"Bridge thrusters: hulls=%u emitters=%u boost=%u npcPreserved=%u\n",
         totals.hulls,totals.emitters,totals.boost,totals.npcPreserved);
 }
@@ -1007,6 +1081,7 @@ void shutdown() {
     claims().enabled=tracing=false;
     yardCount=yardMask=0;
     totals={};
+    npcTotals={};
     reasons={};
     for (auto& o:occupied) o={};
     mfd={};

@@ -3,6 +3,7 @@
 #include <cstring>
 #include "layout.h"
 #include <stdint.h>
+namespace npc_drives { struct Hull; }
 namespace engine_bridge {
 // The resolver owns the GL list until shutdown. Only certify complete,
 // single-PAK objects. Columns map SHP1 axes into model space.
@@ -11,12 +12,15 @@ struct Asset {
     unsigned list;
     float axes[9], offset[3];
     const Resident* mesh;
+    const char* study;
 };
 struct Propulsion {
     unsigned hullId;
     int8_t command;
     int brightness, intensity;
     bool boost, valid;
+    const npc_drives::Hull* sockets;
+    bool npc;
 };
 struct Instance {
     unsigned viewGen, objectPtr, modelPtr;

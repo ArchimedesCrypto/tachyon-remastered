@@ -49,7 +49,7 @@ inline Frame modelFrame(Frame at) {
     return at;
 }
 
-struct Nozzle { Vec mouth{}; double bore=0; };
+struct Nozzle { Vec mouth{}; double bore=0; Vec axis{}; double idle=0, travel=0; };
 inline const fleet_drives::Hull* enginesFor(registration::Hull hull) {
     using registration::Hull;
     using fleet_drives::hulls;
@@ -68,7 +68,7 @@ inline const fleet_drives::Hull* enginesFor(registration::Hull hull) {
     default: return nullptr;
     }
 }
-struct Cluster { Nozzle nozzles[4]; unsigned count=0; Vec aft{}; };
+struct Cluster { Nozzle nozzles[8]; unsigned count=0; Vec aft{}; };
 Cluster authoritativeCluster(const engine_bridge::Instance& i);
 bool authoritativeReady();
 unsigned drawAuthoritative(const engine_bridge::Instance& i);

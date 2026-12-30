@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include <initializer_list>
 #include "drive.h"
+#include "engine_catalog.h"
 #include "engine_bridge.h"
 #include <string>
 #include "driver_effects.h"
@@ -155,8 +156,6 @@ bool draw(const Frame& at, Pass pass, double power, bool sideCut) {
 
 Cluster authoritativeCluster(const engine_bridge::Instance& i) {
     Cluster result{};
-    if (i.propulsion.hullId>=_countof(fleet_drives::hulls)) return result;
-    const auto& hull=fleet_drives::hulls[i.propulsion.hullId];
     auto mul=[](const float* m,Vec v) {
         return Vec{m[0]*v.x+m[3]*v.y+m[6]*v.z,m[1]*v.x+m[4]*v.y+m[7]*v.z,
                    m[2]*v.x+m[5]*v.y+m[8]*v.z};
@@ -169,9 +168,28 @@ Cluster authoritativeCluster(const engine_bridge::Instance& i) {
     double scale=std::fmin(direction({1,0,0}).length(),direction({0,1,0}).length());
     Vec origin=eye(mul(i.mat,{i.asset.offset[0],i.asset.offset[1],i.asset.offset[2]})+
                    Vec{i.pos[0],i.pos[1],i.pos[2]});
+    if (const auto* npc=i.propulsion.sockets) {
+        if (npc->count>_countof(result.nozzles)) return {};
+        for (unsigned k=0;k<npc->count;++k) {
+            const auto& s=npc->sockets[k];
+            Vec axis{s.dx,s.dy,s.dz};
+            Vec side=axis.cross(std::abs(axis.y)<.9 ? Vec{0,1,0} : Vec{1,0,0});
+            side=side*(1/side.length());
+            double transverse=std::fmin(direction(side).length(),direction(axis.cross(side)).length());
+            Vec along=direction(axis);
+            double axial=along.length();
+            if (!(axial>0 && transverse>0)) return {};
+            result.nozzles[result.count++]={origin+direction({s.x,s.y,s.z}),s.bore*transverse,
+                along*(1/axial),s.idleLength*axial,s.travelLength*axial};
+        }
+        return result;
+    }
+    if (i.propulsion.hullId>=_countof(fleet_drives::hulls)) return {};
+    const auto& hull=fleet_drives::hulls[i.propulsion.hullId];
     for (unsigned k=0;k<hull.count;++k) {
         const auto& s=hull.sockets[k];
-        result.nozzles[result.count++]={origin+direction({s.x,s.up,-s.aft}),s.bore*scale};
+        result.nozzles[result.count++]={origin+direction({s.x,s.up,-s.aft}),s.bore*scale,
+                                        result.aft,hull.idle,hull.travel};
     }
     return result;
 }
@@ -231,10 +249,8 @@ unsigned drawAuthoritative(const engine_bridge::Instance& i) {
     if (!p.valid || (!p.boost && p.brightness<=0)) return 0;
     Cluster c=authoritativeCluster(i);
     if (!c.count || !authoritativeReady()) return 0;
-    const auto& hull=fleet_drives::hulls[p.hullId];
     double power=p.boost ? 1. : std::fmin(1.,p.brightness/129.);
     double gain=std::sqrt(power)*(.75+.25*p.intensity/255.)*(p.boost ? 1.45 : .85);
-    double length=(hull.idle+hull.travel*power)*(p.boost ? 1.65 : 1.);
     GLint previous;
     const GLboolean srgb=glIsEnabled(GL_FRAMEBUFFER_SRGB);
     glGetIntegerv(GL_CURRENT_PROGRAM,&previous);
@@ -258,13 +274,14 @@ unsigned drawAuthoritative(const engine_bridge::Instance& i) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA,GL_ONE);
     api.use(live.program);
-    set(live.axis,c.aft);
     set(live.lens,{i.cx,i.cy,i.focal});
     set(live.limits,{i.nearZ,i.farZ,0});
     unsigned submitted=0;
     for (unsigned j=0;j<c.count;++j) {
         const auto& n=c.nozzles[j];
-        Vec tip=n.mouth+c.aft*length;
+        double length=(n.idle+n.travel*power)*(p.boost ? 1.65 : 1.);
+        set(live.axis,n.axis);
+        Vec tip=n.mouth+n.axis*length;
         double radius=plasma::jetReach*n.bore;
         if (std::fmax(-tip.z,-n.mouth.z)+radius<i.nearZ ||
             std::fmin(-tip.z,-n.mouth.z)-radius>i.farZ) continue;
