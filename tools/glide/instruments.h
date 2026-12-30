@@ -82,6 +82,23 @@ bool stationPair(const Triangle* v, Triangle (&pair)[2]) {
     return true;
 }
 
+// The canopy owns the lifetime of a registration. Only a complete radar
+// refreshes it, and a camera change or an untagged frame invalidates it.
+struct HudRegistration {
+    enum Family { NoneActive, Bora, Mako } family=NoneActive;
+    int x=0,y=0;
+    unsigned age=3;
+    bool visible=false;
+    void (*report)(const char*)=nullptr;
+    bool current(Family f) const { return visible && family==f && age<=2; }
+    void reject(const char* reason) const { if (visible && report) report(reason); }
+};
+inline HudRegistration& hud() {
+    static HudRegistration state;
+    return state;
+}
+constexpr int hudSway=16;
+
 struct Paint {
     double r, g, b;
     bool same(double red, double green, double blue) const {
@@ -97,6 +114,7 @@ struct Panel {
     double alpha=1;
     template<class Triangle, class Color>
     bool read(const Triangle* vertices, const Color* colors, double opacity=1, int rightLimit=640, int margin=0) {
+        if (!margin && hud().visible && rightLimit==640) margin=hudSway;
         if (!colors || !rectangle(vertices, box, rightLimit, margin)) return false;
         alpha=colors->aa;
         if (!(alpha>=0 && alpha<=1)) return false;
@@ -192,7 +210,41 @@ struct Offset {
         r.left-=x; r.top-=y;
         return r;
     }
-    static constexpr int sway=16;
+    static constexpr int sway=hudSway;
+    bool registerRadar(HudRegistration::Family family, Rect b, Rect ref) {
+        auto& h=hud();
+        const bool cockpit=h.visible && h.family==family;
+        const int limit=cockpit ? sway : 7;
+        const Offset shift{b.left-ref.left,b.top-ref.top};
+        if (b.width==ref.width && b.height==ref.height &&
+            std::abs(shift.x)<=limit && std::abs(shift.y)<=limit) {
+            *this=shift;
+            if (cockpit) { h.x=x; h.y=y; h.age=0; }
+            return true;
+        }
+        // A clipped backing must lie inside the previous one and keep
+        // two adjacent edges. Tiny fragments cannot establish a pose.
+        if (h.current(family)) {
+            const Rect r=Offset{h.x,h.y}.local(b);
+            if (r.width*2>=ref.width && r.height*2>=ref.height &&
+                r.left>=ref.left && r.top>=ref.top && r.right()<=ref.right() &&
+                r.bottom()<=ref.bottom() && (r.left==ref.left || r.right()==ref.right()) &&
+                (r.top==ref.top || r.bottom()==ref.bottom())) {
+                *this={h.x,h.y};
+                return true;
+            }
+        }
+        h.reject("HUD radar geometry or sway");
+        return false;
+    }
+    // Restore only edges cut exactly at the logical raster boundary.
+    void restore(Rect& b,Rect ref) const {
+        if (b.left==-x && b.left>ref.left && b.right()==ref.right()) {
+            b.left=ref.left; b.width=ref.width;
+        }
+        if (b.right()==640-x && b.right()<ref.right() && b.left==ref.left) b.width=ref.width;
+        if (b.bottom()==480-y && b.bottom()<ref.bottom() && b.top==ref.top) b.height=ref.height;
+    }
     Gauge normalize(Sheet id, Panel* p, long n, bool anchored, int limit=3) {
         if (!p || n<1 || n>10) return Skip;
         if (!anchored) {

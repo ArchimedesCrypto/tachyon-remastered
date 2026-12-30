@@ -75,16 +75,33 @@ inline bool aiming(const Panel* p,long n) {
 // windshield, and require the paired label strips before changing its inserts.
 inline Gauge identify(const materials::Key& k, Panel* p, long n, Offset& offset, unsigned seen) {
     if (!supported(k) || !p || n<1 || n>14) return Skip;
-    if (!(seen&(1u<<Backing))) {
-        if (k.tag!=display || n!=1 || !black(p,1) || p->box.width!=129 || p->box.height!=87)
+    if (!(seen&((1u<<Backing)|(1u<<Port)))) {
+        if (k.tag==display && n==1 && black(p,1) &&
+            offset.registerRadar(HudRegistration::Mako,p->box,{150,361,129,87})) {
+            p->box=offset.local(p->box);
+            return Backing;
+        }
+        if (k.tag!=legend || n!=2) return Skip;
+        if (!hud().current(HudRegistration::Mako)) {
+            hud().reject("Mako missing radar");
             return Skip;
-        Offset shift{p->box.left-150,p->box.top-361};
-        if (std::abs(shift.x)>7 || std::abs(shift.y)>7) return Skip;
-        offset=shift;
-        p->box=shift.local(p->box);
-        return Backing;
+        }
+        Offset held{hud().x,hud().y};
+        const Gauge g=identify(k,p,n,held,1u<<Backing);
+        if (g==Port) offset=held;
+        else hud().reject("Mako legend geometry");
+        return g;
     }
     for (long i=0;i<n;++i) p[i].box=offset.local(p[i].box);
+    if (k.tag==legend && n==2) {
+        offset.restore(p[0].box,{25,338,256,128});
+        offset.restore(p[1].box,{281,338,256,128});
+    }
+    if (k.tag==display && n==14) {
+        offset.restore(p[0].box,{537,346,96,120});
+        offset.restore(p[13].box,{539,348,92,116});
+        offset.restore(p[12].box,{288,453,83,13});
+    }
     if (k.tag==legend && n==2 && bezel(p[0]) && bezel(p[1]) &&
         p[0].box.at(25,338,256,128) && p[1].box.at(281,338,256,128)) return Port;
     if (!(seen&(1u<<Port))) return Skip;

@@ -211,7 +211,9 @@ bool fullView(bool cockpit=false) {
         return view[0]<=safe.x+margin && view[1]<=margin &&
                view[0]+view[2]>=safe.x+safe.width-margin && view[1]+view[3]>=safe.height-margin;
     };
-    const bool expanded=layout.wide && view[0]==0 && view[2]==layout.drawable().width;
+    // A clipped wide viewport may start inside either wing.
+    const bool expanded=layout.wide && view[0]>=0 &&
+        view[0]+view[2]<=layout.drawable().width && (cockpit || view[2]==layout.drawable().width);
     if ((!expanded && view[0]<safe.x) || view[1]<0 || !covers()) return false;
     if (!glIsEnabled(GL_SCISSOR_TEST)) return true;
     glGetIntegerv(GL_SCISSOR_BOX,view);
@@ -223,11 +225,11 @@ Plate choose(Bands& centered,Bands& wide,bool whole=false) {
         selectedPack=wide.path;
         return {&wide,true};
     }
-    const bool first=!centered.tried;
     const bool ready=available(centered,whole);
+    selectedPack=presentation::active.wide ? wide.path : centered.path;
+    if (!ready) fallback("no valid cabin image");
+    else if (presentation::active.wide) fallback("wide image unavailable");
     selectedPack=ready ? centered.path : nullptr;
-    if (first && !ready) fallback("no valid cabin image");
-    else if (first && presentation::active.wide) fallback("wide image unavailable");
     return ready ? Plate{&centered,false} : Plate{};
 }
 Plate forward() { return choose(front,wideFront); }
@@ -310,6 +312,14 @@ void paint(const Plate& plate,Hull hull,const presentation::Ortho& o) {
 
 void display(const Plate& plate,Hull hull) {
     using namespace presentation;
+    auto& hud=instruments::hud();
+    using Registration=instruments::HudRegistration;
+    const auto family=hull==Sable ? Registration::Mako :
+        hull==Pillared && staging->bora ? Registration::Bora : Registration::NoneActive;
+    if (hud.family!=family) hud={};
+    hud.family=family;
+    hud.visible=family!=Registration::NoneActive;
+    hud.report=fallback;
     if (active.wide) discard(plate.image);
     const auto pass=active.full(plate.wide ? Pass::Wide : Pass::Safe);
     if (!plate.wide) {
@@ -333,8 +343,16 @@ void complete(Plate plate,Hull hull,uint64_t glassTag) {
 // Only called for an identified cockpit material in this frame. Revalidate
 // the texture and viewport before borrowing the last complete registration.
 bool resume(Hull hull) {
-    if (!last.ready(hull) || !plates::enabled() || !glIsTexture(last.plate.image->texture) ||
-        (last.plate.wide && (!presentation::active.wide || !fullView(true)))) return false;
+    if (!last.ready(hull) || !plates::enabled() ||
+        (presentation::active.wide && !fullView(true))) return false;
+    // Ctrl+W may resize the target between a complete and a partial frame.
+    // Borrow the pose, but select the image for the new aspect.
+    if (last.plate.wide!=presentation::active.wide) {
+        const Plate plate=hull==Kite ? forward() : hull==Sable ? courierPlate() : pillared(*last.pillar);
+        if (!plate) return false;
+        last.plate=plate;
+    }
+    if (!glIsTexture(last.plate.image->texture)) return false;
     motion=last.motion;
     courier=last.courier;
     frame=last.frame;
@@ -412,6 +430,7 @@ unsigned cockpitSequence() { return last.drawn ? sequence : 0; }
 // Discard any outstanding registration before flush can borrow a pose
 // from a different camera. No untagged frame can paint a cockpit.
 void leaveView() {
+    instruments::hud()={};
     borrowedFrame=false;
     frameTag=0;
     ++sequence;
@@ -449,7 +468,10 @@ static bool otherView(const materials::Key& key,const TVertexStruct* v,long coun
 
 Result submit(const materials::Key& key, const TVertexStruct* v, long count, bool textured,
               bool exterior) {
-    if (!presentation::remastered()) return Original;
+    if (!presentation::remastered()) {
+        if (last.plate || staging || pending || courier.phase) leaveView();
+        return Original;
+    }
     if (exterior || ((last.plate || staging || pending || courier.phase) &&
         otherView(key,v,count,textured))) leaveView();
     if (!textured && (pending || staging || courier.phase)) flush();
@@ -464,7 +486,8 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
     if ((kite || sable) && cockpitMesh(v,count)) {
         if (last.plate && last.hull!=(kite ? Kite : Sable)) leaveView();
         if (presentation::active.wide && !fullView(true)) {
-            if (last.plate) fallback("masked cockpit material");
+            selectedPack=kite ? wideFront.path : wideCabin.path;
+            fallback("masked cockpit material");
             leaveView();
             return Original;
         }
@@ -473,7 +496,7 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
     // carry an unambiguous cabin tag. Never swallow an unrelated batch.
     if (!staging && !pending && !courier.phase && last.plate &&
         ((last.hull==Kite && kite && kite!=Overhead) ||
-         (last.hull==Sable && sable && sable!=Courier::Shelf)) && cockpitMesh(v,count)) {
+         (last.hull==Sable && sable && (last.drawn || sable!=Courier::Shelf))) && cockpitMesh(v,count)) {
         if (last.drawn) return Displayed;
         placement::flush();
         if (resume(last.hull)) return Displayed;
@@ -483,6 +506,12 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
         const bool mesh=state && cockpitMesh(v,count);
         const bool opaque=mesh && !OpenGL.Blend && Glide.State.DepthBufferWritting;
         const bool pane=mesh && OpenGL.Blend && !Glide.State.DepthBufferWritting;
+        // Reordered glass may already have consumed this frame's hold.
+        // Suppress its late opaque layer only on an exact learned tag.
+        if (last.drawn && last.age && last.pillar && key.tag &&
+            ((opaque && key.tag==last.frameTag && key.width==last.pillar->w && key.height==last.pillar->h) ||
+             (pane && key.tag==last.glassTag && key.width==last.pillar->gw && key.height==last.pillar->gh)))
+            return Displayed;
         if (displayed) {
             // Edge clipping can remove the first of two smaller panes.
             if (pane) for (;extra<2;++extra) {
@@ -506,29 +535,48 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
             if (pane && last.pillar==staging && key.tag && key.tag==last.glassTag &&
                 key.width==staging->gw && key.height==staging->gh && resume(Pillared))
                 return Displayed;
+            // A smaller pane can precede or replace the main glass.
+            if (pane && last.pillar==staging && frameTag && frameTag==last.frameTag &&
+                (staging->nextPane(0,key.width,key.height) || staging->nextPane(1,key.width,key.height)) &&
+                resume(Pillared)) return Displayed;
             if (opaque && ++layers<=32 && scene::begin(false))
                 return Staging;
             flush();
             return Original;
         }
-        if (pane && last.ready(Pillared) && key.tag && key.tag==last.glassTag &&
+        if (pane && last.pillar && key.tag && key.tag==last.glassTag &&
             last.pillar->gw==key.width && last.pillar->gh==key.height) {
             placement::flush();
             if (resume(Pillared)) return Displayed;
+            fallback("pillar glass without valid frame");
         }
         if (opaque && !sable && !kite) for (unsigned i=0;i<pillarCount;++i) {
             const auto& p=pillars[i];
             if (key.width!=p.w || key.height!=p.h) continue;
             borrowedFrame=!frame.fit(p.frame,v,count,true);
             if (borrowedFrame) {
-                if (!last.ready(Pillared) || last.pillar!=&p || !key.tag || key.tag!=last.frameTag) continue;
+                if (last.pillar!=&p || !key.tag || key.tag!=last.frameTag) continue;
+                if (!last.ready(Pillared)) {
+                    fallback("pillar registration expired");
+                    continue;
+                }
                 frame=last.frame;
             }
             if (last.plate && last.pillar!=&p) leaveView();
-            if (presentation::active.wide && !fullView(true)) return Original;
+            if (presentation::active.wide && !fullView(true)) {
+                selectedPack=p.wide;
+                fallback("masked pillar frame");
+                leaveView();
+                return Original;
+            }
             if (!pillared(p)) continue;
             placement::flush();
-            if (!scene::begin(true)) return Original;
+            if (!scene::begin(true)) {
+                if (last.pillar==&p && key.tag && key.tag==last.frameTag && resume(Pillared))
+                    return Displayed;
+                fallback("pillar staging unavailable");
+                return Original;
+            }
             staging=&p;
             layers=1;
             frameTag=key.tag;
@@ -552,7 +600,10 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
                 if (first) placement::flush();
                 if (resume(Sable)) return Displayed;
             }
-            if (first && sable) fallback("unregistered shelf");
+            if (first && sable) {
+                selectedPack=presentation::active.wide ? wideCabin.path : cabin.path;
+                fallback("unregistered Mako shelf");
+            }
             if (!first && interruptions<24 && GetFileAttributesA("LabSurvey.enabled")!=INVALID_FILE_ATTRIBUTES) {
                 ++interruptions;
                 GlideMsg("Courier interruption: after=%u tag=%016llx count=%ld movement=%.2f,%.2f\n",
@@ -578,6 +629,8 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
             return Displayed;
         }
         if (!scene::begin(first)) {
+            if (first && resume(Sable)) return Displayed;
+            fallback("Mako staging unavailable");
             ++unsupported;
             flush();
             return Original;
@@ -593,7 +646,10 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
             if (!pending) placement::flush();
             if (resume(Kite)) return Displayed;
         }
-        if (!pending && kite) fallback("unregistered overhead");
+        if (!pending && kite) {
+            selectedPack=presentation::active.wide ? wideFront.path : front.path;
+            fallback("unregistered Orion overhead");
+        }
         if (pending && interruptions<64 &&
             GetFileAttributesA("LabSurvey.enabled")!=INVALID_FILE_ATTRIBUTES) {
             ++interruptions;
@@ -628,6 +684,8 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
         return Displayed;
     }
     if (!scene::begin(section == Overhead)) {
+        if (section==Overhead && resume(Kite)) return Displayed;
+        fallback("Orion staging unavailable");
         ++unsupported;
         flush();
         return Original;
@@ -660,7 +718,11 @@ void present() {
     if (staging || pending || courier.phase) flush();
     displayed=nullptr;
     ++frameNumber;
+    auto& hud=instruments::hud();
+    hud.visible=false;
+    if (hud.age<3) ++hud.age;
     if (!last.drawn) {
+        hud={};
         ++sequence;
         last={};
         selectedPack=nullptr;
@@ -678,6 +740,7 @@ void present() {
 }
 
 void release() {
+    instruments::hud()={};
     previousWide=false;
     last={};
     staging=nullptr;
