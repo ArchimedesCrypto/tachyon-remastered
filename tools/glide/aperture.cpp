@@ -4,9 +4,9 @@
 #include "bolts.h"
 #include "impacts.h"
 #include "aurora.h"
-#include "airframe.h"
 #include "light.h"
 #include "scene.h"
+#include "layout.h"
 #include "GLRender.h"
 
 namespace aperture {
@@ -29,7 +29,7 @@ int highWater=0;
 
 bool prepare() {
     if (tried) return program!=0;
-    if (!api.programInfo) return false;
+    if (!api.load()) return false;
     tried=true;
     const std::string fragment=std::string(impacts::common)+impacts::radial+aurora::fragmentBody;
     program=impacts::prepare(api,aurora::vertex,fragment.c_str(),[](GLuint id) {
@@ -98,10 +98,6 @@ bool valid(Effect& fx,const TVertexStruct* v,const TColorStruct* c,const TTextur
            box.v.hi<=1.004;
 }
 
-bool targetReady() {
-    return scene::backBuffer() && prepare();
-}
-
 void coverage(Pass p) {
     if (masked(p)) {
         glDepthMask(GL_TRUE);
@@ -152,36 +148,64 @@ void triangles(const TVertexStruct* v,const TColorStruct* c,const TTextureStruct
     glEnd();
 }
 
-bool submit(Effect fx,const TVertexStruct* v,const TColorStruct* c,const TTextureStruct* uv,long count) {
-    if (!valid(fx,v,c,uv,count) || !targetReady()) return false;
-    start(fx);
-    triangles(v,c,uv,count);
-    api.use(0);
-    glPopAttrib();
-    return true;
-}
-
 bool supported() {
-    return plates::enabled() && airframe::available() && OpenGL.WindowHeight &&
+    return plates::enabled() && OpenGL.WindowHeight &&
            Glide.WindowWidth==640 && Glide.WindowHeight==480 &&
            Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT;
+}
+
+const char* name(Pass p) {
+    switch (p) {
+    case Tunnel: return "Tunnel";
+    case Wake: return "Wake";
+    case Mote: return "Mote";
+    case Blast: return "Blast";
+    case Shock: return "Shock";
+    case Flash: return "Flash";
+    case Jet: return "Jet";
+    case Cinder: return "Cinder";
+    case Spark: return "Spark";
+    case Stream: return "Stream";
+    default: return "other";
+    }
+}
+
+unsigned hits(Pass p) { return drawn[p]+held[p]; }
+
+void record(Pass p,bool deferred) {
+    ++(deferred ? held[p] : drawn[p]);
+    if (hits(p)==1)
+        GlideMsg("Aperture: pass=%u %s first=%s target=%dx%d\n",unsigned(p),name(p),
+                 deferred ? "held" : "direct",presentation::active.drawable().width,
+                 presentation::active.drawable().height);
+}
+
+bool reject(Pass p,const char* reason) {
+    if (++rejected[p]<=3)
+        GlideMsg("Aperture: pass=%u %s fallback=%u reason=%s\n",unsigned(p),name(p),rejected[p],reason);
+    return false;
+}
+
+bool ready(Effect& fx,const TVertexStruct* v,const TColorStruct* c,const TTextureStruct* uv,long count) {
+    if (!supported()) return reject(fx.pass,"presentation/remaster");
+    if (!blendMatches(fx.pass)) return reject(fx.pass,"blend/depth");
+    if (!valid(fx,v,c,uv,count)) return reject(fx.pass,"geometry/UV");
+    if (!scene::backBuffer()) return reject(fx.pass,"target");
+    return prepare() || reject(fx.pass,"shader");
 }
 } // namespace
 
 bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
           const TTextureStruct* uv,long count) {
-    const Effect fx=identify(k,count,OpenGL.Blend!=0,Glide.State.DepthBufferWritting!=0);
-    const Pass p=fx.pass;
-    if (!p || !supported()) return false;
-    const bool ok=blendMatches(p) && submit(fx,v,c,uv,count);
-    if (ok && (p==Tunnel || p==Wake)) painted=true;
-    if (ok) ++drawn[p]; else ++rejected[p];
-    const unsigned seen=drawn[p]+rejected[p];
-    if (seen==1 || (ok && drawn[p]==1) || (!ok && rejected[p]==1) || seen%1000==0) {
-        GlideMsg("Aperture: pass=%u shown=%u fallback=%u triangles=%ld blend=%x/%x\n",
-                 unsigned(p),drawn[p],rejected[p],count,OpenGL.SrcBlend,OpenGL.DstBlend);
-    }
-    return ok;
+    Effect fx=identify(k,count,OpenGL.Blend!=0,Glide.State.DepthBufferWritting!=0,PaletteSource::Live);
+    if (!fx.pass || !ready(fx,v,c,uv,count)) return false;
+    start(fx);
+    triangles(v,c,uv,count);
+    api.use(0);
+    glPopAttrib();
+    if (fx.pass==Tunnel || fx.pass==Wake) painted=true;
+    record(fx.pass,false);
+    return true;
 }
 
 // Additive light and alpha cutouts can arrive between parts of the same hull.
@@ -191,8 +215,8 @@ bool hold(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
           const TTextureStruct* uv,long count,unsigned propulsion) {
     Effect fx=propulsion ? Effect{Propulsion,float(propulsion)} :
         identify(k,count,OpenGL.Blend!=0,Glide.State.DepthBufferWritting!=0);
-    if ((!propulsion && !canHold(fx.pass)) || !supported() || !blendMatches(fx.pass) ||
-        !valid(fx,v,c,uv,count) || !targetReady() || !glIsEnabled(GL_DEPTH_TEST)) return false;
+    if ((!propulsion && !canHold(fx.pass)) || !ready(fx,v,c,uv,count)) return false;
+    if (!glIsEnabled(GL_DEPTH_TEST)) return reject(fx.pass,"depth test");
     if (pending>=capacity) {
         if (!overflow++) GlideMsg("Lights: limit of %d reached, using normal order\n",capacity);
         return false;
@@ -259,7 +283,7 @@ void finish(unsigned deliveredLights) {
             api.setColor(settings,float(fx.pass),fx.phase,0,0);
         if (fx.pass==Propulsion && (deliveredLights&unsigned(fx.phase))) continue;
         glCallList(lists+i);
-        ++held[fx.pass];
+        record(fx.pass,true);
     }
     glMatrixMode(GL_PROJECTION);
     glLoadMatrixd(projection);
@@ -281,6 +305,11 @@ void finish(unsigned deliveredLights) {
 }
 
 void release() {
+    unsigned fallback=0;
+    for (unsigned n : rejected) fallback+=n;
+    GlideMsg("Aperture summary: tunnel=%u wake=%u blast=%u shock=%u fallback=%u mote=%u flash=%u jet=%u cinder=%u spark=%u stream=%u\n",
+             hits(Tunnel),hits(Wake),hits(Blast),hits(Shock),fallback,hits(Mote),hits(Flash),
+             hits(Jet),hits(Cinder),hits(Spark),hits(Stream));
     endFrame();
     if (lists) glDeleteLists(lists,capacity);
     if (clipped) GlideMsg("Streak: accepted=%u\n",clipped);
