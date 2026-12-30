@@ -12,7 +12,7 @@ One plan unit is 7.73 cm. Station 1 is the prow, 160 the fin tips and 80 the ori
 from math import cos, sin, tau
 
 from .bora import RUST, Deck, level, weather
-from .sable import UNIT, both, mix
+from .sable import UNIT, both, fair, mix, station
 
 SCALE = 7.0
 METRE = SCALE * UNIT
@@ -123,7 +123,7 @@ def center(k):
     k.mantle(
         [
             level(9.6, (7.8, 12.4), (7.6, 3)),
-            level(27, (7.4, 17), (8, 1)),
+            level(27, (7.4, 15), (8, 1)),
             level(60, (8, 22), (9, 0)),
             level(98, (8, 20), (9, 5)),
         ],
@@ -142,6 +142,12 @@ def center(k):
     k.disc("Signal", (0, 6.4, 12.1), 0.5, 0.5, count=12)
 
     k.group = "06 cockpit"
+    # A deep coaming seats the raised glazing against the sloping deck.
+    k.solid("Ink", [
+        both(level(10.2, (1.7, 14.6), (2.4, 8))),
+        both(level(27.2, (6.2, 19.0), (6.5, 11))),
+        both(level(32, (6.2, 20.4), (6.5, 12))),
+    ])
     k.crew(24.4, 20.0)
     base = [(1.7, 10.2, 14.6), (6.2, 27.2, 19.0), (6.2, 32, 20.4)]
     brow = [(1.5, 11.4, 16.0), (3.9, 27.2, 25.6), (4.2, 32, 26.8)]
@@ -247,7 +253,11 @@ def house(k):
     spill = faces[0, 1, -1]
     k.tile("Ink", spill, (0.02, 0.12, 0.7, 0.98), 1, 3.4, 0.004)
     if not k.fine:
-        k.block("Ceramic", (0, 86, 34), (8, 12, 2.6))
+        k.solid("Ceramic", [
+            both(level(81, (4, 36.4), (4, 32))),
+            both(level(90, (4, 34.8), (4, 31))),
+            both(level(97, (3, 29.6), (3, 26))),
+        ])
         return
     for i, y in enumerate((82.4, 84.8, 87.2, 89.6)):
         z = 35.2 - (y - 80) * 0.2
@@ -325,6 +335,11 @@ def tail(k):
     k.tile("Titanium", wall, (0, 0, 1, 1), -4, 1.6, 0.01)
     k.bar("Ochre", (-13.8, 133.6, 30.8), (13.8, 133.6, 30.8), 1.6, 1.8, 0.014)
 
+    # Ventral shoe carries the lower edge of the tail block under the cage.
+    k.solid("Titanium", [
+        both(level(132, (5.2, 16.2), (4.5, 10.6))),
+        both(level(145.8, (3.2, 16.3), (2.4, 10.9))),
+    ])
     k.group = "12 main engine"
     c = (0, 0, AXIS)
     k.turn("Ink", c, [(133, 7.3), (136, 7.0), (143, 6.2), (143, 5), (133, 5)], count=32, loop=True)
@@ -540,11 +555,12 @@ def cannon(k, s):
         "Ink",
         c,
         [(28.6, 2.9), (60, 2.9), (60, 1.6), (36, 1.6), (36, 2.3), (28.6, 2.4)],
-        count=24,
+        count=24 if k.fine else 18,
         bevel=0,
         loop=True,
     )
-    k.disc("Ink", (c[0], 36.4, 0), 2.35, 0.8)
+    if k.fine:
+        k.disc("Ink", (c[0], 36.4, 0), 2.35, 0.8)
     k.turn(
         "Titanium",
         c,
@@ -577,10 +593,10 @@ def cannon(k, s):
         k.disc("Ink", (c[0], 107.8, 0), 2.6, 1.0)
         for y in (90, 96, 102):
             k.hoop("Ink", (c[0], y, 0), 4.05, 3.7, 0.5, count=20)
-        k.block("Ceramic", (c[0], 95, -3.8), (3.4, 14, 1.4), 0.02)
+    k.block("Ceramic", (c[0], 95, -3.8), (3.4, 14, 1.4), 0.02)
 
     k.group = "19 winglet " + side
-    outline = [(59, 40.4, 58), (65, 42.4, 58), (72, 45.8, 58), (78, 50, 58), (82.6, 56, 58.2)]
+    outline = [(59, 40.4, 58), (65, 42.4, 58), (72, 45.8, 59), (78, 50, 59), (82.6, 56, 60)]
     rings = []
     for x, y0, y1 in outline:
         t = (x - 59) / 23.6
@@ -623,6 +639,51 @@ def service(k):
     k.disc("Ink", (0, 44, -0.5), 2.2, 1.2, "z", 24)
 
 
+def profile(part, x, y, z):
+    """Fair the raised foredeck, lowered engine house and drooping outer panels."""
+    r = abs(x)
+    if part == "cockpit":
+        y += 1.26
+        z += station(y, (-4.1, 0.98), (-3.04, 0.68), (-2.82, 0.76), (-2.46, 0.68))
+    elif part == "spine":
+        y += station(y, (-3.72, 1.26), (-0.38, 0))
+        z += station(y, (-2.46, 0.59), (-1.6, 0.43), (-0.4, -0.025)) * station(z, (0.3, 0), (0.95, 1))
+    elif part == "center hull":
+        crown = station(y, (-5.7, 0.46), (-5, 0.69), (-4.1, 0.67), (-2.5, 0.68), (-1, 0))
+        keel = station(
+            y, (-5, 0.43), (-4, 0), (-2.75, -0.13), (-1.5, 0.1), (-0.55, 0.06), (0.58, -0.09), (1.3, -0.5)
+        )
+        z += keel + (crown - keel) * station(z, (-0.7, 0), (0, 1))
+    elif part.startswith(("boom", "horn")) or part == "fittings":
+        x *= station(y, (-5.4, 1), (-5, 0.91), (-4.4, 1))
+        z += station(y, (-5.25, 0.095), (-4, 0), (-2.8, -0.065), (-1.6, 0.07), (0, 0))
+    elif part in ("engine house", "bared engine"):
+        crown = station(y, (-0.55, -0.04), (0, -0.195), (0.58, -0.45), (1.4, -0.15))
+        keel = station(y, (-0.55, 0), (0.55, -0.14), (1.34, -0.56))
+        z += keel + (crown - keel) * station(z, (-0.4, 0), (1.1, 1))
+    elif part == "radiator waist":
+        z += station(z, (-0.45, -0.345), (0.8, 0.28)) * station(y, (2.16, 1), (2.81, 0.36))
+    elif part == "tail block":
+        z -= station(y, (3, 0.16), (4.15, 0.235)) * station(z, (-0.2, 1), (0.55, 0))
+    elif part == "main engine":
+        # Flatten the central nozzle around the thrust line. The outboard
+        # burners retain their round sections and all three exit datums.
+        if r < 0.63:
+            center = (AXIS - DATUM) * METRE
+            z = center + 0.49 * (z - center)
+    elif part.startswith("fin"):
+        z += station(y, (4.05, 0), (5, 0.11), (6.18, 0.2))
+        x *= station(y, (4.1, 1), (5, 0.94 if x > 0 else 0.99), (6.2, 1))
+    elif part.startswith("wing shell"):
+        z -= station(r, (1.9, 0), (2.85, 0.15), (4.03, 0.265)) * station(z, (-0.25, 1), (0.5, 0.3))
+    elif part.startswith(("cannon", "gun cradle")):
+        z += station(y, (-4.02, 0), (-3, -0.19), (-1.5, -0.28), (0.3, -0.28), (0.65, -0.15), (1.67, 0.17))
+    elif part.startswith("winglet"):
+        y += station(r, (4.6, 0), (5.3, 0.05), (6.3, 0))
+        z -= station(r, (3.4, 0.22), (5.25, 0.14), (6.38, 0))
+    return x, y, z
+
+
 def build(fine):
     k = Deck(fine, SCALE, 80, DATUM, patina=0.16)
     center(k)
@@ -635,4 +696,5 @@ def build(fine):
         cannon(k, sign)
         fin(k, sign)
     service(k)
+    fair(k, profile)
     return k

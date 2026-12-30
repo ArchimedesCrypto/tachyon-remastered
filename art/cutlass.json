@@ -17,10 +17,10 @@
   "required_materials": ["Ochre", "Ink", "Pearl", "Brass", "Titanium", "Vermilion", "Copper", "Ceramic", "Glass", "Drive", "Signal"],
   "anchors": {
     "bow": [0, -7.24, -1.84],
-    "pilot": [0, -5.32, 0.43],
+    "pilot": [0, -4.375, 0.43],
     "muzzle.center": [0, -7.24, -1.84],
-    "muzzle.port": [4.68, -1.5, -0.76],
-    "muzzle.starboard": [-4.68, -1.5, -0.76],
+    "muzzle.port": [4.68, -1.08, -0.8],
+    "muzzle.starboard": [-4.68, -1.08, -0.8],
     "exhaust.port": [0.723672, 7.047936, 0.283176],
     "exhaust.starboard": [-0.723672, 7.047936, 0.283176],
     "marker": [0, 0, 2.05]

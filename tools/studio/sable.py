@@ -701,7 +701,7 @@ def rim(y):
 def hem(y, carrier):
     """Lower edge of the painted side: the thruster carrier, then the thin overhang."""
     x, _, top = rim(y)
-    return (x, y, 77 if carrier else top - 18 + 13 * (y - 1255) / 192)
+    return (x, y, 77 if carrier else top - 10 + 5 * (y - 1255) / 192)
 
 
 def tail(k):
@@ -718,7 +718,7 @@ def tail(k):
     k.loft(
         "Ink",
         [
-            both([crest(1238), rim(1238), (*rim(1238)[:2], 118), (44, 1238, 126)]),
+            both([crest(1238), rim(1238), (*rim(1238)[:2], 134), (44, 1238, 143)]),
             both([(46.5, 1446, 165.5), (47.8, 1445.5, 165), (47.6, 1445.5, 162), (46, 1446, 161.5)]),
         ],
         0.006,
@@ -766,7 +766,7 @@ def tail(k):
     sole = Face((-40, 1150, 36), (40, 1150, 36), (42, 1240, 36), (-42, 1240, 36), (0, 0, -1))
     k.skin(sole, "carrier belly", 60, bolts=False)
     # Heat-proof blades line the underside of the paddle.
-    under = Face((-88, 1262, 121), (88, 1262, 121), (44, 1436, 160), (-44, 1436, 160), (0, 0, -1))
+    under = Face((-88, 1262, 141), (88, 1262, 141), (44, 1436, 160), (-44, 1436, 160), (0, 0, -1))
     k.louvre(under, (0.12, 0.05, 0.88, 0.9), 9, upright=False, high=3)
 
 
@@ -828,8 +828,8 @@ def keel(k):
 
     rows = [
         row(-48, 566, 680, 34, 960, 20),
-        row(-112, 600, 694, 27, 866, 17),
-        row(-173, 631, 704, 16, 757, 11),
+        row(-112, 600, 694, 34, 880, 17),
+        row(-173, 631, 704, 22, 805, 11),
         row(-202, 645, 703, 5, 716, 4),
     ]
     k.loft("Ink", rows, 0.008)
@@ -854,9 +854,9 @@ def keel(k):
 POD = [
     # Apex, outer crest, outer hem and inner hem at four stations.
     [(214, 688, -33), (325, 667, -104), (351, 618, -149), (180, 620, -105)],
-    [(204, 849, -63), (324, 838, -110), (350, 850, -147), (178, 849, -122)],
-    [(186, 1090, -112), (228, 1088, -128), (250, 1100, -156), (177, 1090, -141)],
-    [(180, 1165, -127), (201, 1163, -137), (217, 1165, -153), (177, 1165, -146)],
+    [(204, 849, -63), (324, 838, -110), (350, 819, -147), (178, 849, -122)],
+    [(186, 1090, -112), (228, 1088, -128), (239, 1100, -156), (177, 1090, -141)],
+    [(180, 1165, -127), (201, 1163, -137), (205, 1165, -153), (177, 1165, -146)],
 ]
 
 
@@ -872,6 +872,8 @@ def wing(k, s):
         (190, 822, -84),
         (182, 784, -104),
     ]
+    root = [(x, 755 + 0.8 * (y - 755), -35 + 0.8 * (z + 35)) for x, y, z in root]
+    end = [(x, 772 + 0.8 * (y - 772), -89 + 0.8 * (z + 79)) for x, y, z in end]
     k.loft("Ink", [flip(s, root), flip(s, end)], 0.014)
     outs = [(0, -1, 0), (0, -0.5, 1), (0.4, 0, 1), (0, 1, 0.4), (0, 1, -1), (-0.4, 0, -1)]
     for i, out in enumerate(outs):
@@ -961,6 +963,53 @@ def service(k):
     k.drum("Glass", (0, 470, -106), 6.5, 6, "z", 0.02, 20)
 
 
+def station(value, *rows):
+    """Linear interpolation between loft stations, constant beyond the end ribs."""
+    if value <= rows[0][0]:
+        return rows[0][1]
+    for (a, p), (b, q) in zip(rows, rows[1:]):
+        if value <= b:
+            return p + (q - p) * (value - a) / (b - a)
+    return rows[-1][1]
+
+
+def fair(k, profile):
+    """Move skin, frames and fittings together in studio metres on both LODs."""
+    for (group, _, _), body in k.bodies.items():
+        part = group.split(" ", 1)[1]
+        body.points = [profile(part, *point) for point in body.points]
+
+
+def profile(part, x, y, z):
+    r = abs(x)
+    if part in ("shark nose", "chin intake"):
+        x *= station(y, (-5.5, 0.93), (-4.1, 1.115), (-3.2, 1))
+        z += station(y, (-5.48, 0.115), (-5, 0)) * station(z, (-0.6, 0), (-0.1, 1))
+    elif part == "cockpit":
+        z += 0.065
+    elif part == "chin gun":
+        z += station(y, (-6.9, 0), (-5.6, 0.065), (-4.9, 0))
+    elif part.startswith("cowling"):
+        # Longer port cheek and a narrower shoulder on the opposite side.
+        if x > 0:
+            y -= station(y, (-3.5, 0.44), (-2.65, 0))
+        else:
+            x *= 0.89
+    elif part == "nacelle starboard":
+        z -= station(r, (2.12, 0), (2.45, 0.28))
+    elif part == "dorsal spine":
+        z += station(y, (-1.75, 0.135), (0.25, 0), (1.5, -0.085), (4.78, -0.07))
+    elif part == "ventral keel" and x < 0:
+        x *= 0.89
+    elif part == "hazard tail":
+        x *= station(y, (5.9, 1), (6.7, 0.89), (8.2, 1))
+    elif part.startswith("wing duct"):
+        z -= station(y, (2.8, 0.13), (4.45, 0.21), (5.1, 0.12))
+    elif part == "fittings" and z < -1.5:
+        z += 0.065
+    return x, y, z
+
+
 def build(fine):
     k = Board(fine)
     forebody(k)
@@ -974,4 +1023,5 @@ def build(fine):
     for sign in (-1, 1):
         wing(k, sign)
     service(k)
+    fair(k, profile)
     return k
