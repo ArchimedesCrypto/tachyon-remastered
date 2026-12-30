@@ -304,6 +304,7 @@ void paintScreen(Screen screen,navigation::Theme theme,double fade,const Canvas&
 } // namespace
 
 void reset() {
+    loadingPlate()=false;
     previewBackdrop()=nullptr;
     if (presentation::active.wide && (frame.screen==Screen::Shipyard || frame.screen==Screen::Loadout)) {
         static Screen screen;
@@ -313,7 +314,11 @@ void reset() {
         previewBackdrop()=[](const Canvas& canvas,double fade) { paintScreen(screen,theme,fade,canvas); };
     }
     // All six original tiles (including the bottom right) have now landed.
-    if (presentation::active.wide && !presentation::widePlate) {
+    if (presentation::active.wide && loading && retained) {
+        presentation::widePlate=false;
+        extend(retained->edge,retained->field,retained->line,.36,0,false,true,{1,1,1},true);
+        loadingPlate()=presentation::widePlate;
+    } else if (presentation::active.wide && !presentation::widePlate) {
         if (sky) extend({.006,.009,.022},midnight,ice,0,0,true);
         else if (retained) extend(retained->edge,retained->field,retained->line,.36,0,false);
     }

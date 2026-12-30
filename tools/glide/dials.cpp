@@ -23,6 +23,8 @@ namespace {
 using namespace instruments;
 using namespace display;
 constexpr Paint ink{.012,.036,.061}, ice{.32,.97,.94}, amber{1,.65,.18};
+constexpr Paint modalPlate{2./255,4./255,94./255}, modalBlue{0,2./255,112./255};
+constexpr Paint modalRed{254./255,0,0}, modalAccent{254./255,54./255,32./255};
 constexpr Paint edge{.18,.51,.60}, cold{.5,.78,.85};
 
 // Each cockpit keeps the instrument color of its maker: violet tubes in the
@@ -91,20 +93,19 @@ bool commands(const materials::Key& k,const TVertexStruct* v,const TColorStruct*
     if (part==keychart::Unknown) return false;
     Drawing state(true);
     if (part==keychart::ExitTab) {
-        color({.018,.049,.077},.992);
+        color(modalPlate);
         facet({{200,88},{200,75},{205,70},{300,70},{308,78},{308,88}});
-        color(amber);
+        color(modalBlue);
         tile(205,70,95,.7);
         line(200.5,75,205,70.5,1.1);
         tile(200,75,1,13);
-        color(edge);
         line(300,70.3,307.8,78,.7);
         return true;
     }
     if (part==keychart::ExitBody) {
-        color({.006,.019,.034},.966);
+        color({.004,.008,.16},.88);
         facet({{200,88},{434,88},{440,94},{440,164},{434,170},{206,170},{200,164}});
-        color(edge);
+        color(modalBlue);
         tile(200,88,234,.7);
         line(434,88.35,439.65,94,.7);
         tile(439.3,94,.7,70);
@@ -112,38 +113,38 @@ bool commands(const materials::Key& k,const TVertexStruct* v,const TColorStruct*
         tile(206,169.3,228,.7);
         line(200.35,164,206,169.65,.7);
         line(434,169.65,439.65,164,.7);
-        color(amber);
+        color(modalRed);
         tile(200,88,108,1.1);
-        color(cold,.26);
+        color(modalAccent,.42);
         tile(210,139,220,.6);
-        color({.035,.127,.163});
+        color(modalBlue);
         facet({{296,147},{300,143},{344,143},{344,157},{340,161},{296,161}});
-        color(ice);
+        color(modalAccent);
         tile(296,148,1,13);
         tile(343,143,1,13);
-        color(edge,.46);
+        color(modalAccent,.6);
         tile(210,151,78,.6);
         tile(352,151,78,.6);
         return true;
     }
     if (part==keychart::Tab) {
-        color(ink,.98);
+        color(modalPlate);
         facet({{120,43},{120,25},{125,20},{232,20},{243,31},{243,43}});
-        color(edge);
+        color(modalBlue);
         line(125,20,232,20,.65);
-        color(ice);
+        color(modalAccent);
         tile(120,26,1.6,17);
         line(120.6,25.6,125.5,20.7,1.6);
         return true;
     }
     color({.008,.024,.043},.925);
     facet({{120,43},{525,43},{530,48},{530,441},{524,447},{125,447},{120,442}});
-    color({.048,.132,.183});
+    color(modalPlate);
     facet({{120,43},{525,43},{530,48},{530,64},{120,64}});
-    color(edge);
+    color(modalBlue);
     tile(120,43,405,.5);
     tile(120,63.5,410,.5);
-    color(ice);
+    color(modalAccent);
     tile(120,43,123,.82);
     tile(120,43,1.6,21);
     for (int row=0;row<30;++row) {
@@ -152,17 +153,17 @@ bool commands(const materials::Key& k,const TVertexStruct* v,const TColorStruct*
             color({.123,.255,.322},.24);
             tile(121,y,408,12);
         }
-        color(row%5==0 ? edge : cold,row%5==0 ? .85 : .19);
+        color(row%5==0 ? modalAccent : cold,row%5==0 ? .85 : .19);
         tile(122.5,y+5.35,row%5==0 ? 2.9 : 1.65,1.1);
     }
     color({.025,.068,.106},.95);
     facet({{120,426},{530,426},{530,441},{524,447},{125,447},{120,442}});
-    color(edge,.89);
+    color(modalBlue,.89);
     tile(120,426,410,.6);
     tile(120,64,.55,378);
     tile(529.45,64,.55,377);
     tile(125,446.45,399,.55);
-    color(amber);
+    color(modalRed);
     line(120.35,441.8,125,446.45,.9);
     line(524,446.45,529.65,440.8,.9);
     return true;

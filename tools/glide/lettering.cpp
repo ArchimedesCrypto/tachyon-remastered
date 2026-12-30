@@ -48,23 +48,20 @@ bool available() {
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D,GL_GENERATE_MIPMAP,GL_TRUE);
     glPixelStorei(GL_UNPACK_ALIGNMENT,1);
     glPixelStorei(GL_UNPACK_ROW_LENGTH,0);
     glPixelStorei(GL_UNPACK_SKIP_ROWS,0);
     glPixelStorei(GL_UNPACK_SKIP_PIXELS,0);
     glTexImage2D(GL_TEXTURE_2D,0,GL_ALPHA8,1024,512,0,GL_ALPHA,GL_UNSIGNED_BYTE,alpha);
-    GLint width = 0, mip = 0;
+    GLint width = 0;
     glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&width);
-    glGetTexLevelParameteriv(GL_TEXTURE_2D,1,GL_TEXTURE_WIDTH,&mip);
-    if (mip == 512) glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
     glPopClientAttrib();
     glPopAttrib();
     if (width != 1024) {
         glDeleteTextures(1,&face);
         face = 0;
     }
-    GlideMsg("Type: Barlow Semi Condensed width=%d mip=%d\n",width,mip);
+    GlideMsg("Type: Barlow Semi Condensed width=%d\n",width);
     return face != 0;
 }
 
@@ -103,7 +100,23 @@ Paint offerTone(const Glyph& glyph, Style style) {
     return {.8,.94,.78};
 }
 
-void letter(const Glyph& glyph, Style style, bool shadow, Context context, navigation::Theme theme) {
+double snap(double position) {
+    constexpr double pitch=presentation::Layout::s;
+    return std::round(position*pitch)/pitch;
+}
+
+double scaleFor(const Glyph& glyph, Style style, Context context) {
+    const auto& box=glyph.field.box;
+    const bool job=context==Offers, bindings=context==Bindings, station=style==Concourse;
+    const bool chart=style==Heading || style==Readout;
+    const bool region=!job && style==Heading && box.top>=32 && box.bottom()<=413;
+    const double cap = box.height*(job ? (style==Heading ? .738 : .676) : bindings ? .64 : region ? .51 : chart ? .683 : station ? .68 :
+                                      style==Weapon ? .87 : style==Speed ? .67 : .63);
+    return cap/36.;
+}
+
+void letter(const Glyph& glyph, Style style, bool shadow, Context context, navigation::Theme theme,
+            double pen,double scale) {
     const bool bindings=context==Bindings, job=context==Offers;
     const auto& box = glyph.field.box;
     // The game's black text pass sits two pixels below the foreground. The
@@ -114,29 +127,13 @@ void letter(const Glyph& glyph, Style style, bool shadow, Context context, navig
     const bool region=!job && style==Heading && box.top>=32 && box.bottom()<=413;
     if (glyph.code==' ') return;
     const unsigned id = static_cast<unsigned char>(glyph.code);
-    const unsigned char* m = metrics[id];
-    const double cap = box.height*(job ? (style==Heading ? .738 : .676) : bindings ? .64 : region ? .51 : chart ? .683 : station ? .68 :
-                                      style==Weapon ? .87 : style==Speed ? .67 : .63);
-    const double sy = cap/36.0;
-    const double inkWidth = m[2]-m[0];
-    const double advance=double(box.width)/glyph.copies;
-    double sx = sy;
-    // Subsystem prompts use very narrow punctuation cells. Let each mark
-    // occupy its two logical pixels and keep the game's baseline.
-    const bool symbol=style==Small && box.width==2 && (id==';' || id==39);
-    const double room = symbol || (bindings && box.width<3) ? box.width : box.width-.65;
-    if (station || chart || job) {
-        const double gap=job ? (style==Heading ? 1.63 : 1.09) : region ? .158*box.height : station ? 1.97 : style==Readout ? 1.17 : 1.98;
-        sx=std::fmax(.45,advance-(glyph.code=='_' ? .26 : gap))/inkWidth;
-        if ((chart || job) && inkWidth*sx>cap*1.33) sx=cap*1.33/inkWidth;
-    }
-    else if (symbol || inkWidth*sx > room) sx = room/inkWidth;
-    const double left = box.left+(advance-inkWidth*sx)*.5+(shadow ? .31 : 0);
-    const double base = box.top+box.height*(region ? .74 : style == Weapon ? .93 : .81)+(shadow ? .69 : 0);
-    const double x0 = left-sx, x1 = left+sx*(inkWidth+1);
-    // Room shortcuts are underscored just clear of the capitals.
-    const double drop = station && glyph.code=='_' ? 1.35 : 0;
-    const double y0 = base+drop+sy*(m[1]-48), y1 = base+drop+sy*(m[3]-46);
+    const auto m=metrics[id];
+    const double left=pen+bearing[id]*scale+(shadow ? snap(.31) : 0);
+    const double base=snap(box.top+box.height*(region ? .74 : style==Weapon ? .93 : .81))
+                     +(shadow ? snap(.69) : 0);
+    const double x0=left-scale, x1=left+scale*(m[2]-m[0]+1);
+    const double drop=station && glyph.code=='_' ? snap(1.35) : 0;
+    const double y0=base+drop+scale*(m[1]-48), y1=base+drop+scale*(m[3]-46);
     const double s0 = 64*(id%16)+m[0]-1, t0 = 64*(id/16)+m[1]-1;
     const double s1 = 64*(id%16)+m[2]+1, t1 = 64*(id/16)+m[3]+1;
     const bool hot=glyph.field.signal.same(.996,.996,.996);
@@ -153,9 +150,9 @@ void letter(const Glyph& glyph, Style style, bool shadow, Context context, navig
     const bool themed=theme!=navigation::Green;
     if (context==ExitPrompt) {
         switch (keychart::exitRole(box,false)) {
-        case keychart::Warning: p={.5,.369,.159}; break;
-        case keychart::Decision: p={.182,.49,.489}; break;
-        default: p={.444,.479,.5}; break;
+        case keychart::Warning: p={254./510,0,0}; break;
+        case keychart::Decision: p={254./510,54./510,32./510}; break;
+        default: p=glyph.field.signal; break;
         }
     } else if (job && themed) {
         const auto tone=glyph.field.signal;
@@ -185,8 +182,8 @@ void letter(const Glyph& glyph, Style style, bool shadow, Context context, navig
         switch (keychart::role(box,false)) {
         case keychart::Title: p={.47,.49,.5}; break;
         case keychart::Head: p={.34,.427,.47}; break;
-        case keychart::Binding: p={.16,.475,.46}; break;
-        case keychart::Guide: p={.5,.387,.174}; break;
+        case keychart::Binding: p={254./510,54./510,32./510}; break;
+        case keychart::Guide: p={254./510,0,0}; break;
         default: p={.445,.465,.485}; break;
         }
     }
@@ -194,7 +191,7 @@ void letter(const Glyph& glyph, Style style, bool shadow, Context context, navig
     if (shadow) glColor4d(0,.004,.008,(region ? 0 : .94)*glyph.opacity);
     else glColor4d(p.r,p.g,p.b,glyph.opacity);
     for (unsigned i=0;i<glyph.copies;++i) {
-        const double dx=i*advance;
+        const double dx=i*advance[id]*em*scale;
         point(x0+dx,y0,s0,t0); point(x1+dx,y0,s1,t0);
         point(x1+dx,y1,s1,t1); point(x0+dx,y1,s0,t1);
     }
@@ -229,7 +226,11 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
             (context==ExitPrompt &&
              keychart::exitRole(cell.field.box,cell.field.signal.same(0,0,0))==keychart::Unused)) {
             rejected(key,v+2*i,c+2*i,uv+2*i,offset,count);
-            if (flight) continue;
+            if (flight && cell.field.box.width>0) {
+                cell.code=0;
+                run[i]=cell;
+                continue;
+            }
             original += unsigned(count/2);
             return false;
         }
@@ -240,42 +241,70 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
         original+=unsigned(count/2);
         return false;
     }
-    if (valid<unsigned(count/2)) {
-        // MakeReady has already bound the source page. Preserve unknown
-        // cells with the same triangle coordinates as the Glide draw.
-        original+=unsigned(count/2)-valid;
-        glPushAttrib(GL_CURRENT_BIT);
-        glBegin(GL_TRIANGLES);
-        for (int i=0;i<count;++i) {
-            if (run[i/2].code) continue;
-            glColor4fv(&c[i].ar); glTexCoord4fv(&uv[i].as); glVertex3fv(&v[i].ax);
-            glColor4fv(&c[i].br); glTexCoord4fv(&uv[i].bs); glVertex3fv(&v[i].bx);
-            glColor4fv(&c[i].cr); glTexCoord4fv(&uv[i].cs); glVertex3fv(&v[i].cx);
+    // Keep independent lines and counters in submission order. An unknown
+    // column makes the whole contiguous word retail, including its shadow.
+    for (int first=0,last;first<count/2;first=last) {
+        const auto& start=run[first].field.box;
+        bool known=run[first].code!=0;
+        last=first+1;
+        while (last<count/2) {
+            const auto& prev=run[last-1].field.box;
+            const auto& next=run[last].field.box;
+            const int gap=next.left-prev.right();
+            if (next.top!=start.top || next.height!=start.height || gap < -1 || gap>1 ||
+                next.left<=prev.left) break;
+            known=known && run[last].code!=0;
+            ++last;
+        }
+        if (!known) {
+            original+=last-first;
+            glPushAttrib(GL_CURRENT_BIT);
+            glBegin(GL_TRIANGLES);
+            for (int i=2*first;i<2*last;++i) {
+                glColor4fv(&c[i].ar); glTexCoord4fv(&uv[i].as); glVertex3fv(&v[i].ax);
+                glColor4fv(&c[i].br); glTexCoord4fv(&uv[i].bs); glVertex3fv(&v[i].bx);
+                glColor4fv(&c[i].cr); glTexCoord4fv(&uv[i].cs); glVertex3fv(&v[i].cx);
+            }
+            glEnd();
+            glPopAttrib();
+            continue;
+        }
+        auto step=[&](int i) {
+            const unsigned id=run[i].code;
+            const unsigned next=i+1<last ? run[i+1].code : 0;
+            return em*(advance[id]*run[i].copies+kern[id][next]);
+        };
+        double span=0;
+        for (int i=first;i<last;++i) span+=step(i);
+        const double width=run[last-1].field.box.right()-start.left;
+        const double scale=std::fmin(scaleFor(run[first],p->style,context),width/span);
+        const double origin=snap(start.left+.5*(width-span*scale));
+        glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT |
+                     GL_FOG_BIT | GL_TEXTURE_BIT);
+        glDisable(GL_CULL_FACE);
+        glDisable(GL_DEPTH_TEST);
+        glDepthMask(GL_FALSE);
+        glDisable(GL_ALPHA_TEST);
+        glDisable(GL_FOG);
+        glDisable(GL_LIGHTING);
+        glDisable(GL_COLOR_SUM);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D,face);
+        glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
+        glBegin(GL_QUADS);
+        for (int pass=context==Terminal ? 1 : 0;pass<2;++pass) {
+            double pen=origin;
+            for (int i=first;i<last;++i) {
+                letter(run[i],p->style,pass==0,context,theme,pen,scale);
+                pen+=scale*step(i);
+            }
         }
         glEnd();
         glPopAttrib();
+        drawn+=last-first;
     }
-    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT |
-                 GL_FOG_BIT | GL_TEXTURE_BIT);
-    glDisable(GL_CULL_FACE);
-    glDisable(GL_DEPTH_TEST);
-    glDepthMask(GL_FALSE);
-    glDisable(GL_ALPHA_TEST);
-    glDisable(GL_FOG);
-    glDisable(GL_LIGHTING);
-    glDisable(GL_COLOR_SUM);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
-    glEnable(GL_TEXTURE_2D);
-    glBindTexture(GL_TEXTURE_2D,face);
-    glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
-    glBegin(GL_QUADS);
-    for (int pass = context==Terminal ? 1 : 0; pass < 2; ++pass)
-        for (int i = 0; i < count/2; ++i)
-            if (run[i].code) letter(run[i],p->style,pass == 0,context,theme);
-    glEnd();
-    glPopAttrib();
-    drawn += valid;
     return true;
 }
 
@@ -283,17 +312,18 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
 // Draw the ink centered on (x,y), constraining width without stretching shorter words.
 void caption(const char* label, double x, double y, double height, double width, double tracking) {
     if (!label || !*label || height<=0 || width<=0 || tracking<0 || !available()) return;
-    const double sy=height/36;
     double span=0;
+    unsigned previous=0;
     for (auto p=label;*p;++p) {
         const unsigned code=static_cast<unsigned char>(*p);
         if (code<32 || code>126) return;
-        const auto m=metrics[code];
-        span+=(code==32 ? 12 : m[2]-m[0])+(p[1] ? tracking*36 : 0);
+        span+=em*(advance[code]+kern[previous][code])+(previous ? tracking*36 : 0);
+        previous=code;
     }
-    if (span<=0) return;
-    const double sx=span*sy>width ? width/span : sy;
-    double pen=x-.5*span*sx;
+    const double scale=std::fmin(height/36,width/span);
+    double pen=snap(x-.5*span*scale);
+    const double base=snap(y+18*scale);
+    previous=0;
     glPushAttrib(GL_TEXTURE_BIT | GL_ENABLE_BIT);
     glEnable(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D,face);
@@ -301,16 +331,17 @@ void caption(const char* label, double x, double y, double height, double width,
     glBegin(GL_QUADS);
     for (auto p=label;*p;++p) {
         const unsigned id=static_cast<unsigned char>(*p);
-        if (id==32) { pen+=(12+tracking*36)*sx; continue; }
+        if (previous) pen+=scale*(em*(advance[previous]+kern[previous][id])+tracking*36);
+        previous=id;
+        if (id==32) continue;
         const auto m=metrics[id];
         const double s=64*(id%16), t=64*(id/16);
-        const double left=pen-sx, right=pen+sx*(m[2]-m[0]+1);
-        const double top=y+sy*(m[1]-30), bottom=y+sy*(m[3]-28);
+        const double left=pen+scale*(bearing[id]-1), right=left+scale*(m[2]-m[0]+2);
+        const double top=base+scale*(m[1]-48), bottom=base+scale*(m[3]-46);
         point(left,top,s+m[0]-1,t+m[1]-1);
         point(right,top,s+m[2]+1,t+m[1]-1);
         point(right,bottom,s+m[2]+1,t+m[3]+1);
         point(left,bottom,s+m[0]-1,t+m[3]+1);
-        pen+=sx*(m[2]-m[0]+tracking*36);
     }
     glEnd();
     glPopAttrib();
