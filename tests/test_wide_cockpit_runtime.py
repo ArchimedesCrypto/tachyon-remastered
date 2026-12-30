@@ -111,6 +111,8 @@ def retail_batches(entries, ship, brightness, sway):
             if tag != old[0]:
                 keys[name] = tag, w, h, old[3]
     batches = []
+    # Queue order is stable within a priority. Only delayed opaque and
+    # Orion's 0x2108 window wait for priority 2, including across meshes.
     for vertices, _, faces, ids, materials in model(entry, {})[0]:
         for i, (name, alpha, _, flags) in enumerate(materials):
             name = name.decode().split(".")[0]
@@ -122,8 +124,9 @@ def retail_batches(entries, ship, brightness, sway):
                 mesh = list(project(vertices-camera, faces[ids == i], 0, 80))
             if mesh:
                 phase = 3 if name == "OCPITPAN" else 2 if name == window else int(bool(alpha))
-                batches.append((phase, name, keys[name], mesh))
-    return sorted(batches, key=lambda batch: batch[0])
+                priority = {0x0008: 1, 0x3108: 1, 0x0808: 2, 0x2108: 2}[flags]
+                batches.append((priority, (phase, name, keys[name], mesh)))
+    return [batch for _, batch in sorted(batches, key=lambda pair: pair[0])]
 
 
 def wide_mace(path, image=None):

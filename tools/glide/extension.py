@@ -347,7 +347,9 @@ def integrate(directory):
         if (const char* hull = engine_bridge::playerShipPak()) canopy::hintPlayerShip(hull);
         else canopy::clearPlayerHint();
     }
-    const canopy::Result cabin = canopy::submit(material, OGLRender.TVertex,
+    if (overlay != frontend::Screen::Count) canopy::leaveView();
+    const canopy::Result cabin = engine_bridge::ownsMfd() || overlay != frontend::Screen::Count
+        ? canopy::Original : canopy::submit(material, OGLRender.TVertex,
         OGLRender.NumberOfTriangles, OpenGL.Texture && !use_two_tex,
         !OpenGL.Texture && !use_two_tex && presentation::fullFlight() && placement::sableExterior());
     if (cabin == canopy::Displayed)
@@ -374,7 +376,10 @@ def integrate(directory):
         presentation::worldBatch(material, OGLRender.TVertex, OGLRender.NumberOfTriangles,
                                  use_two_tex, canopy::wideCockpit(), backdrop);
     presentation::WorldView world(backdrop, spatial);
-    if (remaster && cabin == canopy::Original && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
+    // A benign intervening batch draws normally, but placement can flush
+    // the shared scene target. Explicit state and swap boundaries still flush.
+    const bool place = remaster && cabin == canopy::Original && !canopy::stagingActive();
+    if (place && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
         placement::collectLight(material, OGLRender.TVertex, OGLRender.TColor,
                        OGLRender.TTexture, OGLRender.NumberOfTriangles))
@@ -387,7 +392,7 @@ def integrate(directory):
     const auto launch = art && opaqueWorld &&
         placement::allowPlate(OGLRender.TVertex, OGLRender.NumberOfTriangles)
         ? architecture::launchBay(material, OGLRender.TVertex, OGLRender.NumberOfTriangles) : yard::None;
-    if (remaster && cabin == canopy::Original)
+    if (place)
         placement::batch(material, OGLRender.TVertex, OGLRender.NumberOfTriangles, opaqueWorld && !launch);
     // Preserve placement observations and survey diagnostics while art is off.
     if (remaster && cabin == canopy::Original && OpenGL.Texture && !use_two_tex &&
@@ -449,7 +454,7 @@ def integrate(directory):
                       (material.width == 128 || material.width == 256);
     const bool alphaPanel = OpenGL.Blend && OpenGL.SrcBlend == GL_SRC_ALPHA &&
         (OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA || OpenGL.DstBlend == GL_ONE);
-    if (roomArt && OpenGL.Texture && !use_two_tex &&
+    if (roomArt && cabin == canopy::Original && OpenGL.Texture && !use_two_tex &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
         (alphaPanel || (wall && !OpenGL.Blend)) &&
         (rooms::chart(material, OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture,
@@ -467,7 +472,7 @@ def integrate(directory):
         OGLRender.NumberOfTriangles = 0;
         return;
     }
-    if (remaster && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
+    if (place && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && !Glide.State.DepthBufferWritting &&
         placement::effect(material, OGLRender.TVertex,
             OGLRender.TColor, OGLRender.NumberOfTriangles))

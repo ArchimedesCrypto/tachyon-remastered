@@ -151,7 +151,13 @@ void stress() {
             nextFrame();
             assert(last.age==age);
         }
-        assert(submitPair(p.glass,true,1)==Original);
+        // Recovery expired. Glass alone cannot display the old pose, but
+        // a fresh opaque measurement can complete this frame in reverse.
+        assert(submitPair(p.glass,true,1)==Staging);
+        assert(!cockpitDrawn() && earlyGlassCaptured);
+        assert(submitPair(p.frame,false,1)==Displayed);
+        assert(last.pillar==&p && !last.age);
+        nextFrame();
         exterior();
     }
     std::fprintf(stderr,"stress displayed=%u restored=%u\n",completed,restored);
