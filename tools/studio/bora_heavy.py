@@ -76,7 +76,8 @@ class Forge(Board):
 
     unit = UNIT  # Metres per layout unit. A larger hull can be drawn to a coarser scale.
 
-    def __init__(self, fine, origin):
+    def __init__(self, fine, origin, *, idle=False):
+        self.idle = idle
         super().__init__(fine)
         self.origin = origin
         self.walls = set()
@@ -334,11 +335,12 @@ class Forge(Board):
     # --- Machinery ----------------------------------------------------------------------------
 
     def exhaust(self, x, y, z, r, long=60, rim="Titanium", petals=16):
-        """A thruster bell that opens aft at station y, with a burning throat."""
+        """A thruster bell that opens aft at station y, with optional unlit liner and baffles."""
+        throat = "Ink" if self.idle else "Signal"
         c = (x, 0, z)
         if not self.fine:
             self.lathe(rim, c, "y", [(y - long, r * 0.94), (y - 0.45 * r, r * 1.04), (y, r)], 40, 0, False)
-            self.drum("Signal", (x, y, z), r * 0.87, 1.6, "y", 0, 36)
+            self.drum(throat, (x, y, z), r * 0.87, 1.6, "y", 0, 36)
             return
         self.lathe(
             rim,
@@ -357,7 +359,7 @@ class Forge(Board):
             0.006,
         )
         self.lathe(
-            "Signal",
+            "Titanium" if self.idle else "Signal",
             c,
             "y",
             [
@@ -369,7 +371,7 @@ class Forge(Board):
             ],
             32,
         )
-        self.drum("Signal", (x, y - 0.68 * r, z), r * 0.72, 0.2 * r, "y", 0, 32)
+        self.drum(throat, (x, y - 0.68 * r, z), r * 0.72, 0.2 * r, "y", 0, 32)
         self.ring("Brass", (x, y - 0.42 * r, z), r * 1.09, r * 0.95, 0.16 * r, "y", 0.006, 32)
         self.ring("Ink", (x, y - 0.80 * r, z), r * 1.07, r * 0.9, 0.08 * r, "y", 0.004, 32)
         self.ring("Ink", (x, y - 0.545 * r, z), r * 0.50, r * 0.43, 0.06 * r, "y", 0, 32)
@@ -473,7 +475,7 @@ def flames(origin, spots):
     return [(x * UNIT, (z - origin[1]) * UNIT, r * UNIT) for x, z, r in spots]
 
 
-def weather(paints, seed, spots):
+def weather(paints, seed, spots=(), *, palette=None):
     """Smoked steel, umber oxide and chipped mustard for one hull. Runs inside Blender."""
     import bpy
     import numpy as np
@@ -542,25 +544,47 @@ def weather(paints, seed, spots):
         rough = 0.48 + 0.05 * grit + 0.03 * mottle + 0.12 * soot + 0.16 * rust - 0.13 * bright
         surface(name, base, rough, 0.70 - 0.22 * soot - 0.42 * rust + 0.15 * bright)
 
-    steel("Titanium", "857b6f", 0.10)
-    steel("Ceramic", "aba192", 0.0)
+    if palette:
+        # Heavy fighters use the Ceramic slot for field paint, including Battleaxe olive.
+        bronze, charcoal, field = palette
+        oil = step(cloud(6, 1.6, 0.12) + 0.6 * drift, 0.8, 2.4)
+        panels = np.repeat(np.repeat(rng.uniform(-0.08, 0.08, (8, 8, 1)), 128, 0), 128, 1)
+        for name, code, metal in (("Titanium", charcoal, 0.68), ("Ceramic", field, 0.26),
+                                  ("Brass", bronze, 0.51), ("Ochre", "956a27", 0.33),
+                                  ("Vermilion", "82392b", 0.32)):
+            if name not in paints:
+                continue
+            base = np.array(rgb(code)) * (1 + panels + 0.10 * mottle + 0.07 * grit + 0.05 * fleck)
+            base = blend(base, "814928", 0.38 * rust)
+            base = blend(base, "181512", 0.46 * soot + 0.38 * oil)
+            base = blend(base, "aca08a", 0.56 * bright)
+            rough = 0.57 + 0.06 * grit + 0.18 * rust + 0.10 * soot - 0.24 * oil - 0.19 * bright
+            alloy = metal * (1 - 0.54 * rust - 0.24 * soot - 0.18 * oil)
+            if name == "Vermilion":
+                # Author the small trim texture at its native flight resolution.
+                base = base.reshape(512, 2, 512, 2, 3).mean(axis=(1, 3))
+                bpy.data.images["Vermilion base"].name = "Oxide trim"
+            surface(name, base, rough, alloy + (0.88 - alloy) * bright)
+    else:
+        steel("Titanium", "857b6f", 0.10)
+        steel("Ceramic", "aba192", 0.0)
 
-    # Umber oxide armour: tan where it is rubbed, nearly black where oil collects.
-    rub = step(0.7 * mottle + 0.5 * streak + 0.4 * fleck, 0.2, 2.4)
-    umber = np.array(rgb("6c5641")) * (1 + 0.09 * mottle + 0.06 * grit + 0.05 * fleck)
-    umber = blend(blend(umber, "ab8f6d", 0.55 * rub), "22160e", 0.62 * soot)
-    umber = blend(umber, "85532f", 0.32 * bloom)
-    surface("Brass", umber, 0.52 + 0.05 * grit + 0.14 * soot - 0.10 * rub, 0.52 - 0.2 * soot + 0.12 * rub)
+        # Umber oxide armour: tan where it is rubbed, nearly black where oil collects.
+        rub = step(0.7 * mottle + 0.5 * streak + 0.4 * fleck, 0.2, 2.4)
+        umber = np.array(rgb("6c5641")) * (1 + 0.09 * mottle + 0.06 * grit + 0.05 * fleck)
+        umber = blend(blend(umber, "ab8f6d", 0.55 * rub), "22160e", 0.62 * soot)
+        umber = blend(umber, "85532f", 0.32 * bloom)
+        surface("Brass", umber, 0.52 + 0.05 * grit + 0.14 * soot - 0.10 * rub, 0.52 - 0.2 * soot + 0.12 * rub)
 
-    chips = step(0.8 * fleck + 0.5 * mottle + 0.4 * grit, 1.0, 2.0)
-    grime = 0.55 * step(drift + 0.5 * streak + 0.3 * mottle, 0.1, 2.2)
-    for name, code in (("Ochre", "bd8a24"), ("Vermilion", "8c342a")):
-        if name not in paints:
-            continue
-        coat, wear = freight_paint(code)
-        coat = coat * (1 + 0.06 * fleck)
-        swap(name, "Base Color", blend(blend(coat, "5b4a38", 0.7 * chips), "2e2115", grime))
-        swap(name, "Roughness", wear[::2, ::2], False)
+        chips = step(0.8 * fleck + 0.5 * mottle + 0.4 * grit, 1.0, 2.0)
+        grime = 0.55 * step(drift + 0.5 * streak + 0.3 * mottle, 0.1, 2.2)
+        for name, code in (("Ochre", "bd8a24"), ("Vermilion", "8c342a")):
+            if name not in paints:
+                continue
+            coat, wear = freight_paint(code)
+            coat = coat * (1 + 0.06 * fleck)
+            swap(name, "Base Color", blend(blend(coat, "5b4a38", 0.7 * chips), "2e2115", grime))
+            swap(name, "Roughness", wear[::2, ::2], False)
 
     for name, code, metallic, roughness in (
         ("Ink", "1b1816", 1.0, 1.0),
@@ -572,6 +596,9 @@ def weather(paints, seed, spots):
         shader.inputs["Metallic"].default_value = metallic
         shader.inputs["Roughness"].default_value = roughness
     paints["Glass"].node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.45
+
+    if palette:
+        return  # Keep the small navigation lamps independent of the unlit bells.
 
     # White-hot core, amber body and a red rim, wrapped round every exhaust axis.
     n = 512

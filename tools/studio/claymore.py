@@ -11,13 +11,12 @@ Stations are in layout units of 1.104 cm. Y starts just ahead of the nose.
 
 from math import cos, sin, tau
 
-from .bora_heavy import RUST, STEEL, TILING, Forge, flames, oval, weather
+from .bora_heavy import RUST, STEEL, TILING, Forge, oval, weather
 from .sable import Face, both, flip, mix
 
 ORIGIN = (691.0, -10.0)  # Layout station and height placed at the studio origin.
 SIDE = (184.0, -99.0)
 CENTER = (0.0, 58.0)
-SPOTS = flames(ORIGIN, [(SIDE[0], SIDE[1], 54), (-SIDE[0], SIDE[1], 54), (*CENTER, 44)])
 PALE = (("Ceramic", 0.50), ("Titanium", 0.44), ("Brass", 0.06))
 SMOKE = (("Titanium", 0.84), ("Brass", 0.16))
 
@@ -25,7 +24,7 @@ __all__ = ["TILING", "build", "dress"]
 
 
 def dress(paints):
-    weather(paints, 33809, SPOTS)
+    weather(paints, 33809, palette=("3f3023", "363332", "5c554e"))
 
 
 def side_box(flat):
@@ -512,7 +511,7 @@ def keel(k):
 
 
 def build(fine):
-    k = Forge(fine, ORIGIN)
+    k = Forge(fine, ORIGIN, idle=True)
     nose(k)
     spine(k)
     stern(k)

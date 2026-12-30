@@ -11,21 +11,20 @@ Stations are in layout units of 1.104 cm. Y starts at the tip of the cockpit.
 
 from math import cos, sin, tau
 
-from .bora_heavy import RUST, STEEL, TILING, Forge, flames, oval, weather
+from .bora_heavy import RUST, STEEL, TILING, Forge, oval, weather
 from .sable import Face, both, flip
 
 ORIGIN = (572.0, -8.0)  # Layout station and height placed at the studio origin.
 GUN = (447.0, -200.0)
 KEEL = -205.0
 TAIL = -6.0
-SPOTS = flames(ORIGIN, [(0, TAIL, 29), (0, KEEL, 30), (GUN[0], GUN[1], 37), (-GUN[0], GUN[1], 37)])
 PALE = (("Ceramic", 0.62), ("Titanium", 0.3), ("Brass", 0.08))
 
 __all__ = ["TILING", "build", "dress"]
 
 
 def dress(paints):
-    weather(paints, 27101, SPOTS)
+    weather(paints, 27101, palette=("453524", "3e3938", "456d39"))
 
 
 def head(k):
@@ -475,7 +474,7 @@ def keel(k):
 
 
 def build(fine):
-    k = Forge(fine, ORIGIN)
+    k = Forge(fine, ORIGIN, idle=True)
     head(k)
     cockpit(k)
     spine(k)
