@@ -3,8 +3,8 @@
 #include "bolts.h"
 #include "driver_effects.h"
 #include "impacts.h"
-#include "airframe.h"
 #include "scene.h"
+#include "layout.h"
 #include "GLRender.h"
 
 namespace bolts {
@@ -17,7 +17,7 @@ unsigned submitted[Families][4]={}, missed[Families][4]={};
 
 bool prepare() {
     if (tried) return program!=0;
-    if (!api.programInfo) return false;
+    if (!api.setMatrix && !api.load()) return false;
     tried=true;
     const std::string fragment=std::string(impacts::common)+impacts::boltBody;
     program=impacts::prepare(api,impacts::boltVertex,fragment.c_str(),[](GLuint id) {
@@ -120,20 +120,12 @@ bool additiveState() {
 bool draw(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c,
           const TTextureStruct* uv,long count) {
     const Effect shot=identify(key,count);
-    if (!shot.pass || !plates::enabled() || !airframe::available() || !OpenGL.WindowHeight ||
-        Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
-        Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT ||
-        !additiveState()) return false;
+    if (!shot.pass || !presentation::remastered() || !plates::enabled()) return false;
     light::Bounds b;
-    const bool ok=b.collect(v,c,uv,count) && render(shot,b,v,c,uv,count);
-    auto& shown=submitted[shot.family][shot.pass];
-    auto& failed=missed[shot.family][shot.pass];
-    if (ok) ++shown; else ++failed;
-    const unsigned seen=shown+failed;
-    if (seen==1 || (ok && shown==1) || seen%1000==0) {
-        GlideMsg("Pulse: pass=%u shown=%u fallback=%u family=%u width=%.3f height=%.3f length=%.3f\n",
-                 unsigned(shot.pass),shown,failed,unsigned(shot.family),b.dx.width(),b.dy.width(),b.dz.width());
-    }
+    const bool ok=OpenGL.WindowHeight && Glide.WindowWidth==640 && Glide.WindowHeight==480 &&
+        Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT && additiveState() &&
+        b.collect(v,c,uv,count) && render(shot,b,v,c,uv,count);
+    ++(ok ? submitted : missed)[shot.family][shot.pass];
     return ok;
 }
 
@@ -141,7 +133,13 @@ void release() {
     if (program) api.deleteProgram(program);
     program=0;
     tried=false;
-    for (int f=0;f<Families;++f)
-        for (int i=0;i<4;++i) submitted[f][i]=missed[f][i]=0;
+    const char* names[Families]={"cyan","amber","crimson","violet","green"};
+    for (int f=0;f<Families;++f) {
+        auto& s=submitted[f];
+        auto& m=missed[f];
+        GlideMsg("Bolts: family=%s shown=%u fallback=%u trail=%u tip=%u halo=%u\n",
+                 names[f],s[Trail]+s[Tip]+s[Halo],m[Trail]+m[Tip]+m[Halo],s[Trail],s[Tip],s[Halo]);
+        for (int i=0;i<4;++i) s[i]=m[i]=0;
+    }
 }
 } // namespace bolts

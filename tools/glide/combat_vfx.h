@@ -149,13 +149,19 @@ void main() {
         gl_FragColor=vec4(energy*tint.rgb/gain,gain*tint.a);
         return;
     }
-    vec2 p=uv*2.0-1.0;
-    float r=length(p), x=uv.x, y=p.y, smoke=0.0;
+    vec2 chart=(effect==6 || effect==3) ? projective.xy/projective.z : uv;
+    vec2 p=chart*2.0-1.0;
+    float r=length(p), x=chart.x, y=p.y, smoke=0.0;
     float px=fwidth(y);
     if (max(abs(p.x),abs(p.y))>=1.0 || tint.a<=0.0) discard;
     vec3 light;
     if (effect==8) light=beacon(r,max(fwidth(p.x),px));
-    else if (layer==1 && effect==7) {
+    else if (effect==4 && layer==1) {
+        smoke=(1.0-smoothstep(.28,.98,r))*(.24+.54*cloud(p*4.0));
+        light=vec3(.61,.67,.74)*smoke;
+    } else if (effect==4 && layer==2) {
+        light=(vec3(1.6,1.3,.91)*bell(r,.4)+vec3(.72)*star(p))*(1.0-.83*u);
+    } else if (layer==1 && effect==7) {
         float streak=bell(y,.064-.046*x)*bell(x-.32,.32);
         light=vec3(2.2,1.05,.29)*streak+vec3(1.2,.8,.43)*bell(y,.19)*bell(x-.21,.08);
     } else if (layer==2 && effect==7) {
