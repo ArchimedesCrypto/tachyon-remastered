@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "id": "sistine_barge",
+  "revision": "r01",
+  "label": "Sistine Barge",
+  "type": "flight-study",
+  "source": "Original Blender geometry and materials for this project",
+  "reference": "Studio CAD stations",
+  "units": "m",
+  "axes": {
+    "up": "+Y",
+    "forward": "+Z"
+  },
+  "levels": [
+    {
+      "id": "near",
+      "min_height_px": 165,
+      "triangles": 120000
+    },
+    {
+      "id": "far",
+      "min_height_px": 0,
+      "triangles": 9000
+    }
+  ],
+  "bounds_m": [
+    143.383,
+    85.864,
+    211.685
+  ],
+  "max_texture": 1024,
+  "required_materials": [
+    "Titanium",
+    "Ceramic",
+    "Ochre",
+    "Ink",
+    "Pearl",
+    "Glass",
+    "Drive",
+    "Signal"
+  ],
+  "anchors": {
+    "bow": [
+      0,
+      -99.346,
+      -25
+    ],
+    "marker": [
+      0,
+      0,
+      42.927
+    ],
+    "exhaust.port": [
+      47,
+      105.8375,
+      -31
+    ],
+    "exhaust.starboard": [
+      -47,
+      105.8375,
+      -31
+    ]
+  }
+}
