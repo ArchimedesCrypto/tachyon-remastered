@@ -47,7 +47,7 @@ SWEEP = r"""
     onFlush();
     begin();
     send(Alternate,0x42ae03,desc);
-    CHECK(queue(desc) && count==1 && claims().count==1 && miniatureInstance.asset.mesh!=pending[0].asset.mesh);
+    CHECK(queue(desc) && count==1 && claims().count==1 && miniatureInstance.asset.mesh==pending[0].asset.mesh);
     close();
     onSwap();
     CHECK(!claims().count && !replaced());
@@ -188,6 +188,7 @@ class TargetMfd(unittest.TestCase):
             bridge = (INCLUDE / "engine_bridge.cpp").read_text()
             fixture = fixture.replace('#include "engine_bridge.cpp"', bridge + '\n#include "world_hulls.h"')
             fixture = fixture.replace("constexpr Word first=", "const Word first=")
+            fixture = fixture.replace("constexpr Word yardFirst=", "const Word yardFirst=")
             fixture = re.sub(r"0x(?:52|55|58|62|66|6b)[0-9a-f]{4}\b",
                              lambda m: f"(unsigned(hostData)+{m[0]}-0x520000)", fixture)
             fixture = "alignas(16) static unsigned char hostData[0x1a0000];\n" + fixture
