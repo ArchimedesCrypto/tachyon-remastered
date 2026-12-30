@@ -125,6 +125,7 @@ SOURCES = (
     "aurora.h",
     "plasma.h",
     "engine_bridge.h",
+    "target_mfd_bridge.h",
     "engine_bridge.cpp",
     "engine_render.h",
     "engine_catalog.h",

@@ -320,7 +320,7 @@ inline int Resident::lod(float focal,float nearZ) const {
 
 // Keep the driver's pixel-space projection and depth range. After division
 // the third coordinate is exactly Glide's reciprocal W.
-inline void draw(const Instance& i) {
+inline void draw(const Instance& i,bool miniature=false) {
     constexpr GLenum framebufferSRGB=0x8DB9;
     const GLboolean srgb=glIsEnabled(framebufferSRGB);
     glPushAttrib(GL_ALL_ATTRIB_BITS);
@@ -363,7 +363,7 @@ inline void draw(const Instance& i) {
         glGetIntegerv(GL_CURRENT_PROGRAM,&previous);
         api.use(mesh.program);
         api.setVector(mesh.lens,i.cx,i.cy,i.focal);
-        const Level& level=mesh.levels[mesh.lod(i.focal,i.nearZ)];
+        const Level& level=mesh.levels[miniature ? 0 : mesh.lod(i.focal,i.nearZ)];
         PartMaps maps;
         const float gain=brightness();
         for (unsigned pass=0;pass<2;++pass) {

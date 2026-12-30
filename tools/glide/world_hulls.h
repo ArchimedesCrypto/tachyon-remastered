@@ -241,6 +241,28 @@ struct Landmarks {
     }
 };
 
+// The inset has one target, independent of exterior tracks or screen overlap.
+struct MiniatureHistory {
+    Frame last{};
+    unsigned seen=0;
+    bool valid=false;
+
+    bool update(Frame& pose,bool oriented,unsigned frame) {
+        if (pose.worldIndex!=last.worldIndex || frame-seen>3) valid=false;
+        seen=frame;
+        if (oriented) {
+            last=pose;
+            valid=true;
+        } else if (valid) {
+            pose.across=last.across;
+            pose.up=last.up;
+            pose.forward=last.forward;
+            return true;
+        }
+        return false;
+    }
+};
+
 struct Group : Landmarks {
     bool miniature=false;
     Mask owners{};
@@ -425,7 +447,8 @@ struct Group : Landmarks {
         return select(0);
     }
 
-    bool fit(Frame& pose) const {
+    bool fit(Frame& pose,bool* oriented=nullptr) const {
+        if (oriented) *oriented=false;
         const auto width=box.right-box.left, height=box.bottom-box.top;
         if (!box.valid() || nearest>40*farthest || width<=0 || height<=0) return false;
         // A narrow fragment still needs a rigid landmark fit. Never extend
@@ -463,8 +486,8 @@ struct Group : Landmarks {
             pose.worldIndex=selected;
             pose.worldExtent=hi-lo;
             const auto& g=geometry[p.source];
-            if (g.repeated) rigid(pose,g);
-            else orient(pose,g.span,true);
+            const unsigned support=g.repeated ? rigid(pose,g) : orient(pose,g.span,true);
+            if (oriented) *oriented=support!=0;
             return true;
         }
         const Landmarks* card=this;

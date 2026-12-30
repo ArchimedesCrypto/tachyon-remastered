@@ -44,6 +44,11 @@ inline FrameClaims& claims() {
     return frame;
 }
 inline bool active() { return claims().enabled; }
+inline bool& mfdScope() {
+    static bool inside=false;
+    return inside;
+}
+inline bool ownsMfd() { return active() && mfdScope(); }
 inline bool claimsStations() { return active(); }
 inline bool replacedThisFrame(const char* path) {
     const auto& frame=claims();

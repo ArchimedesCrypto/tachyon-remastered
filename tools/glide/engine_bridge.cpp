@@ -2,6 +2,7 @@
 #include "engine_render.h"
 #include "layout.h"
 #include "drive.h"
+#include "target_mfd_bridge.h"
 #include "engine_catalog.h"
 #include <bcrypt.h>
 #include <cstdio>
@@ -13,7 +14,7 @@ namespace {
 using Word = unsigned;
 static_assert(sizeof(void*)==4,"x86 only");
 constexpr char pin[]="59f7a2a1fc362ee3ced8b7bacf9be7219fe6d39ca681f9b86d8ed994a12f14eb";
-enum Event { Dispatch, Scene, Single, Model, Alternate, Basis, Multipart, Queue, Flush, Leave };
+enum Event { Dispatch, Scene, Single, Model, Alternate, Basis, Multipart, Queue, Flush, MfdEnter, Leave, MfdLeave };
 struct Site {
     Word address, length;
     const char* digest;
@@ -28,7 +29,9 @@ Site sites[]={
     {0x4b4f92,5,"cd79280d6ec46274bf16afd25e4925e2198a8423458947fdf734d1cba8807b41"},
     {0x4b500c,6,"396182761064df33e4aaea2d92a92bb4b1f767eb4a928b0403a97c1b0ef16907"},
     {0x4b4f26,5,"03be7d8fbf4064517e8928aafadfa8f1155f2690789162e5fd95190ea4723659"},
-    {0x4babf0,6,"f7e1ddc44f06446b342c0024edaa6a08964fca5ce4a8ed7e484f888c0ff81aa0"}
+    {0x4babf0,6,"f7e1ddc44f06446b342c0024edaa6a08964fca5ce4a8ed7e484f888c0ff81aa0"},
+    // HUD call to 42AC10. Wrap the call so all early returns leave the scope.
+    {0x42c74c,5,"b87474d60677f81d06a385c35ba35e9cef5aa39a1b021c2489ace835170169a1"}
 };
 
 bool matches(const void* data,Word size,const char* expected) {
@@ -78,9 +81,14 @@ Word swaps=0;
 bool tracing=false;
 
 
-Slot* load(const char* path) {
+Slot miniatureSlot{};
+target_mfd::Scope mfd{};
+Instance miniatureInstance{};
+Slot* load(const char* path,bool miniature=false) {
     Slot* victim=nullptr;
-    for (auto& slot:cache) {
+    Slot* pool=miniature ? &miniatureSlot : cache;
+    for (unsigned j=0;j<(miniature ? 1u : _countof(cache));++j) {
+        auto& slot=pool[j];
         if (slot.path && !strcmp(slot.path,path)) {
             slot.used=++tick;
             return &slot;
@@ -108,8 +116,8 @@ Slot* load(const char* path) {
     return victim;
 }
 
-bool single(const catalog::Entry& e,Asset& result) {
-    auto slot=load(e.packFile);
+bool single(const catalog::Entry& e,Asset& result,bool miniature=false) {
+    auto slot=load(e.packFile,miniature);
     if (!slot) return false;
     result={};
     result.mesh=&slot->mesh;
@@ -118,7 +126,8 @@ bool single(const catalog::Entry& e,Asset& result) {
     return true;
 }
 
-enum Context { Unknown,MainWorld,SingleObject,DirectModel,Shipyard,Assembly };
+enum RenderContext { Unknown,MainWorld,SingleObject,DirectModel,Shipyard,Assembly,TargetMfd };
+using Context=RenderContext;
 struct Capture {
     Context context;
     Word object,category,descriptor;
@@ -338,6 +347,52 @@ bool assembly(Capture& c) {
     return t.accepted;
 }
 
+// Validate the callback's complete linked list before suppressing its first
+// queue entry. Never accept an unrelated child or a cyclic/incomplete chain.
+bool linkedParts(const Module& root) {
+    __try {
+        Word object=root.root;
+        for (int n=1;(object=read<Word>(object+0xd8))!=0;++n) {
+            if (n>=root.study->count || mfd.count==_countof(mfd.children)) return false;
+            Capture child{};
+            child.object=root.root;
+            child.descriptor=object+0x18;
+            child.instance.modelPtr=read<Word>(object+0x58);
+            Module part{};
+            if (!child.instance.modelPtr || !resolveModule(child,part) ||
+                part.root!=root.root || part.study!=root.study) return false;
+            mfd.children[mfd.count++]=child.descriptor;
+        }
+        return true;
+    } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+
+bool admitMfd(const Capture& c) {
+    if (c.descriptor!=mfd.descriptor) return false;
+    auto i=c.instance;
+    const auto* e=catalog::find(c.name);
+    if (!e) return false;
+    if (e->kind<=catalog::SingleWorld) {
+        if (mfd.linked) return false;
+        if (!single(*e,i.asset,true)) {
+            for (const auto& v:catalog::variants)
+                if (!strcmp(v.pak,e->pak) && single(v,i.asset,true)) break;
+        }
+    } else {
+        Module module{};
+        if (!resolveModule(c,module) || !module.direct || (mfd.linked && !linkedParts(module))) return false;
+        const auto& a=*module.study;
+        if (e!=&catalog::entries[catalog::parts[a.first].pak]) return false;
+        auto slot=load(a.packFile,true);
+        if (!slot) return false;
+        for (int j=0;j<3;++j) i.asset.axes[4*j]=a.scale[j];
+        i.asset.mesh=&slot->mesh;
+    }
+    if (!target_mfd::fit(i)) return false;
+    miniatureInstance=i;
+    return true;
+}
+
 bool hangar(const Instance& i) {
     if (!(i.focal>=160 && i.focal<=2048 && std::abs(i.cx-320)<=96 &&
           std::abs(i.cy-240)<=80 && i.nearZ>0 && i.farZ>i.nearZ)) return false;
@@ -415,7 +470,7 @@ void capture(Word desc,Word part) {
         i.focal=float(read<int>(0x6b0834));
         i.nearZ=unit*read<int>(0x666ae4);
         i.farZ=unit*read<int>(0x666ae8);
-        c.ready=(c.context==MainWorld && c.category<3) || c.context==SingleObject || c.context==Shipyard;
+        c.ready=(c.context==MainWorld && c.category<3) || c.context==TargetMfd || c.context==SingleObject || c.context==Shipyard;
     } __except(EXCEPTION_EXECUTE_HANDLER) { c.ready=false; }
 }
 
@@ -425,7 +480,7 @@ void trace(const Capture& c) {
     File f(fopen("OpenGLid.log","a"),fclose);
     if (!f) return;
     const auto& i=c.instance;
-    const char* names[]={"Unknown","MainWorld","SingleObject","DirectModel","Shipyard"};
+    const char* names[]={"Unknown","MainWorld","SingleObject","DirectModel","Shipyard","Assembly","TargetMfd"};
     fprintf(f.get(),"Bridge: ctx=%s obj=%08x pak=%.31s model=%08x suppress=%d view=%u lens=%g,%g,%g\n",
         names[c.context],c.object,c.name,i.modelPtr,c.accepted,generation,i.cx,i.cy,i.focal);
 }
@@ -441,6 +496,15 @@ bool shipyardDescriptor(Word desc) {
 bool observe(const Registers& r) {
     auto& c=current;
     switch (r.event) {
+    case MfdEnter:
+        c={};
+        mfdScope()=true;
+        mfd.begin(r.stack[0],r.stack[1]);
+        break;
+    case MfdLeave:
+        mfdScope()=false;
+        c={};
+        break;
     case Scene:
         onFlush();
         count=drawn=0;
@@ -468,7 +532,12 @@ bool observe(const Registers& r) {
         c.object=r.stack[1];
         break;
     case Model: case Alternate:
-        if (r.event==Alternate && r.stack[0]==0x486119 && shipyardDescriptor(r.stack[1])) {
+        if (mfdScope()) {
+            c={};
+            if (r.event!=Alternate || !mfd.dispatch(r.stack[0],r.stack[1])) return false;
+            c.context=TargetMfd;
+            c.object=mfd.target;
+        } else if (r.event==Alternate && r.stack[0]==0x486119 && shipyardDescriptor(r.stack[1])) {
             c.context=Shipyard;
             c.object=r.stack[1]-0x118;
         } else if (!c.object || c.context==Shipyard || r.stack[0]==0x4860d5 ||
@@ -488,18 +557,37 @@ bool observe(const Registers& r) {
         if (!c.descriptor || r.stack[5]!=c.descriptor) return false;
         if (!c.decided) {
             c.decided=true;
+            if (c.context==TargetMfd) {
+                if (!mfd.decided) {
+                    mfd.decided=true;
+                    mfd.accepted=active() && c.ready && context && context==wglGetCurrentContext() && admitMfd(c);
+                    if (!mfd.accepted) ++mfd.fallback;
+                }
+                c.accepted=mfd.accepted && !mfd.flushed;
+                if (!c.accepted) ++mfd.rejected;
+                trace(c);
+                return c.accepted;
+            }
             c.accepted=active() && c.ready && context && context==wglGetCurrentContext() &&
                 replace(c);
             if (!c.accepted) ++totals.fallback;
             trace(c);
         }
-        if (c.accepted && c.npc && additive(r.ebx)) {
+        if (c.accepted && c.context!=TargetMfd && c.npc && additive(r.ebx)) {
             ++totals.npcPreserved;
             return false;
         }
-        if (c.accepted) ++totals.suppressed;
+        if (c.accepted && c.context!=TargetMfd) ++totals.suppressed;
         return c.accepted;
     case Flush:
+        if (mfdScope()) {
+            if (r.stack[0]==0x42ae14 && mfd.accepted && !mfd.flushed && context==wglGetCurrentContext()) {
+                target_mfd::render(miniatureInstance);
+                mfd.flushed=true;
+                ++mfd.ok;
+            }
+            break;
+        }
         onFlush();
         if (c.context==SingleObject) c={};
         break;
@@ -508,7 +596,7 @@ bool observe(const Registers& r) {
 }
 
 BYTE* code=nullptr;
-Word installed=0, resume[Leave+1];
+Word installed=0, resume[MfdLeave+1];
 void __cdecl route(Registers* r) {
     Word next=resume[r->event];
     if (GetCurrentThreadId()==owner) {
@@ -580,13 +668,18 @@ bool attach() {
         enter(p,j);
         p+=7;
         resume[j]=Word(p);
-        if (j==Queue) {
+        if (j==Queue || j==MfdEnter) {
             // Caller owns all arguments and discards the result. Only the
             // stock path should reserve queue space or count submitted faces.
             Word delta;
             memcpy(&delta,s.saved+1,4);
             branch(p,s.address+5+delta,0xe8);
             p+=5;
+            if (j==MfdEnter) {
+                enter(p,MfdLeave);
+                p+=7;
+                resume[MfdLeave]=Word(p);
+            }
         } else if (j==Dispatch) {
             memcpy(p,s.saved,3);
             enter(p+3,Leave);
@@ -687,8 +780,9 @@ void onFlush() {
 }
 void summary() {
     File f(fopen("OpenGLid.log","a"),fclose);
-    if (f) fprintf(f.get(),"Bridge summary: active=%d singles=%u assemblies=%u shipyard=%u hangar=%u suppressed=%u fallback=%u\n",
-        active(),totals.singles,totals.assemblies,totals.shipyard,totals.hangar,totals.suppressed,totals.fallback);
+    if (f) fprintf(f.get(),"Bridge summary: active=%d singles=%u assemblies=%u shipyard=%u hangar=%u suppressed=%u fallback=%u mfd_ok=%u mfd_fallback=%u mfd_rejected=%u\n",
+        active(),totals.singles,totals.assemblies,totals.shipyard,totals.hangar,totals.suppressed,totals.fallback,
+        mfd.ok,mfd.fallback,mfd.rejected);
     if (f) fprintf(f.get(),"Bridge thrusters: hulls=%u emitters=%u boost=%u npcPreserved=%u\n",
         totals.hulls,totals.emitters,totals.boost,totals.npcPreserved);
 }
@@ -710,6 +804,10 @@ void shutdown() {
     claims().enabled=tracing=false;
     totals={};
     for (auto& o:occupied) o={};
+    mfd={};
+    mfdScope()=false;
+    if (miniatureSlot.path && context==wglGetCurrentContext()) miniatureSlot.mesh.release();
+    miniatureSlot.path=nullptr;
     swaps=0;
     while (installed) {
         if (!patch(sites[installed-1],nullptr)) return;

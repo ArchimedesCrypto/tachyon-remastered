@@ -154,7 +154,7 @@ class TargetDial(unittest.TestCase):
             first_bounds = {}
             for index, (name, row) in enumerate(zip(names, rows, strict=True)):
                 with self.subTest(name=name, view="small" if index % 2 else "normal"):
-                    owner, replaced, x, y, w, h, pixels, escaped, error = map(int, row.split())
+                    owner, replaced, x, y, w, h, pixels, escaped, error, radius_milli = map(int, row.split())
                     fill = max(w / (85 * 4.5), h / (75 * 4.5))
                     print(name, row, f"fill={fill:.1%}")
                     self.assertEqual((escaped, error), (0, 0))
@@ -165,14 +165,16 @@ class TargetDial(unittest.TestCase):
                         continue
                     self.assertEqual(replaced, int(name != "poseidon"))
                     self.assertGreater(pixels, 500)
+                    # A long hull viewed end-on can occupy a small fraction of its sphere.
+                    if name in PAIRED_TARGETS or name == "heavy_freighter":
+                        self.assertLessEqual(radius_milli, 32431)
                     if name in PAIRED_TARGETS:
                         self.assertEqual(owner, list(world.HULL_FILES).index(name))
-                        self.assertTrue(.78 < fill < .90)
                         bounds_px = (x, y, w, h)
                         baseline = first_bounds.setdefault(name, bounds_px)
                         for actual, expected in zip(bounds_px, baseline, strict=True):
                             self.assertAlmostEqual(actual, expected, delta=2)
-                    else:
+                    elif name != "heavy_freighter":
                         self.assertTrue(.3 < fill < .95)
                     tolerance = 9 if name in PAIRED_TARGETS else 45
                     self.assertLess(abs(x - (480 + 49.5 * 4.5)), tolerance)
@@ -259,6 +261,7 @@ int main() {
         std::vector<unsigned> pixels(width*height);
         glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
         int left=width,right=0,low=height,high=0,lit=0,escaped=0;
+        double radius=0;
         for (int i=0;i<width*height;++i) if (pixels[i]&0xffffff) {
             ++lit;
             const int x=i%width,y=i/width;
@@ -267,10 +270,11 @@ int main() {
             if (y<low) low=y;
             if (y>high) high=y;
             const double u=(x+.5-480)/4.5,v=480-(y+.5)/4.5;
+            radius=std::fmax(radius,std::hypot(u-49.5,v-406.5));
             if (u<7 || u>92 || v<369 || v>444) ++escaped;
         }
-        printf("%d %d %d %d %d %d %u\n",(left+right)/2,(low+high)/2,
-               right-left+1,high-low+1,lit,escaped,glGetError());
+        printf("%d %d %d %d %d %d %u %d\n",(left+right)/2,(low+high)/2,
+               right-left+1,high-low+1,lit,escaped,glGetError(),int(radius*1000+.5));
     }
     placement::release();
     wglMakeCurrent(nullptr,nullptr);

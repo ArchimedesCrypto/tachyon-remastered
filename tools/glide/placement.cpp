@@ -50,6 +50,7 @@ world_hulls::Group scenery, parkedStation;
 station_trace::Trace stationTrace;
 static const char* boundary="flush";
 world_hulls::History history;
+world_hulls::MiniatureHistory miniatureHistory;
 std::vector<world_hulls::Group> course;
 struct WorldStats {
     unsigned groups=0, ambiguous=0, geometry=0, blocked=0, drawFailed=0, drawn=0, staging=0;
@@ -679,6 +680,7 @@ static bool orionGap(const materials::Key& raw,const TVertexStruct* v,long count
 
 void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool eligible) {
     if (mode()==Disabled) return;
+    if (engine_bridge::ownsMfd()) return;
     BatchScope current(OpenGL.Texture ? raw.tag : 0);
     const bool miniature=targetMfd(v,count);
     if (scenery.triangles && scenery.miniature!=miniature) flushAll("camera");
@@ -1252,7 +1254,8 @@ static bool drawWorld(const world_hulls::Group& group) {
     const int resolved=group.resolve();
     if (!group.miniature && resolved>=0) for (const auto& kit:world_hulls::stations)
         if (resolved==int(kit.index)) return drawStation(group);
-    const bool fit=group.fit(pose);
+    bool oriented=false;
+    const bool fit=group.fit(pose,&oriented);
     int index=fit ? int(pose.worldIndex) : resolved;
     if (index<0 && !group.miniature) {
         if (auto* prior=history.shared(group,frameNumber)) index=int(prior->pose.worldIndex);
@@ -1306,7 +1309,7 @@ static bool drawWorld(const world_hulls::Group& group) {
         return false;
     }
     // Preserve measured depth but use the entire dial as the optical frame.
-    // airframe fits the rotated corners uniformly and intersects the GL scissor.
+    if (group.miniature) held=miniatureHistory.update(pose,oriented,frameNumber);
     Box pane=targetPane;
     pane.nearQ=group.box.nearQ;
     pane.farQ=group.box.farQ;
@@ -1918,6 +1921,7 @@ void release() {
     stationPass={};
     stationStats={};
     history={};
+    miniatureHistory={};
     course.clear();
     exterior={};
     traffic={};
