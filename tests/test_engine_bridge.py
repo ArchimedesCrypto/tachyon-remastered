@@ -110,13 +110,26 @@ int main() {
     const BYTE image[]="synthetic image";
     CHECK(compatible(0x400000,image,sizeof image,"IMAGE_HASH"));
     CHECK(!compatible(0x400000,image,sizeof image,pin));
+    CHECK(!compatible(0x400000,image,sizeof image,steamPin));
     CHECK(!compatible(0x500000,image,sizeof image,"IMAGE_HASH"));
+    const CodeSpan syntheticSpan[]={{Word(image),sizeof image,"IMAGE_HASH"}};
+    CHECK(matchesCodeSpans(syntheticSpan,1));
+    const CodeSpan badSpan[]={{Word(image),sizeof image,pin}};
+    CHECK(!matchesCodeSpans(badSpan,1));
     SetEnvironmentVariableA("TACHYON_ENGINE_BRIDGE","0");
     CHECK(!compatible(0x400000,image,sizeof image,"IMAGE_HASH"));
     init();
     CHECK(!installed);
     SetEnvironmentVariableA("TACHYON_ENGINE_BRIDGE",nullptr);
     CHECK(!verified());
+    remove("OpenGLid.log");
+    init();
+    {
+        File log(fopen("OpenGLid.log","r"),fclose);
+        char line[256]{};
+        CHECK(log && fgets(line,sizeof line,log.get()) && strstr(line,"Bridge init: verified failed"));
+    }
+    remove("OpenGLid.log");
     BYTE* mem=(BYTE*)VirtualAlloc(nullptr,4096,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE);
     CHECK(mem);
     memset(mem,0x90,4096);

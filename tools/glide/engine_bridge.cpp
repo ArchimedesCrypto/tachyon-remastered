@@ -14,6 +14,15 @@ namespace {
 using Word = unsigned;
 static_assert(sizeof(void*)==4,"x86 only");
 constexpr char pin[]="59f7a2a1fc362ee3ced8b7bacf9be7219fe6d39ca681f9b86d8ed994a12f14eb";
+constexpr char steamPin[]="3bc4764c43adbebf29c9fe8cbfeb3557ffcfa98a900804a51fe5ff9f20e57170";
+constexpr Word unwrappedLength=1454080;
+constexpr Word steamLength=1806336;
+struct CodeSpan { Word address, size; const char* digest; };
+constexpr CodeSpan codeSpans[]={
+    {0x00401000,0x0c756b,"076b6c19b6d3e6817bfe7639d15fac725cce209219ab59b83f47b27d6948b935"},
+    {0x004c9000,0x0198ee,"69781680094d44617dd2fbc4137b5b28388d6224250ca01c561b15dc42539ef5"},
+    {0x004e3000,0x04af03,"584535c31551985c7aefe63ec981ae2181fd9861461d25abad342d64f8913752"},
+};
 enum Event { Dispatch, Scene, Single, Model, Alternate, Basis, Multipart, Queue, Flush, MfdEnter, Leave, MfdLeave };
 struct Site {
     Word address, length;
@@ -34,16 +43,20 @@ Site sites[]={
     {0x42c74c,5,"b87474d60677f81d06a385c35ba35e9cef5aa39a1b021c2489ace835170169a1"}
 };
 
-bool matches(const void* data,Word size,const char* expected) {
+bool hashHex(const void* data,Word size,char hex[65]) {
     BCRYPT_ALG_HANDLE alg=nullptr;
     BYTE hash[32];
     if (BCryptOpenAlgorithmProvider(&alg,BCRYPT_SHA256_ALGORITHM,nullptr,0)<0) return false;
     auto status=BCryptHash(alg,nullptr,0,(PUCHAR)data,size,hash,sizeof hash);
     BCryptCloseAlgorithmProvider(alg,0);
     if (status<0) return false;
-    char hex[65];
     for (int j=0;j<32;j++) sprintf_s(hex+2*j,65-2*j,"%02x",hash[j]);
-    return !strcmp(hex,expected);
+    return true;
+}
+
+bool matches(const void* data,Word size,const char* expected) {
+    char hex[65];
+    return hashHex(data,size,hex) && !strcmp(hex,expected);
 }
 
 using File=std::unique_ptr<FILE,decltype(&fclose)>;
@@ -52,16 +65,49 @@ bool compatible(Word base,const BYTE* data,Word length,const char* digest) {
     return base==0x400000 && !env("TACHYON_ENGINE_BRIDGE","0") && matches(data,length,digest);
 }
 
-bool verified() {
+bool matchesCodeSpans(const CodeSpan* spans,size_t count) {
+    std::vector<BYTE> buf;
+    for (size_t j=0;j<count;++j) {
+        buf.resize(spans[j].size);
+        SIZE_T n=0;
+        if (!ReadProcessMemory(GetCurrentProcess(),(const void*)spans[j].address,buf.data(),spans[j].size,&n) ||
+            n!=spans[j].size || !matches(buf.data(),spans[j].size,spans[j].digest))
+            return false;
+    }
+    return true;
+}
+
+const char* verifyHost(Word* outBase=nullptr,Word* outLength=nullptr,char outHash[65]=nullptr) {
+    if (outBase) *outBase=0;
+    if (outLength) *outLength=0;
+    if (outHash) outHash[0]=0;
+    if (env("TACHYON_ENGINE_BRIDGE","0")) return nullptr;
+    const Word base=Word(GetModuleHandleW(nullptr));
+    if (outBase) *outBase=base;
+    if (base!=0x400000) return nullptr;
     // The host reserves only 64 KiB for the entire thread stack.
     static wchar_t path[32768];
     DWORD n=GetModuleFileNameW(nullptr,path,_countof(path));
-    if (env("TACHYON_ENGINE_BRIDGE","0") || !n || n>=_countof(path) || Word(GetModuleHandleW(nullptr))!=0x400000) return false;
-    File f(_wfopen(path,L"rb"),fclose);
-    constexpr Word length=1454080;
-    std::vector<BYTE> data(length+1);
-    return f && fread(data.data(),1,data.size(),f.get())==length &&
-        compatible(Word(GetModuleHandleW(nullptr)),data.data(),length,pin);
+    if (n && n<_countof(path)) {
+        File f(_wfopen(path,L"rb"),fclose);
+        if (f) {
+            constexpr Word maxLength=(unwrappedLength>steamLength ? unwrappedLength : steamLength);
+            std::vector<BYTE> data(maxLength+1);
+            const size_t read=fread(data.data(),1,data.size(),f.get());
+            if (outLength) *outLength=Word(read);
+            if (outHash && read<=maxLength) hashHex(data.data(),Word(read),outHash);
+            if (read==unwrappedLength && compatible(base,data.data(),unwrappedLength,pin))
+                return "disk-unwrapped";
+            if (read==steamLength && compatible(base,data.data(),steamLength,steamPin))
+                return "disk-steamstub";
+        }
+    }
+    if (matchesCodeSpans(codeSpans,_countof(codeSpans))) return "memory-code";
+    return nullptr;
+}
+
+bool verified() {
+    return verifyHost()!=nullptr;
 }
 
 Resolver resolver=nullptr;
@@ -655,10 +701,20 @@ bool patch(Site& s,BYTE* destination) {
 }
 
 bool attach() {
-    for (auto& s:sites) {
+    int failedSite=-1;
+    for (size_t j=0;j<_countof(sites);++j) {
+        auto& s=sites[j];
         SIZE_T n=0;
         if (!ReadProcessMemory(GetCurrentProcess(),(void*)s.address,s.saved,s.length,&n) ||
-            n!=s.length || !matches(s.saved,s.length,s.digest)) return false;
+            n!=s.length || !matches(s.saved,s.length,s.digest)) {
+            failedSite=int(j);
+            break;
+        }
+    }
+    if (failedSite>=0) {
+        File f(fopen("OpenGLid.log","a"),fclose);
+        if (f) fprintf(f.get(),"Bridge init: attach failed site=%d addr=0x%08x\n",failedSite,sites[failedSite].address);
+        return false;
     }
     constexpr DWORD size=32*_countof(sites);
     code=(BYTE*)VirtualAlloc(nullptr,size,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
@@ -724,14 +780,30 @@ bool resolveModel(const char* name,Asset& result) {
 void init() {
     if (code) return;
     try {
-        if (!verified()) return;
+        if (env("TACHYON_ENGINE_BRIDGE","0")) return;
+        Word base=0, length=0;
+        char digest[65]{};
+        const char* mode=verifyHost(&base,&length,digest);
+        if (!mode) {
+            File f(fopen("OpenGLid.log","a"),fclose);
+            if (f) fprintf(f.get(),"Bridge init: verified failed base=0x%08x size=%u sha256=%.16s\n",
+                base,length,digest[0] ? digest : "unknown");
+            return;
+        }
         owner=GetCurrentThreadId();
         context=wglGetCurrentContext();
         claims().enabled=!env("TACHYON_ENGINE_BRIDGE","observe");
         traceBudget=(!active() || env("TACHYON_BRIDGE_TRACE","1") ||
             GetFileAttributesA("LabBridge.trace")!=INVALID_FILE_ATTRIBUTES) ? 512 : 0;
-        if (!attach()) { shutdown(); return; }
+        if (!attach()) {
+            File f(fopen("OpenGLid.log","a"),fclose);
+            if (f) fprintf(f.get(),"Bridge init: attach failed mode=%s\n",mode);
+            shutdown();
+            return;
+        }
         tracing=traceBudget!=0;
+        File f(fopen("OpenGLid.log","a"),fclose);
+        if (f) fprintf(f.get(),"Bridge init: active=%d mode=%s\n",active(),mode);
     } catch (...) { shutdown(); }
 }
 
