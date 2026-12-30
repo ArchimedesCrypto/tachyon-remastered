@@ -5,7 +5,7 @@
   "label": "Burkhart 4192 Mineral Mining Vessel",
   "type": "flight-study",
   "source": "Original Blender geometry and materials for this project",
-  "reference": "Studio CAD stations",
+  "reference": "Burkhart 4192 studio CAD stations, 17 modules with three banks of three ore pods",
   "units": "m",
   "axes": {
     "up": "+Y",
