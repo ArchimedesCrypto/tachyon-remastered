@@ -96,8 +96,12 @@ inline Cluster cluster(const Frame& measured) {
             }
         }
     } else {
-        for (int side=-1; side<=1; side+=2)
-            out.nozzles[out.count++]={at.world(side*.375,.02,-6.75),.286*radiusScale};
+        if (const auto* hull=enginesFor(at.hull)) {
+            for (unsigned i=0;i<hull->count;++i) {
+                const auto& s=hull->sockets[i];
+                out.nozzles[out.count++]={at.world(s.x,s.up,-s.aft),s.bore*radiusScale};
+            }
+        }
     }
     return out;
 }

@@ -95,7 +95,7 @@ class WorldRuntime(unittest.TestCase):
             r'"(Lab\w+\.pack)"', (INCLUDE / "airframe.cpp").read_text())))
         self.assertLessEqual(set(flyable.values()), set(revisions.FILES))
         files = set(flyable.values()) | set(world.HULL_FILES.values())
-        self.assertEqual(len(files), 142)
+        self.assertEqual(len(files), 146)
         self.assertLessEqual(files, set(installer.FILES))
 
     @unittest.skipUnless(os.name == "nt" and archive_path() and (CACHE/sources.ARCHIVE.name).exists(),
@@ -130,8 +130,8 @@ class WorldRuntime(unittest.TestCase):
             subprocess.run([exe], cwd=work, check=True, input=data, timeout=30)
 
     def test_inventory(self):
-        self.assertEqual(len(world.HULL_FILES), 131)
-        self.assertEqual(len(installer.FILES), 222)
+        self.assertEqual(len(world.HULL_FILES), 135)
+        self.assertEqual(len(installer.FILES), 226)
         self.assertEqual(len(set(installer.FILES)), len(installer.FILES))
         self.assertEqual(world.SOURCES.keys() | world.VARIANTS.keys(), world.HULL_FILES.keys())
         self.assertLessEqual(set(world.HULL_FILES.values()), set(installer.FILES))
@@ -139,7 +139,7 @@ class WorldRuntime(unittest.TestCase):
         tags = [int(t, 16) for t in re.findall(r"\{0x(\w+)ULL,\d+,\d+,", rows)]
         self.assertEqual(tags, sorted(set(tags)))
         effects = [int(t, 16) for t in re.findall(r"0x(\w+)ULL", (INCLUDE/"effect_keys.h").read_text())]
-        self.assertEqual((len(tags), len(effects)), (23457, 107))
+        self.assertEqual((len(tags), len(effects)), (23974, 107))
         self.assertEqual(len(set(tags+effects)), len(tags)+len(effects))
         self.assertFalse(set(tags+effects) & world.reserved())
         self.assertEqual(list(world.HULL_FILES.values()), re.findall(r'"(Lab_\w+.pack)"', rows))
@@ -187,7 +187,7 @@ class WorldRuntime(unittest.TestCase):
                 for _, (tag, _, _) in extra:
                     self.assertTrue(owners[tag] & (1 << list(world.HULL_FILES).index("ganymede_station")))
             for name, (tag, _, _) in world.textures(entries["MOVEROID.PAK"]):
-                self.assertEqual(tag in keys, name == b"MOVROIDH.PCX")
+                self.assertNotIn(tag, keys)
             for pak, limit in (("ORION", 218), ("WASP", 234)):
                 self.assertFalse(keys & {k[0] for k in mesh(entries[pak+".PAK"], limit)})
             for filename, rows in world.headers(entries):

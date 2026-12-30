@@ -43,7 +43,7 @@ int main() {
 #ifdef _MSC_VER
     static_assert(sizeof(void*)==4, "Expected x86");
 #endif
-    static_assert(STUDY_COUNT==142 && SINGLE_STUDY_COUNT+MULTI_PAK_COUNT==142, "coverage");
+    static_assert(STUDY_COUNT==146 && SINGLE_STUDY_COUNT+MULTI_PAK_COUNT==146, "coverage");
     assert(!find(nullptr) && !find("") && !find("ORION.") && !find("WASP.PAK.PAK"));
     assert(!find("abcdefghijklmnopqrstuvwxyz0123456789"));
     assert(find("sAbLe")==find("WaSp.pAk"));
@@ -99,8 +99,8 @@ class Retail(unittest.TestCase):
                 if ",Single" not in line:
                     continue
                 pak, study, pack = re.findall('"([^"]+)"', line)
-                self.assertNotIn(study, seen)
-                seen.add(study)
+                self.assertNotIn((pak, study), seen)
+                seen.add((pak, study))
                 self.assertEqual(pack, cat.FILES[study])
                 arrays = re.findall(r"\{([^{}]+)\}", line)
                 m, offset, low, high = map(numbers, arrays)
@@ -110,13 +110,21 @@ class Retail(unittest.TestCase):
                 mapped = points @ m.T + offset
                 self.assertTrue(np.isfinite(mapped).all())
                 angle = 0.
-                if study in FLY or study == "claw_fighter":
+                if pak in world.NPC_HULLS:
+                    ref = fleet.retail_hull(entries[pak])[0].reshape(-1, 3)*[-1, 1, 1]
+                    np.testing.assert_allclose(m, np.diag(np.linalg.norm(m, axis=0)))
+                elif study in FLY or study == "claw_fighter":
                     self.assertEqual(pak, FLY.get(study, "CLAW")+".PAK")
                     ref = fleet.retail_hull(entries[pak])[0].reshape(-1, 3)*[-1, 1, 1]
                     if study in FLY:
                         self.assertIn(",SingleFlyable,", line)
                         axes = np.array(fleet.axes(study, points)) @ m.T
                         angle = abs(fleet.angles(study, axes)-fleet.angles(study, fleet.axes(study, ref))).max()
+                elif study in ("independent_piranha", "hajod_barracuda"):
+                    source = world.SOURCES[study]
+                    self.assertEqual(pak, source)
+                    ref = fleet.retail_hull(entries[pak])[0].reshape(-1, 3)*[-1, 1, 1]
+                    np.testing.assert_allclose(m, np.diag(np.linalg.norm(m, axis=0)))
                 else:
                     source = world.SOURCES.get(study) or world.SOURCES[world.VARIANTS[study]]
                     ref = world.reference(entries, source).reshape(-1, 3)
@@ -132,8 +140,8 @@ class Retail(unittest.TestCase):
                 self.assertLess(ratio, .01, study)
                 self.assertLess(pivot, .0005, study)
                 maxima = np.maximum(maxima, [pivot, ratio, angle])
-        self.assertEqual(len(seen), 96)
-        self.assertTrue(FLY.keys() <= seen)
+        self.assertEqual(len(seen), 100)
+        self.assertTrue(FLY.keys() <= {study for _, study in seen})
         print("Max centre, relative span and fleet angle errors", maxima)
 
     def test_ownership_and_offsets(self):
@@ -161,7 +169,8 @@ class Retail(unittest.TestCase):
             for row in table("assemblies"):
                 ocf, study, pack = re.findall('"([^"]+)"', row)
                 seen.add(study)
-                self.assertEqual(pack, world.HULL_FILES[study])
+                expected_pack = world.HULL_FILES["galspan_carrier" if study == "zeus_carrier" else study]
+                self.assertEqual(pack, expected_pack)
                 self.assertEqual(ocf, world.SOURCES[world.VARIANTS.get(study, study)])
                 first, count = map(int, row.split(",")[3:5])
                 data = {**entries, "TRENG.PAK": entries["TRENGN.PAK"]} if ocf == "EDDIE.OCF" else entries
@@ -203,6 +212,6 @@ class Retail(unittest.TestCase):
                     ids[key] = first+j
                 self.assertEqual(len(ids), count)
             self.assertEqual(covered, cat.STARBASES)
-            self.assertEqual(len(seen), 46)
+            self.assertEqual(len(seen), 48)
             singles = {r.split('"')[3] for r in table("entries")+table("variants") if ",Single" in r}
-            self.assertEqual(seen | singles, set(registry.REGISTRY))
+            self.assertEqual(seen | singles, {n for n in registry.REGISTRY if world.SOURCES.get(n) not in world.PASSTHROUGH})

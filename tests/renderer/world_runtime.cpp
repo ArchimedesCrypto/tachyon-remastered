@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Reuse the live driver stubs, GL setup and stock sentinel used for the flyables.
 #include "hull_context.h"
+namespace canopy { void leaveView() {} }
 #include "driver_effects.cpp"
 
 static void effects() {
@@ -133,6 +134,11 @@ static void world(unsigned index,unsigned n,bool fallback) {
         b.key.format=5;
         b.triangles.resize(size);
         assert(fread(b.triangles.data(),sizeof(TVertexStruct),size,stdin)==size);
+    }
+    const bool passthrough=!strcmp(profile.label,"asteroid_mover");
+    if (passthrough) {
+        assert(batches.size()==1 && !world_hulls::identify(batches.front().key));
+        return;
     }
     // Texture alone cannot select a shard or the mover. Reject incomplete
     // pairs and unrelated triangles with a valid upload key.
@@ -305,7 +311,7 @@ int main() {
         }
         printf("Drive %s sockets=%u\n",drive::enginesFor(pose.hull)->name,engines.count);
     }
-    assert(sockets==35);
+    assert(sockets==39);
     unsigned index,n,total=0,first=0;
     while (total<=world_hulls::count && fread(&index,4,1,stdin)==1) {
         assert(fread(&n,4,1,stdin)==1 && n && index<world_hulls::count);

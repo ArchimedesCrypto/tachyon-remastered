@@ -327,7 +327,7 @@ def palettes(src):
         paint(re.search(pattern, lettering)[1])
         for pattern in (
             r"box.top==240 \? Paint\{[^}]+\} : Paint(\{[^}]+\})",
-            r"return (\{[^}]+\});\s*\}\s*void letter\(",
+            r"return (\{[^}]+\});\s*\}\s*(?:double snap\(|void letter\()",
         )
     ]
     weight = float(re.search(r"mix\(station::white,tube.hot,([\d.]+)\)", lettering)[1])

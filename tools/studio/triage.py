@@ -35,6 +35,7 @@ UNASSIGNED = {
     "asteroid_crystal_7", "asteroid_crystal_8", "asteroid_mover",
     "bora_miner", "galspan_miner", "space_torpedo", "starbase_tower",
     "inertial_mine", "power_mine", "remote_mine", "shield_mine",
+    "sistine_barge", "independent_piranha",
 }
 POOLS = {
     "Roid pool": ["ROID" + suffix for suffix in "ABCDEFHIJ"],
@@ -85,8 +86,8 @@ def register(name):
 
 
 def check_studies():
-    if len(REGISTRY) != 142:
-        raise ValueError("Expected 142 registered studies")
+    if len(REGISTRY) != 146:
+        raise ValueError("Expected 146 registered studies")
     for key in REGISTRY:
         folder = ROOT / "assets/studies" / key / "r01"
         for level in ("near", "far"):

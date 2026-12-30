@@ -53,6 +53,7 @@ DRIVER = r"""
 RenderStruct OGLRender{};
 OpenGLStruct OpenGL{};
 GlideStruct Glide{};
+void RenderDrawTriangles() {}
 ConfigStruct UserConfig{};
 void GlideMsg(const char*,...) {}
 #define GetSystemMetrics(id) ((id)==SM_CXSCREEN ? 1920 : 1080)

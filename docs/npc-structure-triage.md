@@ -40,7 +40,7 @@ HAJOD1 and HAJOD2 have 510 and 922 level-zero triangles. SHUTTLE, BORASHUT and G
 | `RED_PIRATE_SHRIKE` | EARTH06B | other | 48 | Design | pirate_shrike | PRT_RF | - | RIPPER(5) | exterior |
 | `BORA_SHUTTLE_MEDIUM` | BORA01A | other | 35 | Compare | shuttle_medium | BORASHUT | - | BORASHUT(5) | separate faction mesh |
 | `DEMON_PIRATE_FIGHTER` | FRON11O | other | 74 | Design | pirate_demon | DEMON | - | DEMON(4) | exterior |
-| `HAJOD_FIGHTER_2` | FRON01G | other | 36 | Compare | hajod_fighter | HAJOD2 | - | HAJOD2(1) | heavier geometry |
+| `HAJOD_FIGHTER_2` | FRON01G | other | 36 | Compare | hajod_barracuda | HAJOD2 | - | HAJOD2(1) | heavier geometry |
 | `INDEPENDENT_MERC_PIRANHA` | DISP02D | other | 41 | Design | merc_piranha | GENFTRF, PIRAHCMI | - | PIRANHA(3) | exterior |
 | `VOID_PIRATE_FIGHTER` | BORA02C | other | 54 | Design | void_pirate | PRTGSF | - | PIRATE(4) | exterior |
 | `GALSPAN_SHUTTLE_MEDIUM` | BORA02D | other | 18 | Compare | shuttle_medium | GALSHUTT | - | GALSHUTT(5) | separate faction mesh |
@@ -107,7 +107,7 @@ HAJOD1 and HAJOD2 have 510 and 922 level-zero triangles. SHUTTLE, BORASHUT and G
 | `BORA_DESTROYER` | BORA01B | other | 5 | Design | bora_destroyer | BORADEST | BORADEST | BDESHED(1), BDESMIDA(1), BDESTWR(1) | exterior |
 | `SCIENCE_VESSEL` | DISP03B | other | 7 | Design | science_vessel | SCIVESS | SCIVESS | SCIHED(1), SCIMID(1), SCIDOM(1) | exterior |
 | `DELIVERANCE_BC10_ONLY` | DISP01A | other | 4 | Compare | deliverance | DELIVER | DELIVER | - | unique mission assembly |
-| `GENERIC_MINETENDER` | EARTH02A | other | 3 | Retain | - | GENMINTF | GENMINET | MNT2HD(1), MNT2MDA(1) | check mining role |
+| `GENERIC_MINETENDER` | EARTH02A | other | 3 | Compare | mineral_mining_vessel | GENMINTF | GENMINET | MNT2HD(1), MNT2MDA(1) | check mining role |
 | `ARMON_PATROLI_BLACK_MARKET_SHIP` | FRON02 | other | 2 | Compare | armon_patroli | - | - | - | identify trader hull |
 | `BORA_MINELAYER` | DISP02B | other | 4 | Compare | bora_minelayer | BORMINEL | BORMINEL | BMNLAYHD(1), BMNLAYMDA(1) | verify payload |
 | `ZEUS_GALSPAN_CARRIER` | DISP03F | other | 2 | Compare | zeus_carrier | ZEUS | GALCARRI | GCARHED(1), GCARTRS(1) | flagship layout |

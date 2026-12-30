@@ -28,10 +28,10 @@ BAYS = set("BAYCLSD GCBAY2 IBDOCK IBDBAY GCBAY1 HANGER FRNTHANG MYSTHANG BHANGB 
 # Ship exhaust and dedicated jet modules. Other additive PAKs include
 # station signage, gate effects, mines and crystals.
 RETAIL_DRIVES = set(world.NPC_HULLS) | {stem+".PAK" for stem in (
-    "BARSHUT TANK DRONE BOTB HAJOD1 CORVUS DART PIRANHA DEMON MANTA RIPPER PIR2 SHUTTLE EPOD "
+    "BARSHUT TANK DRONE BOTB HAJOD1 HAJOD2 INDH CORVUS DART PIRANHA DEMON MANTA RIPPER PIR2 SHUTTLE EPOD "
     "SOLSHUT SOLPATRL INQUIRER PIRATE BOTA BCARTRS BCTHRST BDTHST BMFTHRST BMTHRST FRIGTHR "
     "GCARTRS GCTHRST GDTHSTA GDTHSTB GMFTST1 GMFTST2 GMTHRST HVYFRJET LTFRTJET LUXJET "
-    "MFTHRST MNLAYJET MTTHRST SCITRS SINTRS TRTHR TYTRS"
+    "MFTHRST MNLAYJET MTTHRST SCITRS SINTRS SISBRG TRTHR TYTRS"
 ).split()}
 
 
@@ -102,7 +102,7 @@ def fleet_basis(name, points, ref):
 
 def calibrate(entries, name, pak):
     points = near(name)
-    if name in FLY or name == "claw_fighter" or pak in world.NPC_HULLS:
+    if name in FLY or name == "claw_fighter" or pak in world.NPC_HULLS or pak in ("INDH.PAK", "HAJOD2.PAK"):
         v, _, f, ids, mats = probe.model(entries[pak], None)[0][0]
         opaque = np.array([bool(t) and not flags & 0x2000 for t, _, _, flags in mats])
         ref = v[f[opaque[ids]]].reshape(-1, 3)

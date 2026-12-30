@@ -42,7 +42,7 @@ class OfflineTests(unittest.TestCase):
         self.assertEqual(run("--offline"), (code, text))
         for expected in (
             "13,536 hours",
-            "142/142",
+            "146/146",
             "11/11",
             "9/9",
             "54 screens",

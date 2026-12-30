@@ -8,20 +8,28 @@ This complete, reversible visual remaster runs on your Steam copy of *Tachyon: T
 
 ## A closer look at the Fringe
 
+### Side-by-side visual upgrades
+
+| Early 4K Study → Current 4K Remaster | Starbase Hangars & Sol Lateral Taxiway |
+| :---: | :---: |
+| ![Fleet upgrade comparison](docs/images/fleet-upgrade-comparison.png) | ![Sol Starbase lateral taxiway before and after](docs/images/sol-taxiway-before-after.png)<br><br>![Sol and Alpha hangar shader upgrades](docs/images/hangar-materials-before-after.png)<br><br>![New Tier-1 capital and NPC vessels](docs/images/tier1-npc-capital-fleet.png) |
+
+### 4K cockpit & hero studies
+
 | Orion · Kite 07 | Alpha Starbase |
 | :---: | :---: |
 | ![Orion exterior study](assets/studies/kite/r01/review.png) | ![Alpha Starbase exterior study](assets/studies/alpha_starbase/r01/review.png) |
-| **Malkar · Sistine Chapel** | **Inside the Orion** |
+| **Malkar · Sistine Chapel** | **Inside the Orion (16:9 Widescreen)** |
 | ![Malkar Sistine Chapel study](assets/studies/malkar_sistine_chapel/r01/review.png) | ![Forward view from the widescreen Orion cockpit](assets/studies/cabin/r01/wide/forward.png) |
 
-> These are 4K study renders. **Coming soon** — a training mission gameplay video showing the remaster in flight.
+> All public showcase images are clean-room 4K studio renders and shader readbacks generated strictly from project sources. Press **`Ctrl+Q`** in-game to toggle between 4K Remastered and original 1999 Glide instantaneously, or **`Ctrl+W`** to switch between **16:9 Widescreen** and **4:3 Classic**.
 
 ## What’s upgraded?
 
-- **142 rebuilt 3D models**. Fly all 11 ships, approach six major starbases with new launch bays and runways, and spot Ganymede Station, Mira Vista Shipyard, explosion debris, asteroid fields, drifting wreckage, deployed mines, capital fleets, specialty casinos, TCG Hypergates and the Mega-Gate. Look up inside the Sistine Chapel for a full 4K ceiling fresco.
-- **11 cockpits and nine starbase rooms** in crisp original 4:3 or optional 16:9 widescreen.
+- **146 rebuilt 3D models**. Fly all 11 ships, approach six major starbases with carved launch bays, runways and arrival taxiways, and spot Ganymede Station, Mira Vista Shipyard, Mineral Mining Vessels (Burkhart 4192), the Malkar Sistine Barge, Independent Piranhas, Hajod Barracudas, explosion debris, asteroid fields, drifting wreckage, deployed mines, capital fleets, specialty casinos, TCG Hypergates and the Mega-Gate. Look up inside the Sistine Chapel for a full 4K ceiling fresco.
+- **11 cockpits and nine starbase rooms** in crisp original 4:3 or 16:9 widescreen (live **`Ctrl+W`** toggle).
 - **100% of the catalogued 2D art** — 172 Job Board briefings, 117 TNS News plates, 171 equipment and HUD icons including 35 cargo icons, 125 comm portraits with faction-accurate helmet logos, 64 encyclopedia pages, 26 animated widgets and 16 shipyard views.
-- **New skies and combat effects** — 4K procedural nebulae are on by default. Eight live effects bring lasers, plasma, shields, explosions and shockwaves to life. All 11 ships have volumetric exhaust, with 35 plumes across the fleet.
+- **New skies and combat effects** — 4K procedural nebulae and planets (with brightness-invariant format-5 palette matching) are on by default. Live effects bring lasers, plasma, shields, explosions, shockwaves and both hypergate jump tunnels (`WRPTUBE` & `WRPTUBE2`) to life. All 11 flyable ships feature live volumetric player & NPC exhaust, with 39 plumes across the fleet.
 - **Optional 4K, 60 fps opening** restored locally from your own `tachyon.bik`. Skip instantly with **Esc**, **Space** or a **click**.
 - **From 1080p to ultrawide** — the game renders at 4K detail and scales to fit 3840×2160, 2560×1440, 1920×1080, ultrawide and Windows DPI-scaled displays. Some views keep the original framing or artwork when a replacement can’t be matched.
 

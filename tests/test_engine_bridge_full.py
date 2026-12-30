@@ -73,7 +73,7 @@ FULL = r"""
         }
         fly+=e.kind==catalog::SingleFlyable;
     }
-    CHECK(fly==11 && singles==94);
+    CHECK(fly==11 && singles==98);
     for (auto& e:catalog::variants) {
         Asset a{};
         CHECK(single(e,a));
@@ -150,7 +150,7 @@ class FullBridgeTests(unittest.TestCase):
             for key, data in (("IMAGE", b"synthetic image\0"), ("NOP", b"\x90"*5), ("CALL", b"\xe8\x0b\0\0\0")):
                 fixture = fixture.replace(key + "_HASH", sha256(data).hexdigest())
             compile_bridge(root, fixture, exe)
-            self.assertEqual(len(FILES), 142)
+            self.assertEqual(len(FILES), 146)
             for name, path in FILES.items():
                 if os.environ.get("BRIDGE_TEST_PACKS"):
                     shutil.copyfile(Path(os.environ["BRIDGE_TEST_PACKS"]) / path, root / path)

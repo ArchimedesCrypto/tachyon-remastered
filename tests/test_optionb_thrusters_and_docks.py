@@ -148,10 +148,10 @@ int main() {
                 if (!strcmp(e.pak,"MACE.PAK")) CHECK(c.count==3);
                 if (!strcmp(e.pak,"ORION.PAK")) {
                     registration::Vec expected[]={
-                        {-0.425925,0.092480,-6.859599},
-                        {0.379750,0.096898,-6.861449},
-                        {-0.744390,-0.384474,-6.336999},
-                        {0.705825,-0.376521,-6.340329},
+                        {-0.425923,0.091605,-6.859611},
+                        {0.379752,0.096024,-6.861462},
+                        {-0.744390,-0.385011,-6.336994},
+                        {0.705825,-0.377058,-6.340325},
                     };
                     CHECK(c.count==4);
                     for (int k=0;k<4;k++) {
@@ -229,7 +229,7 @@ int main() {
         assemblyScale(i,m);
         CHECK(i.mat[0]==1 && i.mat[4]==1 && i.mat[8]==1);
     }
-    CHECK(nonUnit==19);
+    CHECK(nonUnit==20);
     unsigned bases=0;
     for (auto& a:catalog::assemblies) if (a.dockCount) {
         ++bases;

@@ -28,11 +28,11 @@ class Projection(unittest.TestCase):
         errors = np.zeros(2)
         rows = [r for r in table("entries")+table("variants") if ",Single" in r]
         rows += table("assemblies")
-        self.assertEqual(len(rows), 142)
+        self.assertEqual(len(rows), 148)
         with probe.retail() as entries, patch.object(probe, "xyz", loader):
             for row in rows:
                 source, name, _ = re.findall('"([^"]+)"', row)
-                v = cat.near(name)
+                v = cat.near("galspan_carrier" if name == "zeus_carrier" else name)
                 total += len(v)
                 basis, offset, *_ = [numbers(a).astype("f").astype(float)
                                      for a in re.findall(r"\{([^{}]+)\}", row)]
@@ -40,14 +40,14 @@ class Projection(unittest.TestCase):
                     basis = np.diag(basis)
                 else:
                     basis = basis.reshape(3, 3)
-                if name in cat.FLY or name == "claw_fighter":
+                if name in cat.FLY or name == "claw_fighter" or source in cat.world.NPC_HULLS or name in ("independent_piranha", "hajod_barracuda"):
                     p, _, f, ids, mats = probe.model(entries[source], None)[0][0]
                     opaque = np.array([bool(t) and not flags & 0x2000 for t, _, _, flags in mats])
                     ref = p[f[opaque[ids]]].reshape(-1, 3)
                 else:
                     ref = cat.world.reference(entries, source).reshape(-1, 3)
                 span = np.ptp(ref, axis=0)
-                if name in cat.FLY:
+                if name in cat.FLY and source not in cat.world.NPC_HULLS:
                     target = v @ cat.fleet_basis(name, v, ref).T
                 else:
                     size = np.ptp(v, axis=0)
@@ -71,7 +71,7 @@ class Projection(unittest.TestCase):
                 if source in ("ORION.PAK", "DRONE.PAK", "EBEACON.PAK", "STARGATE.PAK"):
                     axis = 1 if source == "EBEACON.PAK" else 2
                     self.assertGreater(basis[axis, axis], .99*np.linalg.norm(basis[:, axis]))
-        self.assertEqual(total, 10552342)
+        self.assertEqual(total, 11159436)
         print("Max floating and fixed projection errors", errors)
 
 

@@ -297,14 +297,14 @@ class Reconciliation(unittest.TestCase):
         self.assertCountEqual(documented, pending)
 
     def test_study_inventory_and_fleet(self):
-        self.assertEqual(len(manifest.REGISTRY), 142)
+        self.assertEqual(len(manifest.REGISTRY), 146)
         names = subprocess.check_output(
             ["git", "ls-files", "assets/studies", "art/*.json"], cwd=ROOT, text=True
         ).splitlines()
         self.assertCountEqual(names, manifest.STUDIES)
-        self.assertEqual(sum(n.endswith(".glb") for n in names), 284)
-        self.assertEqual(sum(n.endswith(".png") for n in names), 1076)
-        self.assertEqual(sum(n.endswith(".blend") for n in names), 156)
+        self.assertEqual(sum(n.endswith(".glb") for n in names), 292)
+        self.assertEqual(sum(n.endswith(".png") for n in names), 1095)
+        self.assertEqual(sum(n.endswith(".blend") for n in names), 160)
         for row in self.rows("fleet"):
             name = row["revision"].removesuffix("-r01")
             self.assertIn(name, manifest.GROUPS["flyable"])

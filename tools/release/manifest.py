@@ -50,9 +50,13 @@ def study_files():
         base = f"assets/studies/{name}/r01"
         for leaf in ("near.glb", "far.glb", "review.png", "source.blend"):
             files[f"{base}/{leaf}"] = "models"
-        if group == "flyable":
+        if group == "flyable" or name in ("hajod_barracuda", "independent_piranha", "mineral_mining_vessel", "sistine_barge"):
             for plate in ("catalog", "loadout", "plan"):
                 files[f"{base}/{plate}.png"] = "stills"
+        if name == "kite":
+            for leaf in ("inspect.json", "render.json", "sheet.png", "turnaround.png", "wireframe.png"):
+                files[f"{base}/{leaf}"] = "stills" if leaf.endswith(".png") else "models"
+        if group == "flyable":
             cabin = "assets/studies/cabin/r01" if name == "kite" else f"{base}/cabin"
             for leaf in ("forward.png", "source.blend"):
                 files[f"{cabin}/{leaf}"] = "cockpits"
@@ -457,7 +461,7 @@ def category(name):
         return "code"
     if path.parts[0] == "tachyon" and path.suffix == ".py":
         return "code"
-    if path.parts[0] == "docs" and path.suffix == ".md":
+    if path.parts[0] == "docs" and (path.suffix == ".md" or (len(path.parts) == 3 and path.parts[1] == "images" and path.suffix == ".png")):
         return "docs"
     if path.parts[0] == "plan" and path.suffix in {".md", ".csv"}:
         return "docs"

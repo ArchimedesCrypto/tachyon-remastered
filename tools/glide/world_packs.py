@@ -35,7 +35,9 @@ ibis GALFRIG
 light_freighter LTEFRGHT
 luxury_liner LUXLINER
 minelayer_vessel GENMINEL
+mineral_mining_vessel GENMINET
 science_vessel SCIVESS
+sistine_barge SCBARGE
 star_patrol_capital THREGATON
 tycho_brahe TYCHO
 valiant_fighter VALIANT
@@ -71,7 +73,9 @@ bora_dagger TERMITE
 bora_leviathan TANK
 bora_miner DRONE
 cassitor_drone BOTB
+hajod_barracuda HAJOD2
 hajod_fighter HAJOD1
+independent_piranha INDH
 merc_corvus CORVUS
 merc_dart DART
 merc_piranha PIRANHA
@@ -474,10 +478,11 @@ def fit_axes(entries, name):
     import numpy as np
 
     source = VARIANTS.get(name, name)
-    if source == "poseidon":
-        # CLAW shares the opaque fleet pass. Exclude its additive drive cards.
+    if source in ("poseidon", "independent_piranha", "hajod_barracuda"):
+        # Exclude additive drive cards when comparing retail hull extents.
         from tools.studio import ocf_probe as probe
-        v, _, faces, slots, materials = probe.model(entries["CLAW.PAK"], None)[0][0]
+        pak = "CLAW.PAK" if source == "poseidon" else SOURCES[source]
+        v, _, faces, slots, materials = probe.model(entries[pak], None)[0][0]
         opaque = np.array([bool(tag) and not flags & 0x2000 for tag, _, _, flags in materials])
         triangles = v[faces[opaque[slots]]]
     else:

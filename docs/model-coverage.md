@@ -1,10 +1,10 @@
 # Bundled model coverage
 
-The [registry](../tools/glide/registry.py) covers all **142 r01 studies** in the [art inventory](../art). Each has two GLBs and a 4K review frame. The tables cover 11 flyables, 46 other craft, 25 structures and gates, 40 scenery and prop studies, 11 debris studies, and nine ordnance and pickup studies.
+The [registry](../tools/glide/registry.py) covers all **146 r01 studies** in the [art inventory](../art). Each has two GLBs and a 4K review frame. The tables cover 11 flyables, 50 other craft, 25 structures and gates, 40 scenery and prop studies, 11 debris studies, and nine ordnance and pickup studies.
 
 Run `python -m tools.glide.registry audit` from the repository root with Pillow and a C++17 compiler. On Windows the [fixture builder](../tests/test_renderer.py) uses MSVC x86 and the Windows SDK. The audit uses bundled exports only. The [fixture](../tests/renderer/shape.cpp) loads each packet through [shape.h](../tools/glide/shape.h), reports map count, threshold and both triangle counts, then tests rejection of a damaged copy. A pass establishes offline transport compatibility. Live placement, material appearance and gameplay still need their own evidence.
 
-All 142 packets passed. They total **3,080,498,668 bytes**, ranging from 7,918,696 to 33,212,116 bytes including the 12-byte header. Each packet is smaller than 32 MiB.
+All 146 packets passed. They total **3,080,498,668 bytes**, ranging from 7,918,696 to 33,212,116 bytes including the 12-byte header. Each packet is smaller than 32 MiB.
 
 ## Reading the tables
 
@@ -20,19 +20,19 @@ The [fleet roster](../plan/fleet.csv) has **11/11** exterior studies in review f
 
 | Study | Candidate types | Near | Far | Batches | SHP1 bytes | m/unit | Half |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [E06 Orion (kite)](../art/kite.json) | `AGT_ORION`, `GALSPAN_ORION` | 99,807 | 8,788 | 9 | 19,573,608 | 1 | 0 |
-| [E08 Poseidon (poseidon)](../art/poseidon.json) | `GALSPAN_POSEIDON` | 94,160 | 8,674 | 8 | 31,071,668 | 1 | 0 |
-| [E08 Pegasus (pegasus)](../art/pegasus.json) | `GALSPAN_PEGASUS` | 84,746 | 8,474 | 8 | 30,390,284 | 1 | 0 |
-| [E08 Phoenix (phoenix)](../art/phoenix.json) | `GALSPAN_PHOENIX` | 116,604 | 8,938 | 8 | 31,935,972 | 1 | 0 |
-| [E08 Archangel (archangel)](../art/archangel.json) | `GALSPAN_ARCHANGEL` | 111,250 | 8,682 | 8 | 31,742,380 | 1 | 0 |
-| [E07 Mako (sable)](../art/sable.json) | `AGT_MAKO`, `INDEPENDENT_MERC_MAKO` | 83,870 | 6,882 | 8 | 26,915,732 | 1 | 0 |
-| [E08 Cutlass (cutlass)](../art/cutlass.json) | `BORA_CUTLASS` | 93,448 | 8,888 | 11 | 30,959,444 | 1 | 3 |
-| [E08 Battleaxe (battleaxe)](../art/battleaxe.json) | `BORA_BATTLEAXE` | 114,050 | 7,786 | 9 | 30,504,308 | 1 | 0 |
-| [E08 Mace (mace)](../art/mace.json) | `BORA_MACE` | 88,796 | 8,968 | 10 | 30,413,004 | 1 | 3 |
-| [E08 Claymore (claymore)](../art/claymore.json) | `BORA_CLAYMORE` | 119,490 | 8,390 | 10 | 33,014,604 | 1 | 1 |
-| [E08 Warhammer (warhammer)](../art/warhammer.json) | `BORA_WARHAMMER` | 103,096 | 7,524 | 10 | 31,476,764 | 1 | 1 |
+| [E06 Orion (kite)](../art/kite.json) | `AGT_ORION`, `GALSPAN_ORION` | 110,390 | 8,932 | 9 | 19,964,028 | 1 | 0 |
+| [E08 Poseidon (poseidon)](../art/poseidon.json) | `GALSPAN_POSEIDON` | 95,476 | 8,866 | 8 | 31,084,612 | 1 | 0 |
+| [E08 Pegasus (pegasus)](../art/pegasus.json) | `GALSPAN_PEGASUS` | 82,234 | 8,938 | 8 | 30,225,260 | 1 | 0 |
+| [E08 Phoenix (phoenix)](../art/phoenix.json) | `GALSPAN_PHOENIX` | 113,522 | 8,976 | 8 | 31,790,324 | 1 | 0 |
+| [E08 Archangel (archangel)](../art/archangel.json) | `GALSPAN_ARCHANGEL` | 110,354 | 8,974 | 8 | 31,672,380 | 1 | 0 |
+| [E07 Mako (sable)](../art/sable.json) | `AGT_MAKO`, `INDEPENDENT_MERC_MAKO` | 83,512 | 6,882 | 8 | 20,551,916 | 1 | 0 |
+| [E08 Cutlass (cutlass)](../art/cutlass.json) | `BORA_CUTLASS` | 93,733 | 8,912 | 11 | 30,911,504 | 1 | 3 |
+| [E08 Battleaxe (battleaxe)](../art/battleaxe.json) | `BORA_BATTLEAXE` | 113,528 | 8,194 | 9 | 29,526,140 | 1 | 0 |
+| [E08 Mace (mace)](../art/mace.json) | `BORA_MACE` | 89,324 | 8,964 | 10 | 30,370,684 | 1 | 3 |
+| [E08 Claymore (claymore)](../art/claymore.json) | `BORA_CLAYMORE` | 118,228 | 8,310 | 10 | 31,923,524 | 1 | 1 |
+| [E08 Warhammer (warhammer)](../art/warhammer.json) | `BORA_WARHAMMER` | 103,050 | 8,032 | 10 | 30,398,980 | 1 | 1 |
 
-## E09 · Other craft (46)
+## E09 · Other craft (50)
 
 The 78 candidates comprise 28 large hulls and transports and 50 small ships and drones. Tern is a cargo freighter without an established retail class. The two ore harvesters have no explicit miner row. Keep them separate from minelayers. Both coverage checks remain pending, covering freighter distance and clearance through two jumps, plus turbines, turrets and destructible modules.
 
@@ -55,10 +55,12 @@ The 78 candidates comprise 28 large hulls and transports and 50 small ships and 
 | [galspan_cruiser](../art/galspan_cruiser.json) | `GALSPAN_CRUISER` | 56,244 | 5,264 | 8 | 28,907,980 | 32 | 0 |
 | [galspan_destroyer](../art/galspan_destroyer.json) | `GALSPAN_DESTROYER` | 58,032 | 4,576 | 8 | 28,865,596 | 16 | 0 |
 | [galspan_miner](../art/galspan_miner.json) | — | 43,420 | 2,404 | 8 | 28,135,292 | 8 | 0 |
+| [hajod_barracuda](../art/hajod_barracuda.json) | `HAJOD_FIGHTER_2` | 23,612 | 2,576 | 8 | 16,001,604 | 1 | 0 |
 | [hajod_fighter](../art/hajod_fighter.json) | `HAJOD_FIGHTER_1`, `HAJOD_FIGHTER_2` | 49,060 | 3,996 | 9 | 18,574,620 | 1 | 0 |
 | [haven](../art/haven.json) | `MEDICAL_FRIGATE` | 35,892 | 3,684 | 11 | 20,552,116 | 16 | 0 |
 | [heavy_freighter](../art/heavy_freighter.json) | `GENERIC_HEAVY_FREIGHTER` | 34,284 | 3,284 | 9 | 21,445,588 | 4 | 0 |
 | [ibis](../art/ibis.json) | `GALSPAN_FRIGATE` | 56,220 | 3,428 | 10 | 29,877,108 | 16 | 0 |
+| [independent_piranha](../art/independent_piranha.json) | — | 23,036 | 2,256 | 8 | 15,949,732 | 1 | 0 |
 | [light_freighter](../art/light_freighter.json) | `GENERIC_LIGHT_FREIGHTER` | 25,240 | 2,984 | 9 | 20,852,628 | 2 | 0 |
 | [luxury_liner](../art/luxury_liner.json) | `LUXURY_LINER` | 52,356 | 3,540 | 9 | 22,953,012 | 16 | 0 |
 | [manta_fighter](../art/manta_fighter.json) | `MANTA` | 37,524 | 2,672 | 8 | 17,820,428 | 1 | 0 |
@@ -66,6 +68,7 @@ The 78 candidates comprise 28 large hulls and transports and 50 small ships and 
 | [merc_dart](../art/merc_dart.json) | `INDEPENDENT_MERC_DART` | 21,334 | 2,456 | 8 | 16,984,964 | 1 | 0 |
 | [merc_piranha](../art/merc_piranha.json) | `INDEPENDENT_MERC_PIRANHA`, `TRAINING_FIGHTER` | 35,592 | 2,996 | 9 | 22,968,692 | 1 | 0 |
 | [minelayer_vessel](../art/minelayer_vessel.json) | `GENERIC_MINELAYER` | 3,624 | 1,072 | 9 | 28,645,580 | 1 | 0 |
+| [mineral_mining_vessel](../art/mineral_mining_vessel.json) | `GENERIC_MINETENDER` | 54,908 | 3,700 | 8 | 17,638,836 | 4 | 0 |
 | [pirate_demon](../art/pirate_demon.json) | `DEMON_PIRATE_FIGHTER` | 63,114 | 5,458 | 8 | 19,148,076 | 1 | 0 |
 | [pirate_manta](../art/pirate_manta.json) | `SKAV_PIRATE_MANTA` | 60,534 | 5,242 | 8 | 19,058,684 | 1 | 0 |
 | [pirate_shrike](../art/pirate_shrike.json) | `RED_PIRATE_SHRIKE` | 59,542 | 5,294 | 8 | 18,980,396 | 1 | 0 |
@@ -73,6 +76,7 @@ The 78 candidates comprise 28 large hulls and transports and 50 small ships and 
 | [science_vessel](../art/science_vessel.json) | `SCIENCE_VESSEL` | 29,424 | 2,804 | 9 | 21,137,540 | 8 | 0 |
 | [shuttle_medium](../art/shuttle_medium.json) | `SHUTTLE_MEDIUM` | 89,140 | 3,112 | 9 | 23,572,148 | 1 | 0 |
 | [shuttle_small](../art/shuttle_small.json) | `SHUTTLE_SMALL` | 30,440 | 2,556 | 10 | 20,571,804 | 1 | 0 |
+| [sistine_barge](../art/sistine_barge.json) | — | 70,248 | 5,248 | 8 | 18,534,676 | 4 | 0 |
 | [sol_shuttle_exile](../art/sol_shuttle_exile.json) | `SOL_SHUTTLE_EXILE_CINEMATIC` | 62,562 | 7,512 | 11 | 19,355,004 | 1 | 0 |
 | [spy_probe](../art/spy_probe.json) | `SPY_PROBE` | 6,724 | 836 | 9 | 28,778,764 | 1 | 0 |
 | [star_patrol_capital](../art/star_patrol_capital.json) | `STAR_PATROL_CAPITAL_SHIP` | 117,772 | 7,770 | 10 | 27,118,132 | 32 | 0 |
@@ -92,14 +96,14 @@ There are 67 structure and gate candidates. Relay and Mega Gate have folding arm
 | Study | Candidate types | Near | Far | Batches | SHP1 bytes | m/unit | Half |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [accelerator_ring](../art/accelerator_ring.json) | `ACCELERATOR_RING` | 85,888 | 5,128 | 9 | 26,172,388 | 1 | 0 |
-| [alpha_starbase](../art/alpha_starbase.json) | `HUB_STARBASE` | 118,812 | 8,930 | 9 | 31,985,868 | 1 | 0 |
-| [atlantic_casino](../art/atlantic_casino.json) | `ATLANTIC_CASINO_STATION` | 76,164 | 7,072 | 8 | 25,916,436 | 1 | 0 |
+| [alpha_starbase](../art/alpha_starbase.json) | `HUB_STARBASE` | 118,820 | 8,938 | 9 | 31,987,340 | 1 | 0 |
+| [atlantic_casino](../art/atlantic_casino.json) | `ATLANTIC_CASINO_STATION` | 76,188 | 7,096 | 8 | 25,920,084 | 1 | 0 |
 | [baron_hajod_station](../art/baron_hajod_station.json) | `BARON_HAJOD_STATION` | 75,348 | 7,648 | 9 | 29,866,388 | 1 | 0 |
-| [bora_station](../art/bora_station.json) | `BORA_STARBASE`, `MP_BORA_BASE`, `BORA_INDEP_MINING_FACILITY` | 113,368 | 4,864 | 10 | 18,626,956 | 128 | 0 |
+| [bora_station](../art/bora_station.json) | `BORA_STARBASE`, `MP_BORA_BASE`, `BORA_INDEP_MINING_FACILITY` | 113,372 | 4,868 | 10 | 18,627,820 | 128 | 0 |
 | [cassitor_station](../art/cassitor_station.json) | `CASSITOR_MAIN_STATION` | 30,100 | 8,936 | 9 | 31,198,332 | 1 | 0 |
 | [colony_station](../art/colony_station.json) | `GENERIC_COLONY_STATION` | 39,964 | 5,588 | 9 | 27,328,804 | 1 | 0 |
-| [frontier_starbase](../art/frontier_starbase.json) | `FRONTIER_STARBASE` | 75,360 | 8,970 | 9 | 26,940,444 | 1 | 0 |
-| [galspan_station](../art/galspan_station.json) | `GALSPAN_STARBASE`, `MP_GALSPAN_BASE`, `GALSPAN_SPACE_STATION`, `GALSPAN_OUTPOST` | 56,776 | 2,728 | 9 | 13,131,212 | 32 | 0 |
+| [frontier_starbase](../art/frontier_starbase.json) | `FRONTIER_STARBASE` | 74,712 | 8,978 | 9 | 26,894,108 | 1 | 0 |
+| [galspan_station](../art/galspan_station.json) | `GALSPAN_STARBASE`, `MP_GALSPAN_BASE`, `GALSPAN_SPACE_STATION`, `GALSPAN_OUTPOST` | 56,768 | 2,728 | 9 | 13,130,732 | 32 | 0 |
 | [ganymede_station](../art/ganymede_station.json) | `GANYMEDE_STATION` | 46,684 | 5,548 | 8 | 23,635,908 | 1 | 0 |
 | [gun_platform](../art/gun_platform.json) | `MAD_PIRATE_PLATFORM`, `MP_GUN_PLATFORM` | 72,656 | 4,924 | 9 | 25,217,332 | 1 | 0 |
 | [halley_research](../art/halley_research.json) | `HALLEY_RESEARCH_BASE` | 29,872 | 4,992 | 9 | 26,547,364 | 1 | 0 |
@@ -108,13 +112,13 @@ There are 67 structure and gate candidates. Relay and Mega Gate have folding arm
 | [medical_facility](../art/medical_facility.json) | `MEDICAL_FACILITY` | 48,472 | 3,684 | 9 | 31,944,060 | 1 | 0 |
 | [mega_gate](../art/mega_gate.json) | `MEGA_GATE` | 79,188 | 4,224 | 8 | 19,913,196 | 4 | 0 |
 | [mira_vista_shipyard](../art/mira_vista_shipyard.json) | `MIRA_VISTA_SHIPYARD` | 33,684 | 6,952 | 8 | 22,831,924 | 1 | 0 |
-| [mystery_starbase](../art/mystery_starbase.json) | `OUTWORLDS_STARBASE` | 98,424 | 8,998 | 10 | 28,434,764 | 1 | 0 |
+| [mystery_starbase](../art/mystery_starbase.json) | `OUTWORLDS_STARBASE` | 98,424 | 8,998 | 10 | 28,435,532 | 1 | 0 |
 | [orbital_shipyard](../art/orbital_shipyard.json) | `INDEPENDENT_SHIPYARD`, `GALSPAN_CONSTRUCTION_FACILITY`, `BORA_INDEP_CONSTRUC_FACILITY` | 20,588 | 3,500 | 9 | 30,022,220 | 1 | 0 |
 | [redship_casino](../art/redship_casino.json) | `REDSHIP_CASINO_STATION` | 53,148 | 3,712 | 8 | 23,896,692 | 1 | 0 |
 | [relay](../art/relay.json) | `HYPER_GATE` | 67,606 | 3,672 | 9 | 20,426,668 | 2 | 0 |
 | [repair_platform](../art/repair_platform.json) | `PLAYER_REPAIR_PLATFORM` | 99,256 | 5,992 | 9 | 26,497,444 | 1 | 0 |
 | [singularity_array](../art/singularity_array.json) | `RIPSTAR`, `GALSPAN_SINGULARITY_PLATFORM`, `CASSITOR_CONTROL_ARRAY` | 11,520 | 4,176 | 8 | 21,052,068 | 1 | 0 |
-| [sol_starbase](../art/sol_starbase.json) | `EARTH_STARBASE` | 51,780 | 4,452 | 9 | 14,063,252 | 32 | 0 |
+| [sol_starbase](../art/sol_starbase.json) | `EARTH_STARBASE` | 50,244 | 4,920 | 9 | 13,982,084 | 32 | 0 |
 | [starbase_tower](../art/starbase_tower.json) | — | 23,764 | 3,540 | 9 | 30,299,404 | 1 | 0 |
 
 ## E11 · Scenery and props (40)
