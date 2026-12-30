@@ -11,16 +11,13 @@ Stations are in layout units of 1.104 cm. Y starts near the cannon tips.
 
 from math import cos, sin, tau
 
-from .bora_heavy import RUST, STEEL, TILING, Forge, flames, lerp, oval, weather
+from .bora_heavy import RUST, STEEL, TILING, Forge, lerp, oval, weather
 from .sable import Face, both, flip
 
 ORIGIN = (724.0, 4.0)  # Layout station and height placed at the studio origin.
 CANNON = (327.0, -92.0)
 DRIVE = (45.0, 38.0)
 HIP = (196.0, 4.0)
-SPOTS = flames(
-    ORIGIN, [(s * x, z, r) for s in (-1, 1) for x, z, r in ((*DRIVE, 38), (*HIP, 32))]
-)
 PALE = (("Ceramic", 0.52), ("Titanium", 0.38), ("Brass", 0.10))
 SMOKE = (("Titanium", 0.76), ("Brass", 0.24))
 
@@ -28,7 +25,7 @@ __all__ = ["TILING", "build", "dress"]
 
 
 def dress(paints):
-    weather(paints, 41907, SPOTS)
+    weather(paints, 41907, palette=("463627", "3e3938", "635a50"))
 
 
 def nose(k):
@@ -449,7 +446,7 @@ def belly(k):
 
 
 def build(fine):
-    k = Forge(fine, ORIGIN)
+    k = Forge(fine, ORIGIN, idle=True)
     nose(k)
     hips(k)
     spine(k)
