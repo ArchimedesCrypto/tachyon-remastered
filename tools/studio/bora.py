@@ -12,11 +12,10 @@ from .parts import Kit
 from .sable import UNIT, Board, Face, drape, flip, mix
 
 
-def weather(paints, *, seed, steel, oxide, ochre, flame, wear=1.0):
+def weather(paints, *, seed, steel, oxide, ochre, wear=1.0):
     """Age the shared finishes for one hull. Runs inside Blender.
 
-    Flame is the center of the hot spot and the radius of the nozzle around it, all in tile
-    fractions matched by the recipe's TILING.
+    Navigation lights stay independent of the non-emissive engine liners.
     """
     import bpy
     import numpy as np
@@ -53,6 +52,10 @@ def weather(paints, *, seed, steel, oxide, ochre, flame, wear=1.0):
             node = node.inputs[0].links[0].from_node
         label, old = node.image.name, node.image
         old.name = label + " superseded"
+        if not color:
+            # Author wear at a coarser spatial scale than the fine colour grain.
+            values = values.reshape(512, 2, 512, 2, 3).mean(axis=(1, 3))
+            label = name + " patina MR"
         node.image = texture(label, values, color=color)
         bpy.data.images.remove(old)
 
@@ -117,13 +120,14 @@ def weather(paints, *, seed, steel, oxide, ochre, flame, wear=1.0):
     lustre[:, :, 2:3] += 0.3
     swap("Ochre", "Roughness", lustre, False)
 
-    bronze = tone("7d5423") * (1 + 0.09 * mottle + 0.06 * grit) * (1 - 0.45 * soot)
+    bronze = tone("685531") * (1 + 0.09 * mottle + 0.06 * grit) * (1 - 0.45 * soot)
     swap("Brass", "Base Color", bronze)
     for name, code, metallic, roughness in (
-        ("Ink", "1a1715", 1.0, 0.95),
+        ("Ink", "15171a", 0.76, 0.83),
+        ("Pearl", "75735b", 0.46, 0.62),
         ("Ceramic", "2c2723", 0.6, 0.72),
-        ("Glass", "0d1317", 0.25, 0.09),
-        ("Brass", "7d5423", 0.7, 0.47),
+        ("Glass", "152626", 0.25, 0.09),
+        ("Brass", "685531", 0.7, 0.47),
         ("Copper", "8e2f22", 0.2, 0.55),
     ):
         if name not in paints:
@@ -134,16 +138,6 @@ def weather(paints, *, seed, steel, oxide, ochre, flame, wear=1.0):
         shader.inputs["Metallic"].default_value = metallic
         shader.inputs["Roughness"].default_value = roughness
     paints["Glass"].node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.7
-
-    # White-hot core, amber body and a red rim.
-    v, u = (np.mgrid[:128, :128] + 0.5) / 128
-    radius = np.hypot((u - flame[0] + 0.5) % 1 - 0.5, (v - flame[1] + 0.5) % 1 - 0.5)
-    stops = [rgb(code) for code in ("ffc868", "ff8c22", "f85a08", "c83203", "7a1601")]
-    fire = np.stack(
-        [np.interp(radius / flame[2], (0.08, 0.3, 0.56, 0.84, 1.1), c) for c in zip(*stops)], axis=2
-    )
-    swap("Signal", "Emission", fire)
-    paints["Signal"].node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 2.8
 
 
 RUST = "Vermilion"  # The shared red enamel, dressed here as burnt plate.
@@ -325,8 +319,8 @@ class Deck(Board):
         bell("Titanium", [(-0.9, 0.86), (-0.45, 1.0), (0, 0.97), (0, 0.85), (-0.5, 0.72), (-0.9, 0.66)])
         for i in range(cuffs if self.fine else 0):
             self.hoop("Brass", (x, y - (0.2 + 0.26 * i) * k, z), 1.05 * r, 0.9 * r, 0.1 * k, count=count)
-        bell("Signal", [(-0.88, 0.76), (-0.07, 0.855), (-0.07, 0.8), (-0.6, 0.62), (-0.88, 0.6)], 0)
-        self.disc("Signal", (x, y - 0.72 * k, z), 0.68 * r, 0.2 * k, count=count)
+        bell("Ceramic", [(-0.88, 0.76), (-0.07, 0.855), (-0.07, 0.8), (-0.6, 0.62), (-0.88, 0.6)], 0)
+        self.disc("Ink", (x, y - 0.72 * k, z), 0.68 * r, 0.2 * k, count=count)
         for i in range(16 if self.fine else 0):
             a = tau * i / 16
 

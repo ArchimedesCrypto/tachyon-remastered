@@ -19,8 +19,7 @@ METRE = SCALE * UNIT
 DATUM = 13.0  # Plan height of the studio origin.
 SIDE, AXIS, BELL = 11.5, 19.5, 6.8  # Offset of the small burners, thrust line and main bell.
 
-# One flame tile spans the pitch between burners, so all three share the hot spot.
-TILING = {"Titanium": 0.42, "Vermilion": 0.5, "Ochre": 0.5, "Brass": 0.54, "Signal": 1 / (SIDE * METRE)}
+TILING = {"Titanium": 0.42, "Vermilion": 0.5, "Ochre": 0.5, "Brass": 0.54}
 
 
 def dress(paints):
@@ -28,10 +27,9 @@ def dress(paints):
     weather(
         paints,
         seed=44017,
-        steel="787167",
+        steel="473626",
         oxide="6a4329",
-        ochre="bc8222",
-        flame=(0, (AXIS - DATUM) * METRE * TILING["Signal"] % 1, BELL * METRE * TILING["Signal"]),
+        ochre="776132",
         wear=0.8,
     )
 
@@ -141,7 +139,7 @@ def center(k):
         k.block("Ochre", (x, 7.9, 12), (w, 3.4, 2.9), 0.02)
     front = k.facet((-7.4, 7.9, 5.6), (7.4, 7.9, 5.6), (7.4, 7.9, 10.8), (-7.4, 7.9, 10.8), (0, -1, 0))
     k.louvre(front, (0.04, 0.05, 0.96, 0.95), 12, "Titanium", fill=0.3, high=3)
-    k.disc("Drive", (0, 6.4, 12.1), 0.5, 0.5, count=12)
+    k.disc("Signal", (0, 6.4, 12.1), 0.5, 0.5, count=12)
 
     k.group = "06 cockpit"
     k.crew(24.4, 20.0)
@@ -609,6 +607,7 @@ def cannon(k, s):
 
 def service(k):
     k.group = "20 fittings"
+    k.disc("Drive", (0, 44, -1.1), 0.7, 0.5, "z", 14 if k.fine else 6)
     if not k.fine:
         return
     for s in (-1, 1):
@@ -622,7 +621,6 @@ def service(k):
             k.disc("Brass", (s * (16.8 + (y - 11) * 0.43), y, 9), 0.4, 1.7, "x", 12)
     k.disc("Titanium", (0, 44, 0.2), 3, 1.6, "z", 24)
     k.disc("Ink", (0, 44, -0.5), 2.2, 1.2, "z", 24)
-    k.disc("Drive", (0, 44, -1.1), 0.7, 0.5, "z", 14)
 
 
 def build(fine):

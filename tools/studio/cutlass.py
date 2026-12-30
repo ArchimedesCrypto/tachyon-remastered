@@ -16,8 +16,7 @@ SCALE = 5.7
 METRE = SCALE * UNIT
 TUBE, AXIS, BELL = 11.5, 4.5, 6.2  # Half the thruster pitch, its height and its radius.
 
-# One flame tile spans the pitch between the thrusters, so both sit on a hot spot.
-TILING = {"Titanium": 0.42, "Vermilion": 0.5, "Ochre": 0.5, "Brass": 0.54, "Signal": 0.5 / (TUBE * METRE)}
+TILING = {"Titanium": 0.42, "Vermilion": 0.5, "Ochre": 0.5, "Brass": 0.54}
 
 
 def dress(paints):
@@ -25,10 +24,9 @@ def dress(paints):
     weather(
         paints,
         seed=26031,
-        steel="7c7265",
+        steel="49392c",
         oxide="654029",
-        ochre="ba8022",
-        flame=(0.5, AXIS * METRE * TILING["Signal"] % 1, BELL * METRE * TILING["Signal"]),
+        ochre="776132",
     )
 
 
@@ -353,7 +351,7 @@ def belly_pod(k, s):
     if k.fine:
         k.hoop("Brass", (s * 18.4, 57.0, -2.4), 2.3, 1.6, 1)
     k.disc("Ink", (s * 18.4, 57.2, -2.4), 1.65, 0.6)
-    k.disc("Drive", (s * 18.4, 56.8, -2.4), 0.6, 0.5, count=12)
+    k.disc("Signal" if s > 0 else "Drive", (s * 18.4, 56.8, -2.4), 0.6, 0.5, count=12)
 
 
 def chin_gun(k):
