@@ -32,6 +32,8 @@ def nose(k):
     k.group = "01 wedge head"
 
     def section(y, *points):
+        if not k.fine:
+            points = [(x, z - 2 if z < -70 else z) for x, z in points]
         return both([(x, y, z) for x, z in points])
 
     rows = [
@@ -291,6 +293,9 @@ def tail(k):
         [(-8, 1240, 96), (-4, 1240, 190), (4, 1240, 190), (8, 1240, 96)],
         [(-3, 1270, 96), (-2, 1254, 176), (2, 1254, 176), (3, 1270, 96)],
     ]
+    # Carry the edge trim in the distant blade and wing sections.
+    if not k.fine:
+        rows = [[(x + (2 if x > 0 else -2), y, z) for x, y, z in row] for row in rows]
     f = k.hull(rows, "dorsal", STEEL, size=44, busy=0.2, trim=(1, 2), ends=("Brass", "Titanium"))
     k.band("Ochre", f[1, 0], (0.72, 0.05, 0.92, 0.95))
     k.band("Ochre", f[1, 2], (0.08, 0.05, 0.28, 0.95))
@@ -301,6 +306,8 @@ def tail(k):
         k.group = "07 tail fin port" if s > 0 else "08 tail fin starboard"
 
         def rib(lead, trail, z, thick):
+            if not k.fine:
+                thick += 2.5
             a = tuple(p + (q - p) * 0.17 for p, q in zip(lead, trail))
             return [
                 (*lead, z),
@@ -336,6 +343,10 @@ def weapon(k, s):
     )
 
     def section(y, xi, xo, zi, zo, low, y1=None):
+        if not k.fine:
+            xi -= 2
+            low -= 2
+            xo += 1
         return [
             (xi, y, zi),
             (xi + 0.52 * (xo - xi), y, zi - 0.1 * (zi - zo) + 2),
@@ -415,7 +426,7 @@ def weapon(k, s):
     k.lathe("Ink", c, "y", [(294, 54), (300, 54), (300, 30), (294, 30)], 36)
     k.lathe("Vermilion", c, "y", [(300, 53.5), (312, 53.5), (312, 30), (300, 30)], 36, 0.006)
     k.lathe("Ink", c, "y", [(312, 54), (316, 54), (316, 30), (312, 30)], 36)
-    rows = [oval(CANNON[0], y, z, r, count=12) for y, r in ((316, 52), (360, 51), (400, 47), (446, 34))]
+    rows = [oval(CANNON[0], y, z, r if k.fine else r + 2, count=12) for y, r in ((316, 52), (360, 51), (400, 47), (446, 34))]
     f = k.hull(rows, "breech", RUST, s, 44, 0.3, ends=(False, "Titanium"), trim=range(0, 12, 2) if k.fine else ())
     for i in (1, 4, 7, 10):
         k.slots(f[1, i], (0.25, 0.2, 0.75, 0.8), 2)
