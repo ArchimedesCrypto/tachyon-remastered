@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include <initializer_list>
 #include "drive.h"
+#include "engine_bridge.h"
+#include <string>
 #include "driver_effects.h"
 #include "layout.h"
 #include "plasma.h"
@@ -35,11 +37,12 @@ bool prepare() {
 // Conservative screen bounds of a sphere swept along each nozzle axis.
 struct Bounds {
     double x0 = 640, y0 = 480, x1 = 0, y1 = 0;
-    bool include(Vec p, double radius) {
-        using namespace registration;
-        if (!(p.z < -1.0-radius)) return false;
+    bool include(Vec p, double radius, double centerX=registration::centerX,
+                 double centerY=registration::centerY, double focal=registration::focal,
+                 double nearPlane=0) {
+        if (!nearPlane && !(p.z < -1.0-radius)) return false;
         for (int i = 0; i < 8; ++i) {
-            const double scale = focal / (-p.z + ((i&1) ? radius : -radius));
+            const double scale = focal / std::fmax(nearPlane,-p.z + ((i&1) ? radius : -radius));
             const double x = centerX + (p.x + ((i&2) ? radius : -radius))*scale;
             const double y = centerY - (p.y + ((i&4) ? radius : -radius))*scale;
             if (x < x0) x0 = x;
@@ -49,14 +52,14 @@ struct Bounds {
         }
         return true;
     }
-    void emit(bool sideCut) const {
-        const double left=std::fmax(sideCut ? presentation::Layout::L : 1.,x0);
-        const double right=std::fmin(sideCut ? presentation::Layout::R : 639.,x1);
+    void emit(bool sideCut, bool full=false) const {
+        const double left=std::fmax(sideCut ? presentation::Layout::L : full ? 0. : 1.,x0);
+        const double right=std::fmin(sideCut ? presentation::Layout::R : full ? 640. : 639.,x1);
         glBegin(GL_QUADS);
-        glVertex2d(left,std::fmax(1.,y0));
-        glVertex2d(right,std::fmax(1.,y0));
-        glVertex2d(right,std::fmin(479.,y1));
-        glVertex2d(left,std::fmin(479.,y1));
+        glVertex2d(left,std::fmax(full ? 0. : 1.,y0));
+        glVertex2d(right,std::fmax(full ? 0. : 1.,y0));
+        glVertex2d(right,std::fmin(full ? 480. : 479.,y1));
+        glVertex2d(left,std::fmin(full ? 480. : 479.,y1));
         glEnd();
     }
 };
@@ -150,7 +153,140 @@ bool draw(const Frame& at, Pass pass, double power, bool sideCut) {
     return true;
 }
 
+Cluster authoritativeCluster(const engine_bridge::Instance& i) {
+    Cluster result{};
+    if (i.propulsion.hullId>=_countof(fleet_drives::hulls)) return result;
+    const auto& hull=fleet_drives::hulls[i.propulsion.hullId];
+    auto mul=[](const float* m,Vec v) {
+        return Vec{m[0]*v.x+m[3]*v.y+m[6]*v.z,m[1]*v.x+m[4]*v.y+m[7]*v.z,
+                   m[2]*v.x+m[5]*v.y+m[8]*v.z};
+    };
+    auto eye=[](Vec v) { return Vec{v.x,v.y,-v.z}; };
+    auto direction=[&](Vec v) { return eye(mul(i.mat,mul(i.asset.axes,v))); };
+    Vec aft=direction({0,0,-1});
+    if (!(aft.length()>0)) return result;
+    result.aft=aft*(1/aft.length());
+    double scale=std::fmin(direction({1,0,0}).length(),direction({0,1,0}).length());
+    Vec origin=eye(mul(i.mat,{i.asset.offset[0],i.asset.offset[1],i.asset.offset[2]})+
+                   Vec{i.pos[0],i.pos[1],i.pos[2]});
+    for (unsigned k=0;k<hull.count;++k) {
+        const auto& s=hull.sockets[k];
+        result.nozzles[result.count++]={origin+direction({s.x,s.up,-s.aft}),s.bore*scale};
+    }
+    return result;
+}
+
+namespace {
+struct LiveShader {
+    GLuint program;
+    GLint axis,lens,limits,source,bore,settings;
+};
+LiveShader live{};
+// The legacy shader uses ONE/ONE and an unclipped integration interval.
+// Specialize only the interval and output for the bridge. A quad at a
+// clamped depth lets a jet cross either plane even if its mouth is outside.
+bool prepareLive() {
+    if (live.program) return true;
+    const char* vert=R"glsl(#version 120
+uniform vec3 source;
+uniform vec3 limits;
+varying vec2 pixel;
+void main() {
+    pixel=gl_Vertex.xy;
+    float w=clamp(-source.z,limits.x,limits.y);
+    gl_ClipVertex=vec4(0,0,w,1);
+    gl_Position=gl_ModelViewProjectionMatrix*vec4(pixel*w,1,w);
+}
+)glsl";
+    std::string frag=plasma::fragment;
+    auto change=[&](const char* key,const char* value) {
+        auto at=frag.find(key);
+        if (at==std::string::npos) return false;
+        frag.replace(at,strlen(key),value);
+        return true;
+    };
+    if (!change("uniform vec3 source;", "uniform vec3 source, limits;") ||
+        !change("float lo = 0.0, hi = 100000.0;", "float lo=limits.x/-ray.z, hi=limits.y/-ray.z;") ||
+        !change("vec4(pixel*(-source.z),1.0,-source.z)",
+                "vec4(pixel*clamp(-source.z,limits.x,limits.y),1.0,clamp(-source.z,limits.x,limits.y))") ||
+        !change("gl_FragColor = vec4(radiance*gain,0.0);",
+                "if(w<limits.x || w>limits.y) discard; gl_FragColor=vec4(radiance*gain,1.0);"))
+        return false;
+    live.program=api.program(vert,frag.c_str());
+    if (!live.program) return false;
+    live.axis=api.uniform(live.program,"axis");
+    live.lens=api.uniform(live.program,"lens");
+    live.limits=api.uniform(live.program,"limits");
+    live.source=api.uniform(live.program,"source");
+    live.bore=api.uniform(live.program,"bore");
+    live.settings=api.uniform(live.program,"settings");
+    return true;
+}
+}
+
+unsigned drawAuthoritative(const engine_bridge::Instance& i) {
+    const auto& p=i.propulsion;
+    if (!p.valid || (!p.boost && (p.command<=0 || p.brightness<=0))) return 0;
+    Cluster c=authoritativeCluster(i);
+    if (!c.count || !prepareLive()) return 0;
+    const auto& hull=fleet_drives::hulls[p.hullId];
+    double power=p.boost ? 1. : std::fmin(1.,p.brightness/129.);
+    double gain=std::sqrt(power)*(.75+.25*p.intensity/255.)*(p.boost ? 1.45 : .85);
+    double length=(hull.idle+hull.travel*power)*(p.boost ? 1.65 : 1.);
+    GLint previous;
+    const GLboolean srgb=glIsEnabled(GL_FRAMEBUFFER_SRGB);
+    glGetIntegerv(GL_CURRENT_PROGRAM,&previous);
+    glPushAttrib(GL_ALL_ATTRIB_BITS);
+    glMatrixMode(GL_MODELVIEW);
+    glPushMatrix();
+    glLoadIdentity();
+    GLdouble front[]={0,0,1,-i.nearZ},back[]={0,0,-1,i.farZ};
+    glClipPlane(GL_CLIP_PLANE0,front);
+    glClipPlane(GL_CLIP_PLANE1,back);
+    glEnable(GL_CLIP_PLANE0);
+    glEnable(GL_CLIP_PLANE1);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_ALPHA_TEST);
+    glDisable(GL_POLYGON_OFFSET_FILL);
+    glDisable(GL_COLOR_SUM);
+    glDisable(GL_FRAMEBUFFER_SRGB);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    glDepthMask(GL_FALSE);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA,GL_ONE);
+    api.use(live.program);
+    set(live.axis,c.aft);
+    set(live.lens,{i.cx,i.cy,i.focal});
+    set(live.limits,{i.nearZ,i.farZ,0});
+    unsigned submitted=0;
+    for (unsigned j=0;j<c.count;++j) {
+        const auto& n=c.nozzles[j];
+        Vec tip=n.mouth+c.aft*length;
+        double radius=plasma::jetReach*n.bore;
+        if (std::fmax(-tip.z,-n.mouth.z)+radius<i.nearZ ||
+            std::fmin(-tip.z,-n.mouth.z)-radius>i.farZ) continue;
+        set(live.source,n.mouth);
+        api.setFloat(live.bore,GLfloat(n.bore));
+        for (Pass pass:{Halo,Jet}) {
+            Bounds b;
+            b.include(n.mouth,pass==Jet ? radius : plasma::haloReach*n.bore,i.cx,i.cy,i.focal,i.nearZ);
+            if (pass==Jet) b.include(tip,radius,i.cx,i.cy,i.focal,i.nearZ);
+            set(live.settings,{length,gain,double(pass)});
+            b.emit(presentation::active.wide,true);
+        }
+        ++submitted;
+    }
+    api.use(previous);
+    glPopMatrix();
+    glPopAttrib();
+    if (srgb) glEnable(GL_FRAMEBUFFER_SRGB);
+    return submitted;
+}
+
 void release() {
+    if (live.program) api.deleteProgram(live.program);
+    live.program=0;
     if (program) api.deleteProgram(program);
     if (tried) GlideMsg("Drive: submitted halo=%u diffuser=%u jet=%u\n", drawn[Halo], drawn[Diffuser], drawn[Jet]);
     if (tripled[Halo] || tripled[Jet])

@@ -72,20 +72,58 @@ HOST = r"""
             put(obj+0x48,(k ? 3000 : 6000)<<16);
             strcpy_s((char*)m+0x70,32,catalog::entries[catalog::parts[a.first+k].pak].pak);
         }
-        for (int pass=0;pass<3;++pass) {
+        CHECK(cap || a.dockCount);
+        put(root+0x18,16);
+        put(root+0x1c,Word(65536*a.rootScale));
+        for (int j=0;j<9;++j) ((float*)0x62c100)[j]=basis[j]*a.rootScale;
+        for (int pass=0;pass<(cap ? 3 : 7);++pass) {
             send(Scene);
-            bool close=pass==2 && !strcmp(a.ocf,"SBASE_E.OCF");
-            if (close) put(root+0x48,64<<16);
+            bool close=!cap && (pass==2 || pass==3 || pass==6);
+            float pos[]={0,0,6000};
+            if (!cap && pass>=2) {
+                const auto& dock=catalog::docks[a.firstDock];
+                float depth[]={0,0,0,240,275,240,210};
+                for (int j=0;j<3;++j) {
+                    pos[j]=0;
+                    for (int k=0;k<3;++k)
+                        pos[j]-=basis[3*k+j]*(dock.point[k]+depth[pass]*dock.outward[k]);
+                    put(root+0x40+4*j,Word(int(pos[j]*65536)));
+                }
+                // Invert the camera yaw for a child-first corridor entry.
+                put(root+0x34,Word(int((10+pos[2])*65536)));
+                put(root+0x38,Word(int(pos[1]*65536)));
+                put(root+0x3c,Word(int(-pos[0]*65536)));
+            }
             put(root+(cap ? 0xd4 : 0xdc),pass ? root : 0);
-            for (int k=pass==1 ? 1 : 0;k<a.count;++k) {
+            for (int k=pass==1 || pass==6 ? 1 : 0;k<a.count;++k) {
                 Word obj=Word(objects[k]),d=obj+0x18;
                 send(Dispatch,0,0,cap && pass==1 ? root : obj);
                 send(cap ? Alternate : Model,0,d);
-                CHECK(queue(d)==!(close && !k));
+                CHECK(queue(d)==!close);
+                if (close) {
+                    CHECK(!count && !replacedThisFrame(a.packFile));
+                    continue;
+                }
+                if (!strcmp(current.name,"GCARTRS.PAK")) {
+                    BYTE mat[28]={};
+                    Registers batch{};
+                    batch.event=Queue;
+                    batch.stack[5]=d;
+                    batch.ebx=Word(mat);
+                    mat[23]=0x21;
+                    CHECK(!observe(batch));
+                    mat[23]=1;
+                    CHECK(observe(batch));
+                }
                 CHECK(count==1 && pending[0].objectPtr==root && replacedThisFrame(a.packFile));
             }
-            CHECK(std::abs(pending[0].pos[2]-(close ? 64 : 6000))<.01);
-            CHECK(std::abs(pending[0].pos[0])<.01 && std::abs(pending[0].pos[1])<.01);
+            if (close) {
+                onFlush();
+                CHECK(!drawn);
+                onSwap();
+                continue;
+            }
+            for (int j=0;j<3;++j) CHECK(std::abs(pending[0].pos[j]-pos[j])<.01);
             for (int j=0;j<9;++j) CHECK(std::abs(pending[0].mat[j]-basis[j])<.00001);
             onFlush();
             CHECK(drawn==1 && glGetError()==GL_NO_ERROR);
@@ -94,6 +132,7 @@ HOST = r"""
         send(Scene);
         // A singular root must leave the entire view in retail.
         put(root+0x18,16);
+        put(root+0x1c,0);
         memset((void*)0x62c100,0,sizeof basis);
         for (int k=0;k<2;++k) {
             Word obj=Word(objects[k]);
@@ -154,7 +193,8 @@ HOST = r"""
         CHECK(box[0]==800 && box[2]==1400);
         onSwap();
     }
-    CHECK(flyables==11 && totals.shipyard==55 && totals.assemblies==33);
+    CHECK(totals.npcPreserved>0);
+    CHECK(flyables==11 && totals.shipyard==55 && totals.assemblies==42);
     CHECK(!shipyardDescriptor(0x587b7d) && !shipyardDescriptor(0x587b7c+5*0x1b4));
     shutdown();
     CHECK(!active() && !claimsStations());
@@ -195,4 +235,4 @@ class HierarchyTests(unittest.TestCase):
             subprocess.run([exe], cwd=root, check=True, timeout=360)
             log = (root / "OpenGLid.log").read_text()
             self.assertEqual(log.count("Bridge summary:"), 1)
-            self.assertIn("assemblies=33 shipyard=55", log)
+            self.assertIn("assemblies=42 shipyard=55", log)

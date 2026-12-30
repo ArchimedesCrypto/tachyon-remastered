@@ -80,11 +80,12 @@ PROOF = FIXTURE.split("    SetEnvironmentVariableA")[0] + r"""
     glViewport(0,0,640,480);
     FILE* out=fopen("pixels.rgb","wb");
     CHECK(out);
-    for (auto& frame:frames) {
-        auto v=frame.scale;
-        Asset asset={0,{v[0],0,0,0,0,v[1],0,-v[2],0},{}};
-        memcpy(asset.offset,frame.offset,sizeof frame.offset);
-        CHECK(legacyAssembly(asset));
+    for (auto& frame:catalog::assemblies) {
+        Asset asset=assemblyAsset(frame,nullptr);
+        for (int k=0;k<3;++k) {
+            CHECK(asset.axes[k*4]==frame.scale[k]);
+            CHECK(asset.offset[k]==frame.offset[k]);
+        }
     }
     for (auto name:{"ORION","EBEACON","DRONE","ROIDK"}) {
         const auto& e=*catalog::find(name);

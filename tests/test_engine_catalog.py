@@ -156,6 +156,8 @@ class Retail(unittest.TestCase):
                     kind = "MultiPartUnique" if masks[name].bit_count() == 1 else "MultiPartShared"
                     self.assertIn(kind, entry)
             seen = set()
+            docks = table("docks")
+            covered = set()
             for row in table("assemblies"):
                 ocf, study, pack = re.findall('"([^"]+)"', row)
                 seen.add(study)
@@ -164,6 +166,24 @@ class Retail(unittest.TestCase):
                 first, count = map(int, row.split(",")[3:5])
                 data = {**entries, "TRENG.PAK": entries["TRENGN.PAK"]} if ocf == "EDDIE.OCF" else entries
                 assembled = probe.assemble(data, ocf)
+                scale, start, size = row.rstrip("},").rsplit(",", 3)[-3:]
+                self.assertAlmostEqual(float(scale.rstrip("f")), next(iter(assembled.values()))["fields"]["SCALE"][0])
+                start, size = int(start), int(size)
+                if size:
+                    covered.add(ocf)
+                    expected = []
+                    for part in assembled.values():
+                        fields = part["fields"]
+                        ids = [fields[t][0] for t in ("DOCK", "LAND_DOCK", "LAUNCH_DOCK") if t in fields]
+                        if ocf == "MIRVISTA.OCF" and part["key"] == "ILANDBAY.PAK":
+                            ids = [1]
+                        expected.extend((part["sockets"][k], part["origin"]) for k in ids)
+                    self.assertEqual(size, len(expected))
+                    for line, (socket, origin) in zip(docks[start:start+size], expected, strict=True):
+                        point, outward = map(numbers, re.findall(r"\{([^{}]+)\}", line))
+                        np.testing.assert_allclose(point, socket, atol=1e-6)
+                        self.assertAlmostEqual(np.linalg.norm(outward), 1)
+                        self.assertGreater(np.dot(outward, socket-origin), 0)
                 keys = {key.upper(): pak.upper() for _, (key, pak, *_) in probe.config(entries[ocf])["PAKS"]}
                 ids = {}
                 for j, (key, part) in enumerate(assembled.items()):
@@ -182,6 +202,7 @@ class Retail(unittest.TestCase):
                         self.assertEqual(parent, -1)
                     ids[key] = first+j
                 self.assertEqual(len(ids), count)
+            self.assertEqual(covered, cat.STARBASES)
             self.assertEqual(len(seen), 46)
             singles = {r.split('"')[3] for r in table("entries")+table("variants") if ",Single" in r}
             self.assertEqual(seen | singles, set(registry.REGISTRY))

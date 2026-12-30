@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "engine_render.h"
 #include "layout.h"
+#include "drive.h"
 #include "engine_catalog.h"
 #include <bcrypt.h>
 #include <cstdio>
@@ -71,65 +72,11 @@ struct Slot {
 Slot cache[12]{};
 static_assert(_countof(cache)==_countof(claims().paths),"claim capacity");
 uint64_t tick=0;
-struct Totals { Word singles,assemblies,shipyard,hangar,suppressed,fallback; };
+struct Totals { Word singles,assemblies,shipyard,hangar,suppressed,fallback,hulls,emitters,boost,npcPreserved; };
 Totals totals{};
 Word swaps=0;
 bool tracing=false;
 
-
-// Match the near packet bounds to the assembled OCF bounds, using the
-// same RAW axes and binary divisor as engine_catalog.calibrate. The
-// packet origin is not generally the centre of the assembly.
-struct Calibration { const char* study; float scale[3],offset[3]; };
-constexpr Calibration frames[]={
-    {"atlantic_casino",{159.681697f,159.920052f,160.210922f},{0.000597067261f,-1.88665955f,-1.15909264f}},
-    {"asteroid_city_tunnel",{49.3728295f,50.0775779f,49.8918244f},{-1.47922138f,-1.63670699f,-0.312575768f}},
-    {"bora_destroyer",{16.000066f,16.0001535f,16.0000336f},{-9.67377551e-06f,-1.3011544e-05f,5.90660622e-05f}},
-    {"bora_frigate",{16.0000753f,16.0001641f,16.0000514f},{4.42857977e-06f,1.21655916e-05f,-0.000142228609f}},
-    {"bora_carrier",{32.0000772f,32.0002515f,32.0000427f},{7.43879378e-07f,-1.67721206e-06f,-5.06778737e-06f}},
-    {"bora_cruiser",{32.0002885f,32.000146f,32.0000426f},{-1.04263234e-05f,-4.68420157e-06f,1.87481781e-05f}},
-    {"bora_minelayer",{16.0001158f,16.0001927f,16.0000484f},{-1.28210906e-06f,5.66107136e-06f,0.000160533949f}},
-    {"singularity_array",{160.029276f,159.562429f,160.026074f},{0.0108041842f,0.0716902697f,-0.403886146f}},
-    {"cassitor_station",{160.000001f,159.775281f,156.350836f},{-0.00226395067f,0.000572377265f,-3.02716494f}},
-    {"colony_station",{159.607006f,159.564965f,158.973479f},{0.0216660771f,5.03909673f,-1.12539372f}},
-    {"deliverance",{16.0000753f,16.0001641f,16.0000514f},{4.42857977e-06f,1.21655916e-05f,-0.000142228609f}},
-    {"armon_patroli",{8.0000064f,8.00001009f,8.0000025f},{-1.52038757e-09f,123.499977f,-1.85406472e-05f}},
-    {"galspan_carrier",{32.0000843f,32.0002415f,32.0000473f},{-2.3853786e-05f,3.04575101e-06f,0.000490564358f}},
-    {"zeus_carrier",{24.035265f,17.6464834f,21.9947559f},{6.33800016f,-1.59749935f,-117.680782f}},
-    {"galspan_cruiser",{32.0000884f,32.0002063f,32.0000494f},{5.30640494e-06f,1.44444317e-05f,2.07770161e-05f}},
-    {"galspan_destroyer",{16.0000754f,16.0001522f,16.000033f},{-5.79169143e-06f,-1.02961132e-05f,5.05034467e-05f}},
-    {"ibis",{16.000142f,16.0002078f,16.0000443f},{3.85700238e-06f,-1.50739593e-05f,5.05505551e-05f}},
-    {"galspan_miner",{8.00010375f,8.00016684f,8.00003278f},{-2.18510126e-06f,5.68611107e-06f,0.000263057235f}},
-    {"ganymede_station",{160.147635f,159.896252f,160.183265f},{-0.000197649889f,-1.44247745f,-1.00518311f}},
-    {"minelayer_vessel",{9.99999991f,10.1019784f,10.053907f},{1.91351376e-06f,-1.61254463f,-9.5744749e-07f}},
-    {"credit_dropoff",{4.97409438f,4.03407615f,4.97409438f},{-0.00622558594f,-0.914398193f,-0.0229784596f}},
-    {"gun_platform",{20.6569054f,8.31993746f,20.1567119f},{-14.1859741f,252.004245f,-9.94557305f}},
-    {"baron_hajod_station",{159.372202f,159.904935f,161.113733f},{2.30374616f,-24.8638931f,-1.08596085f}},
-    {"halley_research",{159.564593f,160.004367f,159.66185f},{6.36996497f,5.94843875f,-1.6980488f}},
-    {"heavy_freighter",{4.00015941f,4.00022808f,4.00003693f},{-1.8090127e-07f,-5.16283916e-07f,-8.43216795e-05f}},
-    {"light_freighter",{2.0000844f,2.0002021f,2.00004528f},{-3.9214115e-06f,-8.71683773e-05f,0.000335844911f}},
-    {"tern",{4.60799253f,2.2096716f,2.96886418f},{0.0974761977f,3.87360577f,-3.36429104f}},
-    {"luxury_liner",{16.00025f,16.0000892f,16.0000579f},{-2.14221649e-06f,-0.000138036902f,-4.14964833e-05f}},
-    {"haven",{16.0002284f,16.0002063f,16.0000553f},{0,-4.19014969e-06f,3.23656154e-05f}},
-    {"medical_facility",{158.442455f,158.292322f,161.409195f},{-4.92770229f,-3.00962227f,1.00783768f}},
-    {"mira_vista_shipyard",{159.776613f,159.790349f,159.34704f},{-0.0392529737f,7.92269695f,-0.721198791f}},
-    {"mad_pirate_station",{158.752096f,159.948832f,160.025474f},{-0.682942687f,0.0468342654f,-0.000416503415f}},
-    {"redship_casino",{159.386122f,160.000003f,160.014682f},{5.00558668f,0.208971871f,-1.71941636e-06f}},
-    {"tunnel_asteroid",{31.5292365f,20.1134109f,39.6249197f},{5.39828585f,89.8094788f,50.8188139f}},
-    {"bora_station",{128.092833f,128.331629f,128.20283f},{2.3402739f,-0.641067567f,-3.27355376f}},
-    {"sol_starbase",{31.9782779f,31.9782784f,31.9509573f},{1.52380732e-05f,0.728896899f,-1.52795044e-05f}},
-    {"frontier_starbase",{159.3957f,159.876576f,159.999996f},{-0.203607572f,3.00748664e-05f,-0.270037389f}},
-    {"galspan_station",{32.0255212f,31.9716168f,32.0880664f},{2.30828952e-05f,-1.68729286f,1.76054676f}},
-    {"mystery_starbase",{159.881235f,159.989378f,157.858251f},{-0.0762537805f,33.6167576f,0.319213803f}},
-    {"alpha_starbase",{166.610195f,166.67276f,166.548892f},{1.70947302f,-0.184653223f,0.000959114968f}},
-    {"science_vessel",{8.00013108f,8.00007741f,8.00003777f},{-2.5001074e-10f,7.6399153e-06f,0.000142883077f}},
-    {"orbital_shipyard",{159.743504f,159.98746f,159.966291f},{1.57525376f,-0.420103986f,0.0366214756f}},
-    {"starbase_tower",{159.443075f,159.910467f,159.443074f},{-0.000289645655f,-0.00026689084f,-0.456807509f}},
-    {"star_patrol_capital",{32.0000098f,32.0000137f,32.0000011f},{3.09531888e-06f,8.10662911e-07f,-4.61630967e-07f}},
-    {"tycho_brahe",{8.00012904f,8.00011239f,8.00003518f},{-1.34138563e-08f,-1.66911354e-05f,1.05285432e-05f}},
-    {"valiant_fighter",{16.0000041f,16.0000079f,16.0000022f},{2.0439508e-07f,6.56869043e-06f,-7.76492992e-06f}},
-};
-static_assert(_countof(frames)==catalog::MULTI_PAK_COUNT,"assembly calibration");
 
 Slot* load(const char* path) {
     Slot* victim=nullptr;
@@ -177,7 +124,7 @@ struct Capture {
     Word object,category,descriptor;
     char name[32];
     Instance instance;
-    bool ready,decided,accepted;
+    bool ready,decided,accepted,npc;
 };
 Capture current{};
 Instance pending[512];
@@ -263,7 +210,7 @@ void rootPose(Word obj,Instance& i) {
 struct Module {
     Word root,definition,model;
     const catalog::Assembly* study;
-    bool direct;
+    bool direct,scaled;
 };
 bool definitionName(Word def,const char* name) {
     // Only consult bounded, NUL-terminated DES names for shared OCFs.
@@ -298,7 +245,7 @@ bool resolveModule(const Capture& c,Module& m) {
             if (Word(a.count)!=n || _strnicmp((const char*)(ocf+0x14),a.ocf,strlen(a.ocf)+1)) continue;
             if (!strcmp(a.study,"galspan_carrier") && definitionName(def,"ZEUS.DES")) continue;
             if (!strcmp(a.study,"light_freighter") && definitionName(def,"TERN.DES")) continue;
-            m={root,def,read<Word>(array),&a,obj==root};
+            m={root,def,read<Word>(array),&a,obj==root,(read<Word>(root+0x18)&16)!=0};
             return true;
         }
     } __except(EXCEPTION_EXECUTE_HANDLER) {}
@@ -312,23 +259,68 @@ bool derive(Word root,Instance& i) {
 struct AssemblyTrack { Module module; Word viewGen,slot; bool accepted; };
 AssemblyTrack tracks[512]{};
 Word tracked=0;
-bool assembly(Capture& c,const catalog::Entry& e) {
+// 412B07..412B1F copies part+0xC into descriptor+4 with flag 0x10.
+// 4B3D30 incorporates it in each column. SHP1 already spans the scaled OCF.
+void assemblyScale(Instance& i,const Module& m) {
+    if (!m.scaled || m.study->rootScale==1) return;
+    for (float& v:i.mat) v/=m.study->rootScale;
+}
+
+Asset assemblyAsset(const catalog::Assembly& a,const Resident* mesh) {
+    auto v=a.scale;
+    Asset asset={0,{v[0],0,0,0,v[1],0,0,0,v[2]},{},mesh};
+    memcpy(asset.offset,a.offset,sizeof asset.offset);
+    return asset;
+}
+
+// Persist only corridor occupancy across views. The per-view tracks below
+// freeze the first decision even when a culled root appears after its children.
+struct Occupancy { Word root,definition; const catalog::Assembly* study; };
+Occupancy occupied[512]{};
+bool protectedDock(const Module& m,const Instance& i) {
+    const auto& a=*m.study;
+    if (!a.dockCount) return false;
+    using registration::Vec;
+    auto column=[&](int k) { return Vec{i.mat[k],i.mat[k+1],i.mat[k+2]}; };
+    auto dot=[](Vec u,Vec v) { return u.x*v.x+u.y*v.y+u.z*v.z; };
+    Vec x=column(0),y=column(3),z=column(6),p={-i.pos[0],-i.pos[1],-i.pos[2]};
+    double det=dot(x,y.cross(z));
+    if (!(std::abs(det)>1e-12)) return true;
+    Vec eye=Vec{dot(p,y.cross(z)),dot(p,z.cross(x)),dot(p,x.cross(y))}*(1/det);
+    Occupancy *prior=nullptr,*empty=nullptr;
+    for (auto& o:occupied) {
+        if (!o.root) empty=&o;
+        if (o.root==m.root && o.definition==m.definition && o.study==m.study) prior=&o;
+    }
+    const double depth=prior ? 260 : 220, radius=prior ? 160 : 128;
+    for (int k=0;k<a.dockCount;++k) {
+        const auto& d=catalog::docks[a.firstDock+k];
+        Vec delta=eye-Vec{d.point[0],d.point[1],d.point[2]};
+        Vec axis={d.outward[0],d.outward[1],d.outward[2]};
+        if (std::abs(dot(delta,axis))<=depth && delta.cross(axis).length()<=radius) {
+            if (!prior && empty) *empty={m.root,m.definition,m.study};
+            return true;
+        }
+    }
+    if (prior) *prior={};
+    return false;
+}
+
+bool assembly(Capture& c) {
     Module m{};
     if (!resolveModule(c,m)) return false;
     const auto& source=c.instance;
-    const auto p=source.pos;
-    // Preserve the retail interior shader within 128 camera units.
-    bool bay=e.kind==catalog::LaunchBay && p[0]*p[0]+p[1]*p[1]+p[2]*p[2]<=128.f*128;
     for (Word j=0;j<tracked;++j) {
         auto& t=tracks[j];
         if (t.viewGen!=generation || t.module.root!=m.root ||
             t.module.definition!=m.definition || t.module.study!=m.study) continue;
         if (t.accepted && m.direct && t.slot>=drawn) {
             auto exact=source;
+            assemblyScale(exact,m);
             exact.asset=pending[t.slot].asset;
             if (valid(exact)) pending[t.slot]=exact;
         }
-        return t.accepted && !bay;
+        return t.accepted;
     }
     if (tracked==_countof(tracks)) return false;
     auto& t=tracks[tracked++];
@@ -337,16 +329,13 @@ bool assembly(Capture& c,const catalog::Entry& e) {
     i.objectPtr=m.root;
     i.modelPtr=m.model;
     if (!m.direct && !derive(m.root,i)) return false;
-    for (const auto& frame:frames) if (!strcmp(frame.study,m.study->study)) {
-        auto slot=load(m.study->packFile);
-        if (!slot) return false;
-        auto v=frame.scale;
-        i.asset={0,{v[0],0,0,0,0,v[1],0,-v[2],0},{},&slot->mesh};
-        memcpy(i.asset.offset,frame.offset,sizeof frame.offset);
-        t.accepted=admit(i,Assembly);
-        return t.accepted && !bay;
-    }
-    return false;
+    assemblyScale(i,m);
+    if (protectedDock(m,i)) return false;
+    auto slot=load(m.study->packFile);
+    if (!slot) return false;
+    i.asset=assemblyAsset(*m.study,&slot->mesh);
+    t.accepted=admit(i,Assembly);
+    return t.accepted;
 }
 
 bool hangar(const Instance& i) {
@@ -360,13 +349,41 @@ bool hangar(const Instance& i) {
     return presentation::active.coversSafe(box);
 }
 
+Propulsion snapshot(Word obj,Word desc,unsigned hull) {
+    __try {
+        if (!obj || desc!=obj+0x18 || read<Word>(obj+0x70)!=0x4634e0 ||
+            read<Word>(obj+0x5c)!=0x462fd0 || read<Word>(obj+0x60)!=obj) return {};
+        int8_t cmd=read<int8_t>(obj+0xc1);
+        int level=read<int>(obj+0xd4), flicker=read<int>(desc+0x14);
+        if (cmd < -1 || unsigned(level)>255 || unsigned(flicker)>255) return {};
+        return {hull,cmd,level,flicker,cmd==-1 || level==255,true};
+    } __except(EXCEPTION_EXECUTE_HANDLER) { return {}; }
+}
+
+bool additive(Word material) {
+    // 4B4EFE resolves the animated 28-byte material into EBX.
+    __try {
+        if (!material || !(read<uint16_t>(material+0x16)&0x2000)) return false;
+        // Keep unrelated animated rings and hull lighting suppressed.
+        const char* name=reinterpret_cast<const char*>(material);
+        return _strnicmp(name,"OIRING",6) && _strnicmp(name,"SOLP3_H.PCX",11);
+    }
+    __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+
 bool replace(Capture& c) {
     auto& i=c.instance;
     const auto e=catalog::find(c.name);
     if (c.context==SingleObject && (!e || e->kind!=catalog::SingleFlyable || !hangar(i))) return false;
     if (c.context==Shipyard && (!e || e->kind!=catalog::SingleFlyable)) return false;
     if (c.context!=MainWorld && c.context!=SingleObject && c.context!=Shipyard) return false;
-    if (e && e->kind>=catalog::MultiPartUnique) return assembly(c,*e);
+    c.npc=c.context==MainWorld && e && (e->flags&catalog::RetailDrive);
+    if (e && e->kind>=catalog::MultiPartUnique) return assembly(c);
+    if (c.context==MainWorld && e && e->kind==catalog::SingleFlyable) {
+        for (unsigned k=0;k<_countof(fleet_drives::hulls);++k)
+            if (!strcmp(e->study,fleet_drives::hulls[k].name))
+                i.propulsion=snapshot(c.object,c.descriptor,k);
+    }
     return resolveModel(c.name,i.asset) && valid(i) &&
         (i.asset.mesh || glIsList(i.asset.list)) && admit(i,c.context);
 }
@@ -475,6 +492,10 @@ bool observe(const Registers& r) {
                 replace(c);
             if (!c.accepted) ++totals.fallback;
             trace(c);
+        }
+        if (c.accepted && c.npc && additive(r.ebx)) {
+            ++totals.npcPreserved;
+            return false;
         }
         if (c.accepted) ++totals.suppressed;
         return c.accepted;
@@ -625,7 +646,15 @@ void onFlush() {
     while (drawn<count) {
         if (contexts[drawn]!=Shipyard) {
             presentation::WorldView view(false,true);
+            Word first=drawn;
             do draw(pending[drawn++]); while (drawn<count && contexts[drawn]!=Shipyard);
+            for (Word j=first;j<drawn;++j) if (contexts[j]==MainWorld && pending[j].propulsion.valid) {
+                unsigned n=drive::drawAuthoritative(pending[j]);
+                if (!n) continue;
+                ++totals.hulls;
+                totals.emitters+=n;
+                totals.boost+=pending[j].propulsion.boost;
+            }
             continue;
         }
         // The shipyard uses the UI camera. Keep the game's current panel
@@ -660,6 +689,8 @@ void summary() {
     File f(fopen("OpenGLid.log","a"),fclose);
     if (f) fprintf(f.get(),"Bridge summary: active=%d singles=%u assemblies=%u shipyard=%u hangar=%u suppressed=%u fallback=%u\n",
         active(),totals.singles,totals.assemblies,totals.shipyard,totals.hangar,totals.suppressed,totals.fallback);
+    if (f) fprintf(f.get(),"Bridge thrusters: hulls=%u emitters=%u boost=%u npcPreserved=%u\n",
+        totals.hulls,totals.emitters,totals.boost,totals.npcPreserved);
 }
 bool replaced() { return claimed; }
 void onSwap() {
@@ -678,6 +709,7 @@ void shutdown() {
     if (code) summary();
     claims().enabled=tracing=false;
     totals={};
+    for (auto& o:occupied) o={};
     swaps=0;
     while (installed) {
         if (!patch(sites[installed-1],nullptr)) return;

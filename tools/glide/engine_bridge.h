@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #pragma once
 #include <cstring>
+#include <stdint.h>
 namespace engine_bridge {
 // The resolver owns the GL list until shutdown. Only certify complete,
 // single-PAK objects. Columns map SHP1 axes into model space.
@@ -10,6 +11,20 @@ struct Asset {
     float axes[9], offset[3];
     const Resident* mesh;
 };
+struct Propulsion {
+    unsigned hullId;
+    int8_t command;
+    int brightness, intensity;
+    bool boost, valid;
+};
+struct Instance {
+    unsigned viewGen, objectPtr, modelPtr;
+    float pos[3], mat[9];
+    float cx, cy, focal, nearZ, farZ;
+    Asset asset;
+    Propulsion propulsion;
+};
+
 using Resolver = bool (*)(const char*, Asset&);
 void setResolver(Resolver);
 bool resolveModel(const char* pakName, Asset&);

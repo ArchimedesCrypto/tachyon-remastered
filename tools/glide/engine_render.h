@@ -11,13 +11,6 @@
 #include <algorithm>
 
 namespace engine_bridge {
-struct Instance {
-    unsigned viewGen, objectPtr, modelPtr;
-    float pos[3], mat[9];
-    float cx, cy, focal, nearZ, farZ;
-    Asset asset;
-};
-
 inline float determinant(const float* m) {
     return m[0]*(m[4]*m[8]-m[5]*m[7])+m[1]*(m[5]*m[6]-m[3]*m[8])+
            m[2]*(m[3]*m[7]-m[4]*m[6]);
@@ -325,19 +318,6 @@ inline int Resident::lod(float focal,float nearZ) const {
     return levels[1].count && (top-bottom)*focal*std::abs(projection[5])*viewport[3]*.5f<threshold;
 }
 
-// The bridge still supplies pre-loader assembly frames. Recognize only
-// catalogued scale/translation pairs, leaving arbitrary resolver poses intact.
-inline const engine_catalog::Assembly* legacyAssembly(const Asset& asset) {
-    const auto m=asset.axes;
-    if (m[1] || m[2] || m[3] || m[4] || m[6] || m[8]) return nullptr;
-    for (const auto& a:engine_catalog::assemblies)
-        if (m[0]==a.scale[0] && m[5]==a.scale[1] && m[7]==-a.scale[2] &&
-            std::abs(asset.offset[0]-a.offset[0])<1e-7f &&
-            std::abs(asset.offset[1]+a.offset[2])<1e-7f &&
-            std::abs(asset.offset[2]-a.offset[1])<1e-7f) return &a;
-    return nullptr;
-}
-
 // Keep the driver's pixel-space projection and depth range. After division
 // the third coordinate is exactly Glide's reciprocal W.
 inline void draw(const Instance& i) {
@@ -374,10 +354,7 @@ inline void draw(const Instance& i) {
         glMultMatrixf(a);
     };
     transform(i.mat,i.pos);
-    if (const auto* a=legacyAssembly(i.asset)) {
-        glTranslatef(a->offset[0],a->offset[1],a->offset[2]);
-        glScalef(a->scale[0],a->scale[1],a->scale[2]);
-    } else transform(i.asset.axes,i.asset.offset);
+    transform(i.asset.axes,i.asset.offset);
 
     if (i.asset.mesh) {
         const auto& mesh=*i.asset.mesh;

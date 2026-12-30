@@ -8,6 +8,7 @@
 
 // Independent drive effects may follow a successful model draw in the same frame.
 // Use a material, state and distance test. Keep only extrema and color averages.
+namespace engine_bridge { struct Instance; }
 namespace drive {
 using registration::Vec;
 using registration::Frame;
@@ -68,6 +69,9 @@ inline const fleet_drives::Hull* enginesFor(registration::Hull hull) {
     }
 }
 struct Cluster { Nozzle nozzles[4]; unsigned count=0; Vec aft{}; };
+Cluster authoritativeCluster(const engine_bridge::Instance& i);
+unsigned drawAuthoritative(const engine_bridge::Instance& i);
+
 inline Cluster cluster(const Frame& measured) {
     const Frame at=modelFrame(measured);
     Cluster out;

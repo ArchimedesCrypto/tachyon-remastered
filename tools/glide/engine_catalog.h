@@ -5,7 +5,7 @@
 
 namespace engine_catalog {
 enum Kind : uint8_t { SingleFlyable, SingleWorld, MultiPartUnique, MultiPartShared, LaunchBay };
-enum Flag : uint8_t { LaunchBayInterior=1, Flat=2, HasVariants=4, Root=8 };
+enum Flag : uint8_t { LaunchBayInterior=1, Flat=2, HasVariants=4, Root=8, RetailDrive=16 };
 // Singles only: runtime PAK units = row-major basis * SHP1 position + offset.
 // Multiply by FixedOne for 16.16 coordinates. Bounds exclude separate drive effects.
 // Multi-part entries identify assemblies only. Shared or unregistered owners
@@ -23,7 +23,13 @@ struct OwnerMask { uint64_t bits[2]; };
 // Indices into entries and parts. Parent is an absolute part index, -1 for roots.
 // origin is in assembly space, local is in the parent's unscaled local frame.
 struct Part { int pak, parent; double origin[3], local[3]; };
-struct Assembly { const char *ocf, *study, *packFile; int first, count; float scale[3], offset[3]; };
+struct Dock { float point[3], outward[3]; };
+struct Assembly {
+    const char *ocf, *study, *packFile;
+    int first, count;
+    float scale[3], offset[3], rootScale;
+    int firstDock, dockCount;
+};
 
 constexpr int STUDY_COUNT = 142;
 constexpr int SINGLE_PAK_COUNT = 94;
@@ -59,7 +65,7 @@ constexpr Entry entries[] = {
     {"ASTRIP.PAK","atlantic_casino","Lab_atlantic_casino.pack",MultiPartUnique,0,{},{},{},{}},
     {"BARHED.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"BARRAY.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
-    {"BARSHUT.PAK","baronial_shuttle","Lab_baronial_shuttle.pack",SingleWorld,0,{1.00000858f,0,0,0,1.00001144f,0,0,0,1.21834159f},{1.30967237e-10f,-5.93194272e-06f,-2.3227036f},{-5.82852173f,-3.84716797f,-16.6626587f},{5.82849121f,4.8838501f,10.6382141f}},
+    {"BARSHUT.PAK","baronial_shuttle","Lab_baronial_shuttle.pack",SingleWorld,16,{1.00000858f,0,0,0,1.00001144f,0,0,0,1.21834159f},{1.30967237e-10f,-5.93194272e-06f,-2.3227036f},{-5.82852173f,-3.84716797f,-16.6626587f},{5.82849121f,4.8838501f,10.6382141f}},
     {"BAYCLSD.PAK",nullptr,nullptr,LaunchBay,1,{},{},{},{}},
     {"BAYOPEN.PAK","bora_station","Lab_bora_station.pack",LaunchBay,1,{},{},{},{}},
     {"BBWALLS.PAK","bora_carrier","Lab_bora_carrier.pack",LaunchBay,1,{},{},{},{}},
@@ -71,7 +77,7 @@ constexpr Entry entries[] = {
     {"BCARTNKA.PAK","bora_carrier","Lab_bora_carrier.pack",MultiPartUnique,0,{},{},{},{}},
     {"BCARTNKB.PAK","bora_carrier","Lab_bora_carrier.pack",MultiPartUnique,0,{},{},{},{}},
     {"BCARTNKC.PAK","bora_carrier","Lab_bora_carrier.pack",MultiPartUnique,0,{},{},{},{}},
-    {"BCARTRS.PAK","bora_carrier","Lab_bora_carrier.pack",MultiPartUnique,0,{},{},{},{}},
+    {"BCARTRS.PAK","bora_carrier","Lab_bora_carrier.pack",MultiPartUnique,16,{},{},{},{}},
     {"BCBDYFT.PAK","bora_cruiser","Lab_bora_cruiser.pack",MultiPartUnique,0,{},{},{},{}},
     {"BCBDYRE.PAK","bora_cruiser","Lab_bora_cruiser.pack",MultiPartUnique,8,{},{},{},{}},
     {"BCHEAD.PAK","bora_cruiser","Lab_bora_cruiser.pack",MultiPartUnique,0,{},{},{},{}},
@@ -85,7 +91,7 @@ constexpr Entry entries[] = {
     {"BCOMARAY.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"BCOMTWR.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
     {"BCTAIL.PAK","bora_cruiser","Lab_bora_cruiser.pack",MultiPartUnique,0,{},{},{},{}},
-    {"BCTHRST.PAK","bora_cruiser","Lab_bora_cruiser.pack",MultiPartUnique,0,{},{},{},{}},
+    {"BCTHRST.PAK","bora_cruiser","Lab_bora_cruiser.pack",MultiPartUnique,16,{},{},{},{}},
     {"BDBAY.PAK",nullptr,nullptr,LaunchBay,1,{},{},{},{}},
     {"BDBDYFNT.PAK","bora_destroyer","Lab_bora_destroyer.pack",MultiPartUnique,8,{},{},{},{}},
     {"BDBDYRER.PAK","bora_destroyer","Lab_bora_destroyer.pack",MultiPartUnique,0,{},{},{},{}},
@@ -103,7 +109,7 @@ constexpr Entry entries[] = {
     {"BDLFTWNG.PAK","bora_destroyer","Lab_bora_destroyer.pack",MultiPartUnique,0,{},{},{},{}},
     {"BDRTWNG.PAK","bora_destroyer","Lab_bora_destroyer.pack",MultiPartUnique,0,{},{},{},{}},
     {"BDTAIL.PAK","bora_destroyer","Lab_bora_destroyer.pack",MultiPartUnique,0,{},{},{},{}},
-    {"BDTHST.PAK","bora_destroyer","Lab_bora_destroyer.pack",MultiPartUnique,0,{},{},{},{}},
+    {"BDTHST.PAK","bora_destroyer","Lab_bora_destroyer.pack",MultiPartUnique,16,{},{},{},{}},
     {"BDTWR.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"BEACN2.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
     {"BEACN3.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
@@ -146,11 +152,11 @@ constexpr Entry entries[] = {
     {"BMFMIDLE.PAK",nullptr,nullptr,MultiPartShared,8,{},{},{},{}},
     {"BMFRTWNG.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
     {"BMFTAIL.PAK",nullptr,nullptr,LaunchBay,1,{},{},{},{}},
-    {"BMFTHRST.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
+    {"BMFTHRST.PAK",nullptr,nullptr,MultiPartShared,16,{},{},{},{}},
     {"BMHEAD.PAK","bora_minelayer","Lab_bora_minelayer.pack",MultiPartUnique,0,{},{},{},{}},
     {"BMMID1.PAK","bora_minelayer","Lab_bora_minelayer.pack",MultiPartUnique,8,{},{},{},{}},
     {"BMMID2.PAK","bora_minelayer","Lab_bora_minelayer.pack",MultiPartUnique,0,{},{},{},{}},
-    {"BMTHRST.PAK","bora_minelayer","Lab_bora_minelayer.pack",MultiPartUnique,0,{},{},{},{}},
+    {"BMTHRST.PAK","bora_minelayer","Lab_bora_minelayer.pack",MultiPartUnique,16,{},{},{},{}},
     {"BNODE1.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
     {"BNODE1A.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
     {"BNODE1B.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
@@ -161,8 +167,8 @@ constexpr Entry entries[] = {
     {"BORDRLH.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"BOREPOD.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"BORFRH.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
-    {"BOTA.PAK","worker_drone","Lab_worker_drone.pack",SingleWorld,0,{1.00639939f,0,0,0,0.996359944f,0,0,0,1.24618721f},{-0.016885791f,-0.00393364718f,-0.459072828f},{-0.843139648f,-0.664520264f,-1.4934082f},{0.758544922f,0.445922852f,1.86300659f}},
-    {"BOTB.PAK","cassitor_drone","Lab_cassitor_drone.pack",SingleWorld,0,{1.00254822f,0,0,0,1.00027239f,0,0,0,1.15889025f},{-0.00823974609f,-0.000241644084f,-0.48534438f},{-2.01333618f,-1.34060669f,-4.2946167f},{1.99685669f,0.878997803f,3.07244873f}},
+    {"BOTA.PAK","worker_drone","Lab_worker_drone.pack",SingleWorld,16,{1.00639939f,0,0,0,0.996359944f,0,0,0,1.24618721f},{-0.016885791f,-0.00393364718f,-0.459072828f},{-0.843139648f,-0.664520264f,-1.4934082f},{0.758544922f,0.445922852f,1.86300659f}},
+    {"BOTB.PAK","cassitor_drone","Lab_cassitor_drone.pack",SingleWorld,16,{1.00254822f,0,0,0,1.00027239f,0,0,0,1.15889025f},{-0.00823974609f,-0.000241644084f,-0.48534438f},{-2.01333618f,-1.34060669f,-4.2946167f},{1.99685669f,0.878997803f,3.07244873f}},
     {"BOUY.PAK","nav_buoy","Lab_nav_buoy.pack",SingleWorld,0,{1.15950978f,0,0,0,0.151471913f,0,0,0,1.15950978f},{-0.0453796387f,0.0289154053f,-0.0454711914f},{-5.86032104f,-0.743591309f,-5.8604126f},{5.76956177f,0.801422119f,5.76947021f}},
     {"BPANEL.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
     {"BPLAT.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
@@ -191,7 +197,7 @@ constexpr Entry entries[] = {
     {"CJOINT45.PAK","cassitor_station","Lab_cassitor_station.pack",MultiPartUnique,0,{},{},{},{}},
     {"CJOINT90.PAK","cassitor_station","Lab_cassitor_station.pack",MultiPartUnique,0,{},{},{},{}},
     {"CLAW.PAK","poseidon","LabPoseidonHull.pack",SingleFlyable,4,{0.734314978f,0,0,0,0.676766574f,-0.0271689817f,0,0.0249889437f,0.735807776f},{-0.00016784668f,0.0229092147f,1.89362943f},{-4.40725708f,-1.21118164f,-4.71551514f},{4.40692139f,1.30807495f,8.43035889f}},
-    {"CORVUS.PAK","merc_corvus","Lab_merc_corvus.pack",SingleWorld,0,{1.00204146f,0,0,0,1.54104304f,0,0,0,1.46118641f},{-0.0241088867f,0.266248673f,-4.52702522f},{-7.95025635f,-1.7525177f,-12.3735962f},{7.90203857f,2.11207581f,9.86566162f}},
+    {"CORVUS.PAK","merc_corvus","Lab_merc_corvus.pack",SingleWorld,16,{1.00204146f,0,0,0,1.54104304f,0,0,0,1.46118641f},{-0.0241088867f,0.266248673f,-4.52702522f},{-7.95025635f,-1.7525177f,-12.3735962f},{7.90203857f,2.11207581f,9.86566162f}},
     {"CRANE1.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
     {"CRATE1.PAK","galspan_station","Lab_galspan_station.pack",MultiPartUnique,0,{},{},{},{}},
     {"CRATE2.PAK","galspan_station","Lab_galspan_station.pack",MultiPartUnique,0,{},{},{},{}},
@@ -201,7 +207,7 @@ constexpr Entry entries[] = {
     {"CROID7.PAK","asteroid_crystal_7","Lab_asteroid_crystal_7.pack",SingleWorld,0,{0.900862515f,0,0,0,1.00850165f,0,0,0,0.957805276f},{0.0337271132f,-0.0106832515f,0.0761847049f},{-2.47146606f,-3.63262939f,-2.91079712f},{2.64257812f,3.39367676f,2.73718262f}},
     {"CROID8.PAK","asteroid_crystal_8","Lab_asteroid_crystal_8.pack",SingleWorld,0,{2.02724123f,0,0,0,2.05678606f,0,0,0,0.948422134f},{0.276186228f,-0.0830951557f,-0.0374585539f},{-1.53744507f,-1.53713989f,-0.718078613f},{1.53744507f,1.53775024f,0.934112549f}},
     {"CUTLESS.PAK","cutlass","LabCutlassHull.pack",SingleFlyable,0,{0.993836045f,0,0,0,0.945785344f,-0.00323954271f,0,0.00298383739f,1.02683616f},{-0.00155639648f,-0.392665476f,-0.62859273f},{-5.11108398f,-2.34509277f,-8.06256104f},{5.10797119f,1.54949951f,6.79690552f}},
-    {"DART.PAK","merc_dart","Lab_merc_dart.pack",SingleWorld,0,{1.00278878f,0,0,0,1.00016761f,0,0,0,2.0199635f},{0,-0.00301956199f,-4.26126099f},{-1.73187256f,-1.46298218f,-12.6845093f},{1.73187256f,1.73355103f,4.1619873f}},
+    {"DART.PAK","merc_dart","Lab_merc_dart.pack",SingleWorld,16,{1.00278878f,0,0,0,1.00016761f,0,0,0,2.0199635f},{0,-0.00301956199f,-4.26126099f},{-1.73187256f,-1.46298218f,-12.6845093f},{1.73187256f,1.73355103f,4.1619873f}},
     {"DBSHARD1.PAK","debris_shard_1","Lab_debris_shard_1.pack",SingleWorld,2,{1.01103556f,0,0,0,1.00624776f,0,0,0,1.00943041f},{7.17801377e-05f,-0.0136829671f,0.00420073932f},{-1.17272949f,-0.838806152f,0.00610351562f},{1.1829834f,0.821502686f,0.00610351562f}},
     {"DBSHARD2.PAK","debris_shard_2","Lab_debris_shard_2.pack",SingleWorld,2,{1.00973916f,0,0,0,1.01203191f,0,0,0,1.01034391f},{-0.00517076114f,-0.00506015494f,6.0341572e-05f},{-2.23669434f,-1.34094238f,0},{2.2364502f,1.34094238f,0}},
     {"DBSHARD3.PAK","debris_shard_3","Lab_debris_shard_3.pack",SingleWorld,2,{1.01662445f,0,0,0,1.01697195f,0,0,0,1.01671278f},{0,0,5.29559729e-05f},{-1.51477051f,-0.884765625f,0},{1.51477051f,0.884765625f,0}},
@@ -209,10 +215,10 @@ constexpr Entry entries[] = {
     {"DEBRIS1.PAK","debris_hull_1","Lab_debris_hull_1.pack",SingleWorld,0,{1.00285637f,0,0,0,1.00139296f,0,0,0,1.00247192f},{0.003812443f,-0.00899526943f,-0.0240681954f},{-1.60958862f,-1.22460938f,-1.92538452f},{1.60958862f,1.22457886f,1.92541504f}},
     {"DEBRIS2.PAK","debris_hull_2","Lab_debris_hull_2.pack",SingleWorld,0,{0.887185812f,0,0,0,0.885897756f,0,0,0,0.937651336f},{0.00386397052f,-0.0100693852f,-0.0256429818f},{-1.60958862f,-1.22460938f,-1.92538452f},{1.60958862f,1.22457886f,1.92541504f}},
     {"DEBRIS3.PAK","debris_hull_3","Lab_debris_hull_3.pack",SingleWorld,0,{0.886042178f,0,0,0,0.88602972f,0,0,0,0.887270689f},{0.00496255374f,-0.0100955982f,-0.0241188072f},{-1.60958862f,-1.22460938f,-1.92538452f},{1.60958862f,1.22457886f,1.92541504f}},
-    {"DEMON.PAK","pirate_demon","Lab_pirate_demon.pack",SingleWorld,0,{1.20824909f,0,0,0,1.18062651f,0,0,0,1.71373785f},{-0.0425720215f,-0.0270743221f,-5.08374166f},{-5.86633301f,-5.31524658f,-12.7324524f},{5.78118896f,4.2925415f,7.27230835f}},
+    {"DEMON.PAK","pirate_demon","Lab_pirate_demon.pack",SingleWorld,16,{1.20824909f,0,0,0,1.18062651f,0,0,0,1.71373785f},{-0.0425720215f,-0.0270743221f,-5.08374166f},{-5.86633301f,-5.31524658f,-12.7324524f},{5.78118896f,4.2925415f,7.27230835f}},
     {"DOMEB_H.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
     {"DOMEROID.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
-    {"DRONE.PAK","bora_miner","Lab_bora_miner.pack",SingleWorld,0,{0.992640793f,0,0,0,0.974292874f,0,0,0,0.983848691f},{-2.64247901e-05f,-0.0160301439f,-0.00237819483f},{-0.929138184f,-0.556762695f,-1.75564575f},{0.919158936f,0.294769287f,1.91101074f}},
+    {"DRONE.PAK","bora_miner","Lab_bora_miner.pack",SingleWorld,16,{0.992640793f,0,0,0,0.974292874f,0,0,0,0.983848691f},{-2.64247901e-05f,-0.0160301439f,-0.00237819483f},{-0.929138184f,-0.556762695f,-1.75564575f},{0.919158936f,0.294769287f,1.91101074f}},
     {"DSBAK.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"DSENG.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"DSHED.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
@@ -220,7 +226,7 @@ constexpr Entry entries[] = {
     {"DSMID_B.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"DSMID_C.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"EBEACON.PAK","training_beacon","Lab_training_beacon.pack",SingleWorld,0,{1.48339045f,0,0,0,1.5007571f,0,0,0,1.48339045f},{0,-4.02076721f,0},{-1.50784302f,-11.6246033f,-1.50784302f},{1.50784302f,3.58306885f,1.50784302f}},
-    {"EPOD.PAK","shuttle_small","Lab_shuttle_small.pack",SingleWorld,0,{1.00001585f,0,0,0,1.00001788f,0,0,0,1.25413811f},{1.23623977e-07f,1.37632924e-05f,-1.23132229f},{-3.1567688f,-3.56103516f,-7.82650757f},{3.14117432f,2.02163696f,4.84533691f}},
+    {"EPOD.PAK","shuttle_small","Lab_shuttle_small.pack",SingleWorld,16,{1.00001585f,0,0,0,1.00001788f,0,0,0,1.25413811f},{1.23623977e-07f,1.37632924e-05f,-1.23132229f},{-3.1567688f,-3.56103516f,-7.82650757f},{3.14117432f,2.02163696f,4.84533691f}},
     {"FRGTRT.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
     {"FRGTRTBA.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
     {"FRGTRTBC.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
@@ -230,7 +236,7 @@ constexpr Entry entries[] = {
     {"FRIGHULA.PAK","star_patrol_capital","Lab_star_patrol_capital.pack",MultiPartUnique,0,{},{},{},{}},
     {"FRIGHULB.PAK","star_patrol_capital","Lab_star_patrol_capital.pack",MultiPartUnique,8,{},{},{},{}},
     {"FRIGTAIL.PAK","star_patrol_capital","Lab_star_patrol_capital.pack",MultiPartUnique,0,{},{},{},{}},
-    {"FRIGTHR.PAK","star_patrol_capital","Lab_star_patrol_capital.pack",MultiPartUnique,0,{},{},{},{}},
+    {"FRIGTHR.PAK","star_patrol_capital","Lab_star_patrol_capital.pack",MultiPartUnique,16,{},{},{},{}},
     {"FRIGTWR.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
     {"FRIGWNGA.PAK","star_patrol_capital","Lab_star_patrol_capital.pack",MultiPartUnique,0,{},{},{},{}},
     {"FRIGWNGB.PAK","star_patrol_capital","Lab_star_patrol_capital.pack",MultiPartUnique,0,{},{},{},{}},
@@ -253,7 +259,7 @@ constexpr Entry entries[] = {
     {"GCARHED.PAK","galspan_carrier","Lab_galspan_carrier.pack",MultiPartUnique,4,{},{},{},{}},
     {"GCARMIDA.PAK","galspan_carrier","Lab_galspan_carrier.pack",LaunchBay,5,{},{},{},{}},
     {"GCARMIDB.PAK","galspan_carrier","Lab_galspan_carrier.pack",MultiPartUnique,12,{},{},{},{}},
-    {"GCARTRS.PAK","galspan_carrier","Lab_galspan_carrier.pack",MultiPartUnique,4,{},{},{},{}},
+    {"GCARTRS.PAK","galspan_carrier","Lab_galspan_carrier.pack",MultiPartUnique,20,{},{},{},{}},
     {"GCBAY1.PAK","galspan_cruiser","Lab_galspan_cruiser.pack",LaunchBay,1,{},{},{},{}},
     {"GCBAY2.PAK","galspan_cruiser","Lab_galspan_cruiser.pack",LaunchBay,1,{},{},{},{}},
     {"GCENGN.PAK","galspan_cruiser","Lab_galspan_cruiser.pack",MultiPartUnique,0,{},{},{},{}},
@@ -262,7 +268,7 @@ constexpr Entry entries[] = {
     {"GCMID2.PAK","galspan_cruiser","Lab_galspan_cruiser.pack",MultiPartUnique,8,{},{},{},{}},
     {"GCOAR.PAK","galspan_cruiser","Lab_galspan_cruiser.pack",MultiPartUnique,0,{},{},{},{}},
     {"GCRYSTAL.PAK","credit_crystal","Lab_credit_crystal.pack",SingleWorld,0,{2.6598258f,0,0,0,2.89797211f,0,0,0,1.42915821f},{-0.000411987305f,-1.85069001f,0.635360718f},{-9.04440308f,-9.04229736f,-4.22409058f},{9.0435791f,9.04568481f,5.49481201f}},
-    {"GCTHRST.PAK","galspan_cruiser","Lab_galspan_cruiser.pack",MultiPartUnique,0,{},{},{},{}},
+    {"GCTHRST.PAK","galspan_cruiser","Lab_galspan_cruiser.pack",MultiPartUnique,16,{},{},{},{}},
     {"GCWALL.PAK","galspan_carrier","Lab_galspan_carrier.pack",LaunchBay,5,{},{},{},{}},
     {"GDARM.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
     {"GDENGVN.PAK","galspan_destroyer","Lab_galspan_destroyer.pack",MultiPartUnique,0,{},{},{},{}},
@@ -277,8 +283,8 @@ constexpr Entry entries[] = {
     {"GDRNWY.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"GDRTWNG.PAK","galspan_destroyer","Lab_galspan_destroyer.pack",MultiPartUnique,0,{},{},{},{}},
     {"GDTAIL.PAK","galspan_destroyer","Lab_galspan_destroyer.pack",MultiPartUnique,0,{},{},{},{}},
-    {"GDTHSTA.PAK","galspan_destroyer","Lab_galspan_destroyer.pack",MultiPartUnique,0,{},{},{},{}},
-    {"GDTHSTB.PAK","galspan_destroyer","Lab_galspan_destroyer.pack",MultiPartUnique,0,{},{},{},{}},
+    {"GDTHSTA.PAK","galspan_destroyer","Lab_galspan_destroyer.pack",MultiPartUnique,16,{},{},{},{}},
+    {"GDTHSTB.PAK","galspan_destroyer","Lab_galspan_destroyer.pack",MultiPartUnique,16,{},{},{},{}},
     {"GDTWR.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
     {"GENCAP.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
     {"GENRTR.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
@@ -294,13 +300,13 @@ constexpr Entry entries[] = {
     {"GMFHEAD.PAK","ibis","Lab_ibis.pack",MultiPartUnique,0,{},{},{},{}},
     {"GMFMID1.PAK","ibis","Lab_ibis.pack",MultiPartUnique,8,{},{},{},{}},
     {"GMFMID2.PAK","ibis","Lab_ibis.pack",MultiPartUnique,0,{},{},{},{}},
-    {"GMFTST1.PAK","ibis","Lab_ibis.pack",MultiPartUnique,0,{},{},{},{}},
-    {"GMFTST2.PAK","ibis","Lab_ibis.pack",MultiPartUnique,0,{},{},{},{}},
+    {"GMFTST1.PAK","ibis","Lab_ibis.pack",MultiPartUnique,16,{},{},{},{}},
+    {"GMFTST2.PAK","ibis","Lab_ibis.pack",MultiPartUnique,16,{},{},{},{}},
     {"GMHEAD1.PAK","galspan_miner","Lab_galspan_miner.pack",MultiPartUnique,0,{},{},{},{}},
     {"GMHEAD2.PAK","galspan_miner","Lab_galspan_miner.pack",MultiPartUnique,0,{},{},{},{}},
     {"GMMID1.PAK","galspan_miner","Lab_galspan_miner.pack",MultiPartUnique,0,{},{},{},{}},
     {"GMRIDGE.PAK","galspan_miner","Lab_galspan_miner.pack",MultiPartUnique,8,{},{},{},{}},
-    {"GMTHRST.PAK","galspan_miner","Lab_galspan_miner.pack",MultiPartUnique,0,{},{},{},{}},
+    {"GMTHRST.PAK","galspan_miner","Lab_galspan_miner.pack",MultiPartUnique,16,{},{},{},{}},
     {"GMWING.PAK","galspan_miner","Lab_galspan_miner.pack",MultiPartUnique,0,{},{},{},{}},
     {"GOAL.PAK","credit_dropoff","Lab_credit_dropoff.pack",MultiPartUnique,0,{},{},{},{}},
     {"GOALGWAY.PAK","credit_dropoff","Lab_credit_dropoff.pack",MultiPartUnique,8,{},{},{},{}},
@@ -313,7 +319,7 @@ constexpr Entry entries[] = {
     {"GRESNUB.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
     {"GRESPIN2.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"GRESSPIN.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
-    {"HAJOD1.PAK","hajod_fighter","Lab_hajod_fighter.pack",SingleWorld,0,{1.00071144f,0,0,0,1.05020881f,0,0,0,0.999806941f},{-1.52587891e-05f,0.102699779f,-0.00288715423f},{-5.63140869f,-2.49859619f,-7.40145874f},{5.63137817f,2.63580322f,5.0161438f}},
+    {"HAJOD1.PAK","hajod_fighter","Lab_hajod_fighter.pack",SingleWorld,16,{1.00071144f,0,0,0,1.05020881f,0,0,0,0.999806941f},{-1.52587891e-05f,0.102699779f,-0.00288715423f},{-5.63140869f,-2.49859619f,-7.40145874f},{5.63137817f,2.63580322f,5.0161438f}},
     {"HANGER.PAK",nullptr,nullptr,LaunchBay,1,{},{},{},{}},
     {"HATCH.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
     {"HBBDYFT.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
@@ -339,7 +345,7 @@ constexpr Entry entries[] = {
     {"HVYFRGENG.PAK","heavy_freighter","Lab_heavy_freighter.pack",MultiPartUnique,0,{},{},{},{}},
     {"HVYFRGHD.PAK","heavy_freighter","Lab_heavy_freighter.pack",MultiPartUnique,0,{},{},{},{}},
     {"HVYFRGMD.PAK","heavy_freighter","Lab_heavy_freighter.pack",MultiPartUnique,8,{},{},{},{}},
-    {"HVYFRJET.PAK","heavy_freighter","Lab_heavy_freighter.pack",MultiPartUnique,0,{},{},{},{}},
+    {"HVYFRJET.PAK","heavy_freighter","Lab_heavy_freighter.pack",MultiPartUnique,16,{},{},{},{}},
     {"HVYFRTWR.PAK","heavy_freighter","Lab_heavy_freighter.pack",MultiPartUnique,0,{},{},{},{}},
     {"IARRAY.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
     {"IBDBAY.PAK",nullptr,nullptr,LaunchBay,1,{},{},{},{}},
@@ -380,7 +386,7 @@ constexpr Entry entries[] = {
     {"INODE1B.PAK",nullptr,nullptr,MultiPartShared,8,{},{},{},{}},
     {"INODE2.PAK",nullptr,nullptr,MultiPartShared,8,{},{},{},{}},
     {"INODE3.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
-    {"INQUIRER.PAK","tns_inquirer","Lab_tns_inquirer.pack",SingleWorld,0,{0.984345615f,0,0,0,1.01718521f,0,0,0,0.998646319f},{-0.016204834f,0.31824398f,-0.0406385586f},{-7.73544312f,-14.2783813f,-16.318573f},{7.70303345f,11.6339111f,11.4332886f}},
+    {"INQUIRER.PAK","tns_inquirer","Lab_tns_inquirer.pack",SingleWorld,16,{0.984345615f,0,0,0,1.01718521f,0,0,0,0.998646319f},{-0.016204834f,0.31824398f,-0.0406385586f},{-7.73544312f,-14.2783813f,-16.318573f},{7.70303345f,11.6339111f,11.4332886f}},
     {"INRTMINE.PAK","space_mine","Lab_space_mine.pack",SingleWorld,0,{4.03393269f,0,0,0,3.16541815f,0,0,0,4.03332996f},{-0.0181274414f,-0.00877380371f,-0.0322875977f},{-7.78344727f,-6.10220337f,-7.79644775f},{7.74719238f,6.08465576f,7.73187256f}},
     {"IPANEL.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
     {"IPLATFM.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
@@ -407,7 +413,7 @@ constexpr Entry entries[] = {
     {"LTFRTENG.PAK","light_freighter","Lab_light_freighter.pack",MultiPartUnique,4,{},{},{},{}},
     {"LTFRTFIN.PAK","light_freighter","Lab_light_freighter.pack",MultiPartUnique,4,{},{},{},{}},
     {"LTFRTHED.PAK","light_freighter","Lab_light_freighter.pack",MultiPartUnique,4,{},{},{},{}},
-    {"LTFRTJET.PAK","light_freighter","Lab_light_freighter.pack",MultiPartUnique,4,{},{},{},{}},
+    {"LTFRTJET.PAK","light_freighter","Lab_light_freighter.pack",MultiPartUnique,20,{},{},{},{}},
     {"LTFRTMDA.PAK","light_freighter","Lab_light_freighter.pack",MultiPartUnique,12,{},{},{},{}},
     {"LTNING.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"LTNING1.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
@@ -418,14 +424,14 @@ constexpr Entry entries[] = {
     {"LUXFINB.PAK","luxury_liner","Lab_luxury_liner.pack",MultiPartUnique,0,{},{},{},{}},
     {"LUXFRNT.PAK","luxury_liner","Lab_luxury_liner.pack",MultiPartUnique,0,{},{},{},{}},
     {"LUXHED.PAK","luxury_liner","Lab_luxury_liner.pack",MultiPartUnique,0,{},{},{},{}},
-    {"LUXJET.PAK","luxury_liner","Lab_luxury_liner.pack",MultiPartUnique,0,{},{},{},{}},
+    {"LUXJET.PAK","luxury_liner","Lab_luxury_liner.pack",MultiPartUnique,16,{},{},{},{}},
     {"LUXMIDA.PAK","luxury_liner","Lab_luxury_liner.pack",MultiPartUnique,0,{},{},{},{}},
     {"LUXMIDB.PAK","luxury_liner","Lab_luxury_liner.pack",MultiPartUnique,8,{},{},{},{}},
     {"LUXTOPA.PAK","luxury_liner","Lab_luxury_liner.pack",MultiPartUnique,0,{},{},{},{}},
     {"LUXTOPB.PAK","luxury_liner","Lab_luxury_liner.pack",MultiPartUnique,0,{},{},{},{}},
     {"LUXTOPC.PAK","luxury_liner","Lab_luxury_liner.pack",MultiPartUnique,0,{},{},{},{}},
     {"MACE.PAK","mace","LabMaceHull.pack",SingleFlyable,0,{0.914670467f,0,0,0,0.784362495f,-0.0234228559f,0,0.0199822392f,0.919416964f},{0.00559997559f,-0.12021701f,-1.97226942f},{-5.83740234f,-1.41674805f,-7.64559937f},{5.84860229f,1.30212402f,3.66491699f}},
-    {"MANTA.PAK","pirate_manta","Lab_pirate_manta.pack",SingleWorld,4,{0.999673545f,0,0,0,1.12142336f,0,0,0,1.26040709f},{-1.52587891e-05f,-0.0997782946f,-1.84009778f},{-4.85842896f,-1.15348816f,-7.53015137f},{4.85839844f,1.14425659f,7.19702148f}},
+    {"MANTA.PAK","pirate_manta","Lab_pirate_manta.pack",SingleWorld,20,{0.999673545f,0,0,0,1.12142336f,0,0,0,1.26040709f},{-1.52587891e-05f,-0.0997782946f,-1.84009778f},{-4.85842896f,-1.15348816f,-7.53015137f},{4.85839844f,1.14425659f,7.19702148f}},
     {"MARSBB.PAK","mars_billboard","Lab_mars_billboard.pack",SingleWorld,2,{16.7247372f,0,0,0,16.7247391f,0,0,0,16.6975231f},{0,0,2.2092154f},{-299.999969f,-300,0},{299.999969f,300,3.05175781e-05f}},
     {"MEDLOGO.PAK","medical_facility","Lab_medical_facility.pack",MultiPartUnique,0,{},{},{},{}},
     {"MEGAGATE.PAK","mega_gate","Lab_mega_gate.pack",SingleWorld,0,{2.6857121f,0,0,0,2.33278847f,0,0,0,3.98745322f},{-33.5305634f,0.271896362f,0.0029296875f},{-103.054657f,-56.9992065f,-44.9057617f},{17.5916443f,57.5429993f,44.9116211f}},
@@ -436,14 +442,14 @@ constexpr Entry entries[] = {
     {"MFMID01.PAK","haven","Lab_haven.pack",MultiPartUnique,0,{},{},{},{}},
     {"MFMID02.PAK","haven","Lab_haven.pack",MultiPartUnique,8,{},{},{},{}},
     {"MFMID03.PAK","haven","Lab_haven.pack",MultiPartUnique,0,{},{},{},{}},
-    {"MFTHRST.PAK","haven","Lab_haven.pack",MultiPartUnique,0,{},{},{},{}},
+    {"MFTHRST.PAK","haven","Lab_haven.pack",MultiPartUnique,16,{},{},{},{}},
     {"MINEINRT.PAK","inertial_mine","Lab_inertial_mine.pack",SingleWorld,0,{0.991267741f,0,0,0,0.994604349f,0,0,0,0.990762174f},{-6.10351562e-05f,0,-6.10351562e-05f},{-0.299255371f,-0.300201416f,-0.299102783f},{0.299133301f,0.300201416f,0.298980713f}},
     {"MINEPWER.PAK","power_mine","Lab_power_mine.pack",SingleWorld,0,{0.985568762f,0,0,0,0.97931838f,0,0,0,1.00392234f},{-0.000473022461f,0.00127412635f,-0.00657701306f},{-0.436462402f,-0.27243042f,-1.45724487f},{0.435516357f,0.481140137f,1.43405151f}},
     {"MINEREMT.PAK","remote_mine","Lab_remote_mine.pack",SingleWorld,0,{1.00436342f,0,0,0,1.00066555f,0,0,0,1.00946558f},{-4.57763672e-05f,-1.52587891e-05f,-0.00283813477f},{-0.567749023f,-1.03070068f,-0.573425293f},{0.567657471f,1.03067017f,0.567749023f}},
     {"MINESHLD.PAK","shield_mine","Lab_shield_mine.pack",SingleWorld,0,{0.999995649f,0,0,0,1.00070405f,0,0,0,0.988928974f},{-9.15527344e-05f,0.000183105469f,-4.57763672e-05f},{-0.560089111f,-0.560211182f,-0.3777771f},{0.559906006f,0.560577393f,0.377685547f}},
     {"MNLAYENG.PAK","minelayer_vessel","Lab_minelayer_vessel.pack",MultiPartUnique,0,{},{},{},{}},
     {"MNLAYHD.PAK","minelayer_vessel","Lab_minelayer_vessel.pack",MultiPartUnique,0,{},{},{},{}},
-    {"MNLAYJET.PAK","minelayer_vessel","Lab_minelayer_vessel.pack",MultiPartUnique,0,{},{},{},{}},
+    {"MNLAYJET.PAK","minelayer_vessel","Lab_minelayer_vessel.pack",MultiPartUnique,16,{},{},{},{}},
     {"MNLAYMDA.PAK","minelayer_vessel","Lab_minelayer_vessel.pack",MultiPartUnique,0,{},{},{},{}},
     {"MNLAYMDC.PAK","minelayer_vessel","Lab_minelayer_vessel.pack",MultiPartUnique,8,{},{},{},{}},
     {"MOHAWK.PAK","battleaxe","LabBattleaxeHull.pack",SingleFlyable,0,{1.22195423f,0.000217627166f,1.21219555e-05f,-0.000218488611f,1.21713638f,0.0677951798f,0,-0.0674763322f,1.22288787f},{0.0763594508f,0.0706064105f,-3.56642103f},{-6.66586304f,-4.0194397f,-11.3384705f},{6.81765747f,4.29122925f,4.21032715f}},
@@ -457,7 +463,7 @@ constexpr Entry entries[] = {
     {"MTHEAD.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"MTMID1.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"MTMID2.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
-    {"MTTHRST.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
+    {"MTTHRST.PAK",nullptr,nullptr,MultiPartUnique,16,{},{},{},{}},
     {"MYSTHANG.PAK",nullptr,nullptr,LaunchBay,1,{},{},{},{}},
     {"ORION.PAK","kite","LabShape.pack",SingleFlyable,0,{1.07431781f,-0.00581209036f,0.00276791491f,0.00589166163f,1.08072877f,-0.0501640886f,-0.00246715802f,0.0499589741f,1.08548796f},{0.987181664f,-0.226983175f,0.465023845f},{-5.73428345f,-1.37142944f,-6.87789917f},{6.73144531f,1.25177002f,13.0855713f}},
     {"PARM.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
@@ -469,9 +475,9 @@ constexpr Entry entries[] = {
     {"PEGASUS.PAK","archangel","LabArchangelHull.pack",SingleFlyable,0,{1.32365048f,0,0,0,1.41239536f,-0.0458196104f,0,0.0488603525f,1.32449734f},{0.0201263428f,-0.310266346f,-2.95571637f},{-8.22619629f,-1.95941162f,-12.9472656f},{8.26644897f,1.47601318f,6.96154785f}},
     {"PHOENIX.PAK","phoenix","LabPhoenixHull.pack",SingleFlyable,0,{1.5426836f,0,0,0,1.62306261f,0.0263447538f,0,-0.0271279775f,1.57620239f},{0.0658569336f,0.394233376f,-1.43174481f},{-9.61062622f,-2.27990723f,-12.5921326f},{9.74234009f,2.89596558f,9.64794922f}},
     {"PIPE.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
-    {"PIR2.PAK","ripper_fighter","Lab_ripper_fighter.pack",SingleWorld,0,{1.0199337f,0,0,0,0.979554951f,0,0,0,1.12997985f},{0,-0.0266768225f,-0.886196196f},{-5.66949463f,-1.28964233f,-8.20846558f},{5.66949463f,1.2951355f,6.79992676f}},
-    {"PIRANHA.PAK","merc_piranha","Lab_merc_piranha.pack",SingleWorld,0,{1.00033247f,0,0,0,1.00186968f,0,0,0,0.999890208f},{0.000518798828f,-0.0037142972f,0.00101909693f},{-3.98080444f,-1.7741394f,-3.94854736f},{3.98184204f,1.20812988f,6.36032104f}},
-    {"PIRATE.PAK","void_pirate","Lab_void_pirate.pack",SingleWorld,0,{1.01588869f,0,0,0,1.09971142f,0,0,0,1.17203915f},{-0.0500946045f,0.0912919194f,-0.861924589f},{-3.49395752f,-1.52528381f,-10.3320007f},{3.39376831f,1.95761108f,6.22891235f}},
+    {"PIR2.PAK","ripper_fighter","Lab_ripper_fighter.pack",SingleWorld,16,{1.0199337f,0,0,0,0.979554951f,0,0,0,1.12997985f},{0,-0.0266768225f,-0.886196196f},{-5.66949463f,-1.28964233f,-8.20846558f},{5.66949463f,1.2951355f,6.79992676f}},
+    {"PIRANHA.PAK","merc_piranha","Lab_merc_piranha.pack",SingleWorld,16,{1.00033247f,0,0,0,1.00186968f,0,0,0,0.999890208f},{0.000518798828f,-0.0037142972f,0.00101909693f},{-3.98080444f,-1.7741394f,-3.94854736f},{3.98184204f,1.20812988f,6.36032104f}},
+    {"PIRATE.PAK","void_pirate","Lab_void_pirate.pack",SingleWorld,16,{1.01588869f,0,0,0,1.09971142f,0,0,0,1.17203915f},{-0.0500946045f,0.0912919194f,-0.861924589f},{-3.49395752f,-1.52528381f,-10.3320007f},{3.39376831f,1.95761108f,6.22891235f}},
     {"PJOINT45.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"PMED.PAK",nullptr,nullptr,MultiPartShared,8,{},{},{},{}},
     {"PNODE1.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
@@ -494,7 +500,7 @@ constexpr Entry entries[] = {
     {"RHO1C.PAK","tunnel_asteroid","Lab_tunnel_asteroid.pack",MultiPartUnique,0,{},{},{},{}},
     {"RHO1R.PAK","tunnel_asteroid","Lab_tunnel_asteroid.pack",MultiPartUnique,8,{},{},{},{}},
     {"RHO1T.PAK","tunnel_asteroid","Lab_tunnel_asteroid.pack",MultiPartUnique,0,{},{},{},{}},
-    {"RIPPER.PAK","pirate_shrike","Lab_pirate_shrike.pack",SingleWorld,0,{1.10779703f,0,0,0,1.01177168f,0,0,0,1.60769248f},{0.00928497314f,-0.0427059755f,-2.95666885f},{-4.7210083f,-2.85215759f,-10.8665161f},{4.73957825f,1.58285522f,4.87536621f}},
+    {"RIPPER.PAK","pirate_shrike","Lab_pirate_shrike.pack",SingleWorld,16,{1.10779703f,0,0,0,1.01177168f,0,0,0,1.60769248f},{0.00928497314f,-0.0427059755f,-2.95666885f},{-4.7210083f,-2.85215759f,-10.8665161f},{4.73957825f,1.58285522f,4.87536621f}},
     {"ROIDA.PAK","asteroid_field_a","Lab_asteroid_field_a.pack",SingleWorld,0,{0.155461073f,0,0,0,0.150183544f,0,0,0,0.155663371f},{-0.0524064898f,0.0410074405f,-0.0304996967f},{-2.35375977f,-2.0020752f,-2.34155273f},{3.3381958f,3.0960083f,3.86450195f}},
     {"ROIDB.PAK","asteroid_field_b","Lab_asteroid_field_b.pack",SingleWorld,0,{0.256505132f,0,0,0,0.257328242f,0,0,0,0.250829816f},{-0.0800266489f,0.0778782517f,0.0585636161f},{-6.26849365f,-3.17868042f,-3.73226929f},{4.03079224f,4.94299316f,3.77651978f}},
     {"ROIDBELT.PAK","asteroid_belt_cluster","Lab_asteroid_belt_cluster.pack",SingleWorld,0,{1.02376115f,0,0,0,1.03391874f,0,0,0,0.999989271f},{0.168964192f,0.0252784621f,0.000361372047f},{-21.6254578f,-31.6913147f,-24.7395325f},{6.65872192f,1.54147339f,25.260437f}},
@@ -526,7 +532,7 @@ constexpr Entry entries[] = {
     {"SCIENG.PAK","science_vessel","Lab_science_vessel.pack",MultiPartUnique,0,{},{},{},{}},
     {"SCIHED.PAK","science_vessel","Lab_science_vessel.pack",MultiPartUnique,0,{},{},{},{}},
     {"SCIMID.PAK","science_vessel","Lab_science_vessel.pack",MultiPartUnique,8,{},{},{},{}},
-    {"SCITRS.PAK","science_vessel","Lab_science_vessel.pack",MultiPartUnique,0,{},{},{},{}},
+    {"SCITRS.PAK","science_vessel","Lab_science_vessel.pack",MultiPartUnique,16,{},{},{},{}},
     {"SCITWR.PAK","science_vessel","Lab_science_vessel.pack",MultiPartUnique,0,{},{},{},{}},
     {"SDEBRIS1.PAK","debris_small_1","Lab_debris_small_1.pack",SingleWorld,0,{1.00664794f,0,0,0,0.98958391f,0,0,0,1.01078641f},{-0.000930234499f,0.000412990019f,-4.90956299e-05f},{-0.0385131836f,-0.020324707f,-0.0394897461f},{0.0372009277f,0.0434875488f,0.0393981934f}},
     {"SDEBRIS2.PAK","debris_small_2","Lab_debris_small_2.pack",SingleWorld,0,{0.985536516f,0,0,0,0.956166923f,0,0,0,1.0077256f},{5.55311599e-05f,0.000273285666f,-0.000614424644f},{-0.019317627f,-0.0108032227f,-0.0765991211f},{0.0200805664f,0.0223999023f,0.0749206543f}},
@@ -534,7 +540,7 @@ constexpr Entry entries[] = {
     {"SENSORBX.PAK","comms_satellite","Lab_comms_satellite.pack",SingleWorld,0,{1.00157273f,0,0,0,1.00157273f,0,0,0,0.943609536f},{0.00227355957f,0.00034288771f,-0.0607291982f},{-1.51010132f,-1.51904297f,-2.75048828f},{1.51464844f,1.50570679f,2.4085083f}},
     {"SGENTR.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
     {"SGPOD.PAK","training_mine","Lab_training_mine.pack",SingleWorld,0,{1.00408721f,0,0,0,0.997162879f,0,0,0,1.0053736f},{-0.000762939453f,0.0113423234f,-0.000968832697f},{-1.95065308f,-1.27905273f,-1.15441895f},{1.9491272f,2.51422119f,2.25106812f}},
-    {"SHUTTLE.PAK","shuttle_medium","Lab_shuttle_medium.pack",SingleWorld,0,{1.00000858f,0,0,0,1.00001371f,0,0,0,1.09406257f},{1.30967237e-10f,1.64920493e-06f,-1.00060356f},{-5.82852173f,-3.78408813f,-16.6626587f},{5.82849121f,3.54348755f,10.6382141f}},
+    {"SHUTTLE.PAK","shuttle_medium","Lab_shuttle_medium.pack",SingleWorld,16,{1.00000858f,0,0,0,1.00001371f,0,0,0,1.09406257f},{1.30967237e-10f,1.64920493e-06f,-1.00060356f},{-5.82852173f,-3.78408813f,-16.6626587f},{5.82849121f,3.54348755f,10.6382141f}},
     {"SINBAR.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"SINBENGH.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"SINCRAN.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
@@ -543,31 +549,31 @@ constexpr Entry entries[] = {
     {"SINMID.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"SINNUB.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"SINPLS.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
-    {"SINTRS.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
+    {"SINTRS.PAK",nullptr,nullptr,MultiPartUnique,16,{},{},{},{}},
     {"SINZAP.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"SISBRG.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"SISCHPL.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"SISTINE.PAK","malkar_sistine_chapel","Lab_malkar_sistine_chapel.pack",SingleWorld,0,{4.00133562f,0,0,0,3.96567178f,0,0,0,3.9821918f},{10.3883257f,28.8382626f,-28.8696957f},{-18.9162903f,2.41537476f,-94.993988f},{39.752594f,54.7836609f,36.8479919f}},
-    {"SOLPATRL.PAK","star_patrol_enforcer","Lab_star_patrol_enforcer.pack",SingleWorld,0,{1.15590286f,0,0,0,1.38512039f,0,0,0,2.01006961f},{0.0287704468f,0.0881051272f,-1.75066435f},{-4.31045532f,-3.54034424f,-10.5949707f},{4.36799622f,3.10710144f,1.74685669f}},
-    {"SOLSHUT.PAK","sol_shuttle_exile","Lab_sol_shuttle_exile.pack",SingleWorld,0,{0.997236133f,0,0,0,0.998307347f,0,0,0,0.996730089f},{-0.0453798771f,-0.0104864705f,-0.0571359694f},{-6.05352783f,-3.78408813f,-16.6626587f},{5.96276855f,3.54348755f,11.2158813f}},
+    {"SOLPATRL.PAK","star_patrol_enforcer","Lab_star_patrol_enforcer.pack",SingleWorld,16,{1.15590286f,0,0,0,1.38512039f,0,0,0,2.01006961f},{0.0287704468f,0.0881051272f,-1.75066435f},{-4.31045532f,-3.54034424f,-10.5949707f},{4.36799622f,3.10710144f,1.74685669f}},
+    {"SOLSHUT.PAK","sol_shuttle_exile","Lab_sol_shuttle_exile.pack",SingleWorld,16,{0.997236133f,0,0,0,0.998307347f,0,0,0,0.996730089f},{-0.0453798771f,-0.0104864705f,-0.0571359694f},{-6.05352783f,-3.78408813f,-16.6626587f},{5.96276855f,3.54348755f,11.2158813f}},
     {"SPLOGO.PAK","starbase_tower","Lab_starbase_tower.pack",MultiPartUnique,0,{},{},{},{}},
     {"SPRING.PAK",nullptr,nullptr,MultiPartUnique,0,{},{},{},{}},
     {"STARGATE.PAK","relay","Lab_relay.pack",SingleWorld,0,{1.09938061f,0,0,0,0.90115875f,0,0,0,2.0029943f},{-18.3894463f,0.389623463f,0.00499488646f},{-40.8717804f,-16.556366f,-13.213913f},{-2.95545959f,17.2004395f,13.524353f}},
-    {"TANK.PAK","bora_leviathan","Lab_bora_leviathan.pack",SingleWorld,0,{1.06100142f,0,0,0,1.24721313f,0,0,0,1.34503508f},{-6.10351562e-05f,-0.524642944f,-4.50902891f},{-10.1080475f,-3.49794006f,-22.0863647f},{10.1079254f,2.44865417f,13.068512f}},
+    {"TANK.PAK","bora_leviathan","Lab_bora_leviathan.pack",SingleWorld,16,{1.06100142f,0,0,0,1.24721313f,0,0,0,1.34503508f},{-6.10351562e-05f,-0.524642944f,-4.50902891f},{-10.1080475f,-3.49794006f,-22.0863647f},{10.1079254f,2.44865417f,13.068512f}},
     {"TERMITE.PAK","bora_dagger","Lab_bora_dagger.pack",SingleWorld,0,{0.99944216f,0,0,0,1.00167274f,0,0,0,0.998103321f},{-7.62939453e-06f,0.0107149258f,-0.0209311172f},{-4.44752502f,-2.39129639f,-13.5252686f},{4.44750977f,2.39126587f,7.12548828f}},
     {"TRAROWS.PAK","armon_patroli","Lab_armon_patroli.pack",LaunchBay,1,{},{},{},{}},
     {"TRENG.PAK","armon_patroli","Lab_armon_patroli.pack",MultiPartUnique,0,{},{},{},{}},
     {"TRHD.PAK","armon_patroli","Lab_armon_patroli.pack",MultiPartUnique,8,{},{},{},{}},
     {"TRMID1.PAK","armon_patroli","Lab_armon_patroli.pack",MultiPartUnique,0,{},{},{},{}},
     {"TRMID2.PAK","armon_patroli","Lab_armon_patroli.pack",MultiPartUnique,0,{},{},{},{}},
-    {"TRTHR.PAK","armon_patroli","Lab_armon_patroli.pack",MultiPartUnique,0,{},{},{},{}},
+    {"TRTHR.PAK","armon_patroli","Lab_armon_patroli.pack",MultiPartUnique,16,{},{},{},{}},
     {"TYARROWS.PAK","tycho_brahe","Lab_tycho_brahe.pack",MultiPartUnique,0,{},{},{},{}},
     {"TYBAK.PAK","tycho_brahe","Lab_tycho_brahe.pack",MultiPartUnique,0,{},{},{},{}},
     {"TYENG.PAK","tycho_brahe","Lab_tycho_brahe.pack",MultiPartUnique,0,{},{},{},{}},
     {"TYHED.PAK","tycho_brahe","Lab_tycho_brahe.pack",MultiPartUnique,0,{},{},{},{}},
     {"TYMID.PAK","tycho_brahe","Lab_tycho_brahe.pack",LaunchBay,9,{},{},{},{}},
     {"TYPIPE.PAK","tycho_brahe","Lab_tycho_brahe.pack",MultiPartUnique,0,{},{},{},{}},
-    {"TYTRS.PAK","tycho_brahe","Lab_tycho_brahe.pack",MultiPartUnique,0,{},{},{},{}},
+    {"TYTRS.PAK","tycho_brahe","Lab_tycho_brahe.pack",MultiPartUnique,16,{},{},{},{}},
     {"VBLDG.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
     {"VDOME.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
     {"VDSTP.PAK",nullptr,nullptr,MultiPartShared,0,{},{},{},{}},
@@ -608,7 +614,7 @@ constexpr Entry entries[] = {
 };
 constexpr Entry variants[] = {
     {"CLAW.PAK","claw_fighter","Lab_claw_fighter.pack",SingleWorld,4,{0.999339998f,0,0,0,0.999865651f,0,0,0,1.01902843f},{-0.00016784668f,-0.00134412979f,0.125277579f},{-4.40725708f,-1.21118164f,-4.71551514f},{4.40692139f,1.30807495f,8.43035889f}},
-    {"MANTA.PAK","manta_fighter","Lab_manta_fighter.pack",SingleWorld,4,{1.00007081f,0,0,0,1.08931983f,0,0,0,1.25231063f},{-1.52587891e-05f,-0.0952180475f,-1.79456866f},{-4.85842896f,-1.15348816f,-7.53015137f},{4.85839844f,1.14425659f,7.19702148f}},
+    {"MANTA.PAK","manta_fighter","Lab_manta_fighter.pack",SingleWorld,20,{1.00007081f,0,0,0,1.08931983f,0,0,0,1.25231063f},{-1.52587891e-05f,-0.0952180475f,-1.79456866f},{-4.85842896f,-1.15348816f,-7.53015137f},{4.85839844f,1.14425659f,7.19702148f}},
 };
 constexpr const char* ocfs[] = {
     "ARENA.OCF",
@@ -5131,53 +5137,88 @@ constexpr Part parts[] = {
     {186,3837,{31.029454228756975,-14.570698473709081,-266.61681357291673},{51.715754992928822,-24.28449649120261,-206.03432718912961}},
     {186,3837,{-33.00824605757704,-14.504975907964013,-266.61682272819053},{-55.013741243245398,-24.174958885980132,-206.03434244791868}},
 };
+constexpr Dock docks[] = {
+    {{-930.202101f,-1536.32272f,-1463.584f},{0,1,0}}, // ATLCITY.OCF
+    {{0.256210327f,-1699.09209f,-1150.97126f},{-0.000296402166f,0.634650728f,0.772799046f}}, // ATLCITY.OCF
+    {{0.245925903f,-1699.0943f,5.48823969f},{0.000296402166f,0.634650728f,-0.772799046f}}, // ATLCITY.OCF
+    {{-746.758543f,-1230.45697f,-1328.31387f},{0,1,0}}, // GANYMEDE.OCF
+    {{0.256210327f,-1366.18295f,-1150.97125f},{-0.000296402166f,0.634650728f,0.772799046f}}, // GANYMEDE.OCF
+    {{0.245925903f,-1366.18517f,5.48825494f},{0.000296402166f,0.634650728f,-0.772799046f}}, // GANYMEDE.OCF
+    {{0.504837036f,-265.306561f,-378.341482f},{-0.000296402166f,0.634650728f,0.772799046f}}, // MIRVISTA.OCF
+    {{-621.285977f,379.404541f,-855.284911f},{-0.563242393f,0.283472105f,-0.77614533f}}, // SBASE_B.OCF
+    {{2.52256775f,-0.0655059814f,189.74353f},{0.0132934425f,-0.000345203809f,0.999911579f}}, // SBASE_E.OCF
+    {{1.74739075f,252.769745f,662.005447f},{0.0153874802f,0.00351635208f,0.999875423f}}, // SBASE_F.OCF
+    {{-0.0930480957f,274.218094f,-564.886642f},{-0.000438617001f,-0.0356109034f,-0.999365634f}}, // SBASE_G.OCF
+    {{1.74737549f,258.980072f,1152.20686f},{0.000206099725f,0.21948565f,0.975615707f}}, // SBASE_M.OCF
+    {{1029.84955f,-191.663479f,1537.71841f},{-0.707187757f,-8.66596311e-05f,-0.707025791f}}, // SBASE_M.OCF
+    {{-1025.26206f,-191.663479f,1537.73595f},{0.707025791f,-8.66596311e-05f,-0.707187757f}}, // SBASE_M.OCF
+    {{-0.126052856f,250.999374f,693.434692f},{-0.00325815561f,-0.0630325006f,0.998006156f}}, // SBASE_N.OCF
+    {{-1294.45106f,334.731643f,1406.68611f},{0.99999999f,-8.66596311e-05f,-0.000114526992f}}, // SBASE_N.OCF
+    {{-1294.45106f,334.731689f,706.699448f},{0.99999999f,-8.66596311e-05f,-0.000114526992f}}, // SBASE_N.OCF
+    {{-693.743378f,328.386447f,-2139.79527f},{0.99999999f,-8.66596311e-05f,-0.000114526992f}}, // SBASE_N.OCF
+    {{-428.679581f,328.359912f,-2600.46664f},{0.000114526992f,-8.66596311e-05f,0.99999999f}}, // SBASE_N.OCF
+    {{-428.689896f,328.357699f,-1679.12991f},{-0.000114526992f,-8.66596311e-05f,-0.99999999f}}, // SBASE_N.OCF
+    {{433.228134f,328.326594f,-2600.49996f},{0.000114526992f,-8.66596311e-05f,0.99999999f}}, // SBASE_N.OCF
+    {{433.217819f,328.324381f,-1679.16323f},{-0.000114526992f,-8.66596311e-05f,-0.99999999f}}, // SBASE_N.OCF
+    {{697.565109f,328.349955f,-2139.84269f},{-0.99999999f,-8.66596311e-05f,0.000114526992f}}, // SBASE_N.OCF
+    {{-3941.52856f,-12.6190067f,-362.36941f},{-0.707187757f,-8.66596311e-05f,-0.707025791f}}, // SBASE_N.OCF
+    {{-4348.56494f,-12.6897312f,1500.77102f},{-0.000114526992f,-8.66596311e-05f,-0.99999999f}}, // SBASE_N.OCF
+    {{-3493.53916f,-232.829788f,-83.289278f},{-0.707187757f,-8.66596311e-05f,-0.707025791f}}, // SBASE_N.OCF
+    {{-4039.13819f,-232.853485f,2245.28351f},{-0.000114526992f,-8.66596311e-05f,-0.99999999f}}, // SBASE_N.OCF
+    {{3628.63139f,265.254745f,269.119804f},{-0.99999999f,-8.66596311e-05f,0.000114526992f}}, // SBASE_N.OCF
+    {{2357.74789f,265.280609f,-688.236851f},{-0.000114526992f,-8.66596311e-05f,-0.99999999f}}, // SBASE_N.OCF
+    {{2757.73368f,265.280563f,-1160.19651f},{0.000114526992f,-8.66596311e-05f,0.99999999f}}, // SBASE_N.OCF
+    {{3457.72965f,265.280518f,-688.236851f},{-0.000114526992f,-8.66596311e-05f,-0.99999999f}}, // SBASE_N.OCF
+    {{3857.71545f,265.280472f,-1160.19651f},{0.000114526992f,-8.66596311e-05f,0.99999999f}}, // SBASE_N.OCF
+    {{4501.76554f,265.256912f,-924.210133f},{-0.99999999f,-8.66596311e-05f,0.000114526992f}}, // SBASE_N.OCF
+};
 constexpr Assembly assemblies[] = {
-    {"ATLCITY.OCF","atlantic_casino","Lab_atlantic_casino.pack",0,176,{159.681697f,159.920052f,160.210922f},{0.000597067261f,-1.15909264f,1.88665955f}},
-    {"BGROID.OCF","asteroid_city_tunnel","Lab_asteroid_city_tunnel.pack",176,5,{49.3728295f,50.0775779f,49.8918244f},{-1.47922138f,-0.312575768f,1.63670699f}},
-    {"BORADEST.OCF","bora_destroyer","Lab_bora_destroyer.pack",181,38,{16.000066f,16.0001535f,16.0000336f},{-9.67377551e-06f,5.90660622e-05f,1.30115439e-05f}},
-    {"BORAFRIG.OCF","bora_frigate","Lab_bora_frigate.pack",219,29,{16.0000753f,16.0001641f,16.0000514f},{4.42857977e-06f,-0.000142228609f,-1.21655916e-05f}},
-    {"BORCARRI.OCF","bora_carrier","Lab_bora_carrier.pack",248,60,{32.0000772f,32.0002515f,32.0000427f},{7.43879383e-07f,-5.06778738e-06f,1.67721203e-06f}},
-    {"BORCRUIS.OCF","bora_cruiser","Lab_bora_cruiser.pack",308,48,{32.0002885f,32.000146f,32.0000426f},{-1.04263234e-05f,1.87481781e-05f,4.68420154e-06f}},
-    {"BORMINEL.OCF","bora_minelayer","Lab_bora_minelayer.pack",356,18,{16.0001158f,16.0001927f,16.0000484f},{-1.28210905e-06f,0.000160533949f,-5.66107136e-06f}},
-    {"CASARRAY.OCF","singularity_array","Lab_singularity_array.pack",374,44,{160.029276f,159.562429f,160.026074f},{0.0108041842f,-0.403886146f,-0.0716902697f}},
-    {"CASSTAT.OCF","cassitor_station","Lab_cassitor_station.pack",418,302,{160.000001f,159.775281f,156.350836f},{-0.00226395067f,-3.02716494f,-0.000572377265f}},
-    {"COLONY1.OCF","colony_station","Lab_colony_station.pack",720,171,{159.607006f,159.564965f,158.973479f},{0.0216660771f,-1.12539372f,-5.03909673f}},
-    {"DELIVER.OCF","deliverance","Lab_deliverance.pack",891,29,{16.0000753f,16.0001641f,16.0000514f},{4.42857977e-06f,-0.000142228609f,-1.21655916e-05f}},
-    {"EDDIE.OCF","armon_patroli","Lab_armon_patroli.pack",920,17,{8.0000064f,8.00001009f,8.0000025f},{-1.52038737e-09f,-1.85406472e-05f,-123.499977f}},
-    {"GALCARRI.OCF","galspan_carrier","Lab_galspan_carrier.pack",937,50,{32.0000843f,32.0002415f,32.0000473f},{-2.3853786e-05f,0.000490564358f,-3.04575104e-06f}},
-    {"GALCARRI.OCF","zeus_carrier","Lab_zeus_carrier.pack",937,50,{24.035265f,17.6464834f,21.9947559f},{6.33800016f,-117.680782f,1.59749935f}},
-    {"GALCRUIS.OCF","galspan_cruiser","Lab_galspan_cruiser.pack",987,56,{32.0000884f,32.0002063f,32.0000494f},{5.30640494e-06f,2.07770161e-05f,-1.44444317e-05f}},
-    {"GALDEST.OCF","galspan_destroyer","Lab_galspan_destroyer.pack",1043,35,{16.0000754f,16.0001522f,16.000033f},{-5.79169144e-06f,5.05034467e-05f,1.02961132e-05f}},
-    {"GALFRIG.OCF","ibis","Lab_ibis.pack",1078,27,{16.000142f,16.0002078f,16.0000443f},{3.85700238e-06f,5.05505551e-05f,1.50739593e-05f}},
-    {"GALMINE.OCF","galspan_miner","Lab_galspan_miner.pack",1105,17,{8.00010375f,8.00016684f,8.00003278f},{-2.18510126e-06f,0.000263057235f,-5.68611108e-06f}},
-    {"GANYMEDE.OCF","ganymede_station","Lab_ganymede_station.pack",1122,146,{160.147635f,159.896252f,160.183265f},{-0.00019764989f,-1.00518311f,1.44247745f}},
-    {"GENMINEL.OCF","minelayer_vessel","Lab_minelayer_vessel.pack",1268,16,{9.99999991f,10.1019784f,10.053907f},{1.91351376e-06f,-9.5744749e-07f,1.61254463f}},
-    {"GOAL.OCF","credit_dropoff","Lab_credit_dropoff.pack",1284,2,{4.97409438f,4.03407615f,4.97409438f},{-0.00622558594f,-0.0229784596f,0.914398193f}},
-    {"GUNPLAT1.OCF","gun_platform","Lab_gun_platform.pack",1286,17,{20.6569054f,8.31993746f,20.1567119f},{-14.1859741f,-9.94557305f,-252.004245f}},
-    {"HAJOD.OCF","baron_hajod_station","Lab_baron_hajod_station.pack",1303,139,{159.372202f,159.904935f,161.113733f},{2.30374616f,-1.08596085f,24.8638931f}},
-    {"HALIRES.OCF","halley_research","Lab_halley_research.pack",1442,127,{159.564593f,160.004367f,159.66185f},{6.36996497f,-1.6980488f,-5.94843875f}},
-    {"HVYFRTR.OCF","heavy_freighter","Lab_heavy_freighter.pack",1569,10,{4.00015941f,4.00022808f,4.00003693f},{-1.80901269e-07f,-8.43216795e-05f,5.16283919e-07f}},
-    {"LTEFRGHT.OCF","light_freighter","Lab_light_freighter.pack",1579,9,{2.0000844f,2.0002021f,2.00004528f},{-3.9214115e-06f,0.000335844911f,8.71683773e-05f}},
-    {"LTEFRGHT.OCF","tern","Lab_tern.pack",1579,9,{4.60799253f,2.2096716f,2.96886418f},{0.0974761977f,-3.36429104f,-3.87360577f}},
-    {"LUXLINER.OCF","luxury_liner","Lab_luxury_liner.pack",1588,23,{16.00025f,16.0000892f,16.0000579f},{-2.14221649e-06f,-4.14964833e-05f,0.000138036902f}},
-    {"MEDFRIG.OCF","haven","Lab_haven.pack",1611,10,{16.0002284f,16.0002063f,16.0000553f},{0,3.23656154e-05f,4.1901497e-06f}},
-    {"MEDICAL1.OCF","medical_facility","Lab_medical_facility.pack",1621,111,{158.442455f,158.292322f,161.409195f},{-4.92770229f,1.00783768f,3.00962227f}},
-    {"MIRVISTA.OCF","mira_vista_shipyard","Lab_mira_vista_shipyard.pack",1732,227,{159.776613f,159.790349f,159.34704f},{-0.0392529737f,-0.721198791f,-7.92269695f}},
-    {"MPIRATES.OCF","mad_pirate_station","Lab_mad_pirate_station.pack",1959,64,{158.752096f,159.948832f,160.025474f},{-0.682942687f,-0.000416503415f,-0.0468342654f}},
-    {"RCASINO.OCF","redship_casino","Lab_redship_casino.pack",2023,107,{159.386122f,160.000003f,160.014682f},{5.00558668f,-1.71941636e-06f,-0.208971871f}},
-    {"ROIDHO1.OCF","tunnel_asteroid","Lab_tunnel_asteroid.pack",2130,3,{31.5292365f,20.1134109f,39.6249197f},{5.39828585f,50.8188139f,-89.8094788f}},
-    {"SBASE_B.OCF","bora_station","Lab_bora_station.pack",2133,154,{128.092833f,128.331629f,128.20283f},{2.3402739f,-3.27355376f,0.641067567f}},
-    {"SBASE_E.OCF","sol_starbase","Lab_sol_starbase.pack",2287,28,{31.9782779f,31.9782784f,31.9509573f},{1.52380732e-05f,-1.52795045e-05f,-0.728896899f}},
-    {"SBASE_F.OCF","frontier_starbase","Lab_frontier_starbase.pack",2315,416,{159.3957f,159.876576f,159.999996f},{-0.203607572f,-0.270037389f,-3.00748666e-05f}},
-    {"SBASE_G.OCF","galspan_station","Lab_galspan_station.pack",2731,62,{32.0255212f,31.9716168f,32.0880664f},{2.30828953e-05f,1.76054676f,1.68729286f}},
-    {"SBASE_M.OCF","mystery_starbase","Lab_mystery_starbase.pack",2793,316,{159.881235f,159.989378f,157.858251f},{-0.0762537805f,0.319213803f,-33.6167576f}},
-    {"SBASE_N.OCF","alpha_starbase","Lab_alpha_starbase.pack",3109,409,{166.610195f,166.67276f,166.548892f},{1.70947302f,0.000959114968f,0.184653223f}},
-    {"SCIVESS.OCF","science_vessel","Lab_science_vessel.pack",3518,13,{8.00013108f,8.00007741f,8.00003777f},{-2.50008014e-10f,0.000142883077f,-7.6399153e-06f}},
-    {"SHIPYRD1.OCF","orbital_shipyard","Lab_orbital_shipyard.pack",3531,167,{159.743504f,159.98746f,159.966291f},{1.57525376f,0.0366214756f,0.420103986f}},
-    {"SPSTATN.OCF","starbase_tower","Lab_starbase_tower.pack",3698,59,{159.443075f,159.910467f,159.443074f},{-0.000289645655f,-0.456807509f,0.00026689084f}},
-    {"THREGATON.OCF","star_patrol_capital","Lab_star_patrol_capital.pack",3757,43,{32.0000098f,32.0000137f,32.0000011f},{3.09531889e-06f,-4.61630968e-07f,-8.10662925e-07f}},
-    {"TYCHO.OCF","tycho_brahe","Lab_tycho_brahe.pack",3800,12,{8.00012904f,8.00011239f,8.00003518f},{-1.34138567e-08f,1.05285432e-05f,1.66911354e-05f}},
-    {"VALIANT.OCF","valiant_fighter","Lab_valiant_fighter.pack",3812,46,{16.0000041f,16.0000079f,16.0000022f},{2.04395079e-07f,-7.76492992e-06f,-6.56869042e-06f}},
+    {"ATLCITY.OCF","atlantic_casino","Lab_atlantic_casino.pack",0,176,{159.681697f,159.920052f,160.210922f},{0.000597067261f,-1.15909264f,1.88665955f},1,0,3},
+    {"BGROID.OCF","asteroid_city_tunnel","Lab_asteroid_city_tunnel.pack",176,5,{49.3728295f,50.0775779f,49.8918244f},{-1.47922138f,-0.312575768f,1.63670699f},2,3,0},
+    {"BORADEST.OCF","bora_destroyer","Lab_bora_destroyer.pack",181,38,{16.000066f,16.0001535f,16.0000336f},{-9.67377551e-06f,5.90660622e-05f,1.30115439e-05f},0.699999988f,3,0},
+    {"BORAFRIG.OCF","bora_frigate","Lab_bora_frigate.pack",219,29,{16.0000753f,16.0001641f,16.0000514f},{4.42857977e-06f,-0.000142228609f,-1.21655916e-05f},0.600000024f,3,0},
+    {"BORCARRI.OCF","bora_carrier","Lab_bora_carrier.pack",248,60,{32.0000772f,32.0002515f,32.0000427f},{7.43879383e-07f,-5.06778738e-06f,1.67721203e-06f},2.5f,3,0},
+    {"BORCRUIS.OCF","bora_cruiser","Lab_bora_cruiser.pack",308,48,{32.0002885f,32.000146f,32.0000426f},{-1.04263234e-05f,1.87481781e-05f,4.68420154e-06f},4,3,0},
+    {"BORMINEL.OCF","bora_minelayer","Lab_bora_minelayer.pack",356,18,{16.0001158f,16.0001927f,16.0000484f},{-1.28210905e-06f,0.000160533949f,-5.66107136e-06f},1,3,0},
+    {"CASARRAY.OCF","singularity_array","Lab_singularity_array.pack",374,44,{160.029276f,159.562429f,160.026074f},{0.0108041842f,-0.403886146f,-0.0716902697f},1,3,0},
+    {"CASSTAT.OCF","cassitor_station","Lab_cassitor_station.pack",418,302,{160.000001f,159.775281f,156.350836f},{-0.00226395067f,-3.02716494f,-0.000572377265f},1,3,0},
+    {"COLONY1.OCF","colony_station","Lab_colony_station.pack",720,171,{159.607006f,159.564965f,158.973479f},{0.0216660771f,-1.12539372f,-5.03909673f},1,3,0},
+    {"DELIVER.OCF","deliverance","Lab_deliverance.pack",891,29,{16.0000753f,16.0001641f,16.0000514f},{4.42857977e-06f,-0.000142228609f,-1.21655916e-05f},0.600000024f,3,0},
+    {"EDDIE.OCF","armon_patroli","Lab_armon_patroli.pack",920,17,{8.0000064f,8.00001009f,8.0000025f},{-1.52038737e-09f,-1.85406472e-05f,-123.499977f},1,3,0},
+    {"GALCARRI.OCF","galspan_carrier","Lab_galspan_carrier.pack",937,50,{32.0000843f,32.0002415f,32.0000473f},{-2.3853786e-05f,0.000490564358f,-3.04575104e-06f},2,3,0},
+    {"GALCARRI.OCF","zeus_carrier","Lab_zeus_carrier.pack",937,50,{24.035265f,17.6464834f,21.9947559f},{6.33800016f,-117.680782f,1.59749935f},2,3,0},
+    {"GALCRUIS.OCF","galspan_cruiser","Lab_galspan_cruiser.pack",987,56,{32.0000884f,32.0002063f,32.0000494f},{5.30640494e-06f,2.07770161e-05f,-1.44444317e-05f},1,3,0},
+    {"GALDEST.OCF","galspan_destroyer","Lab_galspan_destroyer.pack",1043,35,{16.0000754f,16.0001522f,16.000033f},{-5.79169144e-06f,5.05034467e-05f,1.02961132e-05f},2,3,0},
+    {"GALFRIG.OCF","ibis","Lab_ibis.pack",1078,27,{16.000142f,16.0002078f,16.0000443f},{3.85700238e-06f,5.05505551e-05f,1.50739593e-05f},2,3,0},
+    {"GALMINE.OCF","galspan_miner","Lab_galspan_miner.pack",1105,17,{8.00010375f,8.00016684f,8.00003278f},{-2.18510126e-06f,0.000263057235f,-5.68611108e-06f},0.600000024f,3,0},
+    {"GANYMEDE.OCF","ganymede_station","Lab_ganymede_station.pack",1122,146,{160.147635f,159.896252f,160.183265f},{-0.00019764989f,-1.00518311f,1.44247745f},1,3,3},
+    {"GENMINEL.OCF","minelayer_vessel","Lab_minelayer_vessel.pack",1268,16,{9.99999991f,10.1019784f,10.053907f},{1.91351376e-06f,-9.5744749e-07f,1.61254463f},0.800000012f,6,0},
+    {"GOAL.OCF","credit_dropoff","Lab_credit_dropoff.pack",1284,2,{4.97409438f,4.03407615f,4.97409438f},{-0.00622558594f,-0.0229784596f,0.914398193f},2,6,0},
+    {"GUNPLAT1.OCF","gun_platform","Lab_gun_platform.pack",1286,17,{20.6569054f,8.31993746f,20.1567119f},{-14.1859741f,-9.94557305f,-252.004245f},1,6,0},
+    {"HAJOD.OCF","baron_hajod_station","Lab_baron_hajod_station.pack",1303,139,{159.372202f,159.904935f,161.113733f},{2.30374616f,-1.08596085f,24.8638931f},1,6,0},
+    {"HALIRES.OCF","halley_research","Lab_halley_research.pack",1442,127,{159.564593f,160.004367f,159.66185f},{6.36996497f,-1.6980488f,-5.94843875f},1,6,0},
+    {"HVYFRTR.OCF","heavy_freighter","Lab_heavy_freighter.pack",1569,10,{4.00015941f,4.00022808f,4.00003693f},{-1.80901269e-07f,-8.43216795e-05f,5.16283919e-07f},0.600000024f,6,0},
+    {"LTEFRGHT.OCF","light_freighter","Lab_light_freighter.pack",1579,9,{2.0000844f,2.0002021f,2.00004528f},{-3.9214115e-06f,0.000335844911f,8.71683773e-05f},0.200000003f,6,0},
+    {"LTEFRGHT.OCF","tern","Lab_tern.pack",1579,9,{4.60799253f,2.2096716f,2.96886418f},{0.0974761977f,-3.36429104f,-3.87360577f},0.200000003f,6,0},
+    {"LUXLINER.OCF","luxury_liner","Lab_luxury_liner.pack",1588,23,{16.00025f,16.0000892f,16.0000579f},{-2.14221649e-06f,-4.14964833e-05f,0.000138036902f},0.800000012f,6,0},
+    {"MEDFRIG.OCF","haven","Lab_haven.pack",1611,10,{16.0002284f,16.0002063f,16.0000553f},{0,3.23656154e-05f,4.1901497e-06f},1,6,0},
+    {"MEDICAL1.OCF","medical_facility","Lab_medical_facility.pack",1621,111,{158.442455f,158.292322f,161.409195f},{-4.92770229f,1.00783768f,3.00962227f},1,6,0},
+    {"MIRVISTA.OCF","mira_vista_shipyard","Lab_mira_vista_shipyard.pack",1732,227,{159.776613f,159.790349f,159.34704f},{-0.0392529737f,-0.721198791f,-7.92269695f},1,6,1},
+    {"MPIRATES.OCF","mad_pirate_station","Lab_mad_pirate_station.pack",1959,64,{158.752096f,159.948832f,160.025474f},{-0.682942687f,-0.000416503415f,-0.0468342654f},1,7,0},
+    {"RCASINO.OCF","redship_casino","Lab_redship_casino.pack",2023,107,{159.386122f,160.000003f,160.014682f},{5.00558668f,-1.71941636e-06f,-0.208971871f},1,7,0},
+    {"ROIDHO1.OCF","tunnel_asteroid","Lab_tunnel_asteroid.pack",2130,3,{31.5292365f,20.1134109f,39.6249197f},{5.39828585f,50.8188139f,-89.8094788f},1.5f,7,0},
+    {"SBASE_B.OCF","bora_station","Lab_bora_station.pack",2133,154,{128.092833f,128.331629f,128.20283f},{2.3402739f,-3.27355376f,0.641067567f},1,7,1},
+    {"SBASE_E.OCF","sol_starbase","Lab_sol_starbase.pack",2287,28,{31.9782779f,31.9782784f,31.9509573f},{1.52380732e-05f,-1.52795045e-05f,-0.728896899f},1,8,1},
+    {"SBASE_F.OCF","frontier_starbase","Lab_frontier_starbase.pack",2315,416,{159.3957f,159.876576f,159.999996f},{-0.203607572f,-0.270037389f,-3.00748666e-05f},1,9,1},
+    {"SBASE_G.OCF","galspan_station","Lab_galspan_station.pack",2731,62,{32.0255212f,31.9716168f,32.0880664f},{2.30828953e-05f,1.76054676f,1.68729286f},1,10,1},
+    {"SBASE_M.OCF","mystery_starbase","Lab_mystery_starbase.pack",2793,316,{159.881235f,159.989378f,157.858251f},{-0.0762537805f,0.319213803f,-33.6167576f},1,11,3},
+    {"SBASE_N.OCF","alpha_starbase","Lab_alpha_starbase.pack",3109,409,{166.610195f,166.67276f,166.548892f},{1.70947302f,0.000959114968f,0.184653223f},1,14,19},
+    {"SCIVESS.OCF","science_vessel","Lab_science_vessel.pack",3518,13,{8.00013108f,8.00007741f,8.00003777f},{-2.50008014e-10f,0.000142883077f,-7.6399153e-06f},0.5f,33,0},
+    {"SHIPYRD1.OCF","orbital_shipyard","Lab_orbital_shipyard.pack",3531,167,{159.743504f,159.98746f,159.966291f},{1.57525376f,0.0366214756f,0.420103986f},1,33,0},
+    {"SPSTATN.OCF","starbase_tower","Lab_starbase_tower.pack",3698,59,{159.443075f,159.910467f,159.443074f},{-0.000289645655f,-0.456807509f,0.00026689084f},1,33,0},
+    {"THREGATON.OCF","star_patrol_capital","Lab_star_patrol_capital.pack",3757,43,{32.0000098f,32.0000137f,32.0000011f},{3.09531889e-06f,-4.61630968e-07f,-8.10662925e-07f},1.75f,33,0},
+    {"TYCHO.OCF","tycho_brahe","Lab_tycho_brahe.pack",3800,12,{8.00012904f,8.00011239f,8.00003518f},{-1.34138567e-08f,1.05285432e-05f,1.66911354e-05f},1,33,0},
+    {"VALIANT.OCF","valiant_fighter","Lab_valiant_fighter.pack",3812,46,{16.0000041f,16.0000079f,16.0000022f},{2.04395079e-07f,-7.76492992e-06f,-6.56869042e-06f},0.600000024f,33,0},
 };
 
 static inline const Entry* find(const char* pakName) {

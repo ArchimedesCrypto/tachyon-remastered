@@ -19,6 +19,7 @@ def compile_bridge(root, fixture, exe):
     (root / "GlOgl.h").write_text("#include <cstdio>\n#define GlideMsg printf\n")
     loader = (INCLUDE / "scene.cpp").read_text().split("namespace scene {", 1)[1].split("namespace {", 1)[0]
     src = root / "bridge.cpp"
+    fixture += '\n#include "drive.cpp"\nnamespace scene { bool backBuffer(){return true;} bool clipOpening(){return true;} }\n'
     src.write_text(fixture + "\nnamespace scene {" + loader + "}\n")
     old = os.environ.get("CL")
     try:
