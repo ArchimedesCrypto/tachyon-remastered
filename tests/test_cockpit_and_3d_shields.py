@@ -146,6 +146,11 @@ void stress() {
         assert(submitPair(p.glass,true,1)==Displayed);
         nextFrame();
         assert(last.age==2);
+        for (unsigned age=3;age<=8;++age) {
+            assert(submitPair(p.glass,true,1)==Displayed);
+            nextFrame();
+            assert(last.age==age);
+        }
         assert(submitPair(p.glass,true,1)==Original);
         exterior();
     }

@@ -183,7 +183,7 @@ inline Gauge identify(Sheet id, const Panel* p, long n) {
 }
 
 // The radar, sight, instruments and numerals share an integer movement.
-// Register against the first black radar rectangle in *this* frame only.
+// Use the black radar rectangle as the primary registration.
 // Validate in panel coordinates but leave all game-supplied vertices alone.
 struct Offset {
     int x=0, y=0;
@@ -192,14 +192,13 @@ struct Offset {
         r.left-=x; r.top-=y;
         return r;
     }
-    Gauge normalize(Sheet id, Panel* p, long n, bool anchored) {
+    static constexpr int sway=16;
+    Gauge normalize(Sheet id, Panel* p, long n, bool anchored, int limit=3) {
         if (!p || n<1 || n>10) return Skip;
         if (!anchored) {
             if (id!=Dial || n!=1) return Skip;
             const Offset shift{p->box.left-257,p->box.top-379};
-            // A boost jolt can move three logical pixels, clipping the
-            // outer housing to x=0 or x=640. Larger shifts are untested.
-            if (shift.x < -3 || shift.x > 3 || shift.y < -3 || shift.y > 3) return Skip;
+            if (std::abs(shift.x)>limit || std::abs(shift.y)>limit) return Skip;
             Panel base{shift.local(p->box),p->signal};
             if (identify(id,&base,1)!=Backing) return Skip;
             *this=shift;
@@ -207,6 +206,14 @@ struct Offset {
             return Backing;
         }
         for (long i=0;i<n;++i) p[i].box=local(p[i].box);
+        // The outer housing can be clipped at the raster edge during sway.
+        // Restore only the clipped side before checking the complete layout.
+        if (n==2 && id==Corners && x< -3 && p[0].box.left==-x && p[0].box.right()==96) {
+            p[0].box.left=3;
+            p[0].box.width=93;
+        }
+        if (n==2 && id==Dial && x>3 && p[1].box.right()==640-x && p[1].box.left==608)
+            p[1].box.width=29;
         return identify(id,p,n);
     }
 };

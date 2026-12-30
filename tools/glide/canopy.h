@@ -270,6 +270,8 @@ Layer layer(const materials::Key& k, const Triangle* v, long count, bool write, 
 }
 
 bool wideCockpit();
+void fallback(const char* reason);
+unsigned cockpitSequence();
 bool courierView();
 bool kiteView();
 bool cockpitDrawn();

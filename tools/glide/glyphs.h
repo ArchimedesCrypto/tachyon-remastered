@@ -282,7 +282,7 @@ inline Page terminalPage(const materials::Key& key,char (&chars)[9]) {
 
 struct Glyph {
     instruments::Panel field;
-    char code;
+    char code=0;
     double opacity=1;
     unsigned copies=1;
     template<class Triangle, class Color, class Tex>

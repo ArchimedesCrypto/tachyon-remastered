@@ -38,6 +38,13 @@ constexpr Theme phosphor{{.002,.012,.004},{.008,.075,.020},{.045,.41,.105},{.10,
 unsigned calls[GaugeCount] = {};
 unsigned seen = 0, frames = 0;
 Offset offset;
+struct Registration {
+    Offset shift;
+    unsigned sequence=0, age=0;
+    bool current() const {
+        return sequence && sequence==canopy::cockpitSequence() && age<=2;
+    }
+} anchor;
 unsigned shifted=0;
 keychart::Window help;
 unsigned lists=0, cells=0, kept=0;
@@ -211,8 +218,8 @@ Paint signal(Paint source) {
 
 // Retail supplies the hull, fore and aft channels independently, including
 // fades. Preserve RGB ratios through shading and the later full-screen gain.
-bool instrument(Panel& panel,const TVertexStruct* v,const TColorStruct* c,bool health) {
-    return panel.read(v,c,health ? c->aa : 1);
+bool instrument(Panel& panel,const TVertexStruct* v,const TColorStruct* c,bool health,int margin=0) {
+    return panel.read(v,c,health ? c->aa : 1,640,margin);
 }
 
 // The ship is a fixed oblique illustration. Coordinates are local to HULL,
@@ -1295,9 +1302,13 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
         (ok ? cells : kept)+=unsigned(count/2);
         return ok;
     }
-    if (key.height == 16 && (seen & (1u << Backing)))
-        return lettering::draw(key,v,c,uv,count,offset,canopy::courierView(),
-                               boraActive ? lettering::BoraFlight : lettering::Flight);
+    if (key.height == 16 && (seen & (1u << Backing))) {
+        const unsigned before=lettering::retainedCells();
+        const bool ok=lettering::draw(key,v,c,uv,count,offset,canopy::courierView(),
+                                     boraActive ? lettering::BoraFlight : lettering::Flight);
+        if (lettering::retainedCells()!=before) canopy::fallback("unsupported flight text cell");
+        return ok;
+    }
     if (canopy::courierView()) return courierDraw(key,v,c,count);
     if (boraActive || (!seen && key.tag==bora::wipe)) return boraDraw(key,v,c,count);
     if (count > 20) return false;
@@ -1306,8 +1317,22 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
     if (id == None) return false;
     Panel p[10];
     for (long i = 0; i < count/2; ++i)
-        if (!instrument(p[i],v+2*i,c+2*i,ship!=nullptr)) return false;
-    const Gauge g = offset.normalize(id,p,count/2,(seen & (1u << Backing))!=0);
+        if (!instrument(p[i],v+2*i,c+2*i,ship!=nullptr,Offset::sway)) return false;
+    const bool anchored=(seen & (1u << Backing))!=0;
+    Gauge g=offset.normalize(id,p,count/2,anchored,Offset::sway);
+    if (!anchored && !g && id==Dial && count==2 && p->box.width==129 &&
+        p->box.height==87 && black(p,1) && canopy::cockpitDrawn())
+        canopy::fallback("radar displacement");
+    if (g==Backing) {
+        anchor={offset,canopy::cockpitSequence(),0};
+    } else if (!anchored && anchor.current()) {
+        // Require an exact secondary group in the same cockpit before
+        // admitting text. A borrowed registration never resets its age.
+        g=anchor.shift.normalize(id,p,count/2,true);
+        if (g!=Sight && g!=Shields && g!=Port) return false;
+        offset=anchor.shift;
+        seen|=1u<<Backing;
+    }
     if (!g || (seen & (1u << g)) || (g != Backing && !(seen & (1u << Backing)))) return false;
     constexpr unsigned housingParts = (1u << Port) | (1u << Starboard);
     if (g == Starboard && !(seen & (1u << Port))) return false;
@@ -1337,6 +1362,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
 }
 
 void present() {
+    if (anchor.sequence && ++anchor.age>2) anchor={};
     if (help.stage==keychart::ExitBody && (++confirmations==1 || confirmations%120==0))
         GlideMsg("Exit prompt: displays=%u drawn=%u retained=%u\n",confirmations,exitCells,exitRetained);
     if (help.stage==keychart::Body && (++lists==1 || lists%120==0))
@@ -1354,6 +1380,7 @@ void present() {
 }
 
 void release() {
+    anchor={};
     help={};
     lists=cells=kept=0;
     confirmations=exitCells=exitRetained=0;

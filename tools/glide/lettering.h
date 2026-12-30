@@ -13,6 +13,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
           navigation::Theme theme=navigation::Green);
 // Use the same licensed typeface on the new station instruments.
 void caption(const char* label, double x, double y, double height, double width, double tracking=0.17);
+unsigned retainedCells();
 void present();
 void release();
 }

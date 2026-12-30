@@ -6,6 +6,8 @@
 #include <vector>
 #include "canopy.h"
 #include "courier.h"
+#include "deck.h"
+#include "sable.h"
 #include "instruments.h"
 #include "layout.h"
 #include "pillars.h"
@@ -54,6 +56,10 @@ unsigned matched = 0, restored = 0, unsupported = 0, completed = 0;
 unsigned moving = 0;
 unsigned interruptions = 0;
 unsigned reported = 0;
+unsigned frameNumber=0, diagnostics=0, sequence=1;
+int survey=-1;
+const char* selectedPack=nullptr;
+constexpr unsigned holdFrames=8;
 
 enum Hull { Kite, Sable, Pillared };
 struct Plate {
@@ -63,7 +69,7 @@ struct Plate {
 };
 
 // Save only a completed forward view. A partial frame may borrow its pose
-// twice, but cannot refresh the lease. An untagged frame clears it immediately.
+// for up to eight tagged frames. Only a new complete view resets the age.
 struct Continuity {
     Plate plate;
     Hull hull=Kite;
@@ -75,7 +81,7 @@ struct Continuity {
     unsigned age=0;
     bool drawn=false;
     bool ready(Hull kind) const {
-        return plate && !drawn && age<2 && hull==kind;
+        return plate && !drawn && age<holdFrames && hull==kind;
     }
 } last;
 
@@ -191,20 +197,38 @@ void composite(const presentation::Ortho& o,Drift upper,Drift lower) {
 
 // Launch masks and insets keep their logical bounds. The game may stop its
 // ordinary clip at 639 by 479, up to two logical units inside the safe area.
-bool fullView() {
+bool fullView(bool cockpit=false) {
     GLint view[4]={};
     glGetIntegerv(GL_VIEWPORT,view);
     const auto& layout=presentation::active;
-    if (view[0]<layout.safe().x || view[1]<0 || !layout.coversSafe(view)) return false;
+    const auto safe=layout.safe();
+    const auto covers=[&]() {
+        if (layout.coversSafe(view)) return true;
+        // Honor the symmetric cinematic masks recognized by WorldView.
+        if (!cockpit || (view[0]<=safe.x+9 && view[0]+view[2]>=safe.x+safe.width-9 &&
+            view[1]>9 && std::abs(2*view[1]+view[3]-safe.height)<=6)) return false;
+        constexpr int margin=int(32*presentation::Layout::s);
+        return view[0]<=safe.x+margin && view[1]<=margin &&
+               view[0]+view[2]>=safe.x+safe.width-margin && view[1]+view[3]>=safe.height-margin;
+    };
+    const bool expanded=layout.wide && view[0]==0 && view[2]==layout.drawable().width;
+    if ((!expanded && view[0]<safe.x) || view[1]<0 || !covers()) return false;
     if (!glIsEnabled(GL_SCISSOR_TEST)) return true;
     glGetIntegerv(GL_SCISSOR_BOX,view);
-    return layout.coversSafe(view);
+    return covers();
 }
 
 Plate choose(Bands& centered,Bands& wide,bool whole=false) {
-    if (presentation::active.wide && fullView() && available(wide,whole,true)) return {&wide,true};
-    if (available(centered,whole)) return {&centered,false};
-    return {};
+    if (presentation::active.wide && available(wide,whole,true)) {
+        selectedPack=wide.path;
+        return {&wide,true};
+    }
+    const bool first=!centered.tried;
+    const bool ready=available(centered,whole);
+    selectedPack=ready ? centered.path : nullptr;
+    if (first && !ready) fallback("no valid cabin image");
+    else if (first && presentation::active.wide) fallback("wide image unavailable");
+    return ready ? Plate{&centered,false} : Plate{};
 }
 Plate forward() { return choose(front,wideFront); }
 Plate courierPlate() { return choose(cabin,wideCabin); }
@@ -310,7 +334,7 @@ void complete(Plate plate,Hull hull,uint64_t glassTag) {
 // the texture and viewport before borrowing the last complete registration.
 bool resume(Hull hull) {
     if (!last.ready(hull) || !plates::enabled() || !glIsTexture(last.plate.image->texture) ||
-        (last.plate.wide && (!presentation::active.wide || !fullView()))) return false;
+        (last.plate.wide && (!presentation::active.wide || !fullView(true)))) return false;
     motion=last.motion;
     courier=last.courier;
     frame=last.frame;
@@ -364,15 +388,67 @@ bool tint(const TVertexStruct* v,long count,bool exterior) {
 }
 } // namespace
 
+void fallback(const char* reason) {
+    if (survey<0) survey=GetFileAttributesA("LabSurvey.enabled")!=INVALID_FILE_ATTRIBUTES;
+    if (!survey || diagnostics>=16) return;
+    ++diagnostics;
+    GLint v[4]={}, s[4]={};
+    glGetIntegerv(GL_VIEWPORT,v);
+    glGetIntegerv(GL_SCISSOR_BOX,s);
+    GlideMsg("Flight fallback: frame=%u viewport=%d,%d,%d,%d scissor=%d:%d,%d,%d,%d "
+             "wide=%d pack=%s reason=%s\n",frameNumber,v[0],v[1],v[2],v[3],
+             int(glIsEnabled(GL_SCISSOR_TEST)),s[0],s[1],s[2],s[3],int(presentation::active.wide),
+             selectedPack ? selectedPack : "none",reason);
+}
+
 // The cockpit usually follows the world. Allow one frame of evidence for
 // a depth-bearing draw or dome, never for an arbitrary menu quad.
 bool wideCockpit() { return wideShown || previousWide; }
 bool courierView() { return showingCourier; }
 bool kiteView() { return showingKite; }
 bool cockpitDrawn() { return last.drawn; }
+unsigned cockpitSequence() { return last.drawn ? sequence : 0; }
+
+// Discard any outstanding registration before flush can borrow a pose
+// from a different camera. No untagged frame can paint a cockpit.
+static void leaveView() {
+    ++sequence;
+    selectedPack=nullptr;
+    last={};
+    previousWide=wideShown=showingKite=showingCourier=false;
+    pending=NoLayer;
+    staging=displayed=nullptr;
+    motion={};
+    courier={};
+}
+
+static bool otherView(const materials::Key& key,const TVertexStruct* v,long count,bool textured) {
+    if (plates::shipyardFrame()) return true;
+    if (!v || count<2) return false;
+    if (textured && count==2 && (key.format==11 || key.format==2)) {
+        instruments::Rect r;
+        TVertexStruct pair[2];
+        if (!instruments::stationPair(v,pair) || !instruments::rectangle(pair,r)) return false;
+        if (key.format==2) return r.width>=560 && r.height>=400;
+        deck::Frame room;
+        room.background(key,r);
+        return room.next!=0;
+    }
+    if (OpenGL.Blend || Glide.State.DepthBufferWritting || count>48 ||
+        (textured && (key.format!=5 || key.width!=key.height))) return false;
+    sable::Bars bars;
+    for (long i=0;i<count;++i) {
+        const auto& t=v[i];
+        if (!bars.add(t.ax,t.ay,t.az) || !bars.add(t.bx,t.by,t.bz) ||
+            !bars.add(t.cx,t.cy,t.cz)) return false;
+    }
+    return bars.valid();
+}
 
 Result submit(const materials::Key& key, const TVertexStruct* v, long count, bool textured,
               bool exterior) {
+    if (exterior || ((last.plate || staging || pending || courier.phase) &&
+        otherView(key,v,count,textured))) leaveView();
     if (!textured && (pending || staging || courier.phase)) flush();
     if (tint(v,count,exterior)) return Displayed;
     const bool state=textured && key.format==5 && plates::enabled() &&
@@ -382,6 +458,14 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
     const bool write=Glide.State.DepthBufferWritting!=0, blend=OpenGL.Blend!=0;
     const auto sable=state && write!=blend ? Courier::material(key,blend) : Courier::Empty;
     const Layer kite=state ? material(key,write,blend) : NoLayer;
+    if ((kite || sable) && cockpitMesh(v,count)) {
+        if (last.plate && last.hull!=(kite ? Kite : Sable)) leaveView();
+        if (presentation::active.wide && !fullView(true)) {
+            if (last.plate) fallback("masked cockpit material");
+            leaveView();
+            return Original;
+        }
+    }
     // A clipped first panel, or the remaining draws after recovery, still
     // carry an unambiguous cabin tag. Never swallow an unrelated batch.
     if (!staging && !pending && !courier.phase && last.plate &&
@@ -390,6 +474,7 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
         if (last.drawn) return Displayed;
         placement::flush();
         if (resume(last.hull)) return Displayed;
+        fallback("missing first cockpit panel");
     }
     if (!pending && !courier.phase && (staging || displayed || (textured && key.format==5))) {
         const bool mesh=state && cockpitMesh(v,count);
@@ -424,8 +509,7 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
             return Original;
         }
         if (pane && last.ready(Pillared) && key.tag && key.tag==last.glassTag &&
-            last.pillar->gw==key.width && last.pillar->gh==key.height &&
-            glass.fit(last.pillar->glass,v,count,true)) {
+            last.pillar->gw==key.width && last.pillar->gh==key.height) {
             placement::flush();
             if (resume(Pillared)) return Displayed;
         }
@@ -437,6 +521,8 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
                 if (!last.ready(Pillared) || last.pillar!=&p || !key.tag || key.tag!=last.frameTag) continue;
                 frame=last.frame;
             }
+            if (last.plate && last.pillar!=&p) leaveView();
+            if (presentation::active.wide && !fullView(true)) return Original;
             if (!pillared(p)) continue;
             placement::flush();
             if (!scene::begin(true)) return Original;
@@ -463,6 +549,7 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
                 if (first) placement::flush();
                 if (resume(Sable)) return Displayed;
             }
+            if (first && sable) fallback("unregistered shelf");
             if (!first && interruptions<24 && GetFileAttributesA("LabSurvey.enabled")!=INVALID_FILE_ATTRIBUTES) {
                 ++interruptions;
                 GlideMsg("Courier interruption: after=%u tag=%016llx count=%ld movement=%.2f,%.2f\n",
@@ -503,6 +590,7 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
             if (!pending) placement::flush();
             if (resume(Kite)) return Displayed;
         }
+        if (!pending && kite) fallback("unregistered overhead");
         if (pending && interruptions<64 &&
             GetFileAttributesA("LabSurvey.enabled")!=INVALID_FILE_ATTRIBUTES) {
             ++interruptions;
@@ -558,6 +646,7 @@ void flush() {
     courier={};
     if (!staging && !pending && !partial) return;
     staging=nullptr;
+    fallback("incomplete cockpit sequence");
     scene::restore();
     pending = NoLayer;
     motion={};
@@ -567,7 +656,12 @@ void flush() {
 void present() {
     if (staging || pending || courier.phase) flush();
     displayed=nullptr;
-    if (!last.drawn) last={};
+    ++frameNumber;
+    if (!last.drawn) {
+        ++sequence;
+        last={};
+        selectedPack=nullptr;
+    }
     last.drawn=false;
     previousWide=wideShown;
     showingCourier=showingKite=wideShown=false;
@@ -597,6 +691,10 @@ void release() {
     courier={};
     motion={};
     moving=0;
+    ++sequence;
+    selectedPack=nullptr;
+    survey=-1;
+    frameNumber=diagnostics=0;
     interruptions=0;
     pending = NoLayer;
     matched = restored = unsupported = completed = reported = 0;

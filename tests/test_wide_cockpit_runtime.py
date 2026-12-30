@@ -203,7 +203,20 @@ class WideDriver(TestCase):
         for name in ("scene.h", "GLRender.h"):
             (cls.root / name).touch()
         fixture = cls.root / "main.cpp"
-        shutil.copyfile(HERE / "renderer/cockpit.cpp", fixture)
+        # The shared recording fixture predates pack residency across masked
+        # views. Replace its two centered-pack expectations with pass-through
+        # checks while keeping the original state and texture assertions.
+        source = (HERE / "renderer/cockpit.cpp").read_text()
+        masked = "check(0,std::atoi(argv[3]) ? 2880 : 0);"
+        assert source.count(masked) == 2
+        fixture.write_text(source.replace(masked, """
+            {
+                const auto texture=canopy::wideFront.texture;
+                check(0,0);
+                assert(canopy::wideFront.texture==texture);
+                if (texture) assert(glIsTexture(texture) && !canopy::front.tried);
+            }
+        """))
         cls.exe = cls.root / ("cockpit.exe" if os.name == "nt" else "cockpit")
         with patch.dict(os.environ, {"CL": "/O2"}):
             compile_fixture(fixture, cls.exe)
