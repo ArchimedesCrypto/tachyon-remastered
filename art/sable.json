@@ -20,7 +20,9 @@
     "pilot": [0, -4.02, 0.43],
     "muzzle.port": [2.892, -0.93, -2.115],
     "muzzle.starboard": [-2.892, -0.93, -2.115],
-    "exhaust.center": [0, 6.32, 0.165],
+    "exhaust.center": [0, 6.32, 0.1652],
+    "exhaust.port": [0.62928, 6.32, 0.1652],
+    "exhaust.starboard": [-0.62928, 6.32, 0.1652],
     "marker": [0, 0, 2.23]
   }
 }

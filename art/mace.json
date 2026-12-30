@@ -22,7 +22,9 @@
     "muzzle.starboard": [-3.864, -4.019, -1.005],
     "muzzle.light.port": [2.442, -4.869, -0.603],
     "muzzle.light.starboard": [-2.442, -4.869, -0.603],
-    "exhaust.center": [0, 5.131, 0.502],
+    "exhaust.center": [0, 5.131392, 0.50232],
+    "exhaust.port": [0.88872, 4.760448, 0.50232],
+    "exhaust.starboard": [-0.88872, 4.760448, 0.50232],
     "marker": [0, 0, 1.82]
   }
 }

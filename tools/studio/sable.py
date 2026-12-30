@@ -20,88 +20,17 @@ UNIT = 0.01104
 AFT = 1270.0  # Layout station of the thruster rims, placed at Y = 6.32.
 AXIS = 75.0  # Layout height of the thrust line, placed at Z = 0.11.
 
-# Tiles per metre. The weathered hull map carries stains up to a metre across. One flame
-# tile spans the pitch between thrusters, so its hot spot lands on every nozzle axis.
+# Tiles per metre for the hull plates and trim.
 PITCH = 57.0
 BURN = 80.0
-TILING = {"Titanium": 0.4, "Brass": 0.54, "Signal": 1 / (PITCH * UNIT)}
+TILING = {"Titanium": 0.4, "Brass": 0.54, "Ochre": 0.5}
 
 
 def dress(paints):
-    """Age the shared finishes for this hull only. Runs inside Blender."""
-    import bpy
-    import numpy as np
+    """Use the shared patina without creating a module-level import cycle."""
+    from .bora import weather
 
-    from .finishes import brushed, freight_paint, linear, rgb, texture
-
-    size = 1024
-    rng = np.random.default_rng(18031)
-    fy, fx = np.meshgrid(np.fft.fftfreq(size) * size, np.fft.rfftfreq(size) * size, indexing="ij")
-
-    def cloud(scale, power=1.6, stretch=1.0):
-        """Seamless noise, limited to features smaller than one tile over scale."""
-        reach = np.hypot(fx * stretch, fy)
-        gain = np.where(reach < scale, 0, 1 / np.maximum(reach, 1) ** power)
-        field = np.fft.irfft2(np.fft.rfft2(rng.normal(size=(size, size))) * gain, s=(size, size))
-        return ((field - field.mean()) / field.std())[:, :, None]
-
-    def step(field, low, high):
-        t = np.clip((field - low) / (high - low), 0, 1)
-        return t * t * (3 - 2 * t)
-
-    def swap(name, socket, values, color=True):
-        shader = paints[name].node_tree.nodes["Principled BSDF"]
-        node = shader.inputs[socket].links[0].from_node
-        while node.type != "TEX_IMAGE":
-            node = node.inputs[0].links[0].from_node
-        label, old = node.image.name, node.image
-        old.name = label + " superseded"
-        node.image = texture(label, values, color=color)
-        bpy.data.images.remove(old)
-
-    grit = brushed(size)
-    mottle, drift = cloud(2, 1.5), cloud(3, 1.9)
-    streak = cloud(4, 1.35, 7.0)
-    soot = step(0.6 * drift + 0.6 * mottle + 0.4 * streak, 0.3, 2.9)
-    rust = step(cloud(4, 1.7) + 0.45 * streak, 1.35, 2.5)
-    bright = step(cloud(20, 1.1) + 0.3 * grit, 1.9, 2.6)
-
-    # Warm bare steel under smoke, brown oxide bloom and small rubbed edges.
-    steel = np.array(rgb("978a78")) * (1 + 0.085 * mottle + 0.05 * streak + 0.05 * grit)
-    steel = steel * (1 - 0.4 * soot) + np.array(rgb("2b2520")) * 0.4 * soot
-    steel = steel * (1 - 0.6 * rust) + np.array(rgb("7a4d28")) * 0.6 * rust
-    steel = steel * (1 - 0.55 * bright) + np.array(rgb("b9b2a6")) * 0.55 * bright
-    swap("Titanium", "Base Color", steel)
-    rough = 0.47 + 0.05 * grit + 0.03 * mottle + 0.13 * soot + 0.16 * rust - 0.12 * bright
-    metal = 0.70 - 0.22 * soot - 0.42 * rust + 0.15 * bright
-    swap("Titanium", "Roughness", np.concatenate([grit * 0 + 1, rough, metal], axis=2), False)
-
-    ochre, _ = freight_paint("d0901c")
-    grime = 0.4 * step(drift + 0.5 * streak, 0.4, 2.2)
-    swap("Ochre", "Base Color", ochre * (1 - grime) + np.array(rgb("3a2a16")) * grime)
-
-    bronze = np.array(rgb("77501f")) * (1 + 0.07 * mottle + 0.05 * grit) * (1 - 0.4 * soot)
-    swap("Brass", "Base Color", bronze)
-    for name, code, metallic, roughness in (
-        ("Ink", "1b1816", 1.0, 1.0),
-        ("Glass", "26343a", 0.25, 0.07),
-        ("Brass", "77501f", 0.7, 0.47),
-    ):
-        shader = paints[name].node_tree.nodes["Principled BSDF"]
-        if not shader.inputs["Base Color"].is_linked:
-            shader.inputs["Base Color"].default_value = (*linear(rgb(code)), 1)
-        shader.inputs["Metallic"].default_value = metallic
-        shader.inputs["Roughness"].default_value = roughness
-    paints["Glass"].node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.38
-
-    # White-hot core, amber body and a red rim, centered on each thruster by TILING.
-    v, u = (np.mgrid[:128, :128] + 0.5) / 128
-    axis = ((BURN - AXIS) * UNIT + 0.11) * TILING["Signal"]
-    radius = np.hypot((u + 0.5) % 1 - 0.5, (v - axis + 0.5) % 1 - 0.5)
-    stops = [rgb(code) for code in ("ffe9a8", "ffc050", "ff8418", "f04c08", "a82404")]
-    fire = np.stack([np.interp(radius, (0.04, 0.12, 0.24, 0.37, 0.48), c) for c in zip(*stops)], axis=2)
-    swap("Signal", "Emission", fire)
-    paints["Signal"].node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 4.2
+    weather(paints, seed=18017, steel="473628", oxide="563927", ochre="776132")
 
 
 def unit(v):
@@ -860,7 +789,7 @@ def thrusters(k):
     k.loft("Titanium", [shift(plug, -4), shift(plug, 4)])
     for x, r in ((-PITCH, 20.5), (0, 24.5), (PITCH, 20.5)):
         c = (x, 0, BURN)
-        # Bell, luminous liner, bright throat and burner rings for each engine.
+        # Bell, dark liner, recessed throat and burner rings for each engine.
         k.lathe(
             "Titanium",
             c,
@@ -871,13 +800,13 @@ def thrusters(k):
         )
         k.ring("Brass", (x, 1262, BURN), r * 1.045, r * 0.93, 3.6, "y", 0.006, 36)
         k.lathe(
-            "Signal",
+            "Ink",
             c,
             "y",
             [(1243, r * 0.75), (1268, r * 0.875), (1268, r * 0.82), (1250, r * 0.62), (1243, r * 0.6)],
             36,
         )
-        k.drum("Signal", (x, 1248, BURN), r * 0.68, 7, "y", 0, 36)
+        k.drum("Ink", (x, 1248, BURN), r * 0.68, 7, "y", 0, 36)
         if not k.fine:
             continue
         def polar(y, radius, turn, x=x, r=r):
