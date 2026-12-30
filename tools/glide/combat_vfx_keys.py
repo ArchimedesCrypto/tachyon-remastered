@@ -132,7 +132,7 @@ def key_header(keys):
 def bore(hull, anchor):
     """Inner lip from each tools/studio model and its shared bell profile."""
     if hull == "kite":
-        return .286
+        return .1496 if anchor.endswith(".lower") else .286
     unit = .01104  # sable.UNIT in metres
     if hull in ("cutlass", "mace"):
         radius = 6.2*5.7 if hull == "cutlass" else 6.8*7

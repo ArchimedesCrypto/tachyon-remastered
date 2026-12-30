@@ -6,9 +6,11 @@ struct Hull { const char* name; double idle, travel; unsigned count; Socket sock
 // Length = idle + travel * power. Kite and Sable use drive.h / drive.cpp.
 // Other bores use studio bell geometry. Length curves are provisional.
 constexpr Hull hulls[] = {
-    {"kite",1.6,3.5,2,{
-        {0.375,6.75,0.02,0.286},
+    {"kite",1.6,3.5,4,{
         {-0.375,6.75,0.02,0.286},
+        {0.375,6.75,0.02,0.286},
+        {-0.675,6.25,-0.385,0.1496},
+        {0.675,6.25,-0.385,0.1496},
     }},
     {"sable",1.2,1.7,3,{
         {-0.62928,6.32,0.165,0.195},

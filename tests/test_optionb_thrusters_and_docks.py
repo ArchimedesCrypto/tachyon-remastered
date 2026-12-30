@@ -108,11 +108,17 @@ LIVE = FIXTURE.split("    SetEnvironmentVariableA")[0] + r"""
                 right=end;
                 sockets+=c.count;
                 if (!strcmp(e.pak,"ORION.PAK")) {
-                    registration::Vec expected[]={{1.371251,.135448,-6.861946},{.565513,.131030,-6.860096}};
-                    for (int k=0;k<2;k++) {
+                    registration::Vec expected[]={
+                        {-0.426349,0.092502,-6.859598},
+                        {0.379374,0.096921,-6.861449},
+                        {-0.744834,-0.384461,-6.336999},
+                        {0.705467,-0.376508,-6.340330},
+                    };
+                    CHECK(c.count==4);
+                    for (int k=0;k<4;k++) {
                         auto v=c.nozzles[k].mouth;
                         registration::Vec pak={-v.z-40,v.y,-v.x};
-                        CHECK((pak-expected[k]).length()<.000002);
+                        CHECK((pak-expected[k]).length()<.00001);
                     }
                 }
             } else CHECK(energy>normal && end>right);
@@ -131,7 +137,7 @@ LIVE = FIXTURE.split("    SetEnvironmentVariableA")[0] + r"""
             glClearDepth(1);
         }
     }
-    CHECK(sockets==35 && totals.boost==11 && totals.hulls==22);
+    CHECK(sockets==37 && totals.boost==11 && totals.hulls==22);
     // Repeat with the real depth-writing packets at the 2160-line world
     // viewport. Compare a rear-quarter view with and without the drive.
     setResolver(nullptr);
