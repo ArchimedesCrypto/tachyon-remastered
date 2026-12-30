@@ -48,18 +48,153 @@ float fog(vec2 p) {
                mix(grain(i+vec2(0.,1.)),grain(i+vec2(1.)),f.x),f.y);
 }
 
+// One repeat is a complete 256-texel pad. The surround closes toward
+// the near end. Paint and joints follow the chart, independent of the camera.
+vec3 landingPad(vec2 uv,float aa,float wear,bool hub) {
+    vec2 q=uv*256.;
+    float px=aa*256.;
+    float edge=abs(q.x-128.)+.34*q.y-117.;
+    float deck=(1.-smoothstep(-px,px,edge))*strip(q.y-127.,119.,px);
+    vec3 outside=hub ? vec3(.425,.30,.065) : vec3(.136,.13,.124);
+    vec3 floorPaint=hub ? vec3(.33,.335,.278) : vec3(.354,.343,.333);
+    vec3 c=mix(outside,floorPaint,deck);
+    c*=1.-.36*strip(edge-2.,1.4,px);
+    // Stagger the slab joints and let grime collect against the lip.
+    float row=floor((q.y+8.)/47.);
+    float seam=max(strip(cycle((q.y+8.)/47.)*47.,.42,px),
+                   strip(cycle(q.x/61.+.31*row)*61.,.34,px));
+    c*=1.-.29*seam-.14*exp(-abs(edge)*.19);
+    float r=length(q-vec2(128.,146.));
+    float ring=max(strip(r-56.,1.65,px),strip(r-36.,1.55,px));
+    float lead=strip(q.x-129.,1.65,px)*strip(q.y-51.,38.,px);
+    float tail=strip(q.x-128.,1.18,px)*strip(q.y-220.,17.,px);
+    float turn=strip(q.y-67.,.94,px)*strip(q.x-172.,43.,px);
+    float spur=strip(q.x-192.,.88,px)*strip(q.y-43.,23.,px);
+    float approach=max(max(lead,tail),.52*max(turn,spur));
+    c=mix(c,vec3(.88,.865,.81),max(ring,approach)*wear);
+    if (hub) {
+        float pool=bell((uv-vec2(.64,.29))*vec2(3.7,3.1));
+        c*=.64+.86*pool;
+        c+=vec3(.13,.08,.008)*pool;
+    }
+    return c;
+}
+
+// Hangar surfaces are matte. Keep the game's vertex light and avoid
+// the specular, repeating service panels and lamps of the exterior yards.
+vec3 hangar(vec2 chartUV) {
+    vec2 uv=fract(chartUV), p=uv-.5, a=abs(p);
+    float aa=max(.0001,.65*max(fwidth(chartUV.x),fwidth(chartUV.y)));
+    float fine=1.-smoothstep(.004,.034,aa);
+    float dirt=fog(uv*vec2(15.,8.));
+    float scuff=fog(uv*vec2(53.,137.));
+    float wear=.86-.46*fine*smoothstep(.52,.81,scuff);
+    float patina=.92+.15*(dirt-.5)+fine*(.19*(scuff-.5)+.09*(grain(floor(uv*840.))-.5));
+    vec3 c=steel;
+    float rim=box(p,vec2(.47),.066,aa)-box(p,vec2(.413),.061,aa);
+    float bolts=strip(length(a-vec2(.437)),.016,aa);
+    float r=length(p);
+    if (role==1 || role==20) {
+        c=landingPad(uv,aa,wear,role==20);
+    } else if (role==2) { // sloped plating
+        float joint=strip(p.y+.16*p.x-.12,.006,aa);
+        c=vec3(.59,.58,.57)-.18*joint-.12*strip(a.x-.46,.012,aa);
+    } else if (role==3) { // paired load-bearing flanges
+        c=vec3(.42,.345,.246)+.32*strip(a.x-.19,.056,aa);
+        c-=.22*strip(a.x-.26,.014,aa);
+    } else if (role==4 || role==43) { // gray and bright door edging
+        c=role==4 ? vec3(.405)-.21*strip(p.y+.45,.05,aa) :
+                    vec3(.29)+.49*strip(p.y+.077,.19,aa);
+        c-=.085*strip(a.y-.37,.009,aa);
+    } else if (role==5) { // heavy beveled frame
+        c=vec3(.49)+.17*box(p,vec2(.405),.094,aa)+.23*rim;
+        c-=.18*strip(a.x-.36,.009,aa);
+    } else if (role==42 || role==58) { // Sol and Hub door leaves
+        c=role==42 ? vec3(.29,.284,.268) : vec3(.55,.55,.50)-.29*smoothstep(.24,.47,p.y);
+        c+=.095*rim-.17*strip(p.x,.009,aa);
+        c-=.085*strip(a.y-.265,.006,aa);
+        c-=.14*box(a-vec2(.064,.024),vec2(.022,.092),.01,aa);
+    } else if (role==44 || role==45 || role==56 || role==57) {
+        bool cap=role==44 || role==57;
+        float sheen=bell(vec2(p.x*4.6,cap ? uv.y*2.5 : 0.));
+        float rib=cap ? r-.358 : a.y-.326;
+        c=vec3(.234+.49*sheen+.11*strip(rib,.029,aa)-.17*strip(rib-.033,.008,aa));
+        if (cap) c-=.15*strip(r-.115,.021,aa);
+        if (role>=56) c*=.59;
+    } else if (role==46 || role==47) { // recessed lower bays and access hatch
+        float inset=box(p,vec2(.39,.402),.07,aa);
+        c=vec3(.56)-.31*inset+.09*rim;
+        if (role==46) c+=.29*strip(p.x,.236,aa)*inset;
+        else c-=.14*strip(p.x,.009,aa)*inset;
+    } else if (role==23) { // JCRATE06 in both palettes
+        c=vec3(.421,.342,.155)+vec3(.21,.185,.098)*max(rim,strip(a.y-.18,.045,aa));
+        c-=.13*strip(a.x-.32,.012,aa);
+    } else if (role==21 || role==22) {
+        c=vec3(.24,.247,.218)+.072*rim;
+        if (role==22) {
+            c*=.47;
+            c+=vec3(.26,.28,.24)*bell((p-vec2(0.,.12))*4.);
+            c-=.06*strip(p.x,.016,aa);
+        }
+    } else if (role==24 || role==25 || role==49) {
+        float lip=role==24 ? a.x : a.y;
+        c=vec3(.19,.20,.18)+.084*strip(lip-.23,.051,aa);
+        if (role==49) c=mix(vec3(.075),vec3(.32,.27,.15),max(rim,smoothstep(.1,.3,p.y)));
+    } else if (role==26) { // pillar foot
+        c=vec3(.26)+.095*rim-.16*box(p,vec2(.303,.36),.12,aa);
+        c+=.083*strip(p.x,.052,aa);
+    } else if (role==48) { // round vent
+        c=vec3(.21)+.13*strip(r-.39,.031,aa);
+        c-=strip(r,.34,aa)*(.08+.095*strip(cycle(p.y*13.),.26,13.*aa));
+    } else if (role==50) {
+        c=vec3(.52,.36,.075)*(1.-.38*rim);
+    } else if (role==51 || role==53) { // ramp panel and twin stair treads
+        float tread=cycle(uv.y*2.);
+        c=role==51 ? vec3(.29)-.14*strip(a.x-.31,.015,aa) :
+                     vec3(.145)+.14*smoothstep(-.36,.42,tread)+.105*strip(tread-.41,.044,2.*aa);
+    } else if (role==54 || role==59 || role==60) {
+        float axis=role==59 ? p.y : p.x;
+        c=vec3(.074,.079,.067)+.058*strip(abs(axis)-.26,.047,aa);
+        if (role==60) c+=.08*strip(p.y+.21,.083,aa);
+    } else if (role==55 || role==61) {
+        c=vec3(.19,.19,.167)+.16*strip(r-.36,.044,aa);
+        if (role==55) c+=vec3(.25,.27,.22)*bell(p*vec2(4.,2.));
+        else c+=vec3(.16,.093,.01)*strip(r-.25,.05,aa);
+    } else if (role==52) {
+        c=vec3(.31)+.59*box(p,vec2(.414),.05,aa);
+    } else if (role==62) {
+        // Recessed phosphor display with a small scope and status bars.
+        float glass=box(p,vec2(.44,.393),.03,aa);
+        vec2 scope=(p-vec2(-.175,.04))*vec2(2.,1.);
+        float trace=strip(length(scope)-.204,.008,2.*aa);
+        float crosshair=max(strip(scope.x,.005,2.*aa),strip(scope.y,.005,aa));
+        trace+=.58*crosshair*strip(length(scope),.24,2.*aa);
+        float row=floor((p.y+.15)*12.);
+        float bars=strip(cycle(p.y*12.),.135,aa*12.)*strip(p.y-.04,.19,aa);
+        bars*=strip(p.x-.178,.08+.056*grain(vec2(row,4.)),aa);
+        float header=strip(p.y+.25,.014,aa)*strip(p.x,.36,aa);
+        c=vec3(.115,.14,.12)+glass*(vec3(.054,.211,.068)+
+          vec3(.18,.39,.18)*max(header,max(bars,trace))*fine);
+    }
+    c*=patina;
+    if (role!=1 && role!=20) c*=1.-.39*bolts*fine;
+    return c*(.72+.61*clamp(dot(illum,vec3(.25,.63,.12)),0.,1.));
+}
+
 void main() {
     vec2 uv=chart.xy/max(chart.z,1.e-9);
+    if (role<=5 || (role>=20 && role<=26) || role>=42) {
+        gl_FragColor=vec4(.5*hangar(uv),1.);
+        return;
+    }
     vec3 pos=vec3((ray.x-320.)/686.21,(240.-ray.y)/686.21,-1.)/max(ray.z,1.e-7);
     vec3 eye=-normalize(pos);
     vec3 crossArea=cross(dFdx(pos),dFdy(pos));
     vec3 n=crossArea*inversesqrt(max(1.e-30,dot(crossArea,crossArea)));
     if (dot(n,eye)<0.) n=-n;
-    bool apron=role==1;
-    bool walkway=role==2 || role==4 || role==6 || role==7;
-    bool frontier=role>=20 && role<=26;
-    bool interior=role<=9 || frontier || role==27;
-    bool portal=role==5 || role==9;
+    bool walkway=role==6 || role==7;
+    bool interior=role<=9 || role==27;
+    bool portal=role==9;
     bool apartment=role==11 || role==15;
     bool pipe=role==12 || role==16 || role==18;
     bool fighter=role>=17 && role<=19;
@@ -69,12 +204,7 @@ void main() {
                role==29 || role==33 ? vec2(1.) : role==30 ? vec2(5.,4.) :
                role==31 ? vec2(4.,5.) : role==32 ? vec2(4.,1.) :
                role==34 ? vec2(7.,6.) : role==35 ? vec2(3.,2.) : role==36 ? vec2(2.,2.) :
-               role==20 ? vec2(10.,10.) : role==21 ? vec2(4.,2.) :
-               role==22 || role==23 ? vec2(1.) : role==24 ? vec2(3.,2.) :
-               role==25 ? vec2(2.,1.) : role==26 ? vec2(3.) :
-               apron ? vec2(8.,8.) :
-               role==3 || role==8 ? vec2(5.,4.) :
-               role==2 ? vec2(2.,6.) : role==4 ? vec2(6.,1.) :
+               role==8 ? vec2(5.,4.) :
                role==6 ? vec2(6.,3.) : role==7 ? vec2(6.,6.) :
                role==11 ? vec2(6.,4.) : role==12 ? vec2(2.,7.) :
                role==15 ? vec2(4.,2.) : role==16 ? vec2(4.,1.) :
@@ -90,19 +220,14 @@ void main() {
     vec2 p=fract(scale)-.5;
     vec2 t=fract(uv)-.5;
     float seed=grain(cell+vec2(35.,float(role)*19.));
-    vec3 base=apron ? steel*.84 : portal ? grey*.81 :
-              role==2 || role==6 ? grey : role==4 ? iron : role==7 ? steel*.72 :
-              role==3 || role==8 ? mix(steel,grey,.49) :
+    vec3 base=portal ? grey*.81 :
+              role==6 ? grey : role==7 ? steel*.72 :
+              role==8 ? mix(steel,grey,.49) :
               role==10 || role==14 ? mix(white,grey,.29) :
               apartment ? steel : pipe ? iron : grey;
     // Preserve the fighter's oxide paint and blue-grey inserts.
     if (fighter) base=role==17 ? vec3(.735,.185,.07) :
                       role==18 ? vec3(.086,.137,.181) : vec3(.195,.305,.401);
-    if (frontier) {
-        base=role==20 ? vec3(.283,.277,.253) : role==21 ? vec3(.232,.229,.201) :
-            role==23 ? vec3(.324,.291,.197) : role==24 ? vec3(.29,.291,.27) :
-            role==26 ? vec3(.266,.259,.249) : vec3(.179,.214,.24);
-    }
     if (role>=27 && role<=36) {
         base=role==27 ? vec3(.252,.253,.244) : role==28 ? vec3(.186,.19,.183) :
              role==30 ? vec3(.514,.581,.593) : role==31 ? vec3(.627,.636,.592) :
@@ -114,7 +239,7 @@ void main() {
     if (role==39) base=vec3(.486,.304,.141);
     if (role==40) base=vec3(.306,.382,.416);
     if (role==41) base=steel;
-    float polished=apron || role==20 || role==27 ? .19 : pipe ? .37 : .24;
+    float polished=role==27 ? .19 : pipe ? .37 : .24;
     vec3 emit=vec3(0.);
     vec3 paint=base*(1.+(seed-.5)*.28*fine);
 
@@ -142,7 +267,7 @@ void main() {
 
     // Let the plate show through rubbed paint. Retain average coverage at distance.
     float coverage=.78;
-    if (apron || walkway || portal || role==3 || role==8 || role==20 || role==22 || role==27) {
+    if (walkway || portal || role==8 || role==27) {
         float scuff=fog(uv*39.)*.58+fog(uv*147.)*.42;
         coverage+=fine*(.19-.65*smoothstep(.48,.72,scuff));
     }
@@ -316,91 +441,11 @@ void main() {
         paint*=.57+.67*ash+.23*(soot-.5)*fine;
         paint=mix(paint,tar,.74*smoothstep(.58,.89,.4*heat+.48*ash+.32*soot)*broad);
         emit+=vec3(.33,.079,.026)*label*step(.79,seed);
-    } else if (role==20) {
-        // Two chalk-white rings over a tyre-darkened, jointed deck.
-        float pixel=max(footprint.x,footprint.y);
-        float radius=length(t);
-        float rings=max(strip(radius-.31,.009,pixel),strip(radius-.211,.011,pixel));
-        float lane=strip(t.x,.009,footprint.x)*(1.-strip(t.y,.31,footprint.y));
-        float curb=strip(abs(t.x)-.445,.028,footprint.x);
-        float teeth=strip(cycle(15.*t.y+10.*abs(t.x)),.246,15.*footprint.y+10.*footprint.x);
-        paint*=1.-.25*bell(vec2((radius-.272)*31.,0.));
-        paint=mix(paint,mix(tar,gold,teeth),curb*coverage*fine);
-        paint=mix(paint,white,max(rings,lane)*coverage*broad*panel);
-    } else if (role==21) {
-        // Modular service bays with light wells under chipped lacquer.
-        vec2 a=abs(p);
-        float recess=box(p,vec2(.38,.36),.106,aa);
-        float well=box(p-vec2(0.,.069),vec2(.319,.224),.071,aa);
-        float lamp=box(p-vec2(0.,.22),vec2(.243,.027),.018,aa);
-        float diffuser=strip(cycle(p.x*17.),.303,17.*rate.x);
-        float slots=strip(cycle(13.*p.y),.187,13.*rate.y);
-        float bus=box(p+vec2(0.,.302),vec2(.232,.014),.01,aa);
-        vec3 light=mix(amber,lampWhite,step(.81,seed));
-        paint=mix(paint,iron,recess*fine);
-        paint=mix(paint,tar+vec3(.094)*slots,well*fine);
-        float power=step(.37,seed)*fine;
-        paint+=light*(.25*bell((p-vec2(.0,.154))*vec2(4.,4.7)))*power;
-        paint=mix(paint,grey,strip(a.x-.41,.011,rate.x)*.69*fine);
-        emit+=light*(lamp*(.71+.32*diffuser)+.22*bus)*power;
-    } else if (role==22) {
-        float chamfer=strip(t.y,.349,footprint.y);
-        float flag=strip(cycle(3.*t.x+1.54*t.y),.246,3.*footprint.x+1.54*footprint.y);
-        float tape=strip(abs(t.y)-.408,.017,footprint.y);
-        paint=mix(paint,tar,.68*broad);
-        paint=mix(paint,gold,chamfer*flag*coverage*fine);
-        paint=mix(paint,grey,tape*fine);
-        emit+=amber*strip(abs(t.x)-.407,.031,footprint.x)*tape*fine;
-    } else if (role==23) {
-        vec2 a=abs(t);
-        float rib=strip(a.x-.334,.036,footprint.x);
-        float frame=strip(a.y-.366,.027,footprint.y);
-        float label=box(t-vec2(.0,.151),vec2(.191,.054),.014,aa);
-        float buckle=box(a-vec2(.341,.325),vec2(.074,.054),.013,aa);
-        paint=mix(paint,tar+vec3(.056)*lit,cut*fine);
-        paint=mix(paint,grey,max(frame,rib)*broad);
-        paint=mix(paint,gold,buckle*broad);
-        paint=mix(paint,white,label*fine);
-        paint=mix(paint,white,strip(t.y+.178,.018,footprint.y)*strip(t.x,.149,footprint.x)*fine*.62);
-    } else if (role==24) {
-        float fold=strip(cycle(16.*t.y),.118,16.*footprint.y);
-        float slat=strip(cycle(16.*t.y-.165),.103,16.*footprint.y);
-        float edge=strip(abs(t.x)-.418,.036,footprint.x);
-        float bracket=strip(abs(t.y)-.327,.038,footprint.y);
-        paint*=1.-fold*.72*fine;
-        paint+=grey*slat*.217*fine;
-        paint=mix(paint,tar,edge*broad);
-        emit+=amber*edge*bracket*.86*fine;
-    } else if (role==25) {
-        float cove=box(p,vec2(.384,.417),.102,aa);
-        float pipe=strip(p.x,.049,rate.x);
-        paint=mix(paint,tar+grey*.203*vent,cove*fine);
-        paint=mix(paint,grey,pipe*fine*.65);
-        emit+=amber*box(p,vec2(.229,.059),.027,aa)*fine*.71;
-    } else if (role==26) {
-        float girder=strip(abs(p.x)-.35,.063,rate.x);
-        float plate=box(p,vec2(.248,.371),.062,aa);
-        float chevron=strip(p.y-abs(p.x)+.11,.038,aa);
-        paint=mix(paint,iron,girder*fine);
-        paint=mix(paint,tar+grey*lit*.23,plate*fine);
-        paint=mix(paint,gold,chevron*plate*fine*.61);
-    } else if (apron) {
-        // Europa apron, worn concentric stencils and two safety lanes.
-        float dist=length(t);
-        float edge=max(footprint.x,footprint.y);
-        float ring=max(strip(dist-.329,.009,edge),strip(dist-.224,.01,edge));
-        float marks=strip(t.x,.008,footprint.x)*(1.-strip(t.y,.329,footprint.y));
-        float rail=abs(t.x)-.42;
-        float bars=strip(cycle(14.*t.y+11.*abs(t.x)),.246,14.*footprint.y+11.*footprint.x);
-        float zone=strip(rail,.018,footprint.x);
-        paint=mix(paint,mix(tar,gold,bars),zone*coverage*fine);
-        paint=mix(paint,white,max(ring,marks)*coverage*broad*panel);
-        paint*=1.-.33*strip(rail+.05,.003,footprint.x)*fine;
     } else if (walkway) {
-        float axis=(role==4 || role==6) ? t.y : t.x;
-        float along=(role==4 || role==6) ? t.x : t.y;
-        float axisAA=(role==4 || role==6) ? footprint.y : footprint.x;
-        float flowAA=(role==4 || role==6) ? footprint.x : footprint.y;
+        float axis=(role==6) ? t.y : t.x;
+        float along=(role==6) ? t.x : t.y;
+        float axisAA=(role==6) ? footprint.y : footprint.x;
+        float flowAA=(role==6) ? footprint.x : footprint.y;
         float edge=abs(axis)-.39;
         float track=strip(edge,.046,axisAA);
         float repeat=cycle(along*12.);
@@ -410,7 +455,7 @@ void main() {
         paint=mix(paint,tar,track*broad);
         paint=mix(paint,steel,track*grate*(.44+.56*bar)*fine);
         paint=mix(paint,mix(tar,gold,slash),strip(edge+.084,.018,axisAA)*coverage*fine);
-        if (role==6 || role==4) {
+        if (role==6) {
             float window=box(p,vec2(.414,.19),.062,aa);
             float bezel=box(p,vec2(.46,.294),.094,aa);
             paint=mix(paint,tar,bezel*broad);
@@ -497,7 +542,7 @@ void main() {
         float wear=box(p,vec2(.437),.058,aa)-box(p,vec2(.408),.058,aa);
         float groove=strip(abs(p.y)-.39,.017,rate.y);
         color*=1.+mottling+.23*grit+.12*wear*fine-.14*groove*fine;
-        if (apron || role==7 || role==20 || role==27) {
+        if (role==7 || role==27) {
             // A pool of ceiling light on the bay floor with a broader
             // specular response than the painted safety rails.
             float spot=bell(t*vec2(3.24,3.71));
@@ -507,7 +552,7 @@ void main() {
             color+=vec3(.062,.059,.05)*bleached;
             color+=vec3(.071,.067,.054)*reflection*(.91+grit*.24);
             color+=vec3(.021,.021,.019)*spot;
-        } else if (role==3 || role==8) {
+        } else if (role==8) {
             float lamp=bell((abs(p)-vec2(.21,.38))*vec2(4.8,6.9));
             float uplight=bell((t-vec2(.0,.38))*vec2(1.4,5.9));
             float sconce=box(abs(p)-vec2(.21,.38),vec2(.08,.01),.008,aa);
@@ -520,15 +565,6 @@ void main() {
             color*=.62+.43*light;
             color+=lampWhite*light*.062;
             color=mix(color,tar,grill*strip(abs(t.x)-.09,.017,footprint.x)*fine);
-        }
-    }
-    if (frontier) {
-        // One warm key over the repair deck and unlit steel away from the work lights.
-        float soot=clamp(.62*fog(uv*67.)+.38*fog(uv*183.),0.,1.);
-        color*=vec3(.979,.953,.908)*(.93+.14*soot);
-        if (role==20) {
-            color+=vec3(.136,.068,.024)*bell((t-vec2(.163,-.07))*vec2(4.2,6.1));
-            color+=vec3(.044,.042,.038)*bell((t-vec2(-.289,.14))*vec2(8.2,4.6));
         }
     }
     color+=emit;

@@ -136,6 +136,8 @@ def bore(hull, anchor):
     unit = .01104  # sable.UNIT in metres
     if hull in ("cutlass", "mace"):
         radius = 6.2*5.7 if hull == "cutlass" else 6.8*7
+        if hull == "mace" and anchor != "exhaust.center":
+            radius = 21  # smaller wing bells
         return round(radius*unit*.85, 8)  # bora.Deck.burner
     heavy = {
         "battleaxe": {"center": 30, "ventral": 31, "main": 35},
@@ -165,8 +167,8 @@ def fleet_header():
         idle, travel = 1.6, 3.5
         if hull == "sable":
             idle, travel = 1.2, 1.7
-            x, aft, up = points["exhaust.center"]
-            sockets = [(x+i*.62928, aft, up, .195 if i else .233) for i in (-1, 0, 1)]
+            sockets = [(*points["exhaust."+side], .233 if side == "center" else .195)
+                       for side in ("starboard", "center", "port")]
         else:
             sockets = [(*p, bore(hull, k)) for k, p in points.items()]
         lines.append(f'    {{"{hull}",{idle},{travel},{len(sockets)},{{')

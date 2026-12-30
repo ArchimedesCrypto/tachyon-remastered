@@ -5,11 +5,15 @@
 #include "plates.h"
 
 namespace yard {
-enum Finish { None, Apron, Flank, Workshop, Line, Hatch, Bridge, Deck, Bay, Lock,
+enum Finish { None, Apron, WallSlope, Beam, GrayEdge, DoorFrame, Bridge, Deck, Bay, Lock,
               Frame, Habitat, Truss, Vault, Armor, Promenade, Service, Shell, Trim, Inset,
-              Pad, Bulkhead, Rail, Crate, Shutter, Conduit, Scaffold,
+              Pad, BayMetal, BayWindow, Crate, EdgeTop, EdgeTrim, PillarBase,
               Slipway, Gantry, Lightwell, Tenement, Casement, Radiator, Girder, Wreck, Salvage, Casing,
-              Freight, Coupler, Stanchion, Mast, Diffuser, Count };
+              Freight, Coupler, Stanchion, Mast, Diffuser,
+              DoorLeaf, DoorEdge, TankCap, TankSide, LowerWall, LowerHatch, RoundVent,
+              PadEdge, Pylon, RampPanel, Lamp, Stair, Shaft,
+              PillarLamp, HubTank, HubCap, BayDoor, ShaftCross, ShaftEnd,
+              RoundRamp, Screen, Count };
 // Each table has one base palette. Other light sources must have been
 // observed on that particular surface before they can use its finish.
 enum Light { Base=0, Independence=1, Scrap=2 };
@@ -28,34 +32,35 @@ inline bool shadow(const materials::Key& k,long n) {
 // Europa's long deck and lock use many repeats on a single span. During
 // launch the visible interval alone can run from 11.2 to 13.7.
 inline bool coordinates(Finish finish,double u0,double u1,double v0,double v1) {
-    double bound=(finish==Deck || finish==Lock || finish>=Pad) ? 32. :
+    const bool wide=(finish>=Pad && finish<=Diffuser) || finish>=RoundVent;
+    double bound=(finish==Deck || finish==Lock || wide) ? 32. :
                  (finish==Frame || finish==Bridge) ? 16. : 8.;
     return u0>=-bound && u1<=bound && v0>=-bound && v1<=bound && u0<=u1 && v0<=v1;
 }
-// First Fringe berth. These surfaces are independent of the selected airframe.
+// HUBHANG. These surfaces are independent of the selected airframe.
 constexpr Key set_84e3470c[]={
-    {0xd4eec5be6be805beULL,128,128,Scaffold},
+    {0xd4eec5be6be805beULL,128,128,BayMetal},
     {0x1982bfd6616bcb6fULL,256,256,Pad},
-    {0xe5d6ca93e2c14f35ULL,128,128,Bulkhead},
-    {0xf6bcd101b0ae295aULL,128,64,Bulkhead},
-    {0x4bade00e2b20d3ccULL,128,64,Scaffold},
-    {0x2c75f583a1cf27ebULL,64,64,Shutter},
-    {0xb46799767eee43feULL,64,64,Shutter},
-    {0xbcd34042ae7056b4ULL,32,32,Rail},
+    {0xe5d6ca93e2c14f35ULL,128,128,BayWindow},
+    {0xf6bcd101b0ae295aULL,128,64,EdgeTop},
+    {0x4bade00e2b20d3ccULL,128,64,EdgeTrim},
+    {0x2c75f583a1cf27ebULL,64,64,PillarBase},
+    {0xb46799767eee43feULL,64,64,RoundVent},
+    {0xbcd34042ae7056b4ULL,32,32,PadEdge},
     {0x91ed54e80923e4a8ULL,32,32,Crate},
-    {0x830a20a8405352eaULL,64,64,Crate},
-    {0x9326e95accc47850ULL,32,32,Rail},
-    {0xa815b2566cb3b62aULL,64,64,Conduit},
-    {0x49416a2d7160d17aULL,32,32,Conduit},
-    {0x4a6c2b1323a9f1f9ULL,128,128,Scaffold},
-    {0x75e3b722059651a5ULL,64,128,Shutter},
-    {0x836011000b1cc580ULL,64,64,Shutter},
-    {0x2e35afb72a8cdd4aULL,64,64,Shutter},
-    {0x4ebc5d36f4e309e8ULL,128,128,Bulkhead},
-    {0x3c1c1b8d2e549cc9ULL,128,64,Bulkhead},
-    {0x83089b8bab777877ULL,32,64,Conduit},
-    {0x5e197f9a57aa0bebULL,128,128,Scaffold},
-    {0x20e0c71865eba30eULL,128,64,Conduit}
+    {0x830a20a8405352eaULL,64,64,Pylon},
+    {0x9326e95accc47850ULL,32,32,RampPanel},
+    {0xa815b2566cb3b62aULL,64,64,Lamp},
+    {0x49416a2d7160d17aULL,32,32,Stair},
+    {0x4a6c2b1323a9f1f9ULL,128,128,Shaft},
+    {0x75e3b722059651a5ULL,64,128,PillarLamp},
+    {0x836011000b1cc580ULL,64,64,HubTank},
+    {0x2e35afb72a8cdd4aULL,64,64,HubCap},
+    {0x4ebc5d36f4e309e8ULL,128,128,BayDoor},
+    {0x3c1c1b8d2e549cc9ULL,128,64,ShaftCross},
+    {0x83089b8bab777877ULL,32,64,ShaftEnd},
+    {0x5e197f9a57aa0bebULL,128,128,RoundRamp},
+    {0x20e0c71865eba30eULL,128,64,Screen}
 };
 constexpr Key set_3991728c[]={
     // Additional freighter surfaces seen on the Venetian near Farpost.
@@ -202,19 +207,20 @@ constexpr Key set_822e6927[]={
     {0xa82dcf3eae77ac43ULL,128,64,Frame},
     {0x5cc0d430cf836d1cULL,32,32,Frame}
 };
+// AGTHANG. Keep the launch tunnel on its separate palette.
 constexpr Key set_8d1717b3[]={
     {0x12eedd36de9508e1ULL,256,256,Apron},
-    {0xa44b7ac47305c944ULL,64,128,Flank},
-    {0xd68cdd016c68ff3dULL,64,128,Flank},
-    {0xebe5a1f0e33e6a02ULL,128,128,Workshop},
-    {0xa0731daa7e04319aULL,128,128,Workshop},
-    {0xdf4368a5ec5f1e69ULL,128,128,Workshop},
-    {0x34a6b808766f5334ULL,64,32,Line},
-    {0x044572a36dd2a408ULL,64,64,Line},
-    {0x42d4412a6a4d95feULL,64,64,Line},
-    {0xbc05c3a2d5392a3eULL,32,32,Line},
-    {0x563fc1e69e85ed42ULL,128,64,Hatch},
-    {0x991c3ca4233ad556ULL,128,64,Hatch}
+    {0xa44b7ac47305c944ULL,64,128,WallSlope},
+    {0xd68cdd016c68ff3dULL,64,128,Beam},
+    {0xebe5a1f0e33e6a02ULL,128,128,GrayEdge},
+    {0xa0731daa7e04319aULL,128,128,DoorFrame},
+    {0xdf4368a5ec5f1e69ULL,128,128,DoorLeaf},
+    {0x34a6b808766f5334ULL,64,32,DoorEdge},
+    {0x044572a36dd2a408ULL,64,64,TankCap},
+    {0x42d4412a6a4d95feULL,64,64,TankSide},
+    {0xbc05c3a2d5392a3eULL,32,32,Crate},
+    {0x563fc1e69e85ed42ULL,128,64,LowerWall},
+    {0x991c3ca4233ad556ULL,128,64,LowerHatch}
 };
 // Alpha Starbase, Star Patrol Farpost and hard surfaces among the drifting
 // machinery in Scrap Yards. Art applies only to opaque draws. Gas, wires,

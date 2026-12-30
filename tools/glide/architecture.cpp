@@ -18,6 +18,10 @@ struct Pipeline {
     bool tried=false;
 } casing,coating,training,penumbra;
 unsigned cast=0,skipped=0;
+// The GLSL 1.20 hangar dispatch uses these contiguous Finish ranges.
+static_assert(yard::Apron==1 && yard::DoorFrame==5 && yard::Pad==20 &&
+              yard::PillarBase==26 && yard::DoorLeaf==42 && yard::Screen==62,
+              "Update yard_shader.h hangar roles");
 constexpr int trainingOffset=int(RoleCount)+int(yard::Count);
 constexpr int capacity=trainingOffset+int(course::Count);
 unsigned drawn[capacity]={},failed[capacity]={};

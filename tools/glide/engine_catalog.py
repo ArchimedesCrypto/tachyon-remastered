@@ -22,7 +22,7 @@ FLY = dict(kite="ORION", sable="WASP", poseidon="CLAW", pegasus="BLADE",
 FILES = dict(world.HULL_FILES, **fleet_packs.HULL_FILES, kite="LabShape.pack", sable="LabSable.pack")
 # Conservative protection includes doors and docking modules.
 BAYS = set("BAYCLSD GCBAY2 IBDOCK IBDBAY GCBAY1 HANGER FRNTHANG MYSTHANG BHANGB BHANGA "
-           "IHUBBAY HUBHANG BLANDBAY BAYOPEN IVGBAY GALSTBAY ILANDBAY BDBAY AGTHANG".split())
+           "IHUBBAY HUBHANG BLANDBAY BAYOPEN IVGBAY GALSTBAY ILANDBAY BDBAY AGTHANG GALHNGA GALHNGB".split())
 
 
 # Ship exhaust and dedicated jet modules. Other additive PAKs include
