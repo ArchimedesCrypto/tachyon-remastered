@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #pragma once
 #include <cstring>
+#include "layout.h"
 #include <stdint.h>
 namespace engine_bridge {
 // The resolver owns the GL list until shutdown. Only certify complete,
@@ -43,7 +44,7 @@ inline FrameClaims& claims() {
     static FrameClaims frame{};
     return frame;
 }
-inline bool active() { return claims().enabled; }
+inline bool active() { return presentation::remastered() && claims().enabled; }
 inline bool& mfdScope() {
     static bool inside=false;
     return inside;

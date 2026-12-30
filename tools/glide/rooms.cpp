@@ -15,7 +15,7 @@
 
 namespace presentation {
 extern DWORD aspectStarted;
-extern bool aspectNotice;
+extern bool aspectNotice, remasterNotice;
 }
 
 namespace rooms {
@@ -829,6 +829,7 @@ void reportMargins(bool paint) {
 } // namespace
 
 void observe(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,long count) {
+    if (!presentation::remastered()) return;
     if (Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return;
     if (k.width==256 && k.height==256 && k.format==11) {
@@ -885,6 +886,7 @@ static const TColorStruct* wallColors(const TColorStruct* c,TColorStruct (&opaqu
 
 bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
           const TTextureStruct* uv, long count) {
+    if (!presentation::remastered()) return false;
     if (!v || !c || !uv || count<2 || count%2 ||
         Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return false;
@@ -933,6 +935,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
 // navigation batches on their original depth, blend and geometry checks.
 bool chart(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c,
            const TTextureStruct* uv,long count,bool write) {
+    if (!presentation::remastered()) return false;
     TVertexStruct pair[2];
     if (count==2 && key.format==11 && key.height>=128 && instruments::stationPair(v,pair)) {
         instruments::Rect box;
@@ -953,7 +956,7 @@ static void aspectIndicator(DWORD now) {
     using namespace presentation;
     if (!aspectNotice) return;
     const DWORD age=now-aspectStarted;
-    if (age>=1500) { aspectNotice=false; return; }
+    if (age>=1500) { remasterNotice=aspectNotice=false; return; }
     const double opacity=age<1300 ? 1 : (1500-age)/200.;
     Draw state;
     glDisable(GL_SCISSOR_TEST);
@@ -967,11 +970,15 @@ static void aspectIndicator(DWORD now) {
     glPushMatrix();
     glLoadIdentity();
     color(midnight,.94*opacity);
-    tile(254,16,132,23);
+    const double width=remasterNotice ? 216 : 132;
+    tile(320-width/2,16,width,23);
     color(ice,opacity);
-    tile(254,16,132,.75);
+    tile(320-width/2,16,width,.75);
     color(white,opacity);
-    caption(active.wide ? "16:9 WIDESCREEN" : "4:3 CLASSIC",320,27.5,8,116);
+    const char* label=remasterNotice
+        ? (remastered() ? "REMASTER: ON (4K)" : "REMASTER: OFF (1999 RETAIL)")
+        : (active.wide ? "16:9 WIDESCREEN" : "4:3 CLASSIC");
+    caption(label,320,27.5,8,width-16);
     glPopMatrix();
     glMatrixMode(GL_PROJECTION);
     glPopMatrix();
@@ -979,9 +986,9 @@ static void aspectIndicator(DWORD now) {
 
 void present() {
     // Resolve physical scenes intact. Only flat terminals can repaint glass.
-    const bool paint=margins.repaint();
+    const bool paint=presentation::remastered() && margins.repaint();
     reportMargins(paint);
-    const bool clear=presentation::active.wide && !presentation::widePlate && !paint;
+    const bool clear=presentation::active.wide && (!presentation::widePlate || !presentation::remastered()) && !paint;
     if (paint || clear || presentation::aspectNotice) {
         // Resolve reads the presentation attachment, irrespective of the draw
         // target left by the last preview. Leave the read binding alone.

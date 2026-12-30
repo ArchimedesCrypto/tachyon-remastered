@@ -411,7 +411,9 @@ unsigned cockpitSequence() { return last.drawn ? sequence : 0; }
 
 // Discard any outstanding registration before flush can borrow a pose
 // from a different camera. No untagged frame can paint a cockpit.
-static void leaveView() {
+void leaveView() {
+    borrowedFrame=false;
+    frameTag=0;
     ++sequence;
     selectedPack=nullptr;
     last={};
@@ -447,6 +449,7 @@ static bool otherView(const materials::Key& key,const TVertexStruct* v,long coun
 
 Result submit(const materials::Key& key, const TVertexStruct* v, long count, bool textured,
               bool exterior) {
+    if (!presentation::remastered()) return Original;
     if (exterior || ((last.plate || staging || pending || courier.phase) &&
         otherView(key,v,count,textured))) leaveView();
     if (!textured && (pending || staging || courier.phase)) flush();

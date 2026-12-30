@@ -494,6 +494,7 @@ bool shipyardDescriptor(Word desc) {
     __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 bool observe(const Registers& r) {
+    if (!presentation::remastered()) return false;
     auto& c=current;
     switch (r.event) {
     case MfdEnter:
@@ -735,7 +736,7 @@ void init() {
 }
 
 void onFlush() {
-    if (drawn==count || context!=wglGetCurrentContext()) return;
+    if (!presentation::remastered() || drawn==count || context!=wglGetCurrentContext()) return;
     while (drawn<count) {
         if (contexts[drawn]!=Shipyard) {
             presentation::WorldView view(false,true);
@@ -796,6 +797,7 @@ void onSwap() {
     tracked=claims().count=0;
     for (auto& slot:cache) slot.pinned=false;
     if (tracing && ++swaps%120==0) summary();
+    mfdScope()=false;
     claimed=world=false;
 }
 void shutdown() {

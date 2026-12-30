@@ -334,9 +334,10 @@ def integrate(directory):
                     """materials::batch(OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture, OGLRender.NumberOfTriangles,
         OpenGL.Texture, Glide.State.DepthBufferMode, Glide.State.DepthBufferWritting, OpenGL.Blend);
     const auto& material = materials::selected();
-    const bool art = plates::enabled();
-    const bool roomArt = art || (presentation::active.wide && !plates::requested());
-    const auto overlay = frontend_screens::submit(material, OGLRender.TVertex, OGLRender.TColor,
+    const bool remaster = presentation::remastered();
+    const bool art = remaster && plates::enabled();
+    const bool roomArt = art || (presentation::wideView() && !plates::requested());
+    const auto overlay = !remaster ? frontend::Screen::Count : frontend_screens::submit(material, OGLRender.TVertex, OGLRender.TColor,
         OGLRender.NumberOfTriangles, art && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && Glide.State.DepthBufferWritting &&
         OpenGL.SrcBlend == GL_SRC_ALPHA && OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA);
@@ -355,7 +356,7 @@ def integrate(directory):
         presentation::worldBatch(material, OGLRender.TVertex, OGLRender.NumberOfTriangles,
                                  use_two_tex, canopy::wideCockpit(), backdrop);
     presentation::WorldView world(backdrop, spatial);
-    if (cabin == canopy::Original && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
+    if (remaster && cabin == canopy::Original && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
         placement::collectLight(material, OGLRender.TVertex, OGLRender.TColor,
                        OGLRender.TTexture, OGLRender.NumberOfTriangles))
@@ -368,10 +369,10 @@ def integrate(directory):
     const auto launch = art && opaqueWorld &&
         placement::allowPlate(OGLRender.TVertex, OGLRender.NumberOfTriangles)
         ? architecture::launchBay(material, OGLRender.TVertex, OGLRender.NumberOfTriangles) : yard::None;
-    if (cabin == canopy::Original)
+    if (remaster && cabin == canopy::Original)
         placement::batch(material, OGLRender.TVertex, OGLRender.NumberOfTriangles, opaqueWorld && !launch);
     // Preserve placement observations and survey diagnostics while art is off.
-    if (cabin == canopy::Original && OpenGL.Texture && !use_two_tex &&
+    if (remaster && cabin == canopy::Original && OpenGL.Texture && !use_two_tex &&
         (comm_portraits::draw(material, OGLRender.TVertex, OGLRender.NumberOfTriangles) ||
          ui_icons::draw(material, OGLRender.TVertex, OGLRender.NumberOfTriangles, OGLRender.TTexture) ||
          encyclopedia_plates::draw(material, OGLRender.TVertex, OGLRender.NumberOfTriangles) ||
@@ -448,7 +449,7 @@ def integrate(directory):
         OGLRender.NumberOfTriangles = 0;
         return;
     }
-    if (OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
+    if (remaster && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && !Glide.State.DepthBufferWritting &&
         placement::effect(material, OGLRender.TVertex,
             OGLRender.TColor, OGLRender.NumberOfTriangles))
@@ -456,7 +457,7 @@ def integrate(directory):
         OGLRender.NumberOfTriangles = 0;
         return;
     }
-    if (cabin == canopy::Original && !OpenGL.Texture && OpenGL.Blend &&
+    if (remaster && cabin == canopy::Original && !OpenGL.Texture && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && !Glide.State.DepthBufferWritting &&
         placement::glazingPass(OGLRender.TVertex, OGLRender.TColor, OGLRender.NumberOfTriangles))
     {
@@ -513,7 +514,7 @@ def integrate(directory):
                 before = "    placement::flush();\n    presentation::WorldView world;\n"
                 if primitive == "GL_LINES":
                     before += (
-                        "    if (!OpenGL.Texture && (world.frameLine(*pV,*pC,*pC2) ||\n"
+                        "    if (presentation::remastered() && !OpenGL.Texture && (world.frameLine(*pV,*pC,*pC2) ||\n"
                         "        navigation::connection(*pV,*pC) || "
                         "contracts::indicator(*pV,*pC))) return;\n"
                     )
@@ -539,7 +540,8 @@ def integrate(directory):
                 source,
                 "    SwapBuffers( );",
                 "    engine_bridge::onFlush();\n    placement::present();\n    engine_bridge::onSwap();\n    materials::present();\n    cadence::beforeSwap();\n"
-                "    SwapBuffers( );\n    cadence::afterSwap();",
+                "    const bool wasRemastered=presentation::remastered();\n    SwapBuffers( );\n"
+                "    if (wasRemastered && !presentation::remastered()) placement::resetContinuity();\n    cadence::afterSwap();",
             )
         elif name == "grguLfb.cpp":
             anchor = "    RenderDrawTriangles( );"

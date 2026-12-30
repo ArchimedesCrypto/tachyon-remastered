@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+#include "layout.h"
 #include <stdint.h>
 #include <stdio.h>
 #include "scene.h"
@@ -131,7 +132,7 @@ bool automatic(const materials::Key& key,Binding& binding) {
 
 bool begin(const materials::Key& key,const TVertexStruct* v,const TColorStruct* c,
            const TTextureStruct* uv,long count) {
-    if (count<1 || count>2048 || Glide.WindowWidth!=640 ||
+    if (!presentation::remastered() || count<1 || count>2048 || Glide.WindowWidth!=640 ||
         Glide.WindowHeight!=480 || Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return false;
     if (!ctx.initialized) ctx.init();
     if (!ctx.disabled) {

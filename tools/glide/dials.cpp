@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Original flight instruments in logical screen space. The application still owns all readings.
+#include "layout.h"
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -1286,6 +1287,7 @@ bool courierDraw(const materials::Key& key,const TVertexStruct* v,const TColorSt
 
 bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
           const TTextureStruct* uv, long count) {
+    if (!presentation::remastered()) return false;
     using namespace instruments;
     if (!plates::enabled() || !v || !c ||
         Glide.WindowWidth != 640 || Glide.WindowHeight != 480 ||

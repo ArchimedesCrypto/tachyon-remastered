@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Render independent spherical meshes in the game's own camera and depth range.
+#include "layout.h"
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -177,6 +178,7 @@ bool sky(Kind kind, const TVertexStruct* v, const TTextureStruct* uv, long count
 } // namespace
 
 bool draw(const materials::Key& k, const TVertexStruct* v, const TTextureStruct* t, long count) {
+    if (!presentation::remastered()) return false;
     const auto kind = orbit::identify(k);
     const bool backdrop=kind>=orbit::Night;
     if (!kind || !plates::enabled() || !v || !t ||

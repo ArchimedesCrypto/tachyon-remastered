@@ -91,6 +91,13 @@ struct Layout {
 };
 // Glide keeps its safe buffer width and LFB stride in both UHD modes.
 extern Layout active;
+// Keep the physical drawable and safe-area offset fixed during comparison.
+// One state shared by the presentation, Glide and engine translation units.
+inline bool& remastered() {
+    static bool enabled=true;
+    return enabled;
+}
+inline bool wideView() { return remastered() && active.wide; }
 extern bool widePlate;
 // The game supplies the pointer in logical coordinates. Poll only the
 // button edge at swap, even when Options is not being displayed.

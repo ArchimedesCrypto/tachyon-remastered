@@ -252,7 +252,7 @@ Mode requested() {
 
 Mode mode() {
     static const Mode m = requested();
-    return m;
+    return presentation::remastered() ? m : Disabled;
 }
 
 void vertex(Vec v) {
@@ -648,7 +648,7 @@ static void flushAll(const char* reason) {
     }
 }
 
-void flush() { flushAll("flush"); }
+void flush() { if (presentation::remastered()) flushAll("flush"); }
 
 // Keep exact, depth-separated interruptions on the live target. None
 // of their vertices or materials can contribute to the fighter pose.
@@ -1872,6 +1872,21 @@ void present() {
     nextMaterial = 0;
     clusters = largest = fitted = interleaved = effects = 0;
     worst = 0;
+}
+
+// Called after present() has drained the outgoing frame. Invalidate only
+// multi-frame observations, leaving loaded models and staging surfaces alive.
+void resetContinuity() {
+    canopy::leaveView();
+    departure={};
+    rear={};
+    cockpit={};
+    crossing={};
+    flyby={};
+    trailing=0;
+    history={};
+    miniatureHistory={};
+    early={};
 }
 
 void release() {

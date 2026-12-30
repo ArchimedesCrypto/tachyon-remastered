@@ -204,6 +204,7 @@ void letter(const Glyph& glyph, Style style, bool shadow, Context context, navig
 bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct* c,
           const TTextureStruct* uv, long count, const instruments::Offset& offset, bool courier, Context context,
           navigation::Theme theme) {
+    if (!presentation::remastered()) return false;
     const bool bindings=context==Bindings;
     const bool deck=context==Deck || context==SpanDeck || context==BoraDeck;
     char chars[9]{};

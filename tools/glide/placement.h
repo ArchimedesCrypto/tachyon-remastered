@@ -14,5 +14,6 @@ bool effect(const materials::Key& key, const TVertexStruct* v, const TColorStruc
 void end();
 void flush();
 void present();
+void resetContinuity();
 void release();
 }

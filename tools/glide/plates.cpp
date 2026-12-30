@@ -9,6 +9,7 @@
 #include <GL/glext.h>
 #include "GLRender.h"
 #include "plates.h"
+#include "layout.h"
 
 namespace plates {
 namespace {
@@ -177,7 +178,7 @@ bool rectangle(const Record& r, const TVertexStruct* tri, float& x, float& y) {
 }
 } // namespace
 
-bool enabled() { return active; }
+bool enabled() { return presentation::remastered() && active; }
 
 bool requested() {
     static const bool flag = GetFileAttributesA("LabArt.enabled") != INVALID_FILE_ATTRIBUTES;
@@ -224,7 +225,7 @@ void release() {
 }
 
 static Plate* lookup(const materials::Key& key, int depth, bool blend) {
-    if (!active) return nullptr;
+    if (!enabled()) return nullptr;
     // GSHP_BTN rows 150..224 are the selected button for ANY hull. Older
     // LabArt packs attach a Mako portrait to that button in the first bay.
     if (key.format == 11 && key.tag == 0x7d84d8571c07a525ULL) return nullptr;

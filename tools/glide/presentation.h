@@ -27,7 +27,9 @@ static LRESULT CALLBACK surfaceProc(HWND window, UINT message, WPARAM wp, LPARAM
 static Rect display{};
 static int preference=-1;
 static bool keyHeld=false, buttonHeld=false, debouncing=false;
-static DWORD lastKey=0;
+static DWORD lastKey=0, lastQ=0;
+static bool qHeld=false, qDebouncing=false;
+bool remasterNotice=false;
 DWORD aspectStarted=0;
 bool aspectNotice=false;
 
@@ -40,7 +42,7 @@ static Rect fit(int screenW,int screenH,int width) {
 // A CPU-clipped camera can still have an ordinary full Glide clip. Only
 // commit its evidence after WorldView has rejected previews and subviews.
 static bool cameraBatch=false, cameraFrame=false;
-bool fullFlight() { return active.wide && flight && !cameraFrame; }
+bool fullFlight() { return wideView() && flight && !cameraFrame; }
 
 // The moving berth is CPU-clipped to the legacy raster. Identify its
 // indexed level-zero textures before choosing a projection for the frame.
@@ -149,7 +151,7 @@ bool worldBatch(const materials::Key& material,const TVertexStruct* v,long count
                 bool multi,bool cockpit,bool& sky) {
     sky=false;
     hangarBatch=interfaceBatch=cameraBatch=false;
-    if (!active.wide || !v || count<1 || Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
+    if (!wideView() || !v || count<1 || Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
         Glide.State.DepthBufferMode!=GR_DEPTHBUFFER_WBUFFER ||
         (widePlate && !flight && !cockpit)) return false;
     if (!Glide.State.DepthBufferWritting && !multi) {
@@ -210,7 +212,7 @@ WorldView::WorldView(bool sky,bool spatial) {
     const bool inset=cameraBatch, berth=hangarBatch, overlay=interfaceBatch;
     hangarBatch=interfaceBatch=cameraBatch=false;
     if (overlay) return;
-    if (!active.wide || (!sky && !flight && !spatial) ||
+    if (!wideView() || (!sky && !flight && !spatial) ||
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return;
     GLint view[4];
     glGetIntegerv(GL_VIEWPORT,view);
@@ -403,18 +405,32 @@ static bool toggle() {
     glViewport(v[0]+dx,v[1],v[2],v[3]);
     glScissor(s[0]+dx,s[1],s[2],s[3]);
     preference=int(active.wide);
+    remasterNotice=false;
     aspectStarted=GetTickCount();
     aspectNotice=true;
     return true;
 }
 
-static void input(bool chord,bool click,bool focused,bool wDown=false,DWORD now=GetTickCount()) {
+static void input(bool chord,bool click,bool focused,bool wDown=false,DWORD now=GetTickCount(),
+                  bool qChord=false,bool qDown=false) {
+    const bool toggleQ=qChord && !qHeld && (!qDebouncing || now-lastQ>=180);
+    qHeld=qChord || (qHeld && qDown);
     const bool key=chord && !keyHeld && (!debouncing || now-lastKey>=180);
     keyHeld=chord || (keyHeld && wDown);
     const bool change=key || (aspectHover && click && !buttonHeld);
     buttonHeld=click;
     aspectHover=false;
-    if (!focused || !change) return;
+    if (!focused) return;
+    // The outgoing frame has already drained every staged draw and swapped.
+    if (toggleQ) {
+        lastQ=aspectStarted=now;
+        qDebouncing=remasterNotice=aspectNotice=true;
+        remastered()=!remastered();
+        widePlate=flight=false;
+        GlideMsg("Remaster toggle: enabled=%d aspect=%s\n",int(remastered()),wideView() ? "16:9" : "4:3");
+        return;
+    }
+    if (!remastered() || !change) return;
     if (key) { lastKey=now; debouncing=true; }
     const bool requested=!active.wide;
     const bool ok=toggle();
@@ -430,11 +446,14 @@ static void swap(HDC dc) {
     DWORD process=0;
     GetWindowThreadProcessId(GetForegroundWindow(),&process);
     const bool wDown=(GetAsyncKeyState('W')&0x8000)!=0;
-    input(wDown && (GetAsyncKeyState(VK_CONTROL)&0x8000)!=0,
-          (GetAsyncKeyState(VK_LBUTTON)&0x8000)!=0,process==GetCurrentProcessId(),wDown);
+    const bool qDown=(GetAsyncKeyState('Q')&0x8000)!=0;
+    const bool ctrl=(GetAsyncKeyState(VK_CONTROL)&0x8000)!=0;
+    input(wDown && ctrl,(GetAsyncKeyState(VK_LBUTTON)&0x8000)!=0,
+          process==GetCurrentProcessId(),wDown,GetTickCount(),qDown && ctrl,qDown);
 }
 
 static void close() {
+    qHeld=qDebouncing=remasterNotice=false;
     aspectNotice=debouncing=hangarFrame=hangarBatch=interfaceBatch=false;
     cameraBatch=cameraFrame=flight=aspectHover=keyHeld=buttonHeld=false;
     target.release();

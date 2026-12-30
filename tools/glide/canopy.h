@@ -280,5 +280,6 @@ Result submit(const materials::Key& key, const TVertexStruct* v, long count, boo
 void end();
 void flush();
 void present();
+void leaveView();
 void release();
 }
