@@ -26,27 +26,27 @@ def dress(paints):
 
 FUSELAGE = Hull(
     [
-        (81.5, 0.5, -0.15, -0.18, -0.21, 0.3, -0.23),
-        (85, 3.7, 0.06, -0.13, -0.27, 2.0, -0.36),
-        (92, 5.9, 0.34, -0.04, -0.32, 3.6, -0.52),
-        (99, 7.2, 0.56, 0.02, -0.32, 4.6, -0.62),
-        (105, 8.1, 0.70, 0.06, -0.30, 5.2, -0.67),
-        (115, 9.1, 0.82, 0.11, -0.26, 5.8, -0.71),
-        (126, 10.0, 0.90, 0.15, -0.22, 6.2, -0.73),
-        (135, 10.4, 0.93, 0.18, -0.20, 6.4, -0.73),
-        (150, 9.6, 0.91, 0.24, -0.16, 6.4, -0.72),
-        (172, 7.6, 0.83, 0.28, -0.10, 6.0, -0.66),
+        (81.5, 0.5, -0.33, -0.36, -0.39, 0.3, -0.41),
+        (85, 3.7, -0.24, -0.32, -0.4, 2.0, -0.47),
+        (92, 5.9, 0.01, -0.18, -0.36, 3.6, -0.51),
+        (99, 7.2, 0.19, -0.09, -0.33, 4.6, -0.54),
+        (105, 8.1, 0.31, -0.04, -0.29, 5.2, -0.56),
+        (115, 9.1, 0.43, 0.03, -0.23, 5.8, -0.58),
+        (126, 10.0, 0.52, 0.08, -0.2, 6.2, -0.6),
+        (135, 10.4, 0.56, 0.11, -0.18, 6.4, -0.69),
+        (150, 9.6, 0.54, 0.15, -0.15, 6.4, -0.72),
+        (172, 7.6, 0.46, 0.19, -0.1, 6.0, -0.66),
     ]
 )
 TAIL = Hull(
     [
-        (164, 7.4, 0.80, 0.30, 0.10, 5.0, -0.10),
-        (174, 7.1, 0.82, 0.30, 0.12, 4.8, -0.02),
-        (186, 6.5, 0.79, 0.31, 0.15, 4.3, 0.08),
-        (200, 5.6, 0.73, 0.32, 0.20, 3.6, 0.17),
-        (212, 4.5, 0.65, 0.33, 0.24, 2.7, 0.21),
-        (225, 2.5, 0.53, 0.34, 0.28, 1.4, 0.26),
-        (237, 0.25, 0.38, 0.35, 0.33, 0.15, 0.32),
+        (164, 7.4, 0.46, 0.2, 0.08, 5.0, -0.1),
+        (174, 7.1, 0.44, 0.21, 0.11, 4.8, -0.02),
+        (186, 6.5, 0.4, 0.24, 0.14, 4.3, 0.08),
+        (200, 5.6, 0.37, 0.27, 0.2, 3.6, 0.17),
+        (212, 4.5, 0.35, 0.28, 0.23, 2.7, 0.21),
+        (225, 2.5, 0.34, 0.29, 0.27, 1.4, 0.25),
+        (237, 0.25, 0.32, 0.31, 0.3, 0.15, 0.29),
     ],
     0.62,
 )
@@ -57,32 +57,32 @@ FAIRING = [(105, 7.6), (115, 8.6), (126, 9.7), (135, 9.9), (145, 7.6), (155, 4.9
 # Matching rails of the outer and inner blade rims: the knife edge, then the raised panel line.
 OUTER = [
     ((55.7, 17), (55.12, 21.5)),
-    ((58.5, 25), (56.4, 30)),
-    ((62.0, 38), (59.6, 42)),
-    ((67.3, 55), (63.7, 57)),
+    ((59.5, 25), (56.4, 30)),
+    ((62.5, 38), (59.6, 42)),
+    ((68.0, 55), (63.7, 57)),
     ((73.0, 74), (69.0, 75)),
     ((78.0, 95), (74.0, 95)),
     ((81.5, 115), (77.2, 115)),
     ((82.0, 130), (77.3, 129)),
     ((80.6, 143), (74.8, 140)),
-    ((76.9, 152.5), (69.6, 149.5)),
+    ((75.8, 152.5), (69.6, 149.5)),
     ((72.4, 160.5), (63.4, 155.3)),
     ((66.2, 166.5), (57.0, 158.9)),
     ((60.0, 170.6), (52.4, 160.9)),
-    ((52.8, 173), (50.8, 161.5)),
-    ((47.5, 173.1), (49.7, 161.9)),
+    ((52.8, 171.9), (50.8, 161.5)),
+    ((47.5, 172.1), (49.7, 161.9)),
 ]
 INNER = [
     ((54.5, 17), (54.88, 21.5)),
     ((51.6, 25), (53.6, 30)),
     ((48.4, 35), (51.2, 38)),
-    ((45.5, 45), (49.1, 47)),
+    ((46.2, 45), (49.1, 47)),
     ((43.5, 70), (47.0, 70)),
     ((42.0, 100), (45.5, 100)),
     ((40.0, 125), (43.5, 124)),
     ((38.6, 137), (41.6, 136.8)),
     ((41.8, 150), (45.0, 149)),
-    ((47.3, 173.1), (49.5, 161.9)),
+    ((47.3, 172.1), (49.5, 161.9)),
 ]
 
 
@@ -114,39 +114,43 @@ CRESCENT = smooth(
 )
 # Wing root: x, leading edge and trailing edge, up to the inner edge of the blade.
 ROOT = [
-    (6.5, 127.5, 176),
-    (11, 127.5, 177.5),
-    (15, 129, 177.3),
-    (20, 131.2, 176.6),
-    (26, 134, 175.2),
-    (30.5, 134.6, 174),
-    (31.2, 130.2, 173.6),
-    (36, 130.2, 171.6),
+    (6.5, 127.5, 175),
+    (11, 127.5, 176.5),
+    (15, 129, 175.5),
+    (20, 131.2, 174.5),
+    (26, 134, 173.8),
+    (30.5, 134.6, 172.8),
+    (31.2, 130.2, 172.5),
+    (36, 130.2, 170.5),
     (38.4, 132, 170.6),
     (41, 145, 169.6),
     (44, 159, 168.6),
 ]
 
 
-def droop(x):
-    """Upper reference of the blade. It falls away outboard from the root."""
-    return -0.30 - 0.42 * (abs(x) - 38.6) * 0.075
+# Blade datum along the outer edge. The inboard rise fades out toward the gun.
+SWEEP = [(17, -0.88), (55, -0.89), (95, -0.94), (125, -0.95), (143, -1.09), (157, -1.00), (173, -1.02)]
+
+
+def droop(x, y):
+    rise = 0.32 * clamp((59 - abs(x)) / 20) * clamp((y - 45) / 70)
+    return curve(SWEEP, y)[0] + rise
 
 
 def glove(x, y):
     t = clamp((abs(x) - 7) / 24)
     fall = 0.17 * clamp((abs(x) - 31) / 9) ** 1.2 * 1.6
     nose = 0.10 * clamp((y - trace(ROOT, abs(x))[0]) / 9) ** 0.5
-    return 0.36 - 0.40 * t**1.25 - fall + nose - 0.07 * clamp((y - 160) / 18)
+    return 0.24 - 0.62 * t**0.66 - 0.55 * fall + nose - 0.05 * clamp((y - 160) / 18)
 
 
 def pan(x, y):
     """Underside of the root."""
-    return -0.42 - 0.12 * clamp((abs(x) - 24) / 20)
+    return -0.46 - 0.46 * clamp((abs(x) - 22) / 19)
 
 
-BLADE = plan(lambda x, y: droop(x) + 0.14)
-KEEL = Surface(lambda x, y: (across(x), along(y), droop(x) - 0.10), (0, 0, -1))
+BLADE = plan(lambda x, y: droop(x, y) + 0.14)
+KEEL = Surface(lambda x, y: (across(x), along(y), droop(x, y) - 0.10), (0, 0, -1))
 GLOVE = plan(glove)
 PAN = Surface(lambda x, y: (across(x), along(y), pan(x, y)), (0, 0, -1))
 
@@ -231,7 +235,7 @@ def fuselage(k):
         for a, b, x in ((106.2, 118.8, 4.9), (119.2, 131.8, 4.9), (132.2, 146, 3.6)):
             # The forward pair wraps down to the chine. The last pair follows the taper.
             whole = shoulder(a, b, [(a, x), (b, x)]) if b < 132 else strip(a, b, s * x, edge)
-            k.drape("Ceramic", deck, whole, 0.040, 0.14, coarse=(2, 1), edge=0.012, gap=0.02)
+            k.drape("Ceramic", deck, whole, 0.040, 0.14, coarse=(3, 1), edge=0.012, gap=0.02)
             if k.fine:
                 y = (a + b) / 2
                 k.drape("Ink", deck, strip(y - 3.6, y + 3.6, s * (x + 0.7), s * (x + 1.7)), 0.048, 0.2)
@@ -247,7 +251,7 @@ def fuselage(k):
             9,
             0.026,
             0.2,
-            coarse=(2, 2),
+            coarse=(3, 2),
             bolts=False,
             busy=0,
             cuts=[(0, 0, 1, 1)],
@@ -258,7 +262,7 @@ def fuselage(k):
         )
     keel = FUSELAGE.keel
     for a, b in ((83, 95), (95, 112), (112, 134), (134, 158)):
-        k.plating("Titanium", keel, strip(a, b, 0.03, 0.97), f"keel {a}", 1.2, 0.018, 0.4, coarse=(1, 1))
+        k.plating("Titanium", keel, strip(a, b, 0.03, 0.97), f"keel {a}", 1.2, 0.018, 0.4, coarse=(2, 3))
 
     # Hexagonal service covers run down the spine and end in a bright tail plate.
     for low, mid, high, wide in (
@@ -313,7 +317,7 @@ def fuselage(k):
             for y in (164.2, 170.6):
                 k.bolt(deck, s * 2.9, y, 0.063)
             k.drape("Titanium", deck, strip(149, 158, s * 1.2, s * 1.5), 0.054, 0.3)
-    k.box("Drive", (0, along(81.6), -0.185), (0.05, 0.05, 0.03))
+    k.box("Drive", (0, along(81.6), -0.37), (0.05, 0.05, 0.03))
     k.box("Ink", (0, along(88), -0.44), (0.16, 0.30, 0.10), 0.012)
     k.box("Drive", (0, along(88) - 0.15, -0.46), (0.09, 0.012, 0.035))
 
@@ -347,7 +351,7 @@ def fuselage(k):
         0.1,
         coarse=(2, 2),
     )
-    k.crew(0, along(97.0), 0.24, 0.78)
+    k.crew(0, along(97.0), -0.02, 0.69)
 
 
 def cheeks(k):
@@ -356,14 +360,14 @@ def cheeks(k):
     beam = Spar(
         [
             (95.8, 12.7, 16.3, -0.62, -0.42, 0.05),
-            (105.4, 11.6, 18.2, -0.78, -0.20, 0.10),
-            (115, 10.4, 20.0, -0.84, -0.08, 0.13),
-            (126, 9.4, 22.4, -0.84, 0.00, 0.14),
-            (142, 8.8, 22.4, -0.66, -0.02, 0.12),
+            (105.4, 11.6, 18.2, -0.59, -0.20, 0.10),
+            (115, 10.4, 20.0, -0.60, -0.08, 0.13),
+            (126, 9.4, 22.4, -0.60, 0.00, 0.14),
+            (142, 8.8, 22.4, -0.59, -0.02, 0.12),
         ]
     )
     for s in (-1, 1):
-        k.spar("Ceramic", beam, s)
+        k.spar("Ceramic", beam, s, plating=0.016)
         for a, b in ((95.8, 97.9), (99.2, 101.0), (102.4, 103.9)) if k.fine else ():
             for i in range(8):
                 face = beam.facet(i).flip(s)
@@ -457,7 +461,7 @@ def root(k):
                 k.bolt(skin, a + 1.0, y + 0.8, 0.040)
                 k.bolt(skin, a + 6.0, y + 0.8, 0.040)
         # Dark step ahead of the outboard panel.
-        k.box("Ink", (s * across(28.4), along(133.4), -0.02), (0.44, 0.16, 0.16), 0.02)
+        k.box("Ink", (s * across(28.4), along(133.4), -0.31), (0.44, 0.16, 0.16), 0.02)
 
         # Plated trailing face, seen between the engines and the pods.
         def aft(x, t):
@@ -481,7 +485,7 @@ def root(k):
 
             k.plating("Titanium", under, tray, f"tray {a}", 1.5, 0.02, 0.6, 0.4, coarse=(1, 1), depth=0.04)
         k.group = "05 Wedge intakes"
-        k.scoop(s, (112.6, 28.2, 33.4), (129.6, 25.6, 35.4), (152, 27, 34), -1.00, -0.04)
+        k.scoop(s, (111, 28.2, 33.4), (129.6, 25.6, 35.4), (152, 27, 34), -0.83, -0.19)
         k.group = "04 Wing root"
 
 
@@ -496,14 +500,15 @@ def rail(pairs):
         edge = [u + (v - u) * f for u, v in zip(a, c)]
         line = [u + (v - u) * f for u, v in zip(b, d)]
         x, y = (u + (v - u) * t for u, v in zip(edge, line))
-        return across(x), along(y), droop(x) - 0.012 + 0.152 * t
+        return across(x), along(y), droop(x, y) - 0.012 + 0.152 * t
 
     return Surface(place, (0, 0, 1))
 
 
 def blades(k):
     near, far = KNIFE
-    spots = sorted({y for table in KNIFE for y, _ in table})
+    spots = {y for table in KNIFE for y, _ in table}
+    spots = sorted({*spots, 21, 40, 50, 52, 63, 85, 143})
     if k.fine:
         spots = sorted({*spots, *range(18, 172, 5)})
     for s in (-1, 1):
@@ -515,7 +520,7 @@ def blades(k):
                 a, b = trace(near, y)[0], trace(far, y)[0]
                 grid.append(
                     [
-                        (s * across(x), along(y), droop(x) + lift)
+                        (s * across(x), along(y), droop(x, y) + lift)
                         for x in (a, a + (b - a) * 0.3, a + (b - a) * 0.7, b)
                     ]
                 )
@@ -523,7 +528,7 @@ def blades(k):
         k.slab("Ink" if k.fine else "Titanium", *layers)
         top = BLADE.flip(s)
         a, b = PANEL
-        k.drape("Ink", top, strip(22.4, 161.5, a, b), -0.012, 0.4, coarse=(1, 7), depth=0.14)
+        k.drape("Ink", top, strip(22.4, 161.5, a, b), -0.012, 0.4, coarse=(3, 7), depth=0.14)
 
         # Bevelled pale rims, broken at each joint.
         for rows, breaks in (
@@ -564,7 +569,7 @@ def blades(k):
                 0.020,
                 0.3 if low < 118 else 0.14,
                 0.45,
-                coarse=(1, 2 if low < 118 else 5),
+                coarse=(2, 2 if low < 118 else 5),
                 depth=0.04,
                 bolts=not narrow,
             )
@@ -572,7 +577,7 @@ def blades(k):
         for low, high in zip(joints, joints[1:]):
             grain = 0.30 if low < 118 or low > 134 else 0.12
             paint = strip(low, high, CRESCENT, b)
-            coarse = (1, 2) if grain > 0.2 else (1, 5)
+            coarse = (2, 2) if grain > 0.2 else (1, 5)
             lift = 0.030 if k.fine else 0.026
             k.drape("Lagoon", top, paint, lift, grain, coarse=coarse, edge=0.008, gap=0.014)
             k.scuffs(top, paint, 7, low + s, "Ceramic", lift)
@@ -594,7 +599,7 @@ def blades(k):
         belly = KEEL.flip(s)
         a = [(y, x + 1.6) for y, x in near]
         b = [(y, x - 1.6) for y, x in far]
-        cuts = [30, 58, 86, 114, 138, 160]
+        cuts = [30, 58, 86, 114, 138, 143, 160]
         for low, high in zip(cuts, cuts[1:]):
             k.plating(
                 "Titanium",
@@ -602,22 +607,22 @@ def blades(k):
                 strip(low, high, a, b),
                 f"under {low}",
                 1.9,
-                0.02,
+                0.02 if k.fine else 0.025,
                 0.6,
                 0.3,
-                coarse=(1, 2),
+                coarse=(1 if low < 86 else 2, 3),
                 depth=0.04,
             )
 
         k.group = "08 Blade guns"
-        z = droop(55.1) + 0.02
+        z = droop(55.1, 17) + 0.02
         x = across(55.1)
         k.shell(
             "Titanium",
             [
                 (along(13.5), 0.075, z - 0.08, z + 0.08, s * x),
                 (along(17), 0.10, z - 0.12, z + 0.12, s * x),
-                (along(27), 0.13, z - 0.17, z + 0.15, s * x),
+                (along(27), 0.13, z - 0.13, z + 0.12, s * x),
                 (along(36), 0.05, z - 0.12, z + 0.02, s * x),
             ],
             0.01,
@@ -675,9 +680,9 @@ def tail(k):
     cowl = Spar(
         [
             (158, 2.0, 10.6, -0.70, 0.18, 0.10),
-            (172, 1.2, 11.2, -0.72, 0.24, 0.16),
-            (196, 1.2, 11.0, -0.70, 0.22, 0.17),
-            (203.5, 1.4, 10.6, -0.62, 0.17, 0.16),
+            (172, 1.2, 11.2, -0.70, 0.24, 0.20),
+            (196, 1.2, 11.0, -0.68, 0.22, 0.20),
+            (203.5, 1.4, 10.6, -0.62, 0.17, 0.18),
         ]
     )
     for s in (-1, 1):
@@ -723,8 +728,8 @@ def pods(k):
     z0 = AXIS - PITCH
     neck = Spar(
         [
-            (163, 54.6, 60.6, -1.20, -0.92, 0.05),
-            (171, 55.2, 60.0, -1.27, -1.00, 0.06),
+            (163, 54.6, 60.6, -1.13, -0.92, 0.05),
+            (171, 55.2, 60.0, -1.18, -1.00, 0.06),
             (181, 55.8, 59.4, -1.28, -1.02, 0.06),
         ]
     )
@@ -781,12 +786,12 @@ def pods(k):
                 k.drape("Ink", skin, strip(188, 205, u - 0.018, u + 0.018), 0.024, 0.3, depth=0.03)
                 k.drape("Lagoon", skin, strip(193.4, 200.6, u - 0.008, u + 0.008), 0.032, 0.3, depth=0.03)
         k.bell(x, z0, 0.285, 213.6, 0.75, 36, idle=True)
-        here = (x, along(196), z0)
-        k_up = [(-0.78, 0.30), (0.62, 0.30), (0.78, 0.62), (0.80, 1.66), (0.70, 1.72), (0.02, 0.78)]
-        fin(k, s, here, 82, k_up, (0.52, 0.98))
-        side = [(-0.82, 0.30), (-0.10, 0.30), (-0.13, 1.02), (-0.40, 1.02)]
-        fin(k, s, here, -14, side)
-        down = [(-0.45, 0.30), (0.42, 0.30), (0.74, 0.98), (0.52, 1.02)]
+        here = (x, along(183), z0)
+        k_up = [(-0.36, 0.12), (1.48, 0.29), (1.46, 0.68), (1.02, 1.74), (0.74, 2.02), (0.62, 2.06), (0.03, 0.82)]
+        fin(k, s, here, 82, k_up, (0.70, 0.98))
+        side = [(-0.24, 0.22), (0.62, 0.30), (0.58, 0.98), (0.31, 0.98)]
+        fin(k, s, here, -5, side)
+        down = [(-0.18, 0.23), (1.36, 0.30), (1.02, 0.58), (0.69, 0.98), (0.49, 1.00)]
         fin(k, s, here, -78, down)
 
 

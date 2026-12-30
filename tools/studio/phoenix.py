@@ -27,20 +27,20 @@ def dress(paints):
 
 FUSELAGE = Hull(
     [
-        (25, 0.35, -0.36, -0.385, -0.41, 0.2, -0.43),
-        (28, 1.7, -0.19, -0.31, -0.42, 1.0, -0.47),
-        (33, 3.3, 0.07, -0.22, -0.42, 1.9, -0.54),
-        (38, 4.6, 0.34, -0.12, -0.40, 2.7, -0.60),
-        (44, 5.7, 0.60, 0.00, -0.36, 3.6, -0.64),
-        (52, 7.1, 0.78, 0.14, -0.30, 4.6, -0.68),
-        (62, 8.6, 0.95, 0.32, -0.20, 5.6, -0.71),
-        (72, 9.4, 1.21, 0.50, -0.05, 6.2, -0.72),
-        (84, 9.7, 1.40, 0.60, 0.10, 6.4, -0.72),
-        (93, 9.7, 1.46, 0.63, 0.15, 6.4, -0.72),
-        (106, 9.0, 1.40, 0.66, 0.20, 6.0, -0.70),
-        (118, 7.0, 1.25, 0.74, 0.30, 4.5, -0.60),
-        (127, 4.0, 1.10, 0.84, 0.40, 2.5, -0.30),
-        (131, 1.5, 1.00, 0.86, 0.50, 1.0, 0.00),
+        (25, 0.35, -0.14, -0.16, -0.18, 0.2, -0.2),
+        (28, 1.7, -0.04, -0.1, -0.17, 1.0, -0.22),
+        (33, 3.3, 0.13, -0.04, -0.15, 1.9, -0.24),
+        (38, 4.6, 0.3, 0.01, -0.14, 2.7, -0.25),
+        (44, 5.7, 0.46, 0.06, -0.12, 3.6, -0.26),
+        (52, 7.1, 0.61, 0.14, -0.08, 4.6, -0.26),
+        (62, 8.6, 0.79, 0.27, -0.04, 5.6, -0.27),
+        (72, 9.4, 1.04, 0.39, -0.04, 6.2, -0.29),
+        (84, 9.7, 1.26, 0.51, 0.02, 6.4, -0.52),
+        (93, 10.0, 1.31, 0.68, 0.09, 6.4, -0.75),
+        (106, 9.5, 1.35, 0.70, 0.13, 6.0, -0.87),
+        (118, 7.0, 1.48, 0.68, 0.18, 4.5, -0.84),
+        (127, 4.0, 1.2, 0.75, 0.25, 2.5, -0.54),
+        (131, 1.5, 1.0, 0.78, 0.36, 1.0, -0.2),
     ]
 )
 # Half-breadths of the pale spine, the dark nose window and the long greenhouse on top of it.
@@ -113,26 +113,27 @@ SADDLE = [(88, 37), (90, 37), (95, 39), (100, 40.8), (107, 41.6), (110.6, 37.2),
 TAIL = [
     (148, 14.6),
     (156, 14.2),
-    (168, 12.4),
-    (180, 10.5),
-    (192, 8.5),
-    (204, 6.6),
-    (207, 5.9),
+    (168, 11.8),
+    (180, 9.1),
+    (184, 8.45),
+    (192, 7.4),
+    (204, 5.8),
+    (207, 5.1),
     (210, 3.3),
     (212.8, 0.4),
 ]
-KEEL = [(148, -0.56), (156, -0.46), (165, -0.30), (185, -0.04), (205, 0.14), (212.8, 0.34)]
+KEEL = [(148, -0.54), (156, -0.12), (162, 0.11), (178, 0.16), (195, 0.28), (205, 0.33), (212.8, 0.40)]
 # Ribbed ridge: y, half-breadth.
 RIDGE = [(110, 6.4), (128, 6.3), (152, 6.0), (165, 4.9), (190, 3.5), (205, 1.7), (212.8, 0.3)]
 # y, height of the centre line, fall outboard, extra fall beyond the paint, height of the ridge.
 SKIN = [
-    (77, 0.90, 0.0293, 0.0, 0.16),
-    (130, 0.90, 0.0293, 0.0, 0.20),
-    (152, 0.86, 0.020, 0.075, 0.20),
-    (165, 0.82, 0.018, 0.070, 0.20),
-    (190, 0.67, 0.018, 0.058, 0.15),
-    (207, 0.52, 0.015, 0.036, 0.08),
-    (212.8, 0.45, 0.015, 0.030, 0.03),
+    (77, 0.90, 0.0265, 0.0, 0.16),
+    (130, 0.90, 0.0265, 0.0, 0.20),
+    (152, 0.86, 0.020, 0.053, 0.16),
+    (165, 0.82, 0.018, 0.046, 0.18),
+    (190, 0.72, 0.018, 0.036, 0.15),
+    (207, 0.76, 0.015, 0.036, 0.08),
+    (212.8, 0.55, 0.015, 0.030, 0.03),
 ]
 LIP = -0.24  # Height of the leading edge.
 FLAT = [(0, 0, 1, 1)]  # A plating pattern of one plate.
@@ -159,10 +160,12 @@ def belly(x, y):
     """The underside closes to a thin lip at both edges, and stays deep beside the tail."""
     x = abs(x)
     lead, tail = trace(RIM, x)
-    deep = trace([(0, -0.62), (10, -0.60), (18, -0.50), (36, -0.44), (40, -0.80), (46.4, -0.86)], x)[0]
+    deep = trace([(0, -0.84), (10, -0.60), (18, -0.50), (36, -0.44), (40, -0.80), (46.4, -0.86)], x)[0]
     top = mantle(x, y) - 0.09
     root, seat = 1 - ease((x - 13) / 11), ease((x - 36) / 2)
     full = max(seat, min(ease((y - lead) / 13), max(root, ease((tail - y) / 11))))
+    deep += 0.22 * (1 - ease((y - 88) / 12)) * (1 - ease(x / 13))
+    deep += 0.24 * ease((y - 139) / 14) * (1 - ease(x / 10))
     return min(top, top * (1 - full) + deep * full)
 
 
@@ -175,7 +178,7 @@ def fuselage(k):
     stations = [25.4, 28, 33, 38, 44, 52, 62, 72, 84, 93, 106, 118, 127, 130.6]
     if k.fine:
         stations = sorted({*stations, 26.5, 30.5, 35.5, 41, 48, 57, *range(63, 84, 2), 78, 99, 112})
-    k.body(FUSELAGE, stations, [(61.6, 3.2), *GREENHOUSE[1:4]], 0.84, far_segments=14)
+    k.body(FUSELAGE, stations, [(61.6, 3.2), *GREENHOUSE[1:4]], 0.84, far_segments=12)
     deck = FUSELAGE.deck
 
     def side(y):
@@ -272,9 +275,9 @@ def fuselage(k):
             k.drape("Ink", deck, strip(y, y + 0.32, s * 0.6, s * 5.0), 0.027, 0.12, depth=0.03)
     keel = FUSELAGE.keel
     for a, b in ((26, 40), (40, 60), (60, 104)):
-        k.plating("Titanium", keel, strip(a, b, 0.03, 0.97), f"keel {a}", 1.2, 0.022, 0.4, coarse=(1, 1))
-    k.box("Ink", (0, along(38), -0.625), (0.17, 0.34, 0.08), 0.012)
-    k.box("Drive", (0, along(38) - 0.172, -0.635), (0.10, 0.012, 0.035))
+        k.plating("Titanium", keel, strip(a, b, 0.03, 0.97), f"keel {a}", 1.2, 0.022, 0.4, coarse=(2, 4 if a == 60 else 1))
+    k.box("Ink", (0, along(38), -0.26), (0.17, 0.34, 0.08), 0.012)
+    k.box("Drive", (0, along(38) - 0.172, -0.27), (0.10, 0.012, 0.035))
 
 
 def greenhouse(k):
@@ -323,7 +326,7 @@ def greenhouse(k):
     k.drape("Titanium", deck, pane(107.6, 118.8, -0.075, 0.075), 0.050, 0.12, coarse=(1, 1), edge=0.006)
     for i in range(4 if k.fine else 0):
         k.drape("Ink", deck, strip(84 + i * 1.3, 84.6 + i * 1.3, -1.6, 1.6), 0.054, 0.1, depth=0.03)
-    k.crew(0, along(67.8), 0.73, 0.74)
+    k.crew(0, along(67.8), 0.65, 0.74)
 
 
 def intakes(k):
@@ -360,10 +363,10 @@ CANARD = Vane(
     [
         (4, 45.4, 57.5, 0.00, 0.11),
         (6.6, 46.8, 57.7, -0.06, 0.11),
-        (13.5, 49.6, 59.1, -0.20, 0.105),
-        (20, 52.8, 60.8, -0.355, 0.10),
-        (28.5, 57.0, 63.5, -0.56, 0.09),
-        (36, 60.9, 66.4, -0.74, 0.08),
+        (13.5, 49.6, 59.1, -0.16, 0.105),
+        (20, 53.5, 60.8, -0.30, 0.10),
+        (28.5, 58.6, 63.5, -0.42, 0.09),
+        (36, 62.8, 66.4, -0.65, 0.08),
         (41.5, 63.8, 68.6, -0.87, 0.07),
         (44.5, 65.4, 69.4, -0.93, 0.06),
     ]
@@ -372,37 +375,47 @@ FLASH = [(6.6, 51.2), (17, 56.6), (28.5, 61.0), (41.5, 67.0), (44.5, 68.4)]
 
 
 def droop(x):
-    return -1.10 - 0.44 * clamp((x - 49) / 34) ** 1.5
+    return -1.09 - 0.30 * clamp((x - 49) / 34) ** 1.6
 
 
-WING = Vane(
+class SweptWing(Vane):
+    def ring(self, x, count, shrink):
+        # Keep the core inside the skin without crossing at the thin tip edges.
+        thickness = trace(self.table, x)[3]
+        return super().ring(x, count, min(shrink, 0.10 * thickness))
+
+
+WING = SweptWing(
     [
         (x, lead, tail, droop(x), thick)
         for x, lead, tail, thick in (
-            (46.5, 92.0, 112.0, 0.12),
-            (49.3, 93.7, 114.6, 0.12),
-            (52.4, 95.6, 121.0, 0.12),
-            (55, 97.3, 129.2, 0.115),
-            (59, 100.5, 130.5, 0.11),
-            (62, 103.0, 136.2, 0.10),
-            (66, 106.6, 145.0, 0.095),
-            (69, 111.0, 150.0, 0.09),
-            (73, 125.0, 156.0, 0.075),
-            (78, 141.0, 162.0, 0.06),
-            (81, 152.6, 165.4, 0.045),
-            (82.9, 161.0, 167.4, 0.03),
+            (46.5, 93.0, 112.0, 0.12),
+            (49.3, 95.0, 114.6, 0.12),
+            (52.4, 97.4, 119.0, 0.12),
+            (55, 100.0, 124.0, 0.115),
+            (59, 104.0, 128.5, 0.11),
+            (62, 107.0, 131.5, 0.10),
+            (65, 110.2, 134.4, 0.095),
+            (68, 111.5, 135.3, 0.09),
+            (71, 126.6, 147.0, 0.075),
+            (77, 143.7, 160.0, 0.06),
+            (78, 158.0, 163.0, 0.052),
+            (81, 161.6, 166.4, 0.045),
+            (82.9, 164.0, 168.4, 0.03),
         )
     ]
 )
 STRIPE = [
     (49.3, 113.0),
-    (52.4, 119.4),
-    (56.5, 123.4),
-    (61, 127.6),
-    (66, 136),
-    (71, 144.4),
-    (78, 155),
-    (81, 159.6),
+    (52.4, 116.4),
+    (56.5, 121.4),
+    (61, 125.6),
+    (66, 130),
+    (68, 132.4),
+    (71, 140.4),
+    (77, 154),
+    (78, 161),
+    (81, 164.5),
 ]
 
 
@@ -450,7 +463,7 @@ def canards(k):
 
         # Two lances hang below each canard on short pylons.
         k.group = "05 Lances"
-        for x, z, back, muzzle in ((16.7, -0.52, 0.0, 26.6), (27.0, -0.76, 4.4, 31.2)):
+        for x, z, back, muzzle in ((16.7, -0.40, 0.0, 28.8), (27.0, -0.48, 4.4, 33.4)):
             rows = (
                 (39.6, 0.7, 0.05),
                 (43.5, 1.25, 0.095),
@@ -483,7 +496,7 @@ def body(k):
     if not k.fine:
         columns = [-46.4, -40, -38, -36, -35.5, -30, -25, -18, -14.3, -10, -8]
     columns = [*columns, 0, *(-x for x in reversed(columns))]
-    n = 26 if k.fine else 6
+    n = 26 if k.fine else 5
     top, bottom = [], []
     for j in range(n + 1):
         row, under = [], []
@@ -499,7 +512,7 @@ def body(k):
 
     # The ribbed ridge starts behind the greenhouse and tapers to the tip of the tail.
     k.group = "07 Ridge"
-    ribs = [128.6, 146, 165, 190, 212.4]
+    ribs = [128.6, 146, 165, 190, 205, 212.4]
     if k.fine:
         ribs = [*(128.6 + 4.75 * i for i in range(18)), 212.4]
     for a, b in zip(ribs, ribs[1:]):
@@ -522,8 +535,8 @@ def body(k):
             (104, 128.3, near, inner, (1, 2)),
             (128.6, 144, ridge, inner, (1, 1)),
             (80, 90, outer, TEAL, (3, 2)),
-            (90, 107, outer, TEAL, (3, 2)),
-            (107, 126, outer, TEAL, (2, 2)),
+            (90, 107, outer, TEAL, (2, 1)),
+            (107, 126, outer, TEAL, (2, 1)),
             (126, 144, outer, TEAL, (1, 1)),
             (144, 153, ridge, TEAL, (1, 1)),
             (153, 166, ridge, TEAL, (1, 1)),
@@ -642,36 +655,43 @@ def body(k):
                 0.022,
                 0.22,
                 0.4,
-                coarse=(2, 3),
+                coarse=(1, 3),
                 depth=0.04,
             )
 
 
+def tail_bias(y):
+    """The negative-X strake carries farther aft. Keep the ridge and the engine mounts centred."""
+    return trace([(156, 0), (180, 0.85), (192, 0.95), (204, 0)], y)[0]
+
+
 def tail(k):
     k.group = "11 Tail"
-    n = 22 if k.fine else 6
+    n = 22 if k.fine else 4
     rows = [row[0] for row in TAIL]
     if k.fine:
         rows = sorted({*rows, *range(152, 206, 6)})
     rings = []
     for y in rows:
         w, low = trace(TAIL, y)[0], trace(KEEL, y)[0]
-        spots = [w * (2 * i / n - 1) for i in range(n + 1)]
+        fractions = [2 * i / n - 1 for i in range(n + 1)]
+        spots = [w * t - tail_bias(y) * t**2 for t in fractions]
         ring = [(across(x), along(y), mantle(x, y) - 0.012) for x in spots]
         rings.append([*ring, (across(0.35 * w), along(y), low), (across(-0.35 * w), along(y), low)])
     k.loft("Ink", rings)
 
     def flank(t, y):
-        w, low = trace(TAIL, y)[0], trace(KEEL, y)[0]
+        w, low = trace(TAIL, y)[0] - s * tail_bias(y), trace(KEEL, y)[0]
         high = mantle(w, y) - 0.012
-        return across(w * (1 - 0.65 * t)), along(y), high + (low - high) * t
+        return across(w * (1 - t) + 0.35 * trace(TAIL, y)[0] * t), along(y), high + (low - high) * t
 
     sole = Surface(lambda t, y: (across(0.35 * trace(TAIL, y)[0] * t), along(y), trace(KEEL, y)[0]), (0, 0, -1))
     for a, b in ((157, 176), (176, 196), (196, 212)):
         k.drape("Titanium", sole, strip(a, b, -0.94, 0.94), 0.016, 0.6, coarse=(1, 1), edge=0.008, gap=0.018)
     joints = (153.2, 163, 174, 186, 198, 206.8, 212) if k.fine else (153.2, 174, 206.8, 212)
-    near, edge = [(y, x + 0.25) for y, x in TEAL], [(y, w - 0.05) for y, w in TAIL]
+    near = [(y, x + 0.25) for y, x in TEAL]
     for s in (-1, 1):
+        edge = [(y, w - s * tail_bias(y) - 0.05) for y, w in TAIL]
         shell = SHELL.flip(s)
         for a, b in zip(joints, joints[1:]):
             k.plating(
@@ -723,22 +743,24 @@ def booms(k):
     z0 = AXIS - PITCH
     beam = Spar(
         [
-            (60, 39.4, 45.2, z0 - 0.36, z0 - 0.24, 0.03),
-            (69, 37.8, 46.4, z0 - 0.40, z0 + 0.19, 0.09),
-            (81, 37.0, 47.6, z0 - 0.41, z0 + 0.32, 0.13),
-            (88, 36.4, 48.9, z0 - 0.42, z0 + 0.35, 0.15),
-            (130, 36.2, 49.0, z0 - 0.42, z0 + 0.36, 0.15),
-            (142, 36.6, 48.8, z0 - 0.40, z0 + 0.36, 0.15),
-            (150, 37.6, 47.6, z0 - 0.36, z0 + 0.34, 0.14),
+            (62, 39.4, 45.2, z0 - 0.49, z0 - 0.34, 0.03),
+            (69, 37.8, 46.4, z0 - 0.56, z0 + 0.19, 0.09),
+            (81, 37.0, 47.6, z0 - 0.55, z0 + 0.32, 0.13),
+            (88, 36.4, 48.9, z0 - 0.54, z0 + 0.35, 0.15),
+            (104, 36.2, 49.0, z0 - 0.51, z0 + 0.36, 0.15),
+            (118, 36.2, 49.0, z0 - 0.37, z0 + 0.36, 0.15),
+            (130, 36.2, 49.0, z0 - 0.28, z0 + 0.36, 0.15),
+            (142, 37.0, 48.8, z0 - 0.26, z0 + 0.36, 0.15),
+            (148.5, 37.75, 47.6, z0 - 0.29, z0 + 0.34, 0.14),
             (154.6, 38.6, 46.6, z0 - 0.31, z0 + 0.31, 0.13),
         ]
     )
     for s in (-1, 1):
         k.group = "13 Booms"
         k.spar("Ceramic", beam, s, plating=0.018)
-        for a, b, key in ((60.2, 88, "fore"), (88, 154.4, "aft")):
+        for a, b, key in ((62.1, 88, "fore"), (88, 154.4, "aft")):
             k.clad("Ceramic", beam, s, a, b, f"{key} {s}", (0, 1, 3, 4, 5, 6, 7), 1.5, 0.35)
-        k.clad("Ceramic", beam, s, 60.2, 69, f"chin {s}", (2,), 9, 0)
+        k.clad("Ceramic", beam, s, 62.1, 69, f"chin {s}", (2,), 9, 0)
         k.clad("Ceramic", beam, s, 150, 154.4, f"collar {s}", (2,), 9, 0)
         # Teal runs down the outboard side, broken by the root of the wing.
         out, roof = beam.facet(2).flip(s), beam.facet(0).flip(s)
@@ -760,7 +782,7 @@ def booms(k):
 
 
 def wings(k):
-    cuts = (49.4, 55, 62, 69, 75.5, 81) if k.fine else (49.4, 62, 69, 81)
+    cuts = (49.4, 55, 62, 68, 71, 77, 78, 81) if k.fine else (49.4, 62, 68, 77, 78, 81)
     for s in (-1, 1):
         k.group = "15 Swept wings"
         k.vane("Ceramic", WING, s, plating=0.018)

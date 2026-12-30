@@ -15,8 +15,8 @@
   "max_texture": 1024,
   "required_materials": ["Ceramic", "Ink", "Pearl", "Lagoon", "Titanium", "Glass", "Drive", "Signal"],
   "anchors": {
-    "bow": [0, -5.72, 0.42],
-    "pilot": [0, -4.58, 0.65],
+    "bow": [0, -5.72, 0.14],
+    "pilot": [0, -4.58, 0.31],
     "muzzle.port": [5.20, -7.50, -0.375],
     "muzzle.starboard": [-5.20, -7.50, -0.375],
     "muzzle.port.inner": [5.03, -7.13, -0.375],
