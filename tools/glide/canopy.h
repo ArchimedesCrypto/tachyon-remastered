@@ -269,6 +269,10 @@ Layer layer(const materials::Key& k, const Triangle* v, long count, bool write, 
     return part;
 }
 
+// Optional render-thread evidence. Neither signal can start a cockpit draw.
+void hintPlayerShip(const char* pakName);
+void clearPlayerHint();
+void shieldProfile(unsigned icon);
 bool wideCockpit();
 void fallback(const char* reason);
 unsigned cockpitSequence();

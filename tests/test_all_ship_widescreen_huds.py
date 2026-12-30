@@ -1,15 +1,16 @@
-"""All eleven real cockpit packs on the x86 WGL path, with synthetic Glide draws."""
+"""All eleven real cockpit packs on the x86 WGL path, with projected retail and synthetic Glide draws."""
 
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from tests import test_cockpit_and_3d_shields as wgl
-from tests.test_wide_cockpit_runtime import CAB1
+from tests.test_wide_cockpit_runtime import CAB1, ROSTER, retail_batches
 from tools.glide import cabin, sources, typeface
 from tools.probe import compiler_environment
 
@@ -62,7 +63,83 @@ void wing(int x,bool lit) {
     assert((std::count_if(pixels.begin(),pixels.end(),[](unsigned char c){return c>2;})>1000)==lit);
 }
 
+
+// Exercise production recognition with clipped PAK triangles. Each record
+// carries the P8 hash and the hash of the brightness-adjusted RGB palette.
+void retailReplay() {
+    using namespace presentation;
+    const char* names[]={"orion.pak","WASP.PAK","PHX.PAK","MACE.PAK","WARHAMMR.PAK",
+        "CLAW.PAK","BLADE.PAK","PEGASUS.PAK","CUTLESS.PAK","MOHAWK.PAK","SCARAB.PAK"};
+    for (unsigned i=0;i<11;++i) {
+        hintPlayerShip(names[i]);
+        assert(playerHint==bit(i));
+    }
+    clearPlayerHint();
+    assert(!playerHint);
+    FILE* input=std::fopen("cockpit.bin","rb");
+    if (!input) return; // The retail archive is optional on build-only hosts.
+    auto read=[&](void* ptr,size_t size) { assert(std::fread(ptr,1,size,input)==size); };
+    for (bool wide:{false,true}) {
+        scene::release();
+        active.wide=wide;
+        glViewport(active.safe().x,0,2880,2160);
+        std::rewind(input);
+        for (int brightness:{67,128}) for (int sway:{0,1}) for (unsigned ship=0;ship<11;++ship) {
+            const auto before=traces[ship].displayed;
+            unsigned batches;
+            read(&batches,4);
+            std::fprintf(stderr,"retail ship=%u wide=%d brightness=%d sway=%d\n",ship,wide,brightness,sway);
+            glClear(GL_COLOR_BUFFER_BIT);
+            for (unsigned i=0;i<batches;++i) {
+                materials::Key k{};
+                unsigned phase,n;
+                read(&k.tag,8); read(&k.width,4); read(&k.height,4); read(&k.palette,4);
+                read(&phase,4); read(&n,4);
+                k.format=5;
+                flight::Mesh mesh;
+                for (unsigned j=0;j<n;++j) {
+                    float a[6];
+                    read(a,sizeof(a));
+                    mesh.push_back(flight::triangle(a[0],a[1],a[2],a[3],a[4],a[5],1));
+                }
+                OpenGL.Texture=true;
+                OpenGL.Blend=phase==1 || phase==2;
+                Glide.State.DepthBufferWritting=!OpenGL.Blend || (ship>=2 && brightness==67);
+                if (phase==2) {
+                    const bool write=Glide.State.DepthBufferWritting;
+                    Glide.State.DepthBufferWritting=true;
+                    for (int format:{2,5,11}) {
+                        assert(submit({42,0,256,256,format},mesh.data(),long(n),true)==Original);
+                        end();
+                    }
+                    Glide.State.DepthBufferWritting=write;
+                }
+                auto result=submit(k,mesh.data(),long(n),true);
+                end();
+                if (phase==2 && result!=Displayed)
+                    std::fprintf(stderr,"missed glass %016llx n=%u\n",k.tag,n);
+                if (phase) assert(result==Displayed);
+            }
+            flush();
+            assert(last.drawn && last.plate.wide==wide && !last.age);
+            assert(last.pillar==(ship>=2 ? pillars+ship-2 : nullptr));
+            assert(traces[ship].displayed==before+1 && !traces[ship].restored && !restored);
+            controls(ship,-16,-16,0);
+            present();
+            widePlate=false;
+        }
+    }
+    std::fclose(input);
+    for (unsigned ship=0;ship<11;++ship) {
+        assert(traces[ship].matched==8 && traces[ship].displayed==8 && !traces[ship].restored);
+        std::fprintf(stderr,"retail ship=%u matched=%u displayed=%u restored=%u\n",ship,
+            traces[ship].matched,traces[ship].displayed,traces[ship].restored);
+    }
+    leaveView();
+}
+
 void stress() {
+    retailReplay();
     using namespace presentation;
     static_assert(pillarCount==9,"flight roster");
     for (int ship=0;ship<11;++ship) {
@@ -92,7 +169,7 @@ void stress() {
                                               320,240,.99999994);
                     OpenGL.Blend=pane;
                     Glide.State.DepthBufferWritting=!pane;
-                    assert(submit({1,7,pane ? p->gw : p->w,pane ? p->gh : p->h,5},
+                    assert(submit({surface(ship,pane ? Glazing : Frame)->tag,7,pane ? p->gw : p->w,pane ? p->gh : p->h,5},
                                   &tri,1,true)==Displayed);
                     end();
                 }
@@ -107,7 +184,7 @@ void stress() {
             glScissor(544,72,2752,2016);
             if (p) {
                 auto piece=[&](bool pane) {
-                    return flight::layer(1,7,pane ? p->gw : p->w,pane ? p->gh : p->h,
+                    return flight::layer(surface(ship,pane ? Glazing : Frame)->tag,7,pane ? p->gw : p->w,pane ? p->gh : p->h,
                                          1,310,140,325,155,pane);
                 };
                 if (i%2) {
@@ -141,7 +218,7 @@ void stress() {
             active.wide=wide;
             glViewport(active.safe().x,0,2880,2160);
             glClear(GL_COLOR_BUFFER_BIT);
-            if (p) assert(flight::layer(1,7,p->gw,p->gh,1,310,140,325,155,true)==Displayed);
+            if (p) assert(flight::layer(surface(ship,Glazing)->tag,7,p->gw,p->gh,1,310,140,325,155,true)==Displayed);
             else if (ship) assert(flight::layer(0xc6e6683b63ddb32eULL,1,64,64,3,31,31,580,400,true)==Displayed);
             else assert(flight::layer(parts[3].tag,1,256,128,15,1,1,639,462,true)==Displayed);
             assert(last.age==1 && last.plate.wide==wide);
@@ -200,11 +277,26 @@ class AllShipHuds(unittest.TestCase):
                 "/D_CRT_SECURE_NO_WARNINGS", f"/I{work}", f"/I{wgl.INCLUDE}", f"/I{wgl.HERE / 'renderer'}",
                 "driver.cpp", str(wgl.INCLUDE / "scene.cpp"), str(wgl.INCLUDE / "lettering.cpp"),
                 "opengl32.lib", "gdi32.lib", "user32.lib",
-            ], env=env, cwd=work, check=True, timeout=120)
+            ], env=env, cwd=work, check=True, timeout=240)
             for name in (*cabin.WIDE_PACKS, *cabin.WIDE_FULL_PACKS):
                 (work / name).write_bytes(cabin.pack_named(name))
             for name, (path, _) in CAB1.items():
                 (work / name).write_bytes(cabin.pack(path))
             for name, path in cabin.FULL_PACKS.items():
                 (work / name).write_bytes(cabin.pack_full(path))
-            subprocess.run([work / "driver.exe"], cwd=work, check=True, timeout=120)
+            from tools.studio.ocf_probe import retail
+            try:
+                with retail() as entries, (work / "cockpit.bin").open("wb") as output:
+                    for brightness in (67, 128):
+                        for sway in (False, True):
+                            for ship in range(len(ROSTER)):
+                                batches = retail_batches(entries, ship, brightness, sway)
+                                output.write(struct.pack("<I", len(batches)))
+                                for phase, _, key, mesh in batches:
+                                    output.write(struct.pack("<Q5I", *key, phase, len(mesh)))
+                                    for triangle in mesh:
+                                        output.write(struct.pack("<6f", *triangle))
+            except FileNotFoundError:
+                if (work / "cockpit.bin").exists():
+                    raise
+            subprocess.run([work / "driver.exe"], cwd=work, check=True, timeout=240)
