@@ -71,7 +71,7 @@ class Projection(unittest.TestCase):
                 if source in ("ORION.PAK", "DRONE.PAK", "EBEACON.PAK", "STARGATE.PAK"):
                     axis = 1 if source == "EBEACON.PAK" else 2
                     self.assertGreater(basis[axis, axis], .99*np.linalg.norm(basis[:, axis]))
-        self.assertEqual(total, 11159436)
+        self.assertEqual(total, 11272232)
         print("Max floating and fixed projection errors", errors)
 
 

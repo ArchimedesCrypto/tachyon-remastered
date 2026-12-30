@@ -55,12 +55,12 @@ The 78 candidates comprise 28 large hulls and transports and 50 small ships and 
 | [galspan_cruiser](../art/galspan_cruiser.json) | `GALSPAN_CRUISER` | 56,244 | 5,264 | 8 | 28,907,980 | 32 | 0 |
 | [galspan_destroyer](../art/galspan_destroyer.json) | `GALSPAN_DESTROYER` | 58,032 | 4,576 | 8 | 28,865,596 | 16 | 0 |
 | [galspan_miner](../art/galspan_miner.json) | — | 43,420 | 2,404 | 8 | 28,135,292 | 8 | 0 |
-| [hajod_barracuda](../art/hajod_barracuda.json) | `HAJOD_FIGHTER_2` | 23,612 | 2,576 | 8 | 16,001,604 | 1 | 0 |
+| [hajod_barracuda](../art/hajod_barracuda.json) | `HAJOD_FIGHTER_2` | 49,264 | 8,032 | 8 | 17,501,268 | 1 | 0 |
 | [hajod_fighter](../art/hajod_fighter.json) | `HAJOD_FIGHTER_1`, `HAJOD_FIGHTER_2` | 49,060 | 3,996 | 9 | 18,574,620 | 1 | 0 |
 | [haven](../art/haven.json) | `MEDICAL_FRIGATE` | 35,892 | 3,684 | 11 | 20,552,116 | 16 | 0 |
 | [heavy_freighter](../art/heavy_freighter.json) | `GENERIC_HEAVY_FREIGHTER` | 34,284 | 3,284 | 9 | 21,445,588 | 4 | 0 |
 | [ibis](../art/ibis.json) | `GALSPAN_FRIGATE` | 56,220 | 3,428 | 10 | 29,877,108 | 16 | 0 |
-| [independent_piranha](../art/independent_piranha.json) | — | 23,036 | 2,256 | 8 | 15,949,732 | 1 | 0 |
+| [independent_piranha](../art/independent_piranha.json) | — | 44,850 | 3,378 | 10 | 18,364,924 | 1 | 0 |
 | [light_freighter](../art/light_freighter.json) | `GENERIC_LIGHT_FREIGHTER` | 25,240 | 2,984 | 9 | 20,852,628 | 2 | 0 |
 | [luxury_liner](../art/luxury_liner.json) | `LUXURY_LINER` | 52,356 | 3,540 | 9 | 22,953,012 | 16 | 0 |
 | [manta_fighter](../art/manta_fighter.json) | `MANTA` | 37,524 | 2,672 | 8 | 17,820,428 | 1 | 0 |
@@ -68,7 +68,7 @@ The 78 candidates comprise 28 large hulls and transports and 50 small ships and 
 | [merc_dart](../art/merc_dart.json) | `INDEPENDENT_MERC_DART` | 21,334 | 2,456 | 8 | 16,984,964 | 1 | 0 |
 | [merc_piranha](../art/merc_piranha.json) | `INDEPENDENT_MERC_PIRANHA`, `TRAINING_FIGHTER` | 35,592 | 2,996 | 9 | 22,968,692 | 1 | 0 |
 | [minelayer_vessel](../art/minelayer_vessel.json) | `GENERIC_MINELAYER` | 3,624 | 1,072 | 9 | 28,645,580 | 1 | 0 |
-| [mineral_mining_vessel](../art/mineral_mining_vessel.json) | `GENERIC_MINETENDER` | 54,908 | 3,700 | 8 | 17,638,836 | 4 | 0 |
+| [mineral_mining_vessel](../art/mineral_mining_vessel.json) | `GENERIC_MINETENDER` | 99,712 | 8,152 | 8 | 20,203,444 | 4 | 0 |
 | [pirate_demon](../art/pirate_demon.json) | `DEMON_PIRATE_FIGHTER` | 63,114 | 5,458 | 8 | 19,148,076 | 1 | 0 |
 | [pirate_manta](../art/pirate_manta.json) | `SKAV_PIRATE_MANTA` | 60,534 | 5,242 | 8 | 19,058,684 | 1 | 0 |
 | [pirate_shrike](../art/pirate_shrike.json) | `RED_PIRATE_SHRIKE` | 59,542 | 5,294 | 8 | 18,980,396 | 1 | 0 |
@@ -76,7 +76,7 @@ The 78 candidates comprise 28 large hulls and transports and 50 small ships and 
 | [science_vessel](../art/science_vessel.json) | `SCIENCE_VESSEL` | 29,424 | 2,804 | 9 | 21,137,540 | 8 | 0 |
 | [shuttle_medium](../art/shuttle_medium.json) | `SHUTTLE_MEDIUM` | 89,140 | 3,112 | 9 | 23,572,148 | 1 | 0 |
 | [shuttle_small](../art/shuttle_small.json) | `SHUTTLE_SMALL` | 30,440 | 2,556 | 10 | 20,571,804 | 1 | 0 |
-| [sistine_barge](../art/sistine_barge.json) | — | 70,248 | 5,248 | 8 | 18,534,676 | 4 | 0 |
+| [sistine_barge](../art/sistine_barge.json) | — | 59,314 | 5,796 | 21 | 32,277,660 | 4 | 0 |
 | [sol_shuttle_exile](../art/sol_shuttle_exile.json) | `SOL_SHUTTLE_EXILE_CINEMATIC` | 62,562 | 7,512 | 11 | 19,355,004 | 1 | 0 |
 | [spy_probe](../art/spy_probe.json) | `SPY_PROBE` | 6,724 | 836 | 9 | 28,778,764 | 1 | 0 |
 | [star_patrol_capital](../art/star_patrol_capital.json) | `STAR_PATROL_CAPITAL_SHIP` | 117,772 | 7,770 | 10 | 27,118,132 | 32 | 0 |
