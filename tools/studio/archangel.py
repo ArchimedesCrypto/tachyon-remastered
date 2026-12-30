@@ -15,7 +15,6 @@ from .galspan import Hull, Spar, Surface, Yard, across, along, box2, plan, strip
 from .sable import mix
 from .wings import clamp, ease, trace
 
-# Four engines at odd halves of one tile, so the light map is centered on each.
 PITCH = 0.62
 AXIS = 0.19
 TILING = {"Ceramic": 0.24, "Titanium": 0.27, "Lagoon": 0.22, "Signal": 1 / PITCH}
@@ -23,7 +22,7 @@ TILING = {"Ceramic": 0.24, "Titanium": 0.27, "Lagoon": 0.22, "Signal": 1 / PITCH
 
 def dress(paints):
     """Worn silver alloy, cool gunmetal and patchy teal for this hull. Runs inside Blender."""
-    weather(paints, 73019, (PITCH, AXIS))
+    weather(paints, 73019, palette=("757577", "424243", "2a4752"))
 
 
 FUSELAGE = Hull(
@@ -424,7 +423,7 @@ def housings(k):
     )
     for s in (-1, 1):
         k.group = "04 Intake housings"
-        k.spar("Ceramic", beam, s)
+        k.spar("Ceramic", beam, s, plating=0.018)
         for a, b, key in ((86.2, 108.0, "fore"), (109.3, 118.5, "mid"), (119.8, 137.8, "aft")):
             k.clad("Ceramic", beam, s, a, b, f"housing {key} {s}", (1, 2, 3, 4, 5), 1.3, 0.35)
         for a, b in ((108.0, 109.3), (118.5, 119.8)):
@@ -661,8 +660,8 @@ def body(k):
 
     k.group = "09 Engines"
     for s in (-1, 1):
-        k.bell(s * PITCH / 2, AXIS, 0.225, 183.2, 0.62, 36)
-        k.bell(s * PITCH * 1.5, AXIS, 0.170, 182.4, 0.50, 32)
+        k.bell(s * PITCH / 2, AXIS, 0.225, 183.2, 0.62, 36, idle=True)
+        k.bell(s * PITCH * 1.5, AXIS, 0.170, 182.4, 0.50, 32, idle=True)
 
 
 def scoops(k):
@@ -678,7 +677,7 @@ def scoops(k):
     )
     for s in (-1, 1):
         k.group = "10 Stub scoops"
-        k.spar("Ceramic", beam, s)
+        k.spar("Ceramic", beam, s, plating=0.018)
         k.clad("Ceramic", beam, s, 137.6, 173.2, f"scoop {s}", range(1, 8), 1.0, 0.45)
         k.clad("Ceramic", beam, s, 161.8, 173.2, f"cone {s}", (0,), 1.0, 0)
         base = beam.ring(137.4)
@@ -748,7 +747,7 @@ def blades(k):
             if not k.fine:
                 line = [a, b, c, d]
             ring = [(s * across(x), along(y), lune(x, y) - sink) for x in line]
-            rings.append(ring + [(s * across(x), along(y), z) for x, z in reversed(keel(y))])
+            rings.append(ring + [(s * across(x), along(y), z - (0 if k.fine else 0.018)) for x, z in reversed(keel(y))])
         k.loft("Ink", rings)
         top = BLADE.flip(s)
         inner, outer = ([(y, x + d) for y, x in t] for t, d in ((FIELD_IN, -0.12), (FIELD_OUT, 0.12)))

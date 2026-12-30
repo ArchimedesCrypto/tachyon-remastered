@@ -14,8 +14,6 @@ from math import pi, sin
 from .galspan import Hull, Spar, Surface, Vane, Yard, across, along, plan, strip, weather
 from .wings import clamp, ease, trace
 
-# The booms sit three tiles outboard and one below the inner pair, so one light map is centered
-# on all four exhausts.
 PITCH = 0.912
 AXIS = -0.21
 BOOM = 3.5 * PITCH
@@ -24,7 +22,7 @@ TILING = {"Ceramic": 0.24, "Titanium": 0.27, "Lagoon": 0.22, "Signal": 1 / PITCH
 
 def dress(paints):
     """Worn silver alloy, cool gunmetal and patchy teal for this hull. Runs inside Blender."""
-    weather(paints, 58313, (PITCH, AXIS))
+    weather(paints, 58313, palette=("777778", "434345", "304a54"))
 
 
 FUSELAGE = Hull(
@@ -177,7 +175,7 @@ def fuselage(k):
     stations = [25.4, 28, 33, 38, 44, 52, 62, 72, 84, 93, 106, 118, 127, 130.6]
     if k.fine:
         stations = sorted({*stations, 26.5, 30.5, 35.5, 41, 48, 57, *range(63, 84, 2), 78, 99, 112})
-    k.body(FUSELAGE, stations, [(61.6, 3.2), *GREENHOUSE[1:4]], 0.84)
+    k.body(FUSELAGE, stations, [(61.6, 3.2), *GREENHOUSE[1:4]], 0.84, far_segments=14)
     deck = FUSELAGE.deck
 
     def side(y):
@@ -300,15 +298,15 @@ def greenhouse(k):
     for s in (-1, 1):
         inner, outer = [(y, s * (w - 0.12)) for y, w in GREENHOUSE], [(y, s * w) for y, w in bed]
         k.drape("Ink", deck, strip(61.2, 71.6, inner, outer), 0.040, 0.12, coarse=(1, 2), edge=0.006)
-        k.drape("Glass", deck, pane(62.2, 70.5, s * 0.09, s), 0.030, 0.12, coarse=(1, 1), depth=0.016)
-        k.drape("Ceramic", deck, pane(71.9, 80.6, s * 0.07, s * 0.98), 0.050, 0.12, coarse=(1, 1), edge=0.012)
+        k.drape("Glass", deck, pane(62.2, 70.5, s * 0.09, s), 0.030, 0.12, coarse=(3, 2), depth=0.016)
+        k.drape("Ceramic", deck, pane(71.9, 80.6, s * 0.07, s * 0.98), 0.050, 0.12, coarse=(3, 2), edge=0.012)
         k.drape(
             "Ceramic",
             deck,
             pane(91.4, 106.6, s * 0.07, s * 0.98, 3.6),
             0.050,
             0.12,
-            coarse=(1, 1),
+            coarse=(3, 2),
             edge=0.012,
         )
         k.drape("Glass", deck, pane(107.6, 118.8, s * 0.09, s * 0.95), 0.042, 0.12, coarse=(1, 2), depth=0.016)
@@ -320,8 +318,8 @@ def greenhouse(k):
                 k.bolt(deck, s * 4.6, y, 0.052)
     k.drape("Ceramic", deck, pane(62.2, 71, -0.075, 0.075), 0.046, 0.12, coarse=(1, 1), edge=0.008)
     for a, b in ((61.4, 62.3), (70.5, 71.6), (106.6, 107.6)):
-        k.drape("Ceramic", deck, pane(a, b, -0.99, 0.99), 0.044, 0.10, coarse=(2, 1), edge=0.008)
-    k.drape("Ceramic", deck, pane(81, 90.8, -0.98, 0.98, 0, 3.5), 0.050, 0.12, coarse=(2, 1), edge=0.014)
+        k.drape("Ceramic", deck, pane(a, b, -0.99, 0.99), 0.044, 0.10, coarse=(6, 1), edge=0.008)
+    k.drape("Ceramic", deck, pane(81, 90.8, -0.98, 0.98, 0, 3.5), 0.050, 0.12, coarse=(6, 1), edge=0.014)
     k.drape("Titanium", deck, pane(107.6, 118.8, -0.075, 0.075), 0.050, 0.12, coarse=(1, 1), edge=0.006)
     for i in range(4 if k.fine else 0):
         k.drape("Ink", deck, strip(84 + i * 1.3, 84.6 + i * 1.3, -1.6, 1.6), 0.054, 0.1, depth=0.03)
@@ -341,7 +339,7 @@ def intakes(k):
         ]
     )
     for s in (-1, 1):
-        k.spar("Ceramic", beam, s)
+        k.spar("Ceramic", beam, s, plating=0.018)
         k.clad("Ceramic", beam, s, 62.8, 81, f"intake {s}", (1, 2, 3, 4), 9, 0)
         ramp = beam.facet(0).flip(s)
         plates = [(a, b, 0.70, 1.0) for a, b in ((62.8, 66), (66, 72), (72, 77), (77, 80.4))]
@@ -438,7 +436,7 @@ def canards(k):
     cuts = (6.8, 13.5, 20, 28.5, 36, 44.2) if k.fine else (6.8, 28.5, 44.2)
     for s in (-1, 1):
         k.group = "04 Canards"
-        k.vane("Ceramic", CANARD, s)
+        k.vane("Ceramic", CANARD, s, plating=0.014)
         top, under = CANARD.top.flip(s), CANARD.under.flip(s)
         for a, b in zip(cuts, cuts[1:]):
             fore = panel(a, b, chord(0.03), at(CANARD, FLASH, -0.12))
@@ -462,7 +460,7 @@ def canards(k):
                 (62.4, 0.95, 0.07),
             )
             body = Spar([(y + back, x - w, x + w, z - h, z + h, 0.5 * h) for y, w, h in rows])
-            k.spar("Ceramic", body, s)
+            k.spar("Ceramic", body, s, plating=0.011)
             if not k.fine:
                 k.drape("Lagoon", body.facet(2).flip(s), strip(45 + back, 57 + back, 0, 1), 0.012, 9, coarse=(1, 1))
             for i, paint in enumerate(["Ceramic"] * 2 + ["Lagoon"] * 5 + ["Ceramic"]):
@@ -483,7 +481,7 @@ def body(k):
     k.group = "06 Body frame"
     columns = sorted({*(-x for x, *_ in RIM if x), *(-x for x in range(4, 46, 2))})
     if not k.fine:
-        columns = [-46.4, -37, -35.5, -30, -25, -18.5, -14.3, -8]
+        columns = [-46.4, -40, -38, -36, -35.5, -30, -25, -18, -14.3, -10, -8]
     columns = [*columns, 0, *(-x for x in reversed(columns))]
     n = 26 if k.fine else 6
     top, bottom = [], []
@@ -644,7 +642,7 @@ def body(k):
                 0.022,
                 0.22,
                 0.4,
-                coarse=(1, 3),
+                coarse=(2, 3),
                 depth=0.04,
             )
 
@@ -718,7 +716,7 @@ def tail(k):
         k.spar("Ceramic", cowl, s)
         k.clad("Ceramic", cowl, s, 134, 156.6, f"cowl {s}", (1, 2, 3, 4, 5), 1.0, 0.7)
         k.clad("Titanium", cowl, s, 124.5, 134, f"fairing {s}", (2, 3, 4), 1.0, 0.0)
-        k.bell(s * PITCH / 2, AXIS, 0.36, 163.6, 0.92, 40)
+        k.bell(s * PITCH / 2, AXIS, 0.36, 163.6, 0.92, 40, idle=True)
 
 
 def booms(k):
@@ -737,7 +735,7 @@ def booms(k):
     )
     for s in (-1, 1):
         k.group = "13 Booms"
-        k.spar("Ceramic", beam, s)
+        k.spar("Ceramic", beam, s, plating=0.018)
         for a, b, key in ((60.2, 88, "fore"), (88, 154.4, "aft")):
             k.clad("Ceramic", beam, s, a, b, f"{key} {s}", (0, 1, 3, 4, 5, 6, 7), 1.5, 0.35)
         k.clad("Ceramic", beam, s, 60.2, 69, f"chin {s}", (2,), 9, 0)
@@ -757,14 +755,15 @@ def booms(k):
             k.drape("Ink", roof, strip(62.0, 67.6, 0.20, 0.80), 0.026, 9, depth=0.03)
             k.drape("Titanium", roof, strip(62.5, 67.1, 0.25, 0.75), 0.034, 9, depth=0.03, edge=0.006)
         k.group = "14 Boom engines"
-        k.bell(s * BOOM, z0, 0.265, 159.6, 0.72, 36)
+        k.box("Signal", (s * BOOM, along(145), z0 + 0.37), (0.06, 0.14, 0.04))
+        k.bell(s * BOOM, z0, 0.265, 159.6, 0.72, 36, idle=True)
 
 
 def wings(k):
     cuts = (49.4, 55, 62, 69, 75.5, 81) if k.fine else (49.4, 62, 69, 81)
     for s in (-1, 1):
         k.group = "15 Swept wings"
-        k.vane("Ceramic", WING, s)
+        k.vane("Ceramic", WING, s, plating=0.018)
         top, under = WING.top.flip(s), WING.under.flip(s)
         lead = [(row[0], row[1] + 1.15) for row in WING.table]
         for a, b in zip(cuts, cuts[1:]):

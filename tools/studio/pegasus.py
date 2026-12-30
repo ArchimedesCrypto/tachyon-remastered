@@ -14,8 +14,6 @@ from math import cos, pi, radians, sin
 from .galspan import Hull, Spar, Surface, Yard, across, along, box2, circle, curve, plan, strip, weather
 from .wings import clamp, trace
 
-# The pods sit four tiles outboard and one tile below the main exhausts, so one light map is
-# centered on all four.
 PITCH = 0.96
 AXIS = -0.19
 TILING = {"Ceramic": 0.24, "Titanium": 0.27, "Lagoon": 0.22, "Signal": 1 / PITCH}
@@ -23,7 +21,7 @@ TILING = {"Ceramic": 0.24, "Titanium": 0.27, "Lagoon": 0.22, "Signal": 1 / PITCH
 
 def dress(paints):
     """Worn silver alloy, cool gunmetal and patchy teal for this hull. Runs inside Blender."""
-    weather(paints, 21157, (PITCH, AXIS))
+    weather(paints, 21157, palette=("76757a", "444344", "385f6f"), trim="7c6232")
 
 
 FUSELAGE = Hull(
@@ -683,10 +681,10 @@ def tail(k):
         ]
     )
     for s in (-1, 1):
-        k.spar("Ceramic", cowl, s)
+        k.spar("Ceramic", cowl, s, plating=0.018)
         k.clad("Ceramic", cowl, s, 172, 203, f"cowl {s}", (0, 1, 2, 3, 4), 1.0, 0.7)
         k.clad("Titanium", cowl, s, 158.5, 172, f"bay {s}", (3, 4), 1.0, 0.4)
-        k.bell(s * PITCH / 2, AXIS, 0.37, 210.2, 0.95, 40)
+        k.bell(s * PITCH / 2, AXIS, 0.37, 210.2, 0.95, 40, idle=True)
         k.box("Signal", (s * across(11.0), along(200), 0.02), (0.05, 0.18, 0.05), 0.004)
 
 
@@ -697,15 +695,16 @@ def fin(k, s, spot, angle, outline, badge=None):
     normal = (-s * sin(q), 0.0, cos(q))
     frame = (spot, (0.0, 1.0, 0.0), reach, normal)
     k.pad("Ceramic", frame, outline, -0.045, 0.045)
-    if not k.fine:
-        if badge:
-            y, h = badge
-            shape = [(y + 1.0 * u, h + 1.5 * v) for u, v in circle(0.13, 6)]
-            k.pad("Lagoon", frame, shape, -0.055, 0.055)
-        return
     cx = sum(u for u, _ in outline) / len(outline)
     cy = sum(v for _, v in outline) / len(outline)
     inner = [(cx + (u - cx) * 0.80, cy + (v - cy) * 0.84) for u, v in outline]
+    if not k.fine:
+        k.pad("Ceramic", frame, inner, -0.058, 0.058)
+        if badge:
+            y, h = badge
+            shape = [(y + u + 0.25 * v, h + 1.6 * v) for u, v in circle(0.13, 8)]
+            k.pad("Lagoon", frame, shape, -0.070, 0.070)
+        return
     k.pad("Ink", frame, [(cx + (u - cx) * 0.84, cy + (v - cy) * 0.87) for u, v in outline], -0.049, 0.049)
     k.pad("Ceramic", frame, inner, -0.058, 0.058)
     if badge:
@@ -768,7 +767,7 @@ def pods(k):
             return surface
 
         core = [(178.9, 0.17), (180.4, 0.26), (182.8, 0.325), (204, 0.335), (209.4, 0.30)]
-        profile = [(along(y) - along(196), r if k.fine else r + 0.03) for y, r in core]
+        profile = [(along(y) - along(196), r if k.fine else r + 0.040) for y, r in core]
         k.lathe("Ink" if k.fine else "Ceramic", (x, along(196), z0), "y", profile, 32, 0, False)
         sectors = 8 if k.fine else 0
         for low, high in ((179.0, 182.4), (184.2, 194.6), (194.8, 210.4)):
@@ -781,7 +780,7 @@ def pods(k):
             for u in (0.02, 0.14, 0.36, 0.48, 0.64, 0.86):
                 k.drape("Ink", skin, strip(188, 205, u - 0.018, u + 0.018), 0.024, 0.3, depth=0.03)
                 k.drape("Lagoon", skin, strip(193.4, 200.6, u - 0.008, u + 0.008), 0.032, 0.3, depth=0.03)
-        k.bell(x, z0, 0.285, 213.6, 0.75, 36)
+        k.bell(x, z0, 0.285, 213.6, 0.75, 36, idle=True)
         here = (x, along(196), z0)
         k_up = [(-0.78, 0.30), (0.62, 0.30), (0.78, 0.62), (0.80, 1.66), (0.70, 1.72), (0.02, 0.78)]
         fin(k, s, here, 82, k_up, (0.52, 0.98))
