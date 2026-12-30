@@ -244,36 +244,38 @@ void main() {
 
 bool authoritativeReady() { return api.createShader && prepareLive(); }
 
-unsigned drawAuthoritative(const engine_bridge::Instance& i) {
+unsigned AuthoritativeBatch::submit(const engine_bridge::Instance& i) {
     const auto& p=i.propulsion;
     if (!p.valid || (!p.boost && p.brightness<=0)) return 0;
     Cluster c=authoritativeCluster(i);
     if (!c.count || !authoritativeReady()) return 0;
     double power=p.boost ? 1. : std::fmin(1.,p.brightness/129.);
     double gain=std::sqrt(power)*(.75+.25*p.intensity/255.)*(p.boost ? 1.45 : .85);
-    GLint previous;
-    const GLboolean srgb=glIsEnabled(GL_FRAMEBUFFER_SRGB);
-    glGetIntegerv(GL_CURRENT_PROGRAM,&previous);
-    glPushAttrib(GL_ALL_ATTRIB_BITS);
-    glMatrixMode(GL_MODELVIEW);
-    glPushMatrix();
-    glLoadIdentity();
+    if (!active) {
+        active=true;
+        srgb=glIsEnabled(GL_FRAMEBUFFER_SRGB);
+        glGetIntegerv(GL_CURRENT_PROGRAM,&previous);
+        glPushAttrib(GL_ALL_ATTRIB_BITS);
+        glMatrixMode(GL_MODELVIEW);
+        glPushMatrix();
+        glLoadIdentity();
+        glEnable(GL_CLIP_PLANE0);
+        glEnable(GL_CLIP_PLANE1);
+        glDisable(GL_CULL_FACE);
+        glDisable(GL_ALPHA_TEST);
+        glDisable(GL_POLYGON_OFFSET_FILL);
+        glDisable(GL_COLOR_SUM);
+        glDisable(GL_FRAMEBUFFER_SRGB);
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LEQUAL);
+        glDepthMask(GL_FALSE);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE);
+        api.use(live.program);
+    }
     GLdouble front[]={0,0,1,-i.nearZ},back[]={0,0,-1,i.farZ};
     glClipPlane(GL_CLIP_PLANE0,front);
     glClipPlane(GL_CLIP_PLANE1,back);
-    glEnable(GL_CLIP_PLANE0);
-    glEnable(GL_CLIP_PLANE1);
-    glDisable(GL_CULL_FACE);
-    glDisable(GL_ALPHA_TEST);
-    glDisable(GL_POLYGON_OFFSET_FILL);
-    glDisable(GL_COLOR_SUM);
-    glDisable(GL_FRAMEBUFFER_SRGB);
-    glEnable(GL_DEPTH_TEST);
-    glDepthFunc(GL_LEQUAL);
-    glDepthMask(GL_FALSE);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA,GL_ONE);
-    api.use(live.program);
     set(live.lens,{i.cx,i.cy,i.focal});
     set(live.limits,{i.nearZ,i.farZ,0});
     unsigned submitted=0;
@@ -296,11 +298,20 @@ unsigned drawAuthoritative(const engine_bridge::Instance& i) {
         }
         ++submitted;
     }
+    return submitted;
+}
+
+AuthoritativeBatch::~AuthoritativeBatch() {
+    if (!active) return;
     api.use(previous);
     glPopMatrix();
     glPopAttrib();
     if (srgb) glEnable(GL_FRAMEBUFFER_SRGB);
-    return submitted;
+}
+
+unsigned drawAuthoritative(const engine_bridge::Instance& i) {
+    AuthoritativeBatch batch;
+    return batch.submit(i);
 }
 
 void release() {

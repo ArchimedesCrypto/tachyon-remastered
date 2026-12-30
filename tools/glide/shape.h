@@ -104,12 +104,13 @@ inline bool geometry(Input& input, Level& level, uint32_t budget, size_t maps) {
     return glass <= 1 && glass < count;
 }
 
-inline bool parse(const uint8_t* bytes, size_t size, Model& result) {
+template<class Checksum>
+inline bool parse(const uint8_t* bytes, size_t size, Model& result, Checksum checksum) {
     if (!bytes || size <= sizeof(Header) || size > sizeof(Header) + limit) return false;
     Input input{bytes, size};
     Header h;
     if (!input.read(&h, sizeof(h)) || std::memcmp(h.magic, "SHP1", 4) ||
-        h.size != input.remaining || transport::checksum(input.cursor, h.size) != h.checksum) return false;
+        h.size != input.remaining || checksum(input.cursor, h.size) != h.checksum) return false;
     Model next = {};
     next.crc = h.checksum;
     uint32_t count = 0;
@@ -127,5 +128,26 @@ inline bool parse(const uint8_t* bytes, size_t size, Model& result) {
         next.levels[0].parts.size() != next.levels[1].parts.size() || input.remaining) return false;
     result = std::move(next);
     return true;
+}
+
+inline bool parse(const uint8_t* bytes, size_t size, Model& result) {
+    return parse(bytes,size,result,transport::checksum);
+}
+
+// Logical RGBA8 mip chains plus both levels of vertex and index buffers.
+inline uint64_t gpuBytes(const Model& model) {
+    uint64_t total=0;
+    for (const auto& map:model.maps) {
+        unsigned w=map.width,h=map.height;
+        for (;;) {
+            total+=4ull*w*h;
+            if (w==1 && h==1) break;
+            w=w>1 ? w/2 : 1;
+            h=h>1 ? h/2 : 1;
+        }
+    }
+    for (const auto& level:model.levels) for (const auto& part:level.parts)
+        total+=part.vertices.size()*sizeof(Vertex)+part.indices.size()*sizeof(uint32_t);
+    return total;
 }
 } // namespace shape

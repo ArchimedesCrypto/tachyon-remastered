@@ -41,7 +41,7 @@ bool replaced();
 const char* playerShipPak();
 // Placement can also be linked alone for the pure-Glide renderer.
 struct FrameClaims {
-    const char* paths[12];
+    const char* paths[32];
     unsigned count;
     bool enabled;
 };
@@ -61,4 +61,18 @@ inline bool replacedThisFrame(const char* path) {
     for (unsigned j=0;j<frame.count;++j) if (!std::strcmp(frame.paths[j],path)) return true;
     return false;
 }
+}
+
+namespace drive {
+// Lazily entered on the first drawable cluster in a camera pass.
+class AuthoritativeBatch {
+    int previous=0;
+    bool active=false,srgb=false;
+public:
+    AuthoritativeBatch()=default;
+    AuthoritativeBatch(const AuthoritativeBatch&)=delete;
+    AuthoritativeBatch& operator=(const AuthoritativeBatch&)=delete;
+    unsigned submit(const engine_bridge::Instance&);
+    ~AuthoritativeBatch();
+};
 }
