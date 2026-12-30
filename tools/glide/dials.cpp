@@ -1313,7 +1313,7 @@ bool draw(const materials::Key& key, const TVertexStruct* v, const TColorStruct*
         return ok;
     }
     if (canopy::courierView()) return courierDraw(key,v,c,count);
-    if (boraActive || (!seen && key.tag==bora::wipe)) return boraDraw(key,v,c,count);
+    if (boraActive || (!seen && bora::supported(key))) return boraDraw(key,v,c,count);
     if (count > 20) return false;
     const auto* ship=profile(key);
     const Sheet id = ship && ship->icon<Cutlass ? Ship : sheet(key);
