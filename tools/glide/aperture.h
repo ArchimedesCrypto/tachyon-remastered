@@ -171,7 +171,11 @@ inline bool chartFits(Pass p,const light::Bounds& b) {
                b.dx.width()<=.18 && b.dy.width()<=.18;
     return p==Girder && b.v.lo>=-32 && b.v.hi<=32;
 }
-inline Effect identify(const materials::Key& k,long n,bool blended,bool depthWrite=false) {
+// Offline catalog checks use the measured palette. Live P8 uploads may
+// have a brightness-adjusted palette with no standalone PAL to reverse.
+enum class PaletteSource { Catalog, Live };
+inline Effect identify(const materials::Key& k,long n,bool blended,bool depthWrite=false,
+                       PaletteSource source=PaletteSource::Catalog) {
     if (depthWrite) {
         if (!blended || n<1 || n>96) return {};
         const auto key=light::overlay(k);
@@ -181,8 +185,8 @@ inline Effect identify(const materials::Key& k,long n,bool blended,bool depthWri
         return {};
     }
     if (k.format!=5 || n<=0) return {};
-    // Each WRPTUBE2 layer has 552 faces before clipping.
-    if (blended && k.palette==0xf13837bb && k.height==64 && n<=552 &&
+    // Each WRPTUBE2 layer has 552 faces before clipping. Allow split edge triangles.
+    if (blended && k.palette==0xf13837bb && k.height==64 && n<=1024 &&
         (k.width==64 || k.width==32)) {
         Effect fx=k.width==64 ? cycle(Tunnel,k.tag,wall2) : cycle(Wake,k.tag,zap2);
         fx.wrappedTunnel=fx.pass!=Other;
@@ -197,20 +201,21 @@ inline Effect identify(const materials::Key& k,long n,bool blended,bool depthWri
     if (k.palette==0x5f9810d2 && n<=32 && k.height==64 &&
         ((k.width==128 && k.tag==0x2f283b2b12a36b33ULL) ||
          (k.width==64 && k.tag==0xca48d09a80219ec8ULL))) return {Flood};
+    if (k.palette && k.width==k.height && n<=64) {
+        const bool live=source==PaletteSource::Live;
+        if (k.width==32 && (live || k.palette==0x4921afa9)) {
+            for (uint64_t tag : embers) if (tag==k.tag) return {Cinder};
+        }
+        for (const auto& key : transients) {
+            const bool adjusted=live && key.pass>=Blast && key.pass<=Stream;
+            if (key.tag==k.tag && key.extent==k.width && (adjusted || key.palette==k.palette))
+                return {key.pass};
+        }
+    }
     if (k.palette==0x4fb6b27c && k.width==64 && k.height==64) {
         if (k.tag==0xdd961d72f20c81d8ULL && n>=32 && n<=160) return {Shell};
         if (n==8) for (uint64_t key : fronts) if (key==k.tag) return {Front};
         return {};
-    }
-    if (k.width==k.height && n<=64) {
-        if (k.palette==0x4921afa9 && k.width==32) {
-            for (uint64_t key : embers)
-                if (key==k.tag) return {Cinder};
-            return {};
-        }
-        for (const auto& key : transients)
-            if (key.tag==k.tag && key.palette==k.palette && key.extent==k.width)
-                return {key.pass};
     }
     if (k.palette==0x9c3414d7 && k.width==32 && k.height==32) {
         const Effect wall=cycle(Tunnel,k.tag,outer);

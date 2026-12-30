@@ -9,7 +9,9 @@ namespace scene {
 Api api = {};
 
 bool Api::load() {
-    return entry(genFramebuffers, "glGenFramebuffers") &&
+    // A failed lookup must never leave a partially usable shader API.
+    if (setMatrix) return true;
+    const bool ready = entry(genFramebuffers, "glGenFramebuffers") &&
            entry(bindFramebuffer, "glBindFramebuffer") &&
            entry(attach, "glFramebufferTexture2D") &&
            entry(check, "glCheckFramebufferStatus") &&
@@ -34,6 +36,8 @@ bool Api::load() {
            entry(setVector, "glUniform3f") &&
            entry(setColor, "glUniform4f") &&
            entry(setMatrix, "glUniformMatrix4fv");
+    if (!ready) *this = {};
+    return ready;
 }
 
 GLuint Api::shader(GLenum type, const char* source) const {
