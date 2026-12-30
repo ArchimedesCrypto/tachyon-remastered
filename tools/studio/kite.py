@@ -170,7 +170,8 @@ class Assembly(Kit):
         # every part, including the service panels, before building Blender meshes.
         points = [(-x, y, z) for x, y, z in vertices]
         # Bend the complete blade, including its paint, fasteners and lower armor.
-        if self.group in {"07 Port scythe", "09 Port gun", "19 Lower wings"}:
+        # The gun and its mount stay rigid on the muzzle anchor.
+        if self.group in {"07 Port scythe", "19 Lower wings"}:
             points = [
                 (x + 0.19 * ease((-y - 2.55) / 1.65) * ease((y + 7.4) / 1.9) * ease(-x / 2), y, z)
                 for x, y, z in points

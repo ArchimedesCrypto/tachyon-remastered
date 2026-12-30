@@ -10,6 +10,21 @@ from tools.studio import kite, library
 
 @unittest.skipUnless(find_spec("PIL"), "Embedded maps need Pillow")
 class KitePolishTests(unittest.TestCase):
+    def test_weathered_enamel_mean(self):
+        from PIL import Image, ImageStat
+
+        folder = library.location(library.specification("kite"), library.BUNDLED)
+        for level in ("near", "far"):
+            with self.subTest(level=level):
+                doc, blob = unpack_glb((folder / f"{level}.glb").read_bytes())
+                image = next(i for i in doc["images"] if i["name"] == "Lagoon base")
+                view = doc["bufferViews"][image["bufferView"]]
+                start = view.get("byteOffset", 0)
+                with Image.open(BytesIO(blob[start : start + view["byteLength"]])) as paint:
+                    stats = ImageStat.Stat(paint.convert("RGB"))
+                    self.assertEqual(tuple(map(round, stats.mean)), (38, 74, 87))
+                    self.assertGreater(min(stats.stddev), 0)
+
     def test_outward_crests_on_both_shoulders(self):
         from PIL import Image
 

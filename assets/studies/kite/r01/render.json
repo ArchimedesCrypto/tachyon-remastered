@@ -1,0 +1,23 @@
+{
+  "plates": {
+    "sheet": [
+      "hero",
+      "top",
+      "side",
+      "bow",
+      "aft"
+    ],
+    "turnaround": [
+      "quarter",
+      "rear",
+      "belly",
+      "hero"
+    ]
+  },
+  "projection": "orthographic",
+  "renderer": "Blender 3.3 Cycles",
+  "samples": 4,
+  "source": "near.glb",
+  "top": "Nose up, port left",
+  "wireframe": "quarter"
+}

@@ -1,0 +1,133 @@
+{
+  "map_reductions": 0,
+  "models": {
+    "far": {
+      "batches": 9,
+      "bytes": 3842900,
+      "materials": [
+        "Ceramic",
+        "Copper",
+        "Drive",
+        "Glass",
+        "Ink",
+        "Lagoon",
+        "Pearl",
+        "Signal",
+        "Titanium"
+      ],
+      "maximum": [
+        6.257999897003174,
+        1.3108292818069458,
+        11.619999885559082
+      ],
+      "minimum": [
+        -5.340000152587891,
+        -1.0,
+        -6.75
+      ],
+      "sha256": "eaa7edd06a41fde9022f51f88a6d5a1c2d3917fb189ff329e3b76d533e584942",
+      "textures": {
+        "Ceramic base": {
+          "height": 512,
+          "sha256": "9fae11f058f825567f0c1779306e8b161f14ff9e763541a8f1762001ae8a4720",
+          "width": 512
+        },
+        "Drive phosphor": {
+          "height": 32,
+          "sha256": "d0fdc6e395e2707b12bcd7f6b47b7786b2f038acc43611ff5f2151365d4e3676",
+          "width": 32
+        },
+        "Lagoon base": {
+          "height": 1024,
+          "sha256": "3586105aba6107504f27aa451db8deb5ca78ccdad320cc6eb71214c93c559be8",
+          "width": 1024
+        },
+        "Rolled alloy MR": {
+          "height": 1024,
+          "sha256": "4351110c89ab781aa0c72d45f1afa655e8db5ae2ac316ce83004b761380522bb",
+          "width": 1024
+        },
+        "Signal phosphor": {
+          "height": 32,
+          "sha256": "06076275668e1e417a35bb040c905c0a751e96c51eb76e2e8d534ad9165a5d22",
+          "width": 32
+        },
+        "Titanium base": {
+          "height": 1024,
+          "sha256": "b5be43c1bdbec42a43853234cb46a626531cd33056a3b30a7ea39ad6a6e33385",
+          "width": 1024
+        }
+      },
+      "triangles": 8884,
+      "vertices": 11757
+    },
+    "near": {
+      "batches": 9,
+      "bytes": 8988272,
+      "materials": [
+        "Ceramic",
+        "Copper",
+        "Drive",
+        "Glass",
+        "Ink",
+        "Lagoon",
+        "Pearl",
+        "Signal",
+        "Titanium"
+      ],
+      "maximum": [
+        6.26300048828125,
+        1.3108292818069458,
+        11.619999885559082
+      ],
+      "minimum": [
+        -5.340000152587891,
+        -1.0,
+        -6.75
+      ],
+      "sha256": "413d1198824b008328b33d0beeeff1251af707b8233748590e7a49b1ea15eb5b",
+      "textures": {
+        "Ceramic base": {
+          "height": 512,
+          "sha256": "9fae11f058f825567f0c1779306e8b161f14ff9e763541a8f1762001ae8a4720",
+          "width": 512
+        },
+        "Drive phosphor": {
+          "height": 32,
+          "sha256": "d0fdc6e395e2707b12bcd7f6b47b7786b2f038acc43611ff5f2151365d4e3676",
+          "width": 32
+        },
+        "Lagoon base": {
+          "height": 1024,
+          "sha256": "3586105aba6107504f27aa451db8deb5ca78ccdad320cc6eb71214c93c559be8",
+          "width": 1024
+        },
+        "Rolled alloy MR": {
+          "height": 1024,
+          "sha256": "4351110c89ab781aa0c72d45f1afa655e8db5ae2ac316ce83004b761380522bb",
+          "width": 1024
+        },
+        "Signal phosphor": {
+          "height": 32,
+          "sha256": "06076275668e1e417a35bb040c905c0a751e96c51eb76e2e8d534ad9165a5d22",
+          "width": 32
+        },
+        "Titanium base": {
+          "height": 1024,
+          "sha256": "b5be43c1bdbec42a43853234cb46a626531cd33056a3b30a7ea39ad6a6e33385",
+          "width": 1024
+        }
+      },
+      "triangles": 112260,
+      "vertices": 143384
+    }
+  },
+  "near_far_iou_2048": {
+    "front": 0.9859427255304412,
+    "hero": 0.9907730895445785,
+    "rear": 0.9861992459951462,
+    "side": 0.9888224659197382,
+    "top": 0.9942437802335451
+  },
+  "shp1_bytes": 20059076
+}
