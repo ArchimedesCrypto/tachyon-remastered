@@ -5,6 +5,7 @@ import os
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -12,6 +13,7 @@ from tachyon.inventory import locate
 from tests.test_ocf_starbases_a import blocked
 from tests.test_renderer import HERE, compile_fixture
 from tools.glide import model, registry
+from tools.studio import cinematics_stations as cinema
 from tools.studio import library, ocf_probe as probe
 from tools.studio.starbase_docks import bays, STATIONS
 
@@ -44,6 +46,8 @@ def corridors(name, local):
         yield box(-245, 900, 18)
     if name == "sol_starbase":
         yield box(-450, -48, 22)
+        yield x, 95 - x, y + 14, 12 - y, z + 270, -115 - z
+        yield x - 37, 95 - x, y + 18, 12 - y, z + 270, -115 - z
     if name == "bora_station":
         yield box(-202, 900, 27)
 
@@ -67,6 +71,142 @@ def pavement(tris, stations, ceiling, skip_markers=False):
     return np.where((t >= 0) & (t <= 1) & (heights < ceiling), heights, -np.inf).max(1)
 
 
+def sightline(tri, a, b):
+    """Two-sided segment/triangle test, with the camera and ship as endpoints."""
+    v, e, f = tri.transpose(1, 0, 2)
+    e, f = e - v, f - v
+    d = b - a
+    p = np.cross(d, f)
+    q = np.cross(a - v, e)
+
+    def dot(x, y):
+        return np.einsum("ij,ij->i", x, y)
+
+    det = dot(e, p)
+    valid = abs(det) > 1e-9
+    det[~valid] = 1
+    u, w, t = dot(a - v, p) / det, (q @ d) / det, dot(f, q) / det
+    return np.any(valid & (u >= 0) & (w >= 0) & (u + w <= 1) & (t >= 0) & (t <= 1))
+
+
+def trajectory(entries, name, arrival):
+    """Use the studio's estimated world registration and linear SEN timing."""
+    shots = dict(cinema.SHOTS)
+    for key, stem in (("mystery", "SBMY01DO"), ("frontier", "SBFR01DO")):
+        shots[key + "_dock"] = (stem, *shots[key + "_leave"][1:])
+    shots["sol_leave"] = (
+        "SBEA01LE",
+        "sol_starbase",
+        "kite",
+        0,
+        (0, 0, 0),
+        0,
+        (0, 0, 0),
+        46,
+    )
+    suffix = "_dock" if arrival else "_leave"
+    key = next(
+        (k for k, v in shots.items() if v[1] == name and k.endswith(suffix)), None
+    )
+    if key:
+        with patch.dict(cinema.SHOTS, shots):
+            script, *_ = cinema.decode(entries, key)
+    else:
+        # LAND_DOCK stations have no individual SHOTS registration. Exercise
+        # both sockets with the generic DOCK-relative scripts, facing inward
+        # and staged 12 units above the pavement origin.
+        assert LIMITS[name] == LAND
+        script = probe.config(entries["SB01DOCK.SEN" if arrival else "SB01LEAV.SEN"])
+    frames = cinema.v.rows(script, "FRAME_")
+    cameras = cinema.v.rows(script, "CAMERA_FRAME_")
+    if key == "sol_dock":
+        assert len(frames) == 34
+    # pose expects a TIME even on pause-only camera rows.
+    for group, row in script.items():
+        if group.startswith("CAMERA_FRAME_") and "TIME" not in dict(row):
+            script[group] = [*row, ("TIME", dict(row).get("PAUSE", [0]))]
+
+    def times(rows):
+        t = 0
+        yield t
+        for row in rows:
+            for field in ("TIME", "PAUSE"):
+                t += row.get(field, [0])[0]
+                yield t
+
+    moves = sorted(set(times(frames)))
+    cuts = sorted(set(times(cameras)))
+    samples = sorted(
+        set(
+            cuts
+            + [t - 1e-6 for t in cuts[1:]]
+            + list(np.arange(0, cuts[-1], 1 / cinema.FPS))
+        )
+    )
+    init = dict(script["INIT"])
+
+    def pose(t):
+        if key:
+            pos, _, _, eye, *_ = cinema.pose(key, script, t)
+            return pos, eye
+        pos = cinema.v.track(frames, t, "PLAYER_MOVETO", init["PLAYER_POS"]) / 10
+        eye = cinema.v.orbit(cinema.v.track(cameras, t, "MOVETO_R", init["CAMERA"]))
+        return tuple(v * [-1, 1, -1] + [0, 12, 0] for v in (pos, eye))
+
+    with patch.dict(cinema.SHOTS, shots):
+        path = np.array([pose(t)[0] for t in moves])
+        rays = [(t, *pose(t)) for t in samples]
+    return path, rays, shots[key][2] if key else "kite"
+
+
+def candidates(tri):
+    lo, hi = tri.min(1), tri.max(1)
+
+    def select(a, b, radius=0):
+        lower, upper = np.minimum(a, b) - radius, np.maximum(a, b) + radius
+        mask = (hi[:, 2] >= lower[2]) & (lo[:, 2] <= upper[2])
+        for i in (0, 1):
+            mask &= (hi[:, i] >= lower[i]) & (lo[:, i] <= upper[i])
+        return tri[mask]
+
+    return select
+
+
+def check_path(case, local, reference, name, arrival, trajectory_data):
+    path, rays, ship = trajectory_data
+    # Cull distant station modules once for the whole shot.
+    bounds = np.vstack([path, *(ray[1:] for ray in rays)])
+    # Cover the horizontal half-diagonal even while yawing across the apron.
+    width, _, length = library.specification(ship)["bounds_m"]
+    span = np.hypot(width, length) / 2
+    # GalSpan stages the 4.2-unit-tall Pegasus under a low entrance lintel.
+    radius = np.array([span, 4 if name == "galspan_station" else 6, span])
+    lower, upper = bounds.min(0) - radius, bounds.max(0) + radius
+    select = candidates(candidates(local)(lower, upper))
+    stock = candidates(candidates(reference)(lower, upper))
+    # Enclose each continuous move in a padded box. The runway profiles
+    # separately guard wing clearance along the main approach.
+    for a, b in zip(path, path[1:]):
+        tri = select(a, b, radius)
+        lo, hi = np.minimum(a, b) - radius, np.maximum(a, b) + radius
+        planes = tuple(
+            d
+            for axis in range(3)
+            for d in (tri[:, :, axis] - lo[axis], hi[axis] - tri[:, :, axis])
+        )
+        case.assertIsNone(blocked(tri, planes), (a, b))
+    for t, pos, eye in rays:
+        if sightline(select(eye, pos), eye, pos):
+            # Alpha and Frontier stage the arrival camera behind the outer
+            # shell for part of a shot. Only accept reference occlusion.
+            case.assertTrue(
+                arrival
+                and name in ("alpha_starbase", "frontier_starbase")
+                and sightline(stock(eye, pos), eye, pos),
+                (t, eye, pos),
+            )
+
+
 class StarbaseDocks(unittest.TestCase):
     def test_runways(self):
         try:
@@ -88,6 +228,7 @@ class StarbaseDocks(unittest.TestCase):
                 self.assertEqual(
                     len(docks), 2 if stem in ("GANYMEDE", "ATLCITY") else 1
                 )
+                paths = {a: trajectory(entries, name, a) for a in (True, False)}
                 start, end, _, low, _ = LIMITS[name]
                 stations = np.linspace(start + 0.03, end - 0.03, 37)
                 for lod, mesh in (
@@ -97,12 +238,26 @@ class StarbaseDocks(unittest.TestCase):
                     tri = mesh * scale + offset
                     with self.subTest(name=name, lod=lod):
                         scores = probe.scores(ref, tri)
-                        self.assertGreaterEqual(min(scores.values()), 0.9, scores)
+                        self.assertGreaterEqual(
+                            min(scores.values()),
+                            0.91 if name == "sol_starbase" else 0.9,
+                            scores,
+                        )
                     for origin, basis in docks:
                         with self.subTest(name=name, lod=lod, socket=origin):
                             local = (tri - origin) @ basis
                             for planes in corridors(name, local):
                                 self.assertIsNone(blocked(local, planes))
+                            for arrival, data in paths.items():
+                                with self.subTest(arrival=arrival):
+                                    check_path(
+                                        self,
+                                        local,
+                                        (ref - origin) @ basis,
+                                        name,
+                                        arrival,
+                                        data,
+                                    )
                             expected = pavement(
                                 (ref - origin) @ basis,
                                 stations,
