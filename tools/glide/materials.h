@@ -6,6 +6,8 @@ struct TTextureStruct;
 namespace materials {
 struct Key;
 const Key& selected();
+struct PaletteIdentity { unsigned raw, canonical; };
+PaletteIdentity selectedPalette();
 bool surveyFrame();
 void release();
 // P8 keys carry the neutral palette identity. The driver keeps its original

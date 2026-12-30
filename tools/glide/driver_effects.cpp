@@ -60,6 +60,8 @@ struct Context {
     sky::Locations skyUniforms;
     gate_effects::Locations gateUniforms{};
     Binding gate;
+    struct Counts { unsigned shown=0, fallback=0; };
+    Counts counts[combat_vfx::Tractor+1]{};
     bool combatTried=false;
     GLuint combatProgram=0;
     int effect=-1, layer=-1, phase=-1;
@@ -119,6 +121,29 @@ const combat_vfx::Key* combatKey(const materials::Key& key) {
     return nullptr;
 }
 
+bool combatGeometry(int effect,const TVertexStruct* v,const TColorStruct* c,
+                    const TTextureStruct* uv,long count) {
+    using namespace combat_vfx;
+    // Bind a shader around the existing draw. Clipped shell triangles and
+    // crossed exhaust ribbons retain the driver's exact vertices and depth.
+    if (effect==ShieldHit || (effect==RocketFlame && count==4) ||
+        effect==Tractor || effect==Beacon) {
+        light::Bounds b;
+        if ((effect==ShieldHit && count>256) || !b.collect(v,c,uv,count) ||
+            b.a.hi<=0 || b.u.width()<=0 || b.v.width()<=0) return false;
+        if (effect==Tractor)
+            return b.u.lo>=-.18 && b.u.hi<=2.01 && b.v.lo>=-1.01 && b.v.hi<=1.01;
+        return b.u.lo>=-.01 && b.u.hi<=1.01 && b.v.lo>=-.01 && b.v.hi<=1.01;
+    }
+    if (!v || !c || !uv || count%2) return false;
+    for (long i=0;i<count;i+=2) {
+        light::Bounds card;
+        if (!card.collect(v+i,c+i,uv+i,2) || card.a.hi<=0 ||
+            !aperture::billboard(card,v+i,uv+i,true)) return false;
+    }
+    return true;
+}
+
 bool automatic(const materials::Key& key,Binding& binding) {
     if (key.format!=5 || !key.palette) return false;
     for (const auto& s:signatures) {
@@ -138,20 +163,12 @@ bool begin(const materials::Key& key,const TVertexStruct* v,const TColorStruct* 
     if (!ctx.disabled) {
         static constexpr combat_vfx::Key buoy={0,64,64,combat_vfx::Beacon,0,0};
         const auto* s=light::berthLight(key,count) ? &buoy : combatKey(key);
-        if (s && (count==2 || s->effect==combat_vfx::Tractor || s->effect==combat_vfx::Beacon)) {
-            light::Bounds box;
-            if (!box.collect(v,c,uv,count) || box.a.hi<=0 || glIsEnabled(GL_FOG) ||
-                !scene::backBuffer()) return false;
-            if (s->effect==combat_vfx::Tractor) {
-                // The live strip is a pair of perspective cylinders. Clipping
-                // may split either shell into smaller batches with signed UVs.
-                if (box.u.lo<-.18 || box.u.hi>2.01 || box.v.lo< -1.01 || box.v.hi>1.01 ||
-                    box.u.width()<=0 || box.v.width()<=0) return false;
-            } else if (s->effect==combat_vfx::Beacon) {
-                if (box.u.lo<-.01 || box.u.hi>1.01 || box.v.lo<-.01 || box.v.hi>1.01 ||
-                    box.u.width()<=0 || box.v.width()<=0) return false;
-            } else if (!aperture::billboard(box,v,uv,true)) return false;
-            return ctx.combat(*s);
+        if (s) {
+            const bool ok=combatGeometry(s->effect,v,c,uv,count) && !glIsEnabled(GL_FOG) &&
+                scene::backBuffer() && ctx.combat(*s);
+            auto& totals=ctx.counts[s->effect];
+            ++(ok ? totals.shown : totals.fallback);
+            return ok;
         }
     }
     Binding g=ctx.gate;
@@ -210,6 +227,11 @@ void end() { ctx.api.use(0); }
 void advance() { ++frameNumber; }
 
 void release() {
+    const char* names[]={"beam","plasma","tracer","missile","explosion","shock",
+                         "shield","arc","beacon","tractor"};
+    if (ctx.initialized) for (int i=0;i<=combat_vfx::Tractor;++i)
+        GlideMsg("CombatVfx: family=%s shown=%u fallback=%u\n",names[i],
+                 ctx.counts[i].shown,ctx.counts[i].fallback);
     if (ctx.combatProgram) ctx.api.deleteProgram(ctx.combatProgram);
     if (ctx.skyProgram) ctx.api.deleteProgram(ctx.skyProgram);
     if (ctx.gateProgram) ctx.api.deleteProgram(ctx.gateProgram);

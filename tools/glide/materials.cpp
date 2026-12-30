@@ -7,6 +7,7 @@
 #include "GlOgl.h"
 #include "GLRender.h"
 #include "materials.h"
+#include "combat_vfx_keys.h"
 #include "layout.h"
 #include "cadence.h"
 #include "plates.h"
@@ -59,10 +60,11 @@ Table aliases;
 using Palettes=std::unordered_map<unsigned,unsigned>;
 Palettes palettes;
 
-void indexPalette(Palettes& out,const uint8_t* rgb,const uint8_t* lut) {
+void indexPalette(Palettes& out,const uint8_t* rgb,const uint8_t* lut,bool interior=true) {
     // Interior lighting scales the channels before the slider. Bays and
     // world textures also use the unscaled palette. P8 is opaque ARGB.
     for (unsigned gain : {256u,200u}) {
+        if (!interior && gain!=256) continue;
         unsigned normal=0,adjusted=0;
         for (unsigned i=0;i<768;i+=3) {
             const unsigned r=rgb[i]*gain/256,g=rgb[i+1]*gain/256,b=rgb[i+2]*gain/256;
@@ -222,6 +224,36 @@ struct Image {
     }
 };
 
+void scanPackage(FILE* file,unsigned start,unsigned size,const char* name) {
+    bool effect=false;
+    for (const char* package:combat_vfx::packages)
+        if (!_stricmp(name,package)) { effect=true; break; }
+    if (!effect) return;
+    uint8_t field[28],rgb[768];
+    auto read=[&](unsigned offset,uint8_t* dst,unsigned n) {
+        return offset<=size && n<=size-offset && !fseek(file,start+offset,SEEK_SET) &&
+               fread(dst,1,n,file)==n;
+    };
+    if (!read(60,field,4)) return;
+    unsigned pos=read32(field);
+    if (pos<64 || !read(pos,field,4)) return;
+    const unsigned count=read32(field);
+    if (count>1024) return;
+    pos+=4;
+    for (unsigned i=0;i<count;++i) {
+        if (!read(pos,field,sizeof(field))) return;
+        pos+=sizeof(field);
+        const unsigned encoded=read32(field+24);
+        if (encoded>size-pos) return;
+        pos+=encoded;
+        if (read16(field+12)) {
+            if (!read(pos,rgb,sizeof(rgb))) return;
+            indexPalette(palettes,rgb,curve,false);
+            pos+=sizeof(rgb);
+        }
+    }
+}
+
 void scan(const char* path,bool eager) {
     FILE* file=fopen(path,"rb");
     if (!file) return;
@@ -232,19 +264,30 @@ void scan(const char* path,bool eager) {
     std::vector<uint8_t> directory(header[2]*header[3]);
     const auto bytes=fread(directory.data(),1,directory.size(),file);
     if (bytes!=directory.size()) { fclose(file); return; }
-    // Read only the PCX palette trailer. Never retain or change GPU colours.
+    // Skip compressed index planes. Read only descriptors and palettes.
     for (unsigned i=0;i<header[2];++i) {
         const auto* entry=directory.data()+i*header[3];
         char name[17]={};
         memcpy(name,entry+16,16);
         const auto dot=strrchr(name,'.');
-        if (!dot || _stricmp(dot,".PAL") || read32(entry)) continue;
+        if (!dot || read32(entry)) continue;
         const unsigned start=read32(entry+4),size=read32(entry+8);
         uint8_t trailer[769];
         if (start<20 || start>header[4] || size>header[4]-start || size<sizeof(trailer)) continue;
-        if (!fseek(file,start+size-sizeof(trailer),SEEK_SET) &&
-            fread(trailer,1,sizeof(trailer),file)==sizeof(trailer) && trailer[0]==12)
+        if (!_stricmp(dot,".PAK")) {
+            scanPackage(file,start,size,name);
+            continue;
+        }
+        if (!_stricmp(dot,".PAL") && !fseek(file,start+size-sizeof(trailer),SEEK_SET) &&
+            fread(trailer,1,sizeof(trailer),file)==sizeof(trailer) && trailer[0]==12) {
             indexPalette(palettes,trailer+1,curve);
+            // These two runtime uploads blacken transparent index zero.
+            // At neutral they yield 4921afa9 and b76be45c respectively.
+            if (!_stricmp(name,"EXPLODE.PAL") || !_stricmp(name,"FIRE.PAL")) {
+                memset(trailer+1,0,3);
+                indexPalette(palettes,trailer+1,curve,false);
+            }
+        }
     }
     fclose(file);
     std::atomic<unsigned> next{0};
@@ -413,7 +456,8 @@ bool enabled() {
 }
 
 // Store only an identifier, format and dimensions for each texture in the renderer cache.
-struct Record { Key key; uint64_t raw; };
+struct Record { Key key; uint64_t raw; unsigned palette; };
+unsigned currentPalette=0;
 std::map<unsigned, Record> identifiers;
 uint64_t currentRaw=0;
 Key current = {};
@@ -488,7 +532,7 @@ void upload(unsigned texture, unsigned width, unsigned height, int format,
             for (unsigned p=available;p<bytes;++p) key.tag*=1099511628211ULL;
         }
     }
-    identifiers.emplace(texture,Record{key,tag});
+    identifiers.emplace(texture,Record{key,tag,palette});
 }
 
 // Retire identifiers with TexDB records. GL names need not be recycled,
@@ -499,6 +543,7 @@ void select(unsigned texture) {
     if (!enabled() && !plates::requested() && !presentation::active.wide) return;
     const auto it = identifiers.find(texture);
     current = it == identifiers.end() ? Key{} : it->second.key;
+    currentPalette = it == identifiers.end() ? 0 : it->second.palette;
     currentRaw = it == identifiers.end() ? 0 : it->second.raw;
     // Cached pixels retain the identity established at upload across slider changes.
     if (current.format==5 || (current.format==11 && !current.palette)) gamma_alias::refresh();
@@ -629,6 +674,7 @@ void batch(const TVertexStruct* triangles, const TColorStruct* colors, const TTe
 }
 
 const Key& selected() { return current; }
+PaletteIdentity selectedPalette() { return {currentPalette,current.palette}; }
 bool surveyFrame() { return collecting; }
 
 void release() {
@@ -647,6 +693,7 @@ void release() {
     plates::release();
     identifiers.clear();
     gamma_alias::activeSetting=-1;
+    currentPalette=0;
     current = {};
     collecting = false;
 }
