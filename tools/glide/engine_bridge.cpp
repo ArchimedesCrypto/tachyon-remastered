@@ -180,6 +180,7 @@ struct Capture {
     char name[32];
     Instance instance;
     bool ready,decided,accepted,npc;
+    bool resolved,attempted;
 };
 Capture current{};
 Instance pending[512];
@@ -187,6 +188,59 @@ Context contexts[512];
 Word count=0,drawn=0,generation=0,owner=0,traceBudget=0;
 bool world=false,claimed=false;
 HGLRC context=nullptr;
+
+constexpr Word yardFirst=0x587b7c,yardStride=0x1b4;
+// Keep only changes in outcome. A rotating camera changes the matrix every
+// frame and must never consume the budget before the other slots appear.
+struct YardEvent {
+    Word slot,draws;
+    char name[32];
+    bool ready,matched,accepted;
+    int loaded; // -1 when model resolution was never attempted
+    float det;
+};
+YardEvent yardSeen[40]{}, yardPending[5]{};
+Word yardCount=0,yardMask=0;
+
+void recordYard(const Capture& c) {
+    if (yardCount==_countof(yardSeen)) return;
+    const Word slot=(c.descriptor-yardFirst)/yardStride;
+    if (slot>=5) return;
+    auto& e=yardPending[slot];
+    e={};
+    e.slot=slot;
+    memcpy(e.name,c.name,sizeof e.name-1);
+    e.ready=c.ready;
+    e.matched=catalog::find(e.name)!=nullptr;
+    e.loaded=c.attempted ? int(c.resolved) : -1;
+    e.det=determinant(c.instance.mat);
+    e.accepted=c.accepted;
+    yardMask|=1u<<slot;
+}
+
+void flushYard(Word first) {
+    if (!yardMask) return;
+    for (Word slot=0;slot<5;++slot) {
+        auto& e=yardPending[slot];
+        if (!(yardMask&(1u<<slot)) || yardCount==_countof(yardSeen)) continue;
+        for (Word i=first;i<drawn;++i)
+            if (contexts[i]==Shipyard && pending[i].objectPtr==yardFirst+e.slot*yardStride-0x118)
+                ++e.draws;
+        Word j=0;
+        for (;j<yardCount;++j) {
+            const auto& old=yardSeen[j];
+            if (old.slot==e.slot && !strcmp(old.name,e.name) && old.ready==e.ready &&
+                old.matched==e.matched && old.loaded==e.loaded && old.accepted==e.accepted &&
+                old.draws==e.draws) break;
+        }
+        if (j<yardCount) continue;
+        yardSeen[yardCount++]=e;
+        File f(fopen("OpenGLid.log","a"),fclose);
+        if (f) fprintf(f.get(),"Shipyard: slot=%u pak=%.31s ready=%d catalog=%d load=%d det=%g admit=%d onFlush=%u\n",
+            e.slot,e.name,e.ready,e.matched,e.loaded,e.det,e.accepted,e.draws);
+    }
+    yardMask=0;
+}
 
 bool admit(const Instance& i,Context kind) {
     for (Word j=0;j<count;j++) {
@@ -485,7 +539,9 @@ bool replace(Capture& c) {
             if (!strcmp(e->study,fleet_drives::hulls[k].name))
                 i.propulsion=snapshot(c.object,c.descriptor,k);
     }
-    return resolveModel(c.name,i.asset) && valid(i) &&
+    c.attempted=true;
+    c.resolved=resolveModel(c.name,i.asset);
+    return c.resolved && valid(i) &&
         (i.asset.mesh || glIsList(i.asset.list)) && admit(i,c.context);
 }
 
@@ -534,7 +590,7 @@ void trace(const Capture& c) {
 // pushad order, then saved flags, event slot and original stack.
 struct Registers { Word edi,esi,ebp,esp,ebx,edx,ecx,eax,flags,event,stack[6]; };
 bool shipyardDescriptor(Word desc) {
-    constexpr Word first=0x587b7c,stride=0x1b4;
+    constexpr Word first=yardFirst,stride=yardStride;
     if (desc<first || desc>=first+5*stride || (desc-first)%stride) return false;
     __try { return read<Word>(desc-0x118)!=0; }
     __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
@@ -591,6 +647,7 @@ bool observe(const Registers& r) {
                    r.stack[0]==0x4860fb || r.stack[0]==0x48348d ||
                    r.stack[0]==0x486119) c.context=DirectModel;
         c.descriptor=r.stack[1];
+        c.attempted=c.resolved=false;
         c.ready=c.decided=c.accepted=false;
         c.instance={};
         c.name[0]=0;
@@ -617,6 +674,7 @@ bool observe(const Registers& r) {
             }
             c.accepted=active() && c.ready && context && context==wglGetCurrentContext() &&
                 replace(c);
+            if (c.context==Shipyard) recordYard(c);
             if (!c.accepted) ++totals.fallback;
             trace(c);
         }
@@ -808,7 +866,11 @@ void init() {
 }
 
 void onFlush() {
-    if (!presentation::remastered() || drawn==count || context!=wglGetCurrentContext()) return;
+    const Word before=drawn;
+    if (!presentation::remastered() || drawn==count || context!=wglGetCurrentContext()) {
+        flushYard(before);
+        return;
+    }
     while (drawn<count) {
         if (contexts[drawn]!=Shipyard) {
             presentation::WorldView view(false,true);
@@ -850,6 +912,7 @@ void onFlush() {
         glPopMatrix();
         glPopAttrib();
     }
+    flushYard(before);
 }
 void summary() {
     File f(fopen("OpenGLid.log","a"),fclose);
@@ -876,6 +939,7 @@ void shutdown() {
     onSwap();
     if (code) summary();
     claims().enabled=tracing=false;
+    yardCount=yardMask=0;
     totals={};
     for (auto& o:occupied) o={};
     mfd={};

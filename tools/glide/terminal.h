@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #pragma once
 #include "station.h"
+#include "scene.h"
 #include "map_keys.h"
 
 namespace terminal {
@@ -111,7 +112,7 @@ struct Canvas {
     const double left=wide ? presentation::Layout::L : 0;
     const double right=wide ? presentation::Layout::R : 640;
 
-    Canvas() {
+    explicit Canvas(bool complete=true) {
         if (!wide) return;
         const auto v=presentation::active.drawable();
         glPushAttrib(GL_TRANSFORM_BIT|GL_VIEWPORT_BIT|GL_SCISSOR_BIT|GL_COLOR_BUFFER_BIT);
@@ -125,7 +126,7 @@ struct Canvas {
         glMatrixMode(GL_MODELVIEW);
         glPushMatrix();
         glLoadIdentity();
-        presentation::widePlate=true;
+        if (complete) presentation::widePlate=true;
     }
     ~Canvas() {
         if (!wide) return;
@@ -154,18 +155,56 @@ inline void stars(double l,double t,double r,double b,Paint tint) {
     }
 }
 
-// Original tiled art remains on the GPU. Continue its boundary colours
+// Buffer selectors belong to their framebuffer. Save the presentation
+// selectors after binding it, and restore them before returning to the caller.
+struct EdgeTarget {
+    PFNGLBINDFRAMEBUFFERPROC bind=nullptr;
+    GLint read=0,draw=0,source=0,destination=0;
+    bool ready=false;
+    EdgeTarget() {
+        const GLuint target=presentation::defaultFbo();
+        if (scene::entry(bind,"glBindFramebuffer")) {
+            glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&read);
+            glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&draw);
+            bind(GL_READ_FRAMEBUFFER,target);
+            bind(GL_DRAW_FRAMEBUFFER,target);
+        } else if (target) return;
+        glGetIntegerv(GL_READ_BUFFER,&source);
+        glGetIntegerv(GL_DRAW_BUFFER,&destination);
+        glReadBuffer(target ? GL_COLOR_ATTACHMENT0 : GL_BACK);
+        glDrawBuffer(target ? GL_COLOR_ATTACHMENT0 : GL_BACK);
+        ready=true;
+    }
+    ~EdgeTarget() {
+        if (!ready) return;
+        glReadBuffer(source);
+        glDrawBuffer(destination);
+        if (bind) {
+            bind(GL_READ_FRAMEBUFFER,read);
+            bind(GL_DRAW_FRAMEBUFFER,draw);
+        }
+    }
+};
+
+inline bool& loadingPlate() {
+    static bool complete=false;
+    return complete;
+}
+
+// Continue the original tiled art's boundary colours
 // into a new sky or CRT field, without scaling any part of the composition.
 inline void extend(Paint edge,Paint field,Paint lamp,double scan,double fade,bool sky,bool match=true,
-                   Paint tint={1,1,1}) {
+                   Paint tint={1,1,1},bool loading=false) {
     if (!presentation::active.wide) return;
+    EdgeTarget target;
+    if (!target.ready) return;
     Draw state;
-    Canvas canvas;
+    Canvas canvas(false);
     const auto safe=presentation::active.safe();
     glEnable(GL_SCISSOR_TEST);
     GLuint strip=0;
-    if (match) {
-        glGenTextures(1,&strip);
+    if (match) glGenTextures(1,&strip);
+    if (strip) {
         glBindTexture(GL_TEXTURE_2D,strip);
         glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
@@ -189,29 +228,60 @@ inline void extend(Paint edge,Paint field,Paint lamp,double scan,double fade,boo
             color({0,0,0},fade);
             tile(l,0,r-l,480);
         }
-        if (!match) continue;
-        glEnable(GL_TEXTURE_2D);
-        glCopyTexImage2D(GL_TEXTURE_2D,0,GL_RGB,right ? x-1 : safe.x,0,1,safe.height,0);
+    }
+    // Both full-height gradients are now present, even without a texture.
+    presentation::widePlate=true;
+    if (!strip) return;
+    glEnable(GL_TEXTURE_2D);
+    for (bool right : {false,true}) {
+        const int x=right ? safe.x+safe.width : 0;
+        glScissor(x,0,safe.x,safe.height);
+        const double l=right ? 640 : canvas.left,r=right ? canvas.right : 0;
+        constexpr int columns=11;
+        const int source=right ? x-21 : safe.x+10;
+        if (loading) {
+            // Only probe a short line. Keep the full strip on the GPU and
+            // fall back to this side's gradient if its border is clipped.
+            GLubyte probe[columns][4]{};
+            glPushClientAttrib(GL_CLIENT_PIXEL_STORE_BIT);
+            glPixelStorei(GL_PACK_ALIGNMENT,1);
+            glPixelStorei(GL_PACK_ROW_LENGTH,0);
+            glPixelStorei(GL_PACK_SKIP_PIXELS,0);
+            glPixelStorei(GL_PACK_SKIP_ROWS,0);
+            glReadPixels(source,safe.height/2,columns,1,GL_RGBA,GL_UNSIGNED_BYTE,probe);
+            glPopClientAttrib();
+            int lit=0;
+            for (const auto& pixel:probe) lit+=pixel[0]+pixel[1]+pixel[2]>9;
+            if (lit<columns/2+1) continue;
+        }
+        glCopyTexImage2D(GL_TEXTURE_2D,0,GL_RGB,source,0,columns,safe.height,0);
+        GLint width=0;
+        glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&width);
+        if (width!=columns) continue;
         // Broaden the vertical sampling footprint with distance. A single
         // repeated row would drag stars and bright lettering into streaks.
         // Successive source-over weights average the taps at each station.
-        constexpr int taps=11;
+        constexpr int taps=columns;
         const double span=r-l;
         for (int i=1;i<=taps;++i) {
             glBegin(GL_QUAD_STRIP);
             for (double d:{0.,2.,6.,13.,24.,40.,66.,span}) {
                 const double u=d/span;
-                const double weight=sky ? .97*std::exp(-d/16) : .97-.65*u*u;
+                const double weight=sky ? .97*std::exp(-d/16) :
+                                    loading ? .94*std::exp(-d/19) : .97-.65*u*u;
                 const double offset=(i-6)*d*(sky ? .22 : .044);
                 const double x=right ? l+d : r-d;
                 color(tint,weight/(taps*(1-weight)+i*weight));
-                glTexCoord2d(.5,1+offset/480); glVertex2d(x,0);
-                glTexCoord2d(.5,offset/480); glVertex2d(x,480);
+                glTexCoord2d((i-.5)/taps,1+offset/480); glVertex2d(x,0);
+                glTexCoord2d((i-.5)/taps,offset/480); glVertex2d(x,480);
             }
             glEnd();
         }
-        glDisable(GL_TEXTURE_2D);
-        if (sky) stars(l,0,r,480,lamp);
+        if (sky) {
+            glDisable(GL_TEXTURE_2D);
+            stars(l,0,r,480,lamp);
+            glEnable(GL_TEXTURE_2D);
+        }
     }
     glDeleteTextures(1,&strip);
 }
@@ -226,6 +296,7 @@ inline PreviewBackdrop& previewBackdrop() {
 
 // Compatibility path for partial sheets and late room preview clears.
 inline void wings(Paint edge,Paint field,Paint lamp,double scan=.36,double fade=0) {
+    if (presentation::widePlate && loadingPlate()) return;
     if (presentation::active.wide && presentation::widePlate && previewBackdrop()) {
         Draw state;
         Canvas canvas;

@@ -45,7 +45,7 @@ struct Page {
     bool validBox(const instruments::Rect& box, bool courier=false, bool bora=false) const {
         if (box.width<1) return false;
         if (style==TerminalCell)
-            return box.width<=28 && (box.height==10 || box.height==12 || box.height==14 ||
+            return box.width<=34 && (box.height==10 || box.height==12 || box.height==14 ||
                 box.height==15 || box.height==16 || box.height==18 || box.height==20);
         if (style==ExitCell)
             return keychart::exitRole(box,false)!=keychart::Unused ||
@@ -292,7 +292,7 @@ struct Glyph {
         // the bounds check for the two number displays needs normalization.
         if (!uv || !color) return false;
         const bool chart=p.style==Heading || p.style==Readout;
-        opacity=chart || job || p.style==TerminalCell ? color->aa : 1;
+        opacity=flight || chart || job || p.style==TerminalCell ? color->aa : 1;
         // Names over distant contacts can straddle the view. The driver
         // clips the complete triangles in the same viewport as the world.
         // Never relax the bounds of counters, controls or menu captions.

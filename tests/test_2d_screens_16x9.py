@@ -24,7 +24,7 @@ class CanvasTests(unittest.TestCase):
 
 
 FIXTURE = INCLUDES + GEOMETRY + r"""
-static int page;
+static int page,edgeCase;
 static void inspectSwap(HDC) {
     scene::api.bindFramebuffer(GL_READ_FRAMEBUFFER,0);
     glReadBuffer(GL_BACK);
@@ -44,7 +44,9 @@ static void inspectSwap(HDC) {
     for (int x=0;x<w/8;++x) for (int col:{x,w-1-x}) {
         if (!lit[col]) fprintf(stderr,"page %d width %d blank %d\n",page,w,col);
         assert(lit[col]);
+        if (edgeCase) assert(lit[col]==h);
     }
+    if (edgeCase) return; // A clipped retail border is intentionally black.
     for (int x:{w/8,7*w/8}) {
         int sum=0,outliers=0;
         for (int y=0;y<h;++y) {
@@ -80,7 +82,29 @@ static void check(HDC dc,DrawPage draw) {
         glMatrixMode(GL_MODELVIEW);
         glLoadIdentity();
         draw();
+        const bool stale=wide && edgeCase==4 && defaultFbo();
+        if (stale) {
+            scene::api.bindFramebuffer(GL_READ_FRAMEBUFFER,0);
+            glReadBuffer(GL_FRONT);
+            scene::api.bindFramebuffer(GL_DRAW_FRAMEBUFFER,0);
+            glDrawBuffer(GL_NONE);
+        }
         terminal_screens::reset();
+        if (stale) {
+            GLint value;
+            glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&value); assert(!value);
+            glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&value); assert(!value);
+            glGetIntegerv(GL_READ_BUFFER,&value); assert(value==GL_FRONT);
+            glGetIntegerv(GL_DRAW_BUFFER,&value); assert(value==GL_NONE);
+            glReadBuffer(GL_BACK);
+            glDrawBuffer(GL_BACK);
+            scene::api.bindFramebuffer(GL_FRAMEBUFFER,defaultFbo());
+            glDrawBuffer(GL_COLOR_ATTACHMENT0);
+        }
+        if (wide && edgeCase) {
+            assert(terminal::loadingPlate());
+            terminal::wings({0,0,0},{0,0,0},{0,0,0},0,1);
+        }
         assert(widePlate==wide);
         rooms::present();
         if (wide) resolve(dc);
@@ -140,12 +164,17 @@ int main() {
             frontend::render(frontend::Screen(i));
         });
         for (auto tag:{0x81451cd5be1688fcULL,0xa9a04da4401d4a92ULL,0x5bed6ca051548c76ULL})
-            check(dc,[&] {
+            for (edgeCase=0;edgeCase<=4;++edgeCase) check(dc,[&] {
                 quad(0,0,256,256);
                 assert(!terminal_screens::draw({tag,0,256,256,11},v,colors,uv,2));
                 assert(terminal_screens::textScreen());
+                const auto area=presentation::active.safe();
+                if (edgeCase==1) glScissor(area.x+32,0,area.width-32,area.height);
+                if (edgeCase==2) glScissor(area.x,0,area.width-32,area.height);
+                if (edgeCase==3) glScissor(area.x,5,area.width-5,area.height-5); // 639x479
                 original();
             });
+        edgeCase=0;
         check(dc,[] {
             original();
             quad(158,89,145,28);
