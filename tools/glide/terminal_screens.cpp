@@ -151,14 +151,45 @@ struct Console {
         slab(l,t,r,b,c,black,black,1);
     }
 
-    void shipyard() const {
-        tab(392,12,611,35);
-        path({{10,240},{10,35},{630,35},{630,344},{362,344},{362,470},{10,470},{10,240}});
-        for (int x:{32,152,271,391,511}) recess(x,61,x+96,134,7);
-        recess(17,162,352,422,7);
-        glowFrame(17,162,352,422,p.line,1.42,{8,0,0,8});
-        rail(609.5,163,333);
-        panel(362,162,624,334,{0,8,8,0});
+    void shipyard(const Canvas& canvas) const {
+        // Continuous horizontal panels also cover the wide preview redraw.
+        const double l=canvas.left,r=canvas.right;
+        const Paint rim=mix(black,p.line,.74), face=mix(black,p.line,.42);
+        const Paint bed=mix(p.edge,p.field,.38);
+        gradient(l,0,r,35,mix(black,face,.72),face);
+        gradient(l,35,r,144,p.edge,bed);
+        gradient(l,144,r,162,face,bed);
+        gradient(l,162,r,470,bed,p.edge);
+        gradient(l,470,r,480,face,mix(black,face,.72));
+        raster(l,0,r,480,.065);
+
+        slab(392,12,611,35,{8,8,0,0},bed,p.edge,1);
+        band(392,12,611,35,rounded,true,-1,0,rim,1,1);
+        color(rim);
+        tile(10,35,620,1);
+        tile(10,36,1,434);
+        tile(629,36,1,308);
+        tile(362,343,267,1);
+        tile(361,343,1,127);
+        tile(11,469,350,1);
+
+        // Bevels grow outwards, leaving the full model viewport clear.
+        const Corners cut{7,7,7,7};
+        auto window=[&](int x,int y,int w,int h) {
+            band(x,y,x+w,y+h,cut,false,1,3,black,.52,0);
+            band(x,y,x+w,y+h,cut,false,0,1,rim,1,1);
+            slab(x,y,x+w,y+h,cut,black,black,1);
+        };
+        for (int x:{32,152,271,391,511}) window(x,61,96,73);
+        window(17,162,335,260);
+        const Corners detail{0,8,8,0};
+        slab(362,162,624,334,detail,p.edge,bed,1);
+        band(362,162,624,334,detail,false,-1,0,rim,1,1);
+        // Keep the text rectangle (370,170)-(596,322) free of decoration.
+        color(black,.8);
+        tile(610,163,12,170);
+        color(rim);
+        tile(609,163,1,170);
     }
 
     void inventory() const {
@@ -283,10 +314,11 @@ struct Console {
 };
 
 void paintScreen(Screen screen,navigation::Theme theme,double fade,const Canvas& canvas) {
-    Console console{tube(theme)};
-    console.field(theme,canvas);
+    // GalSpan's purchase console stays violet at both aspect ratios.
+    Console console{screen==Screen::Shipyard && theme==navigation::Violet ? violetTube : tube(theme)};
+    if (screen!=Screen::Shipyard) console.field(theme,canvas);
     switch (screen) {
-    case Screen::Shipyard: console.shipyard(); break;
+    case Screen::Shipyard: console.shipyard(canvas); break;
     case Screen::Inventory: console.inventory(); break;
     case Screen::Loadout: console.loadout(); break;
     case Screen::Personnel: console.personnel(); break;

@@ -2,11 +2,16 @@
 import os
 from pathlib import Path
 import re
+import subprocess
+import tempfile
 import unittest
 
 import numpy as np
 
 from tools.glide import combat_vfx_keys, engine_catalog
+from tachyon.archive import Region, directory
+from tests.test_fleet_runtime import archive_path, tags
+from tests.test_renderer import compile_fixture
 
 GLIDE = Path(__file__).resolve().parents[1] / "tools/glide"
 
@@ -64,6 +69,59 @@ def renderer(case, source):
 
 
 class HangarFidelity(unittest.TestCase):
+    def test_package_isolation(self):
+        path = archive_path()
+        if not path:
+            self.skipTest("Requires installed hangar packages")
+        # Only these opaque surfaces may be replaced. Include every frame
+        # of animated materials and every keyed mask in the negative cases.
+        allowed = {
+            "AGTHANG": ("8d1717b3", "IPAD OWALSIDH OBEMEDGH OGRYEDGH ODORFRMH ODOORH "
+                         "ODOREDGH OTNKTOPH OTNKSIDH JCRATE06 OLOWWALH OLOWDORH"),
+            "HUBHANG": ("84e3470c", "IHANGMTL IPAD IHANGWND IEDGTOP IEDGTRIM IPILBASE "
+                        "IRNDVENT IPADEDGE JCRATE06 IPROPYLO IRAMPPAN ILAMPLIT ISTAIR "
+                        "ISHAFT IPILLITE ITANK ITANKTOP IBDOOR ISHAFT2 ISHAFT3 IRNDRMPH ISCREENH"),
+        }
+        bays = "AGTHANG HUBHANG FRNTHANG GALHNGA GALHNGB BHANGA BHANGB MYSTHANG".split()
+        palettes = re.findall(r"case 0x([0-9a-f]+):", (GLIDE / "yard.h").read_text())
+        self.assertTrue({"8d1717b3", "84e3470c"} <= set(palettes))
+        checks = []
+        with path.open("rb") as stream:
+            _, entries = directory(Region(stream, path.name, 0, path.stat().st_size))
+            for bay in bays:
+                maps = tags(entries[bay+".PAK"], 256)
+                palette, names = allowed.get(bay, (None, ""))
+                self.assertTrue({s+".PCX" for s in names.split()} <= maps.keys())
+                for name, (tag, w, h) in maps.items():
+                    expected = palette if name.split(".")[0] in names.split() else None
+                    checks.append((bay, name, tag, w, h, expected))
+        self.assertEqual(len(checks), 225)
+        # Exercise both production paths, including launch's palette-independent
+        # fallback. Only numeric signatures cross into the test executable.
+        with tempfile.TemporaryDirectory() as work:
+            source = Path(work) / "lookup.cpp"
+            exe = source.with_suffix(".exe")
+            source.write_text(r"""
+#include "yard.h"
+#include <iostream>
+int main() {
+    materials::Key k{};
+    k.format=5;
+    while (std::cin >> std::hex >> k.tag >> k.palette >> k.width >> k.height)
+        std::cout << (yard::identify(k,1)!=yard::None)
+                  << (yard::launchFinish(k,1)!=yard::None) << '\n';
+}
+""")
+            compile_fixture(source, exe)
+            cases = [(f"{tag:x} {p} {w:x} {h:x}", "10" if p == expected else "00",
+                      f"{bay}/{name} palette {p}")
+                     for bay, name, tag, w, h, expected in checks for p in palettes]
+            data = "".join(row+"\n" for row, _, _ in cases)
+            results = subprocess.check_output([exe], input=data, text=True, timeout=30).splitlines()
+            self.assertEqual(len(results), len(cases))
+            for result, (_, expected, context) in zip(results, cases):
+                self.assertEqual(result, expected, context)
+
     def test_protected_bays_and_sockets(self):
         self.assertTrue({"GALHNGA", "GALHNGB"} <= engine_catalog.BAYS)
         header = (GLIDE / "fleet_drives.h").read_text()
