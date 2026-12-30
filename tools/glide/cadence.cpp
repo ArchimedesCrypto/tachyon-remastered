@@ -88,6 +88,12 @@ void finish(const char* failure=nullptr) {
         const int failed=std::ferror(file);
         if (std::fclose(file) || failed || !MoveFileA(temp,ready)) DeleteFileA(temp);
     }
+    // Keep the strict cadence-2 interval file unchanged. Publish accumulated
+    // renderer costs alongside the capture, outside the timed interval.
+    if (!failure) if (auto* log=std::fopen("OpenGLid.log","a")) {
+        performance().report(log);
+        std::fclose(log);
+    }
     sample={};
 }
 } // namespace

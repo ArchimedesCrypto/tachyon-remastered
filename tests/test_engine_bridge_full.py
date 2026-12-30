@@ -61,13 +61,11 @@ FULL = r"""
         onFlush();
         CHECK(drawn==1 && glGetError()==GL_NO_ERROR);
         onSwap();
-        if (++singles==12) {
+        if (++singles==32) {
             auto first=cache[0].path;
             auto program=cache[0].mesh.program;
             CHECK(first && program==firstProgram);
-            cache[0].mesh.release();
-            cache[0].path=nullptr;
-            cache[0].used=0;
+            evict(cache[0],false);
             CHECK(!glIsTexture(firstMap) && !isArray(firstArray) && !isBuffer(firstBuffer));
             CHECK(load(first));
         }
@@ -83,18 +81,23 @@ FULL = r"""
         CHECK(slot && slot->mesh.program);
     }
     for (auto& slot:cache) CHECK(slot.path);
-    // Pin a complete sector, then request a thirteenth study. A queued
+    // Pin a complete sector, then request a thirty-third study. A queued
     // VAO is never recycled. On swap the least recent slot is reusable.
     sceneStart();
-    const catalog::Entry* sector[13]{};
+    const catalog::Entry* sector[33]{};
     unsigned n=0;
-    for (auto& e:catalog::entries) if (e.kind<=catalog::SingleWorld && n<13) sector[n++]=&e;
-    for (unsigned j=0;j<12;++j) CHECK(submit(sector[j]->pak,10+j,10+j));
-    CHECK(count==12 && !submit(sector[12]->pak,22,22));
+    for (auto& e:catalog::entries) if (e.kind<=catalog::SingleWorld && n<33) {
+        unsigned j=0;
+        while (j<n && strcmp(sector[j]->packFile,e.packFile)) ++j;
+        if (j==n) sector[n++]=&e;
+    }
+    CHECK(n==33);
+    for (unsigned j=0;j<32;++j) CHECK(submit(sector[j]->pak,10+j,10+j));
+    CHECK(count==32 && !submit(sector[32]->pak,42,42));
     auto oldest=pending[0].asset.mesh;
     CHECK(submit(sector[1]->pak,11,11));
     onSwap();
-    CHECK(submit(sector[12]->pak,22,22) && pending[0].asset.mesh==oldest);
+    CHECK(submit(sector[32]->pak,42,42) && pending[0].asset.mesh==oldest);
     onSwap();
     CHECK(submit(sector[0]->pak,10,10));
     onSwap();

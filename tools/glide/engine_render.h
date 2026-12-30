@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #pragma once
 #include "engine_bridge.h"
+#include "cadence.h"
 #include "engine_catalog.h"
 #include <cstdio>
 #include "shape.h"
@@ -87,19 +88,35 @@ struct Level {
     unsigned count;
 };
 
-struct Resident {
-    Level levels[2]{};
-    GLuint program=0, maps[17]{};
+// Non-owning binding snapshot. Keep gate_rig's direct member access.
+struct MeshBindings {
+    GLuint program;
     GLint lens, tint, emission, attributes, enabled, position, normal, texcoord;
-    unsigned threshold;
-    float low[3], high[3];
+};
+struct MeshProgram {
+    HGLRC owner=nullptr;
+    MeshBindings bindings{};
+    void release() {
+        if (bindings.program && owner==wglGetCurrentContext()) api.deleteProgram(bindings.program);
+        bindings={};
+        owner=nullptr;
+    }
+};
+static MeshProgram meshProgram;
+
+struct Resident : MeshBindings {
+    Resident() : MeshBindings{} {}
+    Level levels[2]{};
+    GLuint maps[17]{};
+    unsigned threshold=0;
+    float low[3]{}, high[3]{};
     void release();
     bool upload(const shape::Model&);
     int lod(float focal, float nearZ) const;
+    int lod(float focal, float nearZ, float projectionY, int height) const;
 };
 
 inline void Resident::release() {
-    if (program) api.deleteProgram(program);
     for (auto& level:levels) {
         for (unsigned j=0;j<level.count;++j) {
             auto& part=level.parts[j];
@@ -182,7 +199,7 @@ bool uploadPart(const Resident& asset, Part& part, const shape::Part& data) {
     return true;
 }
 
-bool compile(Resident& asset) {
+bool compile(MeshBindings& asset) {
     const GLuint p = api.program(vertex, shading::fragment);
     if (!p) return false;
     asset.program = p;
@@ -274,7 +291,17 @@ inline bool Resident::upload(const shape::Model& model) {
     glGetIntegerv(GL_CURRENT_PROGRAM,&previous);
     glPushAttrib(GL_TEXTURE_BIT);
     api.activeTexture(GL_TEXTURE0);
-    bool ok=compile(*this);
+    // The bridge owns one context from init to shutdown, including periods
+    // when its last resident has just been evicted.
+    const auto currentContext=wglGetCurrentContext();
+    bool ok=meshProgram.owner==currentContext;
+    if (!meshProgram.owner) {
+        ++cadence::performance().shaderCompiles;
+        meshProgram.owner=currentContext;
+        ok=compile(meshProgram.bindings);
+        if (!ok) meshProgram.release();
+    }
+    if (ok) static_cast<MeshBindings&>(*this)=meshProgram.bindings;
     for (size_t j=0;ok && j<model.maps.size();++j) ok=uploadImage(maps[j+1],model.maps[j]);
     threshold=model.threshold;
     for (int k=0;k<3;++k) { low[k]=32; high[k]=-32; }
@@ -298,11 +325,19 @@ inline bool Resident::upload(const shape::Model& model) {
 }
 
 inline int Resident::lod(float focal,float nearZ) const {
-    GLfloat m[16],projection[16];
+    GLfloat projection[16];
     GLint viewport[4];
-    glGetFloatv(GL_MODELVIEW_MATRIX,m);
     glGetFloatv(GL_PROJECTION_MATRIX,projection);
     glGetIntegerv(GL_VIEWPORT,viewport);
+    return lod(focal,nearZ,projection[5],viewport[3]);
+}
+
+inline int Resident::lod(float focal,float nearZ,float projectionY,int height) const {
+    if (!levels[1].count) return 0;
+    // This matrix varies per instance. Preserve the driver's rounded product
+    // at exact LOD boundaries instead of recomputing it on the CPU.
+    GLfloat m[16];
+    glGetFloatv(GL_MODELVIEW_MATRIX,m);
     float bottom=1e30f,top=-1e30f;
     for (int corner=0;corner<8;++corner) {
         float y=m[13], z=m[14];
@@ -315,31 +350,62 @@ inline int Resident::lod(float focal,float nearZ) const {
         bottom=(std::min)(bottom,y/z);
         top=(std::max)(top,y/z);
     }
-    return levels[1].count && (top-bottom)*focal*std::abs(projection[5])*viewport[3]*.5f<threshold;
+    return (top-bottom)*focal*std::abs(projectionY)*height*.5f<threshold;
 }
 
 // Keep the driver's pixel-space projection and depth range. After division
 // the third coordinate is exactly Glide's reciprocal W.
-inline void draw(const Instance& i,bool miniature=false) {
-    constexpr GLenum framebufferSRGB=0x8DB9;
-    const GLboolean srgb=glIsEnabled(framebufferSRGB);
-    glPushAttrib(GL_ALL_ATTRIB_BITS);
-    glDisable(GL_COLOR_SUM);
-    glDisable(framebufferSRGB); // GL_FRAMEBUFFER_SRGB: the shader already encodes sRGB.
-    glEnable(GL_CULL_FACE);
-    glCullFace(GL_BACK);
+class BatchScope {
+    static constexpr GLenum framebufferSRGB=0x8DB9;
+    GLint vao=0,previous=0,viewport[4]{};
+    GLfloat projection[16]{};
+    const GLboolean srgb;
+    const bool meshes;
+public:
+    BatchScope(const BatchScope&)=delete;
+    BatchScope& operator=(const BatchScope&)=delete;
+    explicit BatchScope(const Instance& first)
+        : srgb(glIsEnabled(framebufferSRGB)),meshes(first.asset.mesh!=nullptr) {
+        if (meshes) {
+            glGetIntegerv(GL_VERTEX_ARRAY_BINDING,&vao);
+            glGetIntegerv(GL_CURRENT_PROGRAM,&previous);
+            glGetFloatv(GL_PROJECTION_MATRIX,projection);
+            glGetIntegerv(GL_VIEWPORT,viewport);
+            api.use(first.asset.mesh->program);
+        }
+        glPushAttrib(GL_ALL_ATTRIB_BITS);
+        glDisable(GL_COLOR_SUM);
+        glDisable(framebufferSRGB); // GL_FRAMEBUFFER_SRGB: the shader already encodes sRGB.
+        glEnable(GL_CULL_FACE);
+        glCullFace(GL_BACK);
+        glDisable(GL_POLYGON_OFFSET_FILL);
+        glDisable(GL_ALPHA_TEST);
+        glDisable(GL_FOG);
+        glDisable(GL_LIGHTING);
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LEQUAL);
+        glMatrixMode(GL_MODELVIEW);
+        glPushMatrix();
+    }
+    ~BatchScope() {
+        if (meshes) {
+            gpu.activate(vao);
+            api.use(previous);
+        }
+        glMatrixMode(GL_MODELVIEW);
+        glPopMatrix();
+        if (api.activeTexture) api.activeTexture(GL_TEXTURE0);
+        glPopAttrib();
+        if (srgb) glEnable(framebufferSRGB);
+    }
+    void submit(const Instance& i,bool miniature=false) const;
+};
+
+inline void BatchScope::submit(const Instance& i,bool miniature) const {
     const bool reflected=(determinant(i.mat)<0)!=(determinant(i.asset.axes)<0);
     glFrontFace(reflected ? GL_CCW : GL_CW);
-    glDisable(GL_POLYGON_OFFSET_FILL);
-    glDisable(GL_ALPHA_TEST);
     glDisable(GL_BLEND);
-    glDisable(GL_FOG);
-    glDisable(GL_LIGHTING);
-    glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_TRUE);
-    glDepthFunc(GL_LEQUAL);
-    glMatrixMode(GL_MODELVIEW);
-    glPushMatrix();
     glLoadIdentity();
     GLdouble front[]={0,0,1,-i.nearZ}, back[]={0,0,-1,i.farZ};
     if (!i.asset.mesh) { front[2]=-i.nearZ; front[3]=1; back[2]=i.farZ; back[3]=-1; }
@@ -358,12 +424,8 @@ inline void draw(const Instance& i,bool miniature=false) {
 
     if (i.asset.mesh) {
         const auto& mesh=*i.asset.mesh;
-        GLint vao,previous;
-        glGetIntegerv(GL_VERTEX_ARRAY_BINDING,&vao);
-        glGetIntegerv(GL_CURRENT_PROGRAM,&previous);
-        api.use(mesh.program);
         api.setVector(mesh.lens,i.cx,i.cy,i.focal);
-        const Level& level=mesh.levels[miniature ? 0 : mesh.lod(i.focal,i.nearZ)];
+        const Level& level=mesh.levels[miniature ? 0 : mesh.lod(i.focal,i.nearZ,projection[5],viewport[3])];
         PartMaps maps;
         const float gain=brightness();
         for (unsigned pass=0;pass<2;++pass) {
@@ -375,12 +437,11 @@ inline void draw(const Instance& i,bool miniature=false) {
             for (unsigned j=0;j<level.count;++j)
                 if (level.parts[j].material.blend==pass) render(mesh,level.parts[j],maps,gain,reflected);
         }
-        gpu.activate(vao);
-        api.use(previous);
     } else glCallList(i.asset.list);
-    glPopMatrix();
-    if (api.activeTexture) api.activeTexture(GL_TEXTURE0);
-    glPopAttrib();
-    if (srgb) glEnable(framebufferSRGB);
+}
+
+inline void draw(const Instance& i,bool miniature=false) {
+    BatchScope batch(i);
+    batch.submit(i,miniature);
 }
 }

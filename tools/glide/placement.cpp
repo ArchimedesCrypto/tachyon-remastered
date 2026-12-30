@@ -4,6 +4,7 @@
 #include <initializer_list>
 #include "registration.h"
 #include "engine_bridge.h"
+#include "cadence.h"
 #include "chaseview.h"
 #include "orion.h"
 #include "launchmask.h"
@@ -203,6 +204,16 @@ bool targetMfd(const TVertexStruct* v,long count) {
     return Glide.WindowWidth==640 && Glide.WindowHeight==480 &&
            Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT &&
            world_hulls::targetMfd(Glide.State,v,count,canopy::cockpitDrawn());
+}
+
+// An upload can be shared by several world profiles. Leave it on the live
+// buffer only if every possible owner already vetoes legacy replacement.
+bool bridgeOwnsWorld(const world_hulls::Surface& s) {
+    if (!engine_bridge::active() || !engine_bridge::claims().count || !s.owners.any()) return false;
+    for (unsigned i=0;i<world_hulls::count;++i)
+        if (s.owners.has(i) && !engine_bridge::replacedThisFrame(world_hulls::profiles[i].path))
+            return false;
+    return true;
 }
 
 // A course may be sorted by material, with many instances inside one
@@ -799,12 +810,23 @@ void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool e
         closeGroup(surface ? "owners" : eligible ? "material" : "pass");
     if (surface) {
         const bool first=!scenery.triangles;
+        // Keep group boundaries, fighter handoffs and the MFD camera intact.
+        // Never split an already staged group when a claim arrives mid-pass.
+        if (first && opaque && !station && bridgeOwnsWorld(*surface)) {
+            ++cadence::performance().legacySkippedBridgeOwned;
+            return;
+        }
         scenery.miniature=miniature;
-        if (addWorld(*surface,v,count) && scene::begin(first)) staged=true;
-        else {
+        if (addWorld(*surface,v,count) && scene::begin(first)) {
+            staged=true;
+            if (first) ++cadence::performance().legacyStaged;
+        } else {
             ++worldStats.staging;
             stationPass.record(scenery);
-            if (staged) scene::restore();
+            if (staged) {
+                scene::restore();
+                ++cadence::performance().legacyRestored;
+            }
             aperture::finish();
             scenery={};
             course.clear();
@@ -1381,6 +1403,7 @@ static void flushActive() {
             if (group.miniature) scene::restoreRegion(targetPane.left,targetPane.top,targetPane.right,targetPane.bottom);
             else if (course.empty()) scene::restore();
             else scene::restoreRegion(b.left,b.top,b.right,b.bottom);
+            ++cadence::performance().legacyRestored;
             ++restored;
         };
         submit(scenery);

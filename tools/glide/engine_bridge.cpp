@@ -118,10 +118,11 @@ namespace catalog=engine_catalog;
 struct Slot {
     const char* path;
     uint64_t used;
-    bool pinned;
+    bool pinned,mfdPinned;
+    uint64_t bytes;
     Resident mesh;
 };
-Slot cache[12]{};
+Slot cache[32]{},miniatures[8]{};
 static_assert(_countof(cache)==_countof(claims().paths),"claim capacity");
 uint64_t tick=0;
 struct Totals { Word singles,assemblies,shipyard,hangar,suppressed,fallback,hulls,emitters,boost,npcPreserved; };
@@ -147,40 +148,126 @@ bool reject(Word& reason) { ++reason; return false; }
 Word swaps=0;
 bool tracing=false;
 
-
-Slot miniatureSlot{};
 target_mfd::Scope mfd{};
 Instance miniatureInstance{};
-Slot* load(const char* path,bool miniature=false) {
-    Slot* victim=nullptr;
-    Slot* pool=miniature ? &miniatureSlot : cache;
-    for (unsigned j=0;j<(miniature ? 1u : _countof(cache));++j) {
-        auto& slot=pool[j];
+std::vector<uint8_t> staging;
+constexpr uint64_t gpuBudget=1024ull*1024*1024;
+
+LONGLONG timestamp() {
+    LARGE_INTEGER now{};
+    QueryPerformanceCounter(&now);
+    return now.QuadPart;
+}
+double milliseconds(LONGLONG ticks) {
+    static const double scale=[] {
+        LARGE_INTEGER rate{};
+        QueryPerformanceFrequency(&rate);
+        return 1000./double(rate.QuadPart);
+    }();
+    return double(ticks)*scale;
+}
+
+// Include failed admissions in the high-water mark and stage totals.
+struct LoadTimer {
+    LONGLONG start=timestamp(),last=start;
+    double* stage=&cadence::performance().readMs;
+    void next(double* dest) {
+        const auto now=timestamp();
+        *stage+=milliseconds(now-last);
+        last=now;
+        stage=dest;
+    }
+    ~LoadTimer() {
+        next(nullptr);
+        auto& peak=cadence::performance().maxLoadMs;
+        peak=(std::max)(peak,milliseconds(last-start));
+    }
+};
+
+void evict(Slot& slot,bool miniature) {
+    auto& stats=cadence::performance();
+    if (miniature) ++stats.mfdEvictions;
+    else {
+        ++stats.evictions;
+        --stats.residentCount;
+        stats.residentGpuBytes-=slot.bytes;
+    }
+    slot.mesh.release();
+    slot.path=nullptr;
+    slot.used=slot.bytes=0;
+}
+
+Slot* load(const char* path,bool miniature=false,uint64_t budget=gpuBudget) {
+    auto& stats=cadence::performance();
+    if (miniature) for (auto& slot:cache) {
         if (slot.path && !strcmp(slot.path,path)) {
+            ++stats.mfdSharedHits;
             slot.used=++tick;
             return &slot;
         }
-        if (!slot.pinned && (!victim || slot.used<victim->used)) victim=&slot;
     }
-    if (!victim) return nullptr;
+    Slot* victim=nullptr;
+    Slot* pool=miniature ? miniatures : cache;
+    for (unsigned j=0;j<(miniature ? _countof(miniatures) : _countof(cache));++j) {
+        auto& slot=pool[j];
+        if (slot.path && !strcmp(slot.path,path)) {
+            ++(miniature ? stats.mfdHits : stats.hits);
+            slot.used=++tick;
+            return &slot;
+        }
+        if (!slot.pinned && !slot.mfdPinned && (!victim || slot.used<victim->used)) victim=&slot;
+    }
+    ++(miniature ? stats.mfdMisses : stats.misses);
+    if (!victim) {
+        if (!miniature) ++stats.pinnedExhausted;
+        return nullptr;
+    }
+    LoadTimer timer;
     shape::Model model{};
+    size_t size;
     {
         File f(fopen(path,"rb"),fclose);
         if (!f || fseek(f.get(),0,SEEK_END)) return nullptr;
         long n=ftell(f.get());
         if (n<=0 || n>long(shape::limit+sizeof(shape::Header))) return nullptr;
         rewind(f.get());
-        std::vector<BYTE> bytes(n);
-        if (fread(bytes.data(),1,n,f.get())!=size_t(n) ||
-            !shape::parse(bytes.data(),n,model)) return nullptr;
+        size=size_t(n);
+        if (staging.size()<size) staging.resize(size);
+        if (fread(staging.data(),1,size,f.get())!=size) return nullptr;
     }
-    if (victim->path) victim->mesh.release();
-    victim->path=nullptr;
-    victim->used=0;
+    timer.next(&stats.parseMs);
+    if (!shape::parse(staging.data(),size,model,[&](const uint8_t* data,size_t n) {
+        timer.next(&stats.crcMs);
+        const auto crc=transport::checksum(data,n);
+        timer.next(&stats.parseMs);
+        return crc;
+    })) return nullptr;
+    timer.next(&stats.uploadMs);
+    const auto bytes=shape::gpuBytes(model);
+    if (victim->path) evict(*victim,miniature);
+    // The main cache budget is soft: queued draws always take precedence.
+    while (!miniature && stats.residentGpuBytes+bytes>budget) {
+        Slot* oldest=nullptr;
+        for (auto& slot:cache)
+            if (slot.path && !slot.pinned && !slot.mfdPinned &&
+                (!oldest || slot.used<oldest->used)) oldest=&slot;
+        if (!oldest) break;
+        evict(*oldest,false);
+    }
     if (!victim->mesh.upload(model)) return nullptr;
     victim->path=path;
     victim->used=++tick;
+    victim->bytes=bytes;
+    if (!miniature) {
+        ++stats.residentCount;
+        stats.residentGpuBytes+=bytes;
+    }
     return victim;
+}
+
+void unpinMfd() {
+    for (auto& slot:cache) slot.mfdPinned=false;
+    for (auto& slot:miniatures) slot.mfdPinned=false;
 }
 
 bool single(const catalog::Entry& e,Asset& result,bool miniature=false) {
@@ -347,6 +434,30 @@ struct Module {
     const catalog::Assembly* study;
     bool direct,scaled;
 };
+// Only memoize the catalog search. Validate the live object, part, root and
+// model on every invocation, including negative hits and recycled pointers.
+struct AssemblyLookup {
+    Word definition,ocf,array,parts;
+    char name[32];
+    const catalog::Assembly* study;
+};
+AssemblyLookup lookups[128]{};
+const catalog::Assembly* lookupAssembly(Word def,Word ocf,Word array,Word n) {
+    auto& row=lookups[((def>>4)^(ocf>>7))%_countof(lookups)];
+    const char* name=reinterpret_cast<const char*>(ocf+0x14);
+    if (row.definition==def && row.ocf==ocf && row.array==array && row.parts==n &&
+        !strncmp(row.name,name,sizeof row.name)) return row.study;
+    const catalog::Assembly* match=nullptr;
+    for (const auto& a:catalog::assemblies)
+        if (Word(a.count)==n && !_strnicmp(name,a.ocf,strlen(a.ocf)+1)) { match=&a; break; }
+    const size_t length=strnlen(name,sizeof row.name);
+    if (length<sizeof row.name) {
+        AssemblyLookup next{def,ocf,array,n,{},match};
+        memcpy(next.name,name,length+1);
+        row=next;
+    }
+    return match;
+}
 bool resolveModule(const Capture& c,Module& m) {
     __try {
         Word cb=read<Word>(c.object+0x70);
@@ -369,9 +480,8 @@ bool resolveModule(const Capture& c,Module& m) {
         if ((root==obj)!=(index==0) || read<Word>(root+0x8c)!=def ||
             read<Word>(root+partOffset)!=array || !read<Word>(array) ||
             (obj!=c.object && root!=c.object)) return reject(reasons.partInvalid);
-        for (const auto& a:catalog::assemblies) {
-            if (Word(a.count)!=n || _strnicmp((const char*)(ocf+0x14),a.ocf,strlen(a.ocf)+1)) continue;
-            m={root,def,read<Word>(array),&a,obj==root,(read<Word>(root+0x18)&16)!=0};
+        if (const auto* a=lookupAssembly(def,ocf,array,n)) {
+            m={root,def,read<Word>(array),a,obj==root,(read<Word>(root+0x18)&16)!=0};
             return true;
         }
     } __except(EXCEPTION_EXECUTE_HANDLER) { return reject(reasons.partInvalid); }
@@ -470,9 +580,8 @@ int capitalIntensity(const Capture& c) {
 
 // Freeze ownership at the first thruster batch. Once retail has passed
 // through, no later sibling can also enable the root's volume.
-void capitalDrive(Capture& c,AssemblyTrack& t) {
-    const auto e=catalog::find(c.name);
-    if (!t.accepted || !e || !(e->flags&catalog::RetailDrive)) return;
+void capitalDrive(Capture& c,AssemblyTrack& t,const catalog::Entry& entry) {
+    if (!t.accepted || !(entry.flags&catalog::RetailDrive)) return;
     c.jetModule=true;
     auto& p=pending[t.slot].propulsion;
     int intensity=capitalIntensity(c);
@@ -484,7 +593,7 @@ void capitalDrive(Capture& c,AssemblyTrack& t) {
     c.owner=t.owner;
 }
 
-bool assembly(Capture& c) {
+bool assembly(Capture& c,const catalog::Entry& entry) {
     Module m{};
     if (!resolveModule(c,m)) return false;
     const auto& source=c.instance;
@@ -499,7 +608,7 @@ bool assembly(Capture& c) {
             exact.propulsion=pending[t.slot].propulsion;
             if (valid(exact)) pending[t.slot]=exact;
         }
-        capitalDrive(c,t);
+        capitalDrive(c,t,entry);
         return t.accepted;
     }
     if (tracked==_countof(tracks)) return reject(reasons.admitFail);
@@ -516,7 +625,7 @@ bool assembly(Capture& c) {
     i.asset=assemblyAsset(*m.study,&slot->mesh);
     t.accepted=admit(i,Assembly);
     if (!t.accepted) ++reasons.admitFail;
-    capitalDrive(c,t);
+    capitalDrive(c,t,entry);
     return t.accepted;
 }
 
@@ -562,6 +671,9 @@ bool admitMfd(const Capture& c) {
         i.asset.mesh=&slot->mesh;
     }
     if (!target_mfd::fit(i)) return false;
+    // Sharing a resident must never create a world geometry claim.
+    for (auto& slot:cache) if (&slot.mesh==i.asset.mesh) slot.mfdPinned=true;
+    for (auto& slot:miniatures) if (&slot.mesh==i.asset.mesh) slot.mfdPinned=true;
     miniatureInstance=i;
     return true;
 }
@@ -633,6 +745,15 @@ bool propulsionMaterial(Word material,bool termite,bool jetModule=false) {
     } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 
+bool resolveModel(const char* name,const catalog::Entry* e,Asset& result) {
+    if (!name || !*name) return false;
+    if (resolver) { result={}; return resolver(name,result); }
+    if (!e || e->kind>catalog::SingleWorld || !context || context!=wglGetCurrentContext()) return false;
+    if (single(*e,result)) return true;
+    for (auto& v:catalog::variants) if (!strcmp(v.pak,e->pak) && single(v,result)) return true;
+    return false;
+}
+
 bool replace(Capture& c) {
     auto& i=c.instance;
     const auto e=catalog::find(c.name);
@@ -642,9 +763,9 @@ bool replace(Capture& c) {
     c.owner=DriveOwner::None;
     c.jetModule=false;
     c.termite=e && !strcmp(e->pak,"TERMITE.PAK");
-    if (e && e->kind>=catalog::MultiPartUnique) return assembly(c);
+    if (e && e->kind>=catalog::MultiPartUnique) return assembly(c,*e);
     c.attempted=true;
-    c.resolved=resolveModel(c.name,i.asset);
+    c.resolved=resolveModel(c.name,e,i.asset);
     if (!c.resolved) return reject(e ? reasons.loadFail : reasons.noAssembly);
     const bool worldNpc=c.context==MainWorld && e && (e->flags&catalog::RetailDrive);
     if (c.context!=Shipyard && e && (worldNpc || e->kind==catalog::SingleFlyable)) {
@@ -737,11 +858,13 @@ bool observe(const Registers& r) {
         mfd.begin(r.stack[0],r.stack[1]);
         break;
     case MfdLeave:
+        unpinMfd();
         mfdScope()=false;
         c={};
         break;
     case Scene:
         onFlush();
+        memset(lookups,0,sizeof lookups);
         count=drawn=0;
         ++generation;
         tracked=0;
@@ -959,13 +1082,7 @@ bool env(const char* key,const char* value) {
 
 void setResolver(Resolver f) { resolver=f; }
 bool resolveModel(const char* name,Asset& result) {
-    if (!name || !*name) return false;
-    if (resolver) { result={}; return resolver(name,result); }
-    const auto e=catalog::find(name);
-    if (!e || e->kind>catalog::SingleWorld || !context || context!=wglGetCurrentContext()) return false;
-    if (single(*e,result)) return true;
-    for (auto& v:catalog::variants) if (!strcmp(v.pak,e->pak) && single(v,result)) return true;
-    return false;
+    return name && *name && resolveModel(name,catalog::find(name),result);
 }
 
 void init() {
@@ -1017,15 +1134,25 @@ void onFlush() {
         if (contexts[drawn]!=Shipyard) {
             presentation::WorldView view(false,true);
             Word first=drawn;
+            auto sameView=[&] {
+                return drawn<count && contexts[drawn]!=Shipyard &&
+                    (contexts[drawn]==SingleObject)==singleView;
+            };
             do {
                 const Word idx=drawn++;
                 if (pendingGates[idx].kind!=gate_rig::Kind::None)
                     gate_rig::draw(pendingGates[idx],pending[idx]);
-                else draw(pending[idx]);
-            } while (drawn<count && contexts[drawn]!=Shipyard &&
-                (contexts[drawn]==SingleObject)==singleView);
+                else if (!pending[idx].asset.mesh) draw(pending[idx]);
+                else {
+                    BatchScope batch(pending[idx]);
+                    batch.submit(pending[idx]);
+                    while (sameView() && pendingGates[drawn].kind==gate_rig::Kind::None &&
+                           pending[drawn].asset.mesh) batch.submit(pending[drawn++]);
+                }
+            } while (sameView());
+            drive::AuthoritativeBatch drives;
             for (Word j=first;j<drawn;++j) if (pending[j].propulsion.valid) {
-                unsigned n=drive::drawAuthoritative(pending[j]);
+                unsigned n=drives.submit(pending[j]);
                 if (!n) continue;
                 ++totals.hulls;
                 totals.emitters+=n;
@@ -1066,8 +1193,10 @@ void onFlush() {
     }
     flushYard(before);
 }
-void summary() {
+void summary(bool detailed=true,bool performance=true) {
     File f(fopen("OpenGLid.log","a"),fclose);
+    if (f && performance) cadence::performance().report(f.get());
+    if (!detailed) return;
     if (f) fprintf(f.get(),"Bridge summary: active=%d singles=%u assemblies=%u shipyard=%u hangar=%u suppressed=%u fallback=%u mfd_ok=%u mfd_fallback=%u mfd_rejected=%u\n",
         active(),totals.singles,totals.assemblies,totals.shipyard,totals.hangar,totals.suppressed,totals.fallback,
         mfd.ok,mfd.fallback,mfd.rejected);
@@ -1104,7 +1233,10 @@ void onSwap() {
     count=drawn=0;
     tracked=claims().count=0;
     for (auto& slot:cache) slot.pinned=false;
-    if (tracing && ++swaps%120==0) summary();
+    unpinMfd();
+    ++swaps;
+    const bool detailed=tracing && swaps%120==0;
+    if (detailed || swaps%240==0) summary(detailed,swaps%240==0);
     mfdScope()=false;
     claimed=world=false;
 }
@@ -1119,8 +1251,8 @@ void shutdown() {
     for (auto& o:occupied) o={};
     mfd={};
     mfdScope()=false;
-    if (miniatureSlot.path && context==wglGetCurrentContext()) miniatureSlot.mesh.release();
-    miniatureSlot.path=nullptr;
+    miniatureInstance={};
+    memset(lookups,0,sizeof lookups);
     swaps=0;
     while (installed) {
         if (!patch(sites[installed-1],nullptr)) return;
@@ -1128,11 +1260,17 @@ void shutdown() {
     }
     if (code) VirtualFree(code,0,MEM_RELEASE);
     code=nullptr;
-    for (auto& slot:cache) {
-        if (slot.path && context==wglGetCurrentContext()) slot.mesh.release();
-        slot.path=nullptr;
-        slot.used=0;
-    }
+    const bool currentContext=context && context==wglGetCurrentContext();
+    auto clear=[currentContext](Slot& slot) {
+        if (slot.path && currentContext) slot.mesh.release();
+        slot={};
+    };
+    for (auto& slot:cache) clear(slot);
+    for (auto& slot:miniatures) clear(slot);
+    meshProgram.release();
+    std::vector<uint8_t>().swap(staging);
+    tick=0;
+    cadence::performance()={};
     context=nullptr;
     owner=0;
 }
