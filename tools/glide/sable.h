@@ -3,6 +3,8 @@
 #pragma once
 #include "plates.h"
 #include "registration.h"
+#include "layout.h"
+#include "orbit.h"
 
 namespace sable {
 using namespace registration;
@@ -94,13 +96,12 @@ struct Bars {
         return right-left>145 && top>=60 && top<=81 && bottom>=399 && bottom<=420 &&
                std::fabs(top+bottom-480)<.45;
     }
-    // The Alpha gate shot opens with a whole-width sky. Its symmetrical
-    // black margins are still growing during the first distant hulls.
-    bool arriving(const materials::Key& k,long count) const {
-        return k.tag==0x098ec6eff2b2e77aULL && k.palette==0x68c69c46 && k.format==5 &&
-               k.width==128 && k.height==128 && count>=24 && count<=36 &&
-               left<=1.125 && right>=638.875 && top>=2 && top<60 &&
-               bottom>420 && bottom<=478 && std::fabs(top+bottom-480)<.45;
+    // With no hardware clip, require both horizontal limits of a known
+    // dome. A partial sky or a flat menu panel cannot establish a transition.
+    bool transition(const materials::Key& k) const {
+        return left<=1.125 && right>=638.875 && top>=2 && top<60 &&
+               std::fabs(top-std::round(top))<.125 && std::fabs(top+bottom-480)<.25 &&
+               (orbit::identify(k)>=orbit::Night || presentation::spaceMap(k));
     }
 };
 

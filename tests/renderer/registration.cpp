@@ -3043,14 +3043,15 @@ void singleDriveStudy() {
         for (int y : {2,7,28,39,44,46,49,52,54,55,56,57,58,59}) {
             sable::Bars entering;
             assert(entering.add(1,y,0) && entering.add(639,480-y,0));
-            assert(entering.arriving(approach,28) && !entering.valid());
+            assert(entering.transition(approach) && !entering.valid());
+            assert(entering.transition({0xf3d629e48f19fe88ULL,0x0273f3c2,128,128,5}));
             auto unrelated=approach;
             unrelated.palette++;
-            assert(!entering.arriving(unrelated,28) && !entering.arriving(approach,2));
+            assert(!entering.transition(unrelated));
             entering.top-=1;
-            assert(!entering.arriving(approach,28));
+            assert(!entering.transition(approach));
         }
-        assert(!bars.arriving(approach,28));
+        assert(!bars.transition(approach));
         sable::Bars narrow;
         assert(narrow.add(101,61,0) && narrow.add(148,419,0) && !narrow.valid());
         unsigned seen=0;

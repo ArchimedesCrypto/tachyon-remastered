@@ -50,6 +50,7 @@ static void batch(const materials::Key& material,TVertexStruct* v,long count,boo
 
 static void inspectSwap(HDC dc) {
     using namespace presentation;
+    if (shot==-2) return; // Transition frames read the back buffer before swap.
     const int w=presentation::display.width,h=presentation::display.height;
     scene::api.bindFramebuffer(GL_READ_FRAMEBUFFER,0);
     glReadBuffer(GL_BACK);
@@ -78,6 +79,116 @@ static void inspectSwap(HDC dc) {
     assert(glGetError()==GL_NO_ERROR && SwapBuffers(dc));
 }
 
+static void autopilot(HDC dc,bool wide) {
+    using namespace presentation;
+    const int w=active.drawable().width,h=active.height;
+    const materials::Key alpha{0x098ec6eff2b2e77aULL,0x68c69c46,128,128,5};
+    const materials::Key sector{0x36b694f5d49af9e2ULL,7,256,256,5};
+    const auto safe=active.safe();
+    const auto clip=[](int x,int y,int r,int b) {
+        return active.clip(x,y,r,b,Origin::UpperLeft).viewport;
+    };
+    auto viewport=[](Rect box) { glViewport(box.x,box.y,box.width,box.height); };
+    auto extent=[]() {
+        GLdouble m[16];
+        glGetDoublev(GL_PROJECTION_MATRIX,m);
+        return -2/m[5];
+    };
+    shot=-2;
+    camera()={};
+    glDisable(GL_DEPTH_TEST);
+    glReadBuffer(GL_BACK);
+    std::vector<unsigned char> row(4*w);
+    auto frame=[&](const materials::Key& key,int y,int path) {
+        // Retail inclusive viewport, scissor-only, CPU-only and a split
+        // opaque world with an exclusive clip. Leave margins black.
+        const int guard=y+1;
+        const float t=float(guard),b=480-t;
+        // The scissor-only path splits the dome into two halves. The
+        // first fragment on return to flight touches just the top edge.
+        const float mid=path==1 ? 240.f : b;
+        TVertexStruct v[]={{1,t,0,1,639,t,0,1,1,mid,0,1},
+                           {1,mid,0,1,639,t,0,1,639,mid,0,1},
+                           {1,mid,0,1,639,mid,0,1,1,b,0,1},
+                           {1,b,0,1,639,mid,0,1,639,b,0,1}};
+        glDisable(GL_SCISSOR_TEST);
+        glClearColor(0,0,0,1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        const auto box=path==0 ? clip(0,y,639,479-y) :
+                       path==3 ? clip(0,y,640,480-y) : safe;
+        viewport(box);
+        if (path==1) {
+            auto s=clip(0,y,639,479-y);
+            glScissor(s.x,s.y,s.width,s.height);
+            glEnable(GL_SCISSOR_TEST);
+        }
+        const bool enabled=wide && remastered();
+        const bool opaque=path==3;
+        Glide.State.DepthBufferWritting=opaque;
+        if (opaque) for (auto& a:v) { a.az=a.bz=.1f; a.cz=.2f; }
+        const int n=path==1 || path==2 ? 2 : 1;
+        for (int i=0;i<(path==1 ? 4 : 2);i+=n) {
+            bool sky=false;
+            const bool spatial=worldBatch(key,v+i,n,false,false,sky);
+            WorldView view(sky,spatial);
+            assert(view.expanded==enabled);
+            if (enabled) {
+                assert(camera().cinematic==bool(y));
+                assert(fabs(extent()-(y ? 358 : opaque ? 480 : 478))<.001);
+                glColor3f(0,1,0);
+                glBegin(GL_TRIANGLES);
+                for (int j=i;j<i+n;++j) {
+                    glVertex2f(v[j].ax,v[j].ay);
+                    glVertex2f(v[j].bx,v[j].by);
+                    glVertex2f(v[j].cx,v[j].cy);
+                }
+                glEnd();
+            } else assert(!camera().bars && !camera().cinematic);
+        }
+        if (enabled) {
+            WorldView hull;
+            assert(hull.expanded && fabs(extent()-(y ? 358 : 480))<.001);
+            if (y) for (int edge:{0,h-1}) {
+                glReadPixels(0,edge,w,1,GL_RGBA,GL_UNSIGNED_BYTE,row.data());
+                for (int x=0;x<w;++x) assert(row[4*x+1]==255);
+            }
+        }
+        GLint restored[4];
+        glGetIntegerv(GL_VIEWPORT,restored);
+        assert(restored[0]==box.x && restored[1]==box.y && restored[2]==box.width &&
+               restored[3]==box.height && bool(glIsEnabled(GL_SCISSOR_TEST))==(path==1));
+        widePlate=false;
+        swap(dc);
+    };
+    if (wide) {
+        for (int path:{0,1,2,3}) {
+            camera()={};
+            // Sample every intermediate step, including repeated cruise.
+            const auto& key=path==0 ? alpha : path==1 ? night : sector;
+            for (int y=0;y<=60;++y) frame(key,y,path);
+            for (int y=60;y>=0;--y) frame(key,y,path);
+        }
+        for (const auto& key:{alpha,night,sector}) {
+            for (int y:{0,2,8,16,30,45,60,60,45,16,2,0}) frame(key,y,2);
+            // Camera updates, independent of the number of swaps per tick.
+            int fixed=0;
+            while (fixed<60*128) {
+                int step=60*128-fixed;
+                if (step>8) step>>=3;
+                fixed+=(std::min)(step,6*128);
+                frame(key,fixed>>7,0);
+            }
+            for (int y=60;y>=0;y-=6) frame(key,y,0);
+        }
+        remastered()=false;
+    }
+    for (int y:{0,2,30,60,16,0}) frame(night,y,0);
+    remastered()=true;
+    viewport(safe);
+    glEnable(GL_DEPTH_TEST);
+    assert(glGetError()==GL_NO_ERROR);
+}
+
 static void render(int w,int h,bool wide) {
     using namespace presentation;
     desktopWidth=w; desktopHeight=h;
@@ -90,6 +201,7 @@ static void render(int w,int h,bool wide) {
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
     OpenGL.Texture=true;
+    autopilot(dc,wide);
     TVertexStruct sky[]={{1,61,0,1,639,61,0,1,1,419,0,1},
                          {1,419,0,1,639,61,0,1,639,419,0,1}};
     TVertexStruct dome[]={{1,1,0,1,639,1,0,1,1,479,0,1},
@@ -195,6 +307,7 @@ static void render(int w,int h,bool wide) {
 }
 
 int main() {
+    _set_error_mode(_OUT_TO_STDERR);
     static_assert(sizeof(void*)==4,"x86 required");
     Glide.WindowWidth=640; Glide.WindowHeight=480;
     Glide.State.OriginInformation=GR_ORIGIN_UPPER_LEFT;

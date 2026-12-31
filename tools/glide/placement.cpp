@@ -875,7 +875,7 @@ void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool e
             ok=ok && bounds.add(t.ax,t.ay,t.az) && bounds.add(t.bx,t.by,t.bz) &&
                bounds.add(t.cx,t.cy,t.cz);
         }
-        const bool entering=ok && OpenGL.Texture && bounds.arriving(key,count);
+        const bool entering=ok && OpenGL.Texture && bounds.transition(key);
         bars=ok && (bounds.valid() || entering);
         earlyBorder=entering;
         if (ok && launchmask::opening(OpenGL.Texture,count,bounds.left,bounds.top,

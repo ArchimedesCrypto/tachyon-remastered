@@ -44,6 +44,22 @@ struct Layout {
                box[1]>pad && std::abs(2*box[1]+box[3]-height)<=int(std::ceil(scale()))+1;
     }
 
+    // Build 19321 passes inclusive (0,y,639,479-y) to Glide. Recover y
+    // from the upper edge and check both independently truncated endpoints.
+    // A one-pixel guard on all four sides is ordinary flight.
+    bool letterboxClip(const int* box) const {
+        const int top=height-box[1]-box[3];
+        if (top<=0 || top>height/8) return false;
+        const int y=(top*480+height-1)/height;
+        if (top!=y*height/480) return false;
+        const int left=box[0]-safeX(), right=left+box[2];
+        if (!left && right==639*height/480 && box[1]==height-(479-y)*height/480)
+            return true;
+        return box[1]==height-(480-y)*height/480 &&
+               ((!left && right==safeWidth()) ||
+                (y>=2 && left==height/480 && right==639*height/480));
+    }
+
     // Retail can stop two logical pixels short of the full 640x480 clip.
     bool coversSafe(const int* box) const {
         const auto area=safe();
@@ -167,7 +183,7 @@ bool spaceMap(const Key& k) {
 // The flight dome is often split across several uploads. A top or
 // bottom boundary distinguishes it from the inset launch/cinematic sky.
 template<class Vertex>
-bool dome(const Vertex* vertices,long count,bool cockpit=false) {
+bool dome(const Vertex* vertices,long count,bool cockpit=false,bool* touchesEdge=nullptr) {
     if (!active.wide || !vertices || count<1) return false;
     bool edge=false;
     for (long i=0;i<count;++i) {
@@ -175,6 +191,7 @@ bool dome(const Vertex* vertices,long count,bool cockpit=false) {
         if (v.az!=0 || v.bz!=0 || v.cz!=0) return false;
         for (float y : {v.ay,v.by,v.cy}) edge|=y<=1.125f || y>=478.875f;
     }
+    if (touchesEdge) *touchesEdge=edge;
     return flight || cockpit || edge;
 }
 struct WorldView {
