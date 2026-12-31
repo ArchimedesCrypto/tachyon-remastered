@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Rolled steel, worn safety paint and recessed work lamps, in UV space.
-// The vertex program is shared with the gate. No texture sampler is used.
+// The vertex program is shared with the gate. Launch variants share a value-noise lattice.
 #pragma once
 namespace yard {
 constexpr const char* shadowFragment=R"glsl(#version 120
@@ -13,7 +13,12 @@ void main() {
 }
 )glsl";
 constexpr const char* fragment=R"glsl(#version 120
+#ifdef LAUNCH_ROLE
+const int role=LAUNCH_ROLE;
+uniform sampler2D noiseTex;
+#else
 uniform int role;
+#endif
 varying vec3 chart,ray,illum;
 const vec3 white=vec3(.758,.742,.672);
 const vec3 grey=vec3(.439,.442,.427);
@@ -31,21 +36,36 @@ float grain(vec2 cell) {
 }
 float strip(float d,float w,float a) {
     float b=max(w,a);
+#ifdef LAUNCH_ROLE
+    // Linear edge ramp shares the reciprocal across parallel seams.
+    return (w/b)*clamp(.5+(b-abs(d))/a,0.,1.);
+#else
     return (w/b)*(1.-smoothstep(b-.64*a,b+.64*a,abs(d)));
+#endif
 }
 float box(vec2 p,vec2 halfsize,float bevel,float aa) {
     vec2 q=abs(p)-halfsize;
     float d=max(max(q.x,q.y),.707107*(q.x+q.y+bevel));
+#ifdef LAUNCH_ROLE
+    return clamp(.5-.69*d/aa,0.,1.);
+#else
     return 1.-smoothstep(-aa,aa,d);
+#endif
 }
 float cycle(float t) { return fract(t+.5)-.5; }
 float bell(vec2 p) { return exp(-dot(p,p)); }
 float fog(vec2 p) {
+#ifdef LAUNCH_ROLE
+    // Align texel centers with integer lattice points.
+    vec3 values=texture2D(noiseTex,(p+.5)/256.).rgb;
+    return p.x<248. ? values.r : p.x<496. ? values.g : values.b;
+#else
     vec2 i=floor(p);
     vec2 f=fract(p);
     f=f*f*(3.-2.*f);
     return mix(mix(grain(i),grain(i+vec2(1.,0.)),f.x),
                mix(grain(i+vec2(0.,1.)),grain(i+vec2(1.)),f.x),f.y);
+#endif
 }
 
 // One repeat is a complete 256-texel pad. The surround closes toward
@@ -245,30 +265,43 @@ void main() {
 
     // Chamfered service panels. A shadow sits on the lower edge, with a
     // chamfer on the upper. Marks fade out before the pattern undersamples.
-    float panel=box(p,vec2(.486),.043,aa);
-    float litEdge=box(p-vec2(.003,.006),vec2(.478),.042,aa);
-    float frame=box(p,vec2(.460),.04,aa);
-    paint=mix(paint,tar*.7+(paint-tar*.7)*panel+.13*(panel-litEdge)+
-              .056*(litEdge-frame),fine);
-    vec2 stud=abs(p)-vec2(.414,.40);
-    float bolt=strip(length(stud),.018,aa);
-    float washer=strip(length(stud)-.021,.004,aa);
-    paint+=grey*(.32*washer+.17*strip(length(stud+vec2(.003)),.008,aa))*tiny;
-    paint*=1.-.82*tiny*bolt;
-    float seam=strip(abs(p.y)-.426,.004,rate.y);
-    paint+=.044*seam*tiny;
+    float label=box(p-vec2(.24,.342),vec2(.106,.017),.009,aa)*tiny;
+#ifdef LAUNCH_ROLE
+    // The panel center has no hardware except for the stencilled label.
+    if (max(abs(p.x),abs(p.y))>.38-2.*aa || label>0.)
+#endif
+    {
+        float panel=box(p,vec2(.486),.043,aa);
+        float litEdge=box(p-vec2(.003,.006),vec2(.478),.042,aa);
+        float frame=box(p,vec2(.460),.04,aa);
+        paint=mix(paint,tar*.7+(paint-tar*.7)*panel+.13*(panel-litEdge)+
+                  .056*(litEdge-frame),fine);
+        vec2 stud=abs(p)-vec2(.414,.40);
+        if (max(abs(stud.x),abs(stud.y))<.027+2.*aa) {
+            float bolt=strip(length(stud),.018,aa);
+            float washer=strip(length(stud)-.021,.004,aa);
+            paint+=grey*(.32*washer+.17*strip(length(stud+vec2(.003)),.008,aa))*tiny;
+            paint*=1.-.82*tiny*bolt;
+        }
+        float seam=strip(abs(p.y)-.426,.004,rate.y);
+        paint+=.044*seam*tiny;
+        float notches=strip(cycle(p.x*31.),.24,31.*rate.x);
+        paint=mix(paint,white,label*notches);
+    }
     float cut=box(p,vec2(.336,.272),.089,aa);
     float inner=box(p,vec2(.316,.252),.08,aa);
     float vent=strip(cycle(12.*p.x+.16*p.y),.37,12.*rate.x);
     float lit=strip(cycle(12.*p.x+.16*p.y-.225),.095,12.*rate.x);
-    float notches=strip(cycle(p.x*31.),.24,31.*rate.x);
-    float label=box(p-vec2(.24,.342),vec2(.106,.017),.009,aa)*tiny;
-    paint=mix(paint,white,label*notches);
 
     // Let the plate show through rubbed paint. Retain average coverage at distance.
     float coverage=.78;
     if (walkway || portal || role==8 || role==27) {
+#ifdef LAUNCH_ROLE
+        float scuff=texture2D(noiseTex,(uv*39.+vec2(83.5,.5))/256.).a*.58+
+                    fog(uv*147.)*.42;
+#else
         float scuff=fog(uv*39.)*.58+fog(uv*147.)*.42;
+#endif
         coverage+=fine*(.19-.65*smoothstep(.48,.72,scuff));
     }
     if (role==40) {
@@ -447,14 +480,16 @@ void main() {
         float axisAA=(role==6) ? footprint.y : footprint.x;
         float flowAA=(role==6) ? footprint.x : footprint.y;
         float edge=abs(axis)-.39;
-        float track=strip(edge,.046,axisAA);
-        float repeat=cycle(along*12.);
-        float grate=strip(repeat,.31,12.*flowAA);
-        float bar=strip(cycle(along*48.),.12,48.*flowAA);
-        float slash=strip(cycle(18.*along+17.*abs(axis)),.245,18.*flowAA+17.*axisAA);
-        paint=mix(paint,tar,track*broad);
-        paint=mix(paint,steel,track*grate*(.44+.56*bar)*fine);
-        paint=mix(paint,mix(tar,gold,slash),strip(edge+.084,.018,axisAA)*coverage*fine);
+        if (abs(axis)>.28-2.*axisAA) {
+            float track=strip(edge,.046,axisAA);
+            float repeat=cycle(along*12.);
+            float grate=strip(repeat,.31,12.*flowAA);
+            float bar=strip(cycle(along*48.),.12,48.*flowAA);
+            float slash=strip(cycle(18.*along+17.*abs(axis)),.245,18.*flowAA+17.*axisAA);
+            paint=mix(paint,tar,track*broad);
+            paint=mix(paint,steel,track*grate*(.44+.56*bar)*fine);
+            paint=mix(paint,mix(tar,gold,slash),strip(edge+.084,.018,axisAA)*coverage*fine);
+        }
         if (role==6) {
             float window=box(p,vec2(.414,.19),.062,aa);
             float bezel=box(p,vec2(.46,.294),.094,aa);
@@ -469,20 +504,22 @@ void main() {
         }
     } else if (portal) {
         float border=max(footprint.x,footprint.y);
-        float gate=box(t,vec2(.46,.414),.129,border);
-        float liner=box(t,vec2(.415,.373),.118,border);
-        float seam=box(t,vec2(.395,.352),.11,border);
-        paint=mix(paint,tar,(gate-seam)*broad);
-        paint=mix(paint,grey,strip(abs(t.y)-.455,.017,footprint.y)*broad);
-        float groove=strip(abs(t.x)-.014,.004,footprint.x);
-        paint=mix(paint,iron,groove*broad);
-        float grip=strip(abs(t.x)-.092,.019,footprint.x)*
-                   strip(t.y,.131,footprint.y);
-        paint=mix(paint,tar,grip*broad);
-        paint=mix(paint,grey,(liner-seam)*broad);
-        paint=mix(paint,gold,grip*coverage*fine);
-        float latch=strip(abs(t.x)-.33,.036,footprint.x);
-        emit+=lampWhite*latch*strip(abs(t.y)-.361,.005,footprint.y)*.74*fine;
+        if (max(abs(t.x),abs(t.y))>.30-border || abs(t.x)<.12+2.*border) {
+            float gate=box(t,vec2(.46,.414),.129,border);
+            float liner=box(t,vec2(.415,.373),.118,border);
+            float seam=box(t,vec2(.395,.352),.11,border);
+            paint=mix(paint,tar,(gate-seam)*broad);
+            paint=mix(paint,grey,strip(abs(t.y)-.455,.017,footprint.y)*broad);
+            float groove=strip(abs(t.x)-.014,.004,footprint.x);
+            paint=mix(paint,iron,groove*broad);
+            float grip=strip(abs(t.x)-.092,.019,footprint.x)*
+                       strip(t.y,.131,footprint.y);
+            paint=mix(paint,tar,grip*broad);
+            paint=mix(paint,grey,(liner-seam)*broad);
+            paint=mix(paint,gold,grip*coverage*fine);
+            float latch=strip(abs(t.x)-.33,.036,footprint.x);
+            emit+=lampWhite*latch*strip(abs(t.y)-.361,.005,footprint.y)*.74*fine;
+        }
     } else if (apartment) {
         // Rows of glazed decks. Vary light by compartment.
         float recess=box(p,vec2(.453,.263),.043,aa);
@@ -509,14 +546,16 @@ void main() {
             emit+=amber*box(p+vec2(.165,.183),vec2(.089,.021),.008,aa)*.80*fine;
         }
         float rail=abs(t.y)-.36;
-        float lane=strip(rail,.062,footprint.y)*broad;
-        float lip=strip(rail+.091,.009,footprint.y)*broad;
-        float diagonal=strip(cycle(16.*t.x+8.*t.y),.24,16.*footprint.x+8.*footprint.y);
-        vec3 stripe=fighter ? white : interior ? mix(tar,gold,diagonal*coverage) : steel;
-        paint=mix(paint,stripe,.91*lane);
-        paint=mix(paint,tar,lip);
-        float panelLamp=strip(rail+.091,.004,footprint.y)*strip(cycle(6.*t.x),.29,6.*footprint.x);
-        emit+=lampWhite*panelLamp*.42*broad;
+        if (abs(rail)<.12+2.*footprint.y) {
+            float lane=strip(rail,.062,footprint.y)*broad;
+            float lip=strip(rail+.091,.009,footprint.y)*broad;
+            float diagonal=strip(cycle(16.*t.x+8.*t.y),.24,16.*footprint.x+8.*footprint.y);
+            vec3 stripe=fighter ? white : interior ? mix(tar,gold,diagonal*coverage) : steel;
+            paint=mix(paint,stripe,.91*lane);
+            paint=mix(paint,tar,lip);
+            float panelLamp=strip(rail+.091,.004,footprint.y)*strip(cycle(6.*t.x),.29,6.*footprint.x);
+            emit+=lampWhite*panelLamp*.42*broad;
+        }
         if (fighter) {
             float badge=strip(abs(t.x)-.17,.023,footprint.x);
             paint=mix(paint,white,badge*strip(t.y,.18,footprint.y)*broad);
@@ -525,7 +564,13 @@ void main() {
 
     vec3 key=normalize(vec3(-.47,.46,.77));
     float lambert=max(0.,dot(n,key));
+#ifndef LAUNCH_ROLE
     float grazing=pow(max(0.,1.-abs(dot(n,eye))),3.6);
+#else
+    // Approximate the shallow grazing lobe. Keep the sharp highlight exact.
+    float grazing=max(0.,1.-abs(dot(n,eye)));
+    grazing=grazing*grazing*grazing*(.36+.64*grazing);
+#endif
     float specular=pow(max(0.,dot(normalize(eye+key),n)),35.);
     float shade=clamp(dot(illum,vec3(.25,.63,.12)),0.,1.);
     vec3 bounce=vec3(.17,.177,.184)+shade*vec3(.54,.535,.514);
@@ -536,8 +581,18 @@ void main() {
         // the high frequencies when the projected step is too small.
         float grit=(grain(floor(uv*vec2(144.,1216.)))-.5)*
                    (1.-smoothstep(.30,.87,max(footprint.x*144.,footprint.y*1216.)));
+#ifdef LAUNCH_ROLE
+        // Retain the cubic interpolation around the stain threshold.
+        vec2 stainUV=uv*vec2(17.,6.);
+        vec2 weight=smoothstep(vec2(0.),vec2(1.),fract(stainUV));
+        float stain=texture2D(noiseTex,(floor(stainUV)+weight+.5)/256.).r;
+        float coarse=texture2D(noiseTex,(uv*21.+.5)/256.).r;
+        vec2 detail=texture2D(noiseTex,(uv*72.+.5)/256.).rg;
+        float mottling=(coarse-.5)*.27+((uv.x<248./72. ? detail.r : detail.g)-.5)*.23*fine;
+#else
         float stain=fog(uv*vec2(17.,6.));
         float mottling=(fog(uv*21.)-.5)*.27+(fog(uv*72.)-.5)*.23*fine;
+#endif
         color*=1.-.29*smoothstep(.48,.81,stain)*broad;
         float wear=box(p,vec2(.437),.058,aa)-box(p,vec2(.408),.058,aa);
         float groove=strip(abs(p.y)-.39,.017,rate.y);
