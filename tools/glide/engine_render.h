@@ -86,6 +86,7 @@ struct Part {
 struct Level {
     Part parts[32];
     unsigned count;
+    bool blended;
 };
 
 // Non-owning binding snapshot. Keep gate_rig's direct member access.
@@ -110,10 +111,13 @@ struct Resident : MeshBindings {
     GLuint maps[17]{};
     unsigned threshold=0;
     float low[3]{}, high[3]{};
+    // Far simplification may extend past the Near bounds used for MFD fitting.
+    float worldLow[3]{}, worldHigh[3]{};
     void release();
     bool upload(const shape::Model&);
     int lod(float focal, float nearZ) const;
-    int lod(float focal, float nearZ, float projectionY, int height) const;
+    int lod(float focal, float nearZ, const float* projection, int height,
+            const Instance* worldInstance=nullptr) const;
 };
 
 inline void Resident::release() {
@@ -125,6 +129,7 @@ inline void Resident::release() {
             part={};
         }
         level.count=0;
+        level.blended=false;
     }
     glDeleteTextures(_countof(maps),maps);
     memset(maps,0,sizeof maps);
@@ -307,12 +312,19 @@ inline bool Resident::upload(const shape::Model& model) {
     for (int k=0;k<3;++k) { low[k]=32; high[k]=-32; }
     for (int l=0;l<2;++l) {
         auto& level=levels[l];
+        if (l) {
+            memcpy(worldLow,low,sizeof low);
+            memcpy(worldHigh,high,sizeof high);
+        }
+        float* lo=l ? worldLow : low;
+        float* hi=l ? worldHigh : high;
         for (auto& part:model.levels[l].parts) {
             if (!ok) break;
             ok=uploadPart(*this,level.parts[level.count++],part);
-            if (!l) for (auto& v:part.vertices) for (int k=0;k<3;++k) {
-                low[k]=(std::min)(low[k],v.position[k]);
-                high[k]=(std::max)(high[k],v.position[k]);
+            level.blended |= part.surface.blend!=0;
+            for (auto& v:part.vertices) for (int k=0;k<3;++k) {
+                lo[k]=(std::min)(lo[k],v.position[k]);
+                hi[k]=(std::max)(hi[k],v.position[k]);
             }
         }
     }
@@ -324,33 +336,58 @@ inline bool Resident::upload(const shape::Model& model) {
     return true;
 }
 
+namespace {
+float lodScale();
+int worldLod(const Instance&,float pixels,float limit);
+}
+
 inline int Resident::lod(float focal,float nearZ) const {
     GLfloat projection[16];
     GLint viewport[4];
     glGetFloatv(GL_PROJECTION_MATRIX,projection);
     glGetIntegerv(GL_VIEWPORT,viewport);
-    return lod(focal,nearZ,projection[5],viewport[3]);
+    return lod(focal,nearZ,projection,viewport[3]);
 }
 
-inline int Resident::lod(float focal,float nearZ,float projectionY,int height) const {
-    if (!levels[1].count) return 0;
-    // This matrix varies per instance. Preserve the driver's rounded product
-    // at exact LOD boundaries instead of recomputing it on the CPU.
+// Only ordinary world meshes opt into rejection (-1) and temporal history.
+// Gate articulation and single-object views still use the stateless LOD path.
+inline int Resident::lod(float focal,float nearZ,const float* p,int height,const Instance* instance) const {
+    if (!instance && !levels[1].count) return 0;
     GLfloat m[16];
     glGetFloatv(GL_MODELVIEW_MATRIX,m);
+    const float* lo=instance ? worldLow : low;
+    const float* hi=instance ? worldHigh : high;
     float bottom=1e30f,top=-1e30f;
+    unsigned outside=15;
+    bool behind=true,clipped=false;
     for (int corner=0;corner<8;++corner) {
-        float y=m[13], z=m[14];
+        float x=m[12],y=m[13],z=m[14];
         for (int k=0;k<3;++k) {
-            float v=(corner&(1<<k)) ? high[k] : low[k];
+            float v=(corner&(1<<k)) ? hi[k] : lo[k];
+            x+=m[4*k]*v;
             y+=m[4*k+1]*v;
             z+=m[4*k+2]*v;
         }
-        if (z<=nearZ) return 0;
+        // Engine camera Z is positive forward. Only a wholly rearward
+        // box can be discarded when any corner touches the near plane.
+        behind &= z<=0;
+        if (z<=nearZ) { clipped=true; continue; }
+        if (instance && outside) {
+            // Match the vertex shader and Glide's pixel-space glOrtho.
+            const float cx=p[0]*(instance->cx*z+focal*x)+p[12]*z;
+            const float cy=p[5]*(instance->cy*z-focal*y)+p[13]*z;
+            const float margin=1.08f*z;
+            outside &= (cx < -margin ? 1u : 0u) | (cx > margin ? 2u : 0u) |
+                       (cy < -margin ? 4u : 0u) | (cy > margin ? 8u : 0u);
+        }
         bottom=(std::min)(bottom,y/z);
         top=(std::max)(top,y/z);
     }
-    return (top-bottom)*focal*std::abs(projectionY)*height*.5f<threshold;
+    if (instance && (behind || (!clipped && outside))) return -1;
+    if (clipped || !levels[1].count) return 0;
+    const float pixels=(top-bottom)*focal*std::abs(p[5])*height*.5f;
+    const float limit=threshold*(std::max)(.25f,height/2160.f)*lodScale();
+    return instance ? worldLod(*instance,pixels,limit) : int(pixels<limit);
 }
 
 // Keep the driver's pixel-space projection and depth range. After division
@@ -373,7 +410,9 @@ public:
             glGetIntegerv(GL_VIEWPORT,viewport);
             api.use(first.asset.mesh->program);
         }
-        glPushAttrib(GL_ALL_ATTRIB_BITS);
+        // Resolver display lists may also set the current color.
+        glPushAttrib(GL_ENABLE_BIT|GL_DEPTH_BUFFER_BIT|GL_COLOR_BUFFER_BIT|GL_POLYGON_BIT|
+                     GL_TEXTURE_BIT|GL_TRANSFORM_BIT|GL_VIEWPORT_BIT|(meshes ? 0 : GL_CURRENT_BIT));
         glDisable(GL_COLOR_SUM);
         glDisable(framebufferSRGB); // GL_FRAMEBUFFER_SRGB: the shader already encodes sRGB.
         glEnable(GL_CULL_FACE);
@@ -384,6 +423,8 @@ public:
         glDisable(GL_LIGHTING);
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LEQUAL);
+        glEnable(GL_CLIP_PLANE0);
+        glEnable(GL_CLIP_PLANE1);
         glMatrixMode(GL_MODELVIEW);
         glPushMatrix();
     }
@@ -398,12 +439,12 @@ public:
         glPopAttrib();
         if (srgb) glEnable(framebufferSRGB);
     }
-    void submit(const Instance& i,bool miniature=false) const;
+    bool submit(const Instance& i,bool forceNear=false,bool worldMesh=false) const;
 };
 
-inline void BatchScope::submit(const Instance& i,bool miniature) const {
+inline bool BatchScope::submit(const Instance& i,bool forceNear,bool worldMesh) const {
     const bool reflected=(determinant(i.mat)<0)!=(determinant(i.asset.axes)<0);
-    glFrontFace(reflected ? GL_CCW : GL_CW);
+    if (!meshes) glFrontFace(reflected ? GL_CCW : GL_CW);
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);
     glLoadIdentity();
@@ -411,8 +452,6 @@ inline void BatchScope::submit(const Instance& i,bool miniature) const {
     if (!i.asset.mesh) { front[2]=-i.nearZ; front[3]=1; back[2]=i.farZ; back[3]=-1; }
     glClipPlane(GL_CLIP_PLANE0,front);
     glClipPlane(GL_CLIP_PLANE1,back);
-    glEnable(GL_CLIP_PLANE0);
-    glEnable(GL_CLIP_PLANE1);
     const float lens[]={i.focal,0,0,0, 0,-i.focal,0,0, i.cx,i.cy,0,1, 0,0,1,0};
     if (!i.asset.mesh) glLoadMatrixf(lens);
     auto transform=[](const float* m,const float* t) {
@@ -424,12 +463,15 @@ inline void BatchScope::submit(const Instance& i,bool miniature) const {
 
     if (i.asset.mesh) {
         const auto& mesh=*i.asset.mesh;
+        const int index=forceNear ? 0 : mesh.lod(i.focal,i.nearZ,projection,viewport[3],worldMesh ? &i : nullptr);
+        if (index<0) return false;
         api.setVector(mesh.lens,i.cx,i.cy,i.focal);
-        const Level& level=mesh.levels[miniature ? 0 : mesh.lod(i.focal,i.nearZ,projection[5],viewport[3])];
+        const Level& level=mesh.levels[index];
         PartMaps maps;
         const float gain=brightness();
         for (unsigned pass=0;pass<2;++pass) {
             if (pass) {
+                if (!level.blended) break;
                 glEnable(GL_BLEND);
                 glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
                 glDepthMask(GL_FALSE);
@@ -438,10 +480,11 @@ inline void BatchScope::submit(const Instance& i,bool miniature) const {
                 if (level.parts[j].material.blend==pass) render(mesh,level.parts[j],maps,gain,reflected);
         }
     } else glCallList(i.asset.list);
+    return true;
 }
 
-inline void draw(const Instance& i,bool miniature=false) {
+inline void draw(const Instance& i,bool forceNear=false) {
     BatchScope batch(i);
-    batch.submit(i,miniature);
+    batch.submit(i,forceNear);
 }
 }

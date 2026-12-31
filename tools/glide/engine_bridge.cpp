@@ -125,7 +125,7 @@ struct Slot {
 Slot cache[32]{},miniatures[8]{};
 static_assert(_countof(cache)==_countof(claims().paths),"claim capacity");
 uint64_t tick=0;
-struct Totals { Word singles,assemblies,shipyard,hangar,suppressed,fallback,hulls,emitters,boost,npcPreserved; };
+struct Totals { Word singles,assemblies,shipyard,hangar,suppressed,fallback,hulls,emitters,boost,npcPreserved,culledOffscreen; };
 Totals totals{};
 struct NpcTotals { Word eligible,authoritative,retailFallback,emitters,boost,capitalRoots; };
 NpcTotals npcTotals{};
@@ -146,6 +146,40 @@ struct Fallbacks {
 } reasons{};
 bool reject(Word& reason) { ++reason; return false; }
 Word swaps=0;
+
+float lodScale() {
+    static const float scale=[] {
+        char buf[48];
+        const DWORD n=GetEnvironmentVariableA("TACHYON_LOD_SCALE",buf,sizeof buf);
+        if (!n || n>=sizeof buf) return 1.f;
+        char* end=nullptr;
+        const float value=std::strtof(buf,&end);
+        if (*end || !std::isfinite(value)) return 1.f;
+        return (std::max)(.5f,(std::min)(3.f,value));
+    }();
+    return scale;
+}
+
+// Bounded, allocation-free history. Reject stale identities after a missed
+// frame, and compare both pointers even when their bucket hashes collide.
+struct LodEntry { Word object,model,frame; int level; };
+LodEntry lodHistory[512][4]{};
+int worldLod(const Instance& i,float pixels,float limit) {
+    const Word hash=(i.objectPtr*2654435761u) ^ (i.modelPtr*2246822519u);
+    auto& bucket=lodHistory[hash>>23];
+    auto* slot=&bucket[0];
+    for (auto& e:bucket) {
+        if (e.object==i.objectPtr && e.model==i.modelPtr) {
+            if (swaps-e.frame<=1) limit*=e.level ? 1.12f : .88f;
+            slot=&e;
+            break;
+        }
+        if (!e.object || (slot->object && swaps-e.frame>swaps-slot->frame)) slot=&e;
+    }
+    *slot={i.objectPtr,i.modelPtr,swaps,int(pixels<limit)};
+    return slot->level;
+}
+
 bool tracing=false;
 
 target_mfd::Scope mfd{};
@@ -1148,9 +1182,14 @@ void onFlush() {
                 else if (!pending[idx].asset.mesh) draw(pending[idx]);
                 else {
                     BatchScope batch(pending[idx]);
-                    batch.submit(pending[idx]);
+                    auto submit=[&](Word j) {
+                        const bool worldMesh=contexts[j]==MainWorld || contexts[j]==Assembly;
+                        if (!batch.submit(pending[j],contexts[j]==TargetMfd,worldMesh))
+                            ++totals.culledOffscreen;
+                    };
+                    submit(idx);
                     while (sameView() && pendingGates[drawn].kind==gate_rig::Kind::None &&
-                           pending[drawn].asset.mesh) batch.submit(pending[drawn++]);
+                           pending[drawn].asset.mesh) submit(drawn++);
                 }
             } while (sameView());
             drive::AuthoritativeBatch drives;
@@ -1189,7 +1228,7 @@ void onFlush() {
         glPushMatrix();
         glLoadIdentity();
         glOrtho(0,640,480,0,-1,0);
-        do draw(pending[drawn++]); while (drawn<count && contexts[drawn]==Shipyard);
+        do draw(pending[drawn++],true); while (drawn<count && contexts[drawn]==Shipyard);
         glMatrixMode(GL_PROJECTION);
         glPopMatrix();
         glPopAttrib();
@@ -1200,9 +1239,9 @@ void summary(bool detailed=true,bool performance=true) {
     File f(fopen("OpenGLid.log","a"),fclose);
     if (f && performance) cadence::performance().report(f.get());
     if (!detailed) return;
-    if (f) fprintf(f.get(),"Bridge summary: active=%d singles=%u assemblies=%u shipyard=%u hangar=%u suppressed=%u fallback=%u mfd_ok=%u mfd_fallback=%u mfd_rejected=%u\n",
+    if (f) fprintf(f.get(),"Bridge summary: active=%d singles=%u assemblies=%u shipyard=%u hangar=%u suppressed=%u fallback=%u mfd_ok=%u mfd_fallback=%u mfd_rejected=%u culledOffscreen=%u\n",
         active(),totals.singles,totals.assemblies,totals.shipyard,totals.hangar,totals.suppressed,totals.fallback,
-        mfd.ok,mfd.fallback,mfd.rejected);
+        mfd.ok,mfd.fallback,mfd.rejected,totals.culledOffscreen);
     if (f) fprintf(f.get(),"Bridge fallback: cbReject=%u partInvalid=%u noAssembly=%u dockProtected=%u loadFail=%u admitFail=%u\n",
         reasons.cbReject,reasons.partInvalid,reasons.noAssembly,reasons.dockProtected,reasons.loadFail,reasons.admitFail);
     if (f) fprintf(f.get(),"Bridge NPC drives: eligible=%u authoritative=%u retailFallback=%u emitters=%u boost=%u capitalRoots=%u\n",
@@ -1258,6 +1297,7 @@ void shutdown() {
     miniatureInstance={};
     memset(lookups,0,sizeof lookups);
     swaps=0;
+    memset(lodHistory,0,sizeof lodHistory);
     while (installed) {
         if (!patch(sites[installed-1],nullptr)) return;
         --installed;
