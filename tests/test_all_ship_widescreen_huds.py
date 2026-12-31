@@ -16,6 +16,7 @@ from tools.probe import compiler_environment
 
 
 CHECKS = r"""
+#include <limits>
 using namespace canopy;
 
 bool gauge(uint64_t tag, int x, int y, std::initializer_list<instruments::Rect> boxes,
@@ -112,9 +113,13 @@ void retailReplay() {
                 k.format=5;
                 flight::Mesh mesh;
                 for (unsigned j=0;j<n;++j) {
-                    float a[6];
+                    float a[9];
                     read(a,sizeof(a));
-                    mesh.push_back(flight::triangle(a[0],a[1],a[2],a[3],a[4],a[5],1));
+                    auto t=flight::triangle(a[0],a[1],a[2],a[3],a[4],a[5],1);
+                    if (mode) {
+                        t.az=a[6]; t.bz=a[7]; t.cz=a[8];
+                    }
+                    mesh.push_back(t);
                 }
                 OpenGL.Texture=true;
                 OpenGL.Blend=phase==1 || phase==2;
@@ -194,6 +199,10 @@ void registrationChecks() {
         assert(draw(framePart,both)==Staging && candidates==bit(ship));
         flush();
         assert(last.drawn && last.pillar==pillars+ship-2 && !last.glassTag);
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(1120,240,640,480);
+        assert(draw(framePart,{anchor(pillars[ship-2].frame,.7)})==Original);
+        glDisable(GL_SCISSOR_TEST);
         present();
         widePlate=false;
     }
@@ -203,6 +212,7 @@ void registrationChecks() {
     const auto& window=*surface(6,Glazing);
     const flight::Mesh pane={anchor(pillars[4].glass,1)};
     hintPlayerShip("PEGAS_VC.PAK");
+    assert(draw(window,{anchor(pillars[4].glass,.7)})==Original && !stagingActive());
     assert(draw(window,pane)==Original && !stagingActive());
     hintPlayerShip("BLADE.PAK");
     assert(draw(framePart,both,true)==Original); // exterior camera
@@ -211,8 +221,17 @@ void registrationChecks() {
     clearPlayerHint();
     assert(draw(framePart,both)==Staging);
     flush();
-    hintPlayerShip("BL_CPIT.PAK");
     assert(draw(framePart,{anchor(pillars[4].frame,.99)})==Original);
+    hintPlayerShip("BLADE.PAK");
+    assert(draw(framePart,{anchor(pillars[4].frame,.7)})==Original);
+    hintPlayerShip("BL_CPIT.PAK");
+    assert(draw(framePart,{anchor(pillars[4].frame,.7)},true)==Original);
+    for (float bad:{0.f,-.5f,.01f,.099f,1.51f,std::numeric_limits<float>::infinity(),
+                    std::numeric_limits<float>::quiet_NaN()}) {
+        auto tri=anchor(pillars[4].frame,.7);
+        tri.cz=bad;
+        assert(draw(framePart,{tri})==Original && !stagingActive());
+    }
     glEnable(GL_SCISSOR_TEST);
     glScissor(1120,240,640,480); // target MFD
     assert(draw(framePart,both)==Original && draw(window,pane)==Original);
@@ -425,6 +444,16 @@ class AllShipHuds(unittest.TestCase):
                                     expected = ("KBLCOCK3 KBLGLASS KBLCOCK2 KBLCOCK4 KBLCOCK1" if ship == 6 else
                                                 "CPMTL CPANFNT SPANFNT SPANBAK CPGLASS CPGLASS2 PEGPIT2")
                                     self.assertEqual(order, expected.split())
+                                if brightness == 67 and not sway and ship in (6, 7):
+                                    # Use the live survey extrema on the actual materials in
+                                    # one replay. Keep the other projection samples unaltered.
+                                    live = {"KBLGLASS": (.594527781, 1.03876698),
+                                            "CPANFNT": (.437474102, .469180375),
+                                            "PEGPIT2": (.458947867, 1.10468388)}
+                                    for _, name, _, mesh in batches:
+                                        if name in live:
+                                            low, high = live[name]
+                                            mesh[0] = (*mesh[0][:6], low, mesh[0][7], high)
                                 variants = (
                                     sorted(batches, key=lambda b: b[0]),  # original unhinted regression
                                     batches,
@@ -436,7 +465,7 @@ class AllShipHuds(unittest.TestCase):
                                     for phase, _, key, mesh in draws:
                                         output.write(struct.pack("<Q5I", *key, phase, len(mesh)))
                                         for triangle in mesh:
-                                            output.write(struct.pack("<6f", *triangle))
+                                            output.write(struct.pack("<9f", *triangle))
             except FileNotFoundError:
                 if (work / "cockpit.bin").exists():
                     raise

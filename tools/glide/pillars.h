@@ -236,13 +236,21 @@ struct Drift {
 };
 
 template<class Triangle>
-bool cockpitMesh(const Triangle* v,long n,Extent* bounds=nullptr) {
+bool cockpitMesh(const Triangle* v,long n,Extent* bounds=nullptr,
+                 const CockpitMaterial* interior=nullptr) {
     if (!v || n<1 || n>512) return false;
+    // Camera-0 PAK replay across sway/pitch gives 0.3692..1.2791, except
+    // Cutlass IREF02/IREF03 (up to 1.7339). GLRender clamps the entire
+    // triangle when A exceeds one, but can preserve larger B/C depths.
+    const bool cutlassGlass=interior && interior->ship==8 &&
+        (interior->role==Glazing || (interior->role==Pane && interior->w==64 && interior->h==128));
+    const auto front=[interior](float z,float ceiling) {
+        return interior ? z>=.35f && z<=ceiling : std::fabs(z-1.f)<=1.2e-7f;
+    };
     for (long i=0;i<n;++i) {
         const auto& t=v[i];
-        // A one-ULP depth conversion must not discard a whole cockpit.
-        const auto front=[](float z) { return std::fabs(z-1.f)<=1.2e-7f; };
-        if (!front(t.az) || !front(t.bz) || !front(t.cz) ||
+        const float ceiling=cutlassGlass && t.az>=.90f && t.az<=1.f ? 1.75f : 1.35f;
+        if (!front(t.az,1.35f) || !front(t.bz,ceiling) || !front(t.cz,ceiling) ||
             !(t.ax>=-32 && t.ax<=672 && t.ay>=-32 && t.ay<=512 &&
               t.bx>=-32 && t.bx<=672 && t.by>=-32 && t.by<=512 &&
               t.cx>=-32 && t.cx<=672 && t.cy>=-32 && t.cy<=512)) return false;

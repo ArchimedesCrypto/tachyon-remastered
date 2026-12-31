@@ -24,27 +24,27 @@ inline void quad(Mesh& mesh,double l,double t,double r,double b,double z=0) {
 }
 
 inline canopy::Result layer(uint64_t tag,unsigned palette,unsigned w,unsigned h,long count,
-                            double l,double t,double r,double b,bool blend) {
+                            double l,double t,double r,double b,bool blend,double z=1) {
     OpenGL.Texture=true;
     OpenGL.Blend=blend;
     Glide.State.DepthBufferWritting=!blend;
-    const Mesh mesh(count,triangle(l,t,r,t,l,b,1));
+    const Mesh mesh(count,triangle(l,t,r,t,l,b,z));
     const auto result=canopy::submit({tag,palette,w,h,5},mesh.data(),count,true);
     canopy::end();
     return result;
 }
 
 // Return the outcome of the pane which completes each cockpit.
-inline canopy::Result orion() {
+inline canopy::Result orion(double z=1) {
     canopy::Result last=canopy::Original;
     for (int i : {0,1,2,3}) {
         const auto& p=canopy::parts[i];
-        last=layer(p.tag,0x4d118319,p.width,p.height,p.triangles,p.left,p.top,p.right,p.bottom,i==3);
+        last=layer(p.tag,0x4d118319,p.width,p.height,p.triangles,p.left,p.top,p.right,p.bottom,i==3,z);
         if (i<3 && last!=canopy::Staging) return last;
     }
     return last;
 }
-inline canopy::Result mako() {
+inline canopy::Result mako(double z=1) {
     struct Draw { uint64_t tag; unsigned w,h; long n; double l,t,r,b; bool blend; };
     constexpr Draw draws[]={
         {canopy::Courier::first,64,64,27,65.9,371.2,577.9,479,false},
@@ -55,7 +55,7 @@ inline canopy::Result mako() {
     };
     canopy::Result last=canopy::Original;
     for (const auto& d : draws) {
-        last=layer(d.tag,canopy::Courier::palette,d.w,d.h,d.n,d.l,d.t,d.r,d.b,d.blend);
+        last=layer(d.tag,canopy::Courier::palette,d.w,d.h,d.n,d.l,d.t,d.r,d.b,d.blend,z);
         if (!d.blend && last!=canopy::Staging) return last;
     }
     return last;

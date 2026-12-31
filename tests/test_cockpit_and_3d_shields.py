@@ -67,6 +67,18 @@ void exterior() {
 
 void stress() {
     using namespace canopy;
+    // Both of these normally clamp to one. Exercise their secondary
+    // registration checks with the same depth policy as the main gate.
+    hintPlayerShip("ORN_VC.PAK");
+    assert(flight::orion(.9)==Displayed);
+    nextFrame();
+    clearPlayerHint();
+    exterior();
+    hintPlayerShip("WASPCPIT.PAK");
+    assert(flight::mako(.9)==Displayed);
+    nextFrame();
+    clearPlayerHint();
+    exterior();
     for (int s : {-1,1}) {
         double x=31*s,y=16*s;
         auto draw=[&](int i,int n,double l,double t,double r,double b) {
@@ -127,7 +139,8 @@ void stress() {
                 std::clamp(a.bottom+16*s+13,0.,480.),320,240,1);
             OpenGL.Blend=pane;
             Glide.State.DepthBufferWritting=!pane;
-            auto result=submit({pane ? 8ULL : 7ULL,pane ? 55u : 44u,
+            const auto* part=surface(unsigned(&p-pillars)+2,pane ? Glazing : Frame);
+            auto result=submit({part->tag,pane ? 55u : 44u,
                                 pane ? p.gw : p.w,pane ? p.gh : p.h,5},&t,1,true);
             end();
             return result;

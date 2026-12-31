@@ -220,14 +220,16 @@ inline Layer material(const materials::Key& k,bool write,bool blend) {
 
 template<class Triangle>
 Layer layer(const materials::Key& k, const Triangle* v, long count, bool write, bool blend,
-            Motion* active=nullptr) {
+            Motion* active=nullptr,const Extent* measured=nullptr) {
     const Layer part=material(k,write,blend);
     if (!part || (!active && k.palette!=0x4d118319)) return NoLayer;
     Motion still;
     Motion& motion=active ? *active : still;
     const View& p=parts[part-1];
     Extent e;
-    if (!e.measure(v,count)) return NoLayer;
+    if (count<1 || count>64) return NoLayer;
+    if (measured) e=*measured;
+    else if (!e.measure(v,count)) return NoLayer;
     const double l=e.l-p.left,t=e.t-p.top,r=e.r-p.right,b=e.b-p.bottom;
     // Prefer the calibrated parallax fit. A failed fit may have mutated
     // its provisional kick, so only commit a complete observation.
