@@ -31,8 +31,8 @@ void main() {
     if (settings.z < 3.0) {
         // Bloom at each exit and a tight hot ring viewed from the rear.
         vec3 offset = ray*dot(ray,source)-source;
-        float r = length(offset)/bore;
-        float r2 = r*r;
+        float r2 = dot(offset,offset)/(bore*bore);
+        float r = sqrt(r2);
         if (settings.z < 1.5) {
             if (r > 5.2) discard;
             radiance = vec3(1.0,.83,.46)*(1.05*exp(-1.45*r2)) +
@@ -74,25 +74,41 @@ void main() {
             hi = min(hi,max(along0,along1));
         } else if (axial > .13 || axial < -len) discard;
         if (lo >= hi || hi-lo > len+2.0) discard;
-        float stepSize = (hi-lo)/12.0;
+        // Large projected mouths dominate fill. Preserve the full budget
+        // for small jets and long boost plumes with many shock diamonds.
+        int steps = 12;
+        // Use six samples through the bright core, three through the
+        // diffuse fringe only when the entire chord misses the bore.
+        if (lens.z*bore > -source.z*30.0 && len < 8.0*bore) {
+            float closest = clamp(ab/max(aa,1.e-8),lo,hi);
+            vec3 radial = closest*a-b;
+            steps = dot(radial,radial) > bore*bore ? 3 : 6;
+        }
+        float stepSize = (hi-lo)/float(steps);
+        float invBore = 1.0/bore;
+        float invLength = 1.0/len;
         float t = lo + .5*stepSize;
         vec3 energy = vec3(0.0);
-        for (int i = 0; i < 12; ++i) {
-            float z = max(0.0,t*cosine-axial);
-            float u = clamp(z/len,0.0,1.0);
-            vec3 radial = t*a-b;
-            float r2 = dot(radial,radial)/(bore*bore);
-            float wave = sin(z*2.2/bore - u*u*5.9 - gain*.7);
-            float radius = (.98 + .06*wave)*(1.0-.50*u);
-            float f = r2/(radius*radius);
-            float falloff = (1.0-u)*(1.0-u);
-            // White-gold inside, amber around it, then orange-red toward the tail.
-            vec3 sheath = mix(vec3(1.0,.41,.040),vec3(.78,.105,.008),smoothstep(.10,.85,u));
-            vec3 core = mix(vec3(1.55,1.18,.60),vec3(1.30,.42,.035),smoothstep(.02,.55,u));
-            float knot = .81+.19*wave;
-            energy += (sheath*(.80*exp(-1.05*f)+.14*exp(-.50*f)) + core*knot*exp(-3.6*f)) *
-                      (falloff+.31*sin(3.14159*u)) * (1.0-smoothstep(1.9,4.41,r2));
-            t += stepSize;
+        for (int block = 0; block < steps; block += 3) {
+            for (int i = 0; i < 3; ++i) {
+                float z = max(0.0,t*cosine-axial);
+                float u = clamp(z*invLength,0.0,1.0);
+                vec3 radial = t*a-b;
+                float r2 = dot(radial,radial)*(invBore*invBore);
+                float wave = sin(z*(2.2*invBore) - u*u*5.9 - gain*.7);
+                float radius = (.98 + .06*wave)*(1.0-.50*u);
+                float f = r2/(radius*radius);
+                float arc = u*(1.0-u);
+                // Symmetric fit to .31*sin(pi*u), zero at both caps.
+                float falloff = (1.0-u)*(1.0-u) + .31*arc*(3.14159+3.43*arc);
+                // White-gold inside, amber around it, then orange-red toward the tail.
+                vec3 sheath = mix(vec3(1.0,.41,.040),vec3(.78,.105,.008),smoothstep(.10,.85,u));
+                vec3 core = mix(vec3(1.55,1.18,.60),vec3(1.30,.42,.035),smoothstep(.02,.55,u));
+                float knot = .81+.19*wave;
+                energy += (sheath*(.80*exp(-1.05*f)+.14*exp(-.50*f)) + core*knot*exp(-3.6*f)) *
+                          falloff * (1.0-smoothstep(1.9,4.41,r2));
+                t += stepSize;
+            }
         }
         radiance = vec3(1.0)-exp(-energy*(stepSize*1.05/bore));
         w = -ray.z*(lo+.20*(hi-lo));

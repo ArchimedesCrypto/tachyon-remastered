@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+#include <string>
+#include <vector>
 #include "architecture.h"
 #include "foundry.h"
 #include "yard_shader.h"
@@ -16,10 +18,12 @@ struct Pipeline {
     GLuint program=0;
     GLint surface=-1;
     bool tried=false;
-} casing,coating,training,penumbra;
+} casing,coating,training,penumbra,launchPrograms[4];
+GLuint noise=0;
 unsigned cast=0,skipped=0;
 // The GLSL 1.20 hangar dispatch uses these contiguous Finish ranges.
-static_assert(yard::Apron==1 && yard::DoorFrame==5 && yard::Pad==20 &&
+static_assert(yard::Apron==1 && yard::DoorFrame==5 && yard::Bridge==6 &&
+              yard::Deck==7 && yard::Bay==8 && yard::Lock==9 && yard::Pad==20 &&
               yard::PillarBase==26 && yard::DoorLeaf==42 && yard::Screen==62,
               "Update yard_shader.h hangar roles");
 constexpr int trainingOffset=int(RoleCount)+int(yard::Count);
@@ -42,6 +46,67 @@ bool prepare(Pipeline& shader,const char* fragment,const char* setting="role") {
     return true;
 }
 
+// Bake the GLSL grain lattice once, independent of the game and camera.
+void bakeNoise(GLubyte* pixels) {
+    auto frac=[](float x) { return x-int(x); };
+    // Four horizontal repeats span 588 fine scuff cells. The extra
+    // pages overlap at x=248 and x=496 so bilinear taps can straddle
+    // the repeat boundary without changing sampler coordinates.
+    float xs[590],zs[590];
+    for (int x=0;x<590;++x) {
+        xs[x]=frac(x*.1731f);
+        zs[x]=frac(x*.1867f);
+    }
+    for (int y=0;y<256;++y) {
+        float b=frac(y*.1327f);
+        auto value=[&](int x) {
+            float a=xs[x], c=zs[x];
+            float d=a*(b+23.427f)+b*(a+23.427f)+c*(c+23.427f);
+            return GLubyte(255*frac(((a+d)+(c+d))*(b+d))+.5f);
+        };
+        for (int x=0;x<256;++x) {
+            GLubyte* texel=pixels+4*(256*y+x);
+            texel[0]=value(x);
+            texel[1]=y<149 && x<244 ? value(x+256) : texel[0];
+            texel[2]=y<149 && x<78 ? value(x+512) :
+                     y<149 && x>=240 ? value(x+256) : texel[0];
+            pixels[4*(256*y+((x+83)&255))+3]=texel[0];
+        }
+    }
+}
+
+bool prepareLaunch(Pipeline& shader,int role) {
+    if (!shader.tried) {
+        // Constant folding removes unrelated material branches, while
+        // sharing the panel, lighting and anti-aliasing code with coating.
+        std::string source=yard::fragment;
+        source.insert(source.find('\n')+1,"#define LAUNCH_ROLE "+std::to_string(role)+"\n");
+        if (!prepare(shader,source.c_str(),"noiseTex")) return false;
+    }
+    if (!shader.program) return false;
+    if (!noise) {
+        std::vector<GLubyte> pixels(256*256*4);
+        bakeNoise(pixels.data());
+        GLint binding;
+        glGetIntegerv(GL_TEXTURE_BINDING_2D,&binding);
+        glGenTextures(1,&noise);
+        if (!noise) return false;
+        glBindTexture(GL_TEXTURE_2D,noise);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+        glPushClientAttrib(GL_CLIENT_PIXEL_STORE_BIT);
+        glPixelStorei(GL_UNPACK_ROW_LENGTH,0);
+        glPixelStorei(GL_UNPACK_SKIP_ROWS,0);
+        glPixelStorei(GL_UNPACK_SKIP_PIXELS,0);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,256,256,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+        glPopClientAttrib();
+        glBindTexture(GL_TEXTURE_2D,binding);
+    }
+    return true;
+}
+
 bool depthReady() {
     GLint func=0;
     GLboolean depth=0;
@@ -52,23 +117,30 @@ bool depthReady() {
 }
 
 void paint(const Pipeline& shader,int role,const TVertexStruct* v,const TColorStruct* c,
-           const TTextureStruct* uv,long count,GLuint footprint=0) {
+           const TTextureStruct* uv,long count,GLuint texture=0) {
     // Preserve viewport, depth, polygon offset and scissor. Position and
     // reciprocal depth pass through unaltered.
-    glPushAttrib(GL_ALL_ATTRIB_BITS);
+    GLint previous,active=0,binding=0;
+    glGetIntegerv(GL_CURRENT_PROGRAM,&previous);
+    glPushAttrib(GL_CURRENT_BIT|GL_ENABLE_BIT|
+                 (&shader==&penumbra ? GL_DEPTH_BUFFER_BIT|GL_COLOR_BUFFER_BIT : 0));
     glDisable(GL_FOG);
     glDisable(GL_LIGHTING);
     glDisable(GL_COLOR_SUM);
     glDisable(GL_ALPHA_TEST);
-    if (&shader==&penumbra) {
+    if (texture) {
+        glGetIntegerv(GL_ACTIVE_TEXTURE,&active);
         api.activeTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D,footprint);
+        glGetIntegerv(GL_TEXTURE_BINDING_2D,&binding);
+        glBindTexture(GL_TEXTURE_2D,texture);
+    }
+    if (&shader==&penumbra) {
         glDepthMask(GL_FALSE);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
     } else glDisable(GL_BLEND);
     api.use(shader.program);
-    api.setInt(shader.surface,role);
+    api.setInt(shader.surface,texture ? 0 : role);
     glBegin(GL_TRIANGLES);
     for (long i=0;i<count;++i) {
         const auto& p=v[i];
@@ -82,7 +154,11 @@ void paint(const Pipeline& shader,int role,const TVertexStruct* v,const TColorSt
         glTexCoord4f(t.cs,t.ct,0,t.coow); glVertex3f(p.cx,p.cy,p.cz);
     }
     glEnd();
-    api.use(0);
+    api.use(previous);
+    if (texture) {
+        glBindTexture(GL_TEXTURE_2D,binding);
+        api.activeTexture(active);
+    }
     glPopAttrib();
 }
 } // namespace
@@ -115,11 +191,17 @@ bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
         yard::coordinates(finish,b.u.lo,b.u.hi,b.v.lo,b.v.hi);
     const int role=gate ? int(gate) : housing ? int(housing) : int(finish);
     const int ix=role+(gate ? trainingOffset : housing ? 0 : int(RoleCount));
-    Pipeline& shader=gate ? training : housing ? casing : coating;
+    const bool hot=!gate && !housing && finish>=yard::Bridge && finish<=yard::Lock;
+    Pipeline* shader=gate ? &training : housing ? &casing : &coating;
     const char* fragment=gate ? course::fragment : housing ? foundry::fragment : yard::fragment;
-    const bool ok=valid && depthReady() && scene::backBuffer() && prepare(shader,fragment);
+    bool ok=valid && depthReady() && scene::backBuffer();
+    GLuint texture=0;
+    if (ok && hot && prepareLaunch(launchPrograms[role-yard::Bridge],role)) {
+        shader=&launchPrograms[role-yard::Bridge];
+        texture=noise;
+    } else if (ok) ok=prepare(*shader,fragment);
     if (ok) {
-        paint(shader,role,v,c,uv,count);
+        paint(*shader,role,v,c,uv,count,texture);
         ++drawn[ix];
     } else ++failed[ix];
     const unsigned seen=drawn[ix]+failed[ix];
@@ -157,6 +239,12 @@ bool shadow(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c
 }
 
 void release() {
+    if (noise) glDeleteTextures(1,&noise);
+    noise=0;
+    for (auto& shader:launchPrograms) {
+        if (shader.program) api.deleteProgram(shader.program);
+        shader={};
+    }
     if (casing.program) api.deleteProgram(casing.program);
     if (coating.program) api.deleteProgram(coating.program);
     if (penumbra.program) api.deleteProgram(penumbra.program);

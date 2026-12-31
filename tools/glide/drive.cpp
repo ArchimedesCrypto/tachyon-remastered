@@ -35,13 +35,25 @@ bool prepare() {
     return true;
 }
 
-// Conservative screen bounds of a sphere swept along each nozzle axis.
+// Conservative screen bounds for spherical glow and capped jet volumes.
 struct Bounds {
     double x0 = 640, y0 = 480, x1 = 0, y1 = 0;
     bool include(Vec p, double radius, double centerX=registration::centerX,
                  double centerY=registration::centerY, double focal=registration::focal,
                  double nearPlane=0) {
         if (!nearPlane && !(p.z < -1.0-radius)) return false;
+        // Slopes of the two tangent rays in each axial plane. A projected
+        // cube overestimates close halos badly, especially near the lens.
+        const double d=-p.z, denom=d*d-radius*radius;
+        if (d>radius) {
+            const double scale=focal/denom;
+            const double x=centerX+p.x*d*scale, y=centerY-p.y*d*scale;
+            const double rx=radius*scale*std::sqrt(denom+p.x*p.x);
+            const double ry=radius*scale*std::sqrt(denom+p.y*p.y);
+            x0=std::fmin(x0,x-rx); x1=std::fmax(x1,x+rx);
+            y0=std::fmin(y0,y-ry); y1=std::fmax(y1,y+ry);
+            return true;
+        }
         for (int i = 0; i < 8; ++i) {
             const double scale = focal / std::fmax(nearPlane,-p.z + ((i&1) ? radius : -radius));
             const double x = centerX + (p.x + ((i&2) ? radius : -radius))*scale;
@@ -53,14 +65,40 @@ struct Bounds {
         }
         return true;
     }
+    // The cap disks have depth extent r*sin(theta). Use a tighter
+    // projected box for nearly end-on cylinders.
+    bool jet(Vec mouth, Vec axisDir, double length, double radius,
+             double cx=registration::centerX, double cy=registration::centerY,
+             double focal=registration::focal, double nearPlane=0) {
+        Vec tip=mouth+axisDir*length;
+        if (!nearPlane && !(mouth.z < -1.-radius && tip.z < -1.-radius)) return false;
+        Vec start=mouth-axisDir*.13;
+        const double dz=radius*std::sqrt(axisDir.x*axisDir.x+axisDir.y*axisDir.y);
+        // A clipped side can reach its extremum between the caps.
+        // Bound both endpoints at the clip plane too in that case.
+        const bool clipped=std::fmin(-start.z,-tip.z)-dz<nearPlane;
+        for (Vec p:{start,tip}) {
+            for (double z:{clipped ? nearPlane : -p.z-dz,-p.z+dz}) {
+                const double scale=focal/std::fmax(nearPlane,z);
+                x0=std::fmin(x0,cx+(p.x-radius)*scale);
+                x1=std::fmax(x1,cx+(p.x+radius)*scale);
+                y0=std::fmin(y0,cy-(p.y+radius)*scale);
+                y1=std::fmax(y1,cy-(p.y-radius)*scale);
+            }
+        }
+        return true;
+    }
     void emit(bool sideCut, bool full=false) const {
         const double left=std::fmax(sideCut ? presentation::Layout::L : full ? 0. : 1.,x0);
         const double right=std::fmin(sideCut ? presentation::Layout::R : full ? 640. : 639.,x1);
+        const double top=std::fmax(full ? 0. : 1.,y0);
+        const double bottom=std::fmin(full ? 480. : 479.,y1);
+        if (left>=right || top>=bottom) return;
         glBegin(GL_QUADS);
-        glVertex2d(left,std::fmax(full ? 0. : 1.,y0));
-        glVertex2d(right,std::fmax(full ? 0. : 1.,y0));
-        glVertex2d(right,std::fmin(full ? 480. : 479.,y1));
-        glVertex2d(left,std::fmin(full ? 480. : 479.,y1));
+        glVertex2d(left,top);
+        glVertex2d(right,top);
+        glVertex2d(right,bottom);
+        glVertex2d(left,bottom);
         glEnd();
     }
 };
@@ -113,12 +151,13 @@ bool draw(const Frame& at, Pass pass, double power, bool sideCut) {
     Bounds bounds[4];
     for (unsigned i = 0; i < engines.count; ++i) {
         const Nozzle& n = engines.nozzles[i];
-        if (!bounds[i].include(n.mouth, reach*n.bore) ||
-            (pass == Jet && !bounds[i].include(n.mouth + aft*length, reach*n.bore))) return false;
+        if (pass==Jet) {
+            if (!bounds[i].jet(n.mouth,aft,length,reach*n.bore)) return false;
+        } else if (!bounds[i].include(n.mouth,reach*n.bore)) return false;
     }
     if (!scene::backBuffer() || !prepare()) return false;
 
-    glPushAttrib(GL_ALL_ATTRIB_BITS);
+    glPushAttrib(GL_ENABLE_BIT|GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT|GL_POLYGON_BIT|GL_SCISSOR_BIT);
     if ((at.support&registration::Opening) && !scene::clipOpening()) {
         glPopAttrib();
         return false;
@@ -255,7 +294,7 @@ unsigned AuthoritativeBatch::submit(const engine_bridge::Instance& i) {
         active=true;
         srgb=glIsEnabled(GL_FRAMEBUFFER_SRGB);
         glGetIntegerv(GL_CURRENT_PROGRAM,&previous);
-        glPushAttrib(GL_ALL_ATTRIB_BITS);
+        glPushAttrib(GL_ENABLE_BIT|GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT|GL_TRANSFORM_BIT);
         glMatrixMode(GL_MODELVIEW);
         glPushMatrix();
         glLoadIdentity();
@@ -291,8 +330,8 @@ unsigned AuthoritativeBatch::submit(const engine_bridge::Instance& i) {
         api.setFloat(live.bore,GLfloat(n.bore));
         for (Pass pass:{Halo,Jet}) {
             Bounds b;
-            b.include(n.mouth,pass==Jet ? radius : plasma::haloReach*n.bore,i.cx,i.cy,i.focal,i.nearZ);
-            if (pass==Jet) b.include(tip,radius,i.cx,i.cy,i.focal,i.nearZ);
+            if (pass==Jet) b.jet(n.mouth,n.axis,length,radius,i.cx,i.cy,i.focal,i.nearZ);
+            else b.include(n.mouth,plasma::haloReach*n.bore,i.cx,i.cy,i.focal,i.nearZ);
             set(live.settings,{length,gain,double(pass)});
             b.emit(presentation::active.wide,true);
         }
