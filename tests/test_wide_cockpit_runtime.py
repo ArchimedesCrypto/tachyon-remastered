@@ -77,9 +77,13 @@ def project(points, faces, dx, dy):
                     clipped.append(b)
                 a, da = b, db
             poly = clipped
-        xy = [v[:2]/v[2] for v in poly if v[2] > 0]
-        for i in range(2, len(xy)):
-            yield (*xy[0], *xy[i-1], *xy[i])
+        projected = [(*v[:2]/v[2], 1/v[2]) for v in poly if v[2] > 0]
+        for i in range(2, len(projected)):
+            a, b, c = projected[0], projected[i-1], projected[i]
+            # OpenGLide W-buffer, PrecisionFix off. Only A triggers the
+            # whole-triangle clamp, so B and C can retain depths above 1.
+            depth = (1, 1, 1) if a[2] > 1 else (a[2], b[2], c[2])
+            yield (*a[:2], *b[:2], *c[:2], *depth)
 
 
 def palette_hash(rgb, brightness):
@@ -207,6 +211,34 @@ class WidePackets(TestCase):
 
 
 class RetailCockpits(TestCase):
+    @skipUnless(find_spec("numpy"), "Retail projection requires NumPy")
+    def test_projected_depths(self):
+        from tools.studio.ocf_probe import model, retail
+
+        # Camera 0, level and pitched replay, plus all four corners of
+        # Drift::fit's XY envelope. Values are after the first-vertex clamp.
+        ranges = (
+            (1, 1), (1, 1), (.804093, 1.192681), (.369186, 1.109069),
+            (.726700, 1.228393), (.739158, 1), (.594501, 1.038721),
+            (.437449, 1.104601), (.903982, 1.733802), (1, 1), (.505913, 1.279001),
+        )
+        shifts = [(0, 0), (.46, -34.06)] + [
+            (x, y) for x in (-48.75, 48.75) for y in (-34.75, 34.75)
+        ]
+        self.assertEqual(len(ranges), len(ROSTER))
+        try:
+            with retail() as entries:
+                for (ship, hull, _), (low, high) in zip(ROSTER, ranges):
+                    with self.subTest(ship):
+                        camera = model(entries[hull + ".PAK"], {})[1][0]
+                        depths = [z for vertices, _, faces, _, _ in model(entries[ship + ".PAK"], {})[0]
+                                  for shift in shifts for tri in project(vertices-camera, faces, *shift)
+                                  for z in tri[6:]]
+                        self.assertAlmostEqual(min(depths), low, places=6)
+                        self.assertAlmostEqual(max(depths), high, places=6)
+        except FileNotFoundError as exc:
+            self.skipTest(str(exc))
+
     @skipUnless(find_spec("numpy"), "Retail mesh inspection requires NumPy")
     def test_material_inventory(self):
         from tools.glide.world_packs import textures

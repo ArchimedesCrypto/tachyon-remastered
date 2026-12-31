@@ -624,16 +624,26 @@ static Result classify(const materials::Key& key, const TVertexStruct* v, long c
     const bool write=Glide.State.DepthBufferWritting!=0, blend=OpenGL.Blend!=0;
     // The selected Key already contains the canonical P8 palette.
     const unsigned hint=playerHint ? playerHint : frameNumber-shieldFrame<=1 ? shieldHint : 0;
-    const bool mesh=state && (blend || write) && cockpitMesh(v,count);
-    const bool opaque=mesh && !blend && write;
-    const bool pane=mesh && blend;
+    // Keep the cheap near-plane rejection for ordinary world draws. Only
+    // a matching material from the active interior may use reciprocal W.
+    Extent bounds;
+    const bool eligible=state && (blend || write);
+    const bool strict=eligible && !interiorHint && cockpitMesh(v,count,&bounds);
     unsigned owners=0;
     const CockpitMaterial* found[2+pillarCount]{};
-    if (opaque || pane) for (const auto& m:inventory) {
-        if (!m.matches(key,blend) || (interiorHint && playerHint!=bit(m.ship))) continue;
+    if (strict || (eligible && interiorHint)) for (const auto& m:inventory) {
+        if (interiorHint && playerHint!=bit(m.ship)) continue;
+        if (!m.matches(key,blend)) continue;
+        // Check the viewport even on trailing draws after a composite.
+        if (interiorHint && (!cockpitMesh(v,count,m.ship<2 ? &bounds : nullptr,&m) ||
+                             !fullView(true))) return Original;
         owners|=bit(m.ship);
         found[m.ship]=&m;
+        if (interiorHint) break;
     }
+    const bool mesh=strict || owners;
+    const bool opaque=mesh && !blend && write;
+    const bool pane=mesh && blend;
     if (owners || stagingActive()) currentDraw.measure(v);
     if (earlyGlassCaptured && !(owners&bit(earlyGlassShip))) return Original;
     if (displayed && !found[shipIndex(displayed)]) return Original;
@@ -660,14 +670,14 @@ static Result classify(const materials::Key& key, const TVertexStruct* v, long c
         kite=NoLayer;
     if (kite==Overhead) {
         Motion probe;
-        if (staging || !layer(orionKey,v,count,write,blend,&probe)) kite=NoLayer;
+        if (staging || !mesh || !layer(orionKey,v,count,write,blend,&probe,&bounds)) kite=NoLayer;
     }
     if (staging && (owners&candidates)) kite=NoLayer;
     // At maximum upward displacement the entire Orion roof can clip out.
     // Require the full-width lowered sill before admitting a roofless view.
     if (!pending && kite==Sill && mesh && !staging) {
-        Extent e;
-        if (e.measure(v,count) && e.l<=2 && e.r>=638 && e.b>=478 && e.t>=373 && e.t<=381) {
+        const auto& e=bounds;
+        if (count<=64 && e.l<=2 && e.r>=638 && e.b>=478 && e.t>=373 && e.t<=381) {
             if (!fullView(true)) return Original;
             if (last.plate && last.hull!=Kite) leaveView();
             if (!earlyGlassCaptured) placement::flush();
@@ -684,8 +694,8 @@ static Result classify(const materials::Key& key, const TVertexStruct* v, long c
     }
     if ((pending || courier.phase) && !kite && !sable && !owners)
         return Original;
-    Extent mako;
-    const bool registered=(kite || sable) && cockpitMesh(v,count,sable ? &mako : nullptr);
+    const auto& mako=bounds;
+    const bool registered=(kite || sable) && mesh;
     if ((kite || sable) && !registered)
         trace(kite ? Kite : Sable,nullptr,"rejected cockpit geometry",currentDraw);
     if (registered) {
@@ -702,7 +712,7 @@ static Result classify(const materials::Key& key, const TVertexStruct* v, long c
     // carry an unambiguous cabin tag. Never swallow an unrelated batch.
     if (!staging && !pending && !courier.phase && last.plate &&
         ((last.hull==Kite && kite && kite!=Overhead) ||
-         (last.hull==Sable && sable && (last.drawn || sable!=Courier::Shelf))) && cockpitMesh(v,count)) {
+         (last.hull==Sable && sable && (last.drawn || sable!=Courier::Shelf))) && mesh) {
         if (last.drawn) return Displayed;
         placement::flush();
         if (resume(last.hull)) return Displayed;
@@ -710,7 +720,7 @@ static Result classify(const materials::Key& key, const TVertexStruct* v, long c
     }
     if (!pending && !courier.phase && (staging || displayed || owners)) {
         // Glass is blended independently of the Glide depth mask. Only
-        // P8 materials from this cockpit at the near plane may be consumed.
+        // P8 materials from this cockpit with validated depth may be consumed.
         if (displayed && found[shipIndex(displayed)]) {
             const auto& m=*found[shipIndex(displayed)];
             if (last.age && measuredGlass && opaque && key.tag==last.frameTag) {
@@ -778,8 +788,8 @@ static Result classify(const materials::Key& key, const TVertexStruct* v, long c
                 if (i>=2) {
                     if (!pose.fit(*found[i],v,count)) continue;
                 } else {
-                    Extent box;
-                    if (!interiorHint || !box.measure(v,count) || box.l>36 || box.r<604 ||
+                    const auto& box=bounds;
+                    if (!interiorHint || count>64 || box.l>36 || box.r<604 ||
                         box.t>36 || box.b<380) continue;
                 }
                 if (last.plate) leaveView();
@@ -905,7 +915,7 @@ static Result classify(const materials::Key& key, const TVertexStruct* v, long c
         const bool first=courier.phase==Courier::Empty;
         if (courier.phase==Courier::Glass) {
             // The final opaque base rides on top of the completed glass.
-            const bool base=sable==Courier::Base && cockpitMesh(v,count);
+            const bool base=sable==Courier::Base && mesh;
             courier={};
             if (!base) return Original;
             ++postGlass;
@@ -923,7 +933,7 @@ static Result classify(const materials::Key& key, const TVertexStruct* v, long c
             next.lighting=key.palette;
         } else if (!registered || !sable || count>64 ||
                    !next.accept(makoKey,count,!blend,blend,mako,true)) {
-            if (sable && last.ready(Sable) && cockpitMesh(v,count)) {
+            if (sable && last.ready(Sable) && mesh) {
                 if (first) placement::flush();
                 if (resume(Sable)) return Displayed;
             }
@@ -974,12 +984,12 @@ static Result classify(const materials::Key& key, const TVertexStruct* v, long c
         return Staging;
     }
     if (!pending && kite!=Overhead) return Original;
-    Layer section=kite ? layer(orionKey,v,count,write,blend,&motion) : NoLayer;
+    Layer section=kite && mesh ? layer(orionKey,v,count,write,blend,&motion,&bounds) : NoLayer;
     if (!section && registered && motion.y<=-31 && pending && kite==motion.next(pending))
         section=kite;
     const bool optionalFoot=pending==Console && (section==Window || section==Foot);
     if (!section || (section!=motion.next(pending) && !optionalFoot)) {
-        if (kite && last.ready(Kite) && cockpitMesh(v,count)) {
+        if (kite && last.ready(Kite) && mesh) {
             if (!pending) placement::flush();
             if (resume(Kite)) return Displayed;
         }
