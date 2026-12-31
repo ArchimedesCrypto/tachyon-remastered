@@ -619,7 +619,10 @@ bool assembly(Capture& c,const catalog::Entry& entry) {
     i.modelPtr=m.model;
     if (!m.direct && !derive(m.root,i)) return reject(reasons.partInvalid);
     assemblyScale(i,m);
-    if (protectedDock(m,i)) return reject(reasons.dockProtected);
+    if (protectedDock(m,i)) {
+        claims().protectDock(m.study->packFile);
+        return reject(reasons.dockProtected);
+    }
     auto slot=load(m.study->packFile);
     if (!slot) return reject(reasons.loadFail);
     i.asset=assemblyAsset(*m.study,&slot->mesh);
@@ -1231,7 +1234,7 @@ void onSwap() {
     ++generation;
     current={};
     count=drawn=0;
-    tracked=claims().count=0;
+    tracked=claims().count=claims().protectedCount=0;
     for (auto& slot:cache) slot.pinned=false;
     unpinMfd();
     ++swaps;
@@ -1243,7 +1246,8 @@ void onSwap() {
 void shutdown() {
     onSwap();
     if (code) summary();
-    claims().enabled=tracing=false;
+    claims()={};
+    tracing=false;
     yardCount=yardMask=0;
     totals={};
     npcTotals={};

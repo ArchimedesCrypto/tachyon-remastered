@@ -44,6 +44,19 @@ struct FrameClaims {
     const char* paths[32];
     unsigned count;
     bool enabled;
+    // Retail corridor decisions never pin a mesh or count as replacements.
+    const char* protectedPaths[16];
+    unsigned protectedCount;
+
+    bool dockProtected(const char* path) const {
+        for (unsigned j=0;j<protectedCount;++j)
+            if (!std::strcmp(protectedPaths[j],path)) return true;
+        return false;
+    }
+    void protectDock(const char* path) {
+        if (protectedCount<sizeof(protectedPaths)/sizeof(*protectedPaths) && !dockProtected(path))
+            protectedPaths[protectedCount++]=path;
+    }
 };
 inline FrameClaims& claims() {
     static FrameClaims frame{};
