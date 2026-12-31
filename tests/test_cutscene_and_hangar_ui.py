@@ -140,6 +140,45 @@ int main() {
         const bool spatial=worldBatch({},v,2,false,false,sky);
         return extent(sky,spatial);
     };
+    // A full-width perspective wall can lead the sky. A menu plate,
+    // constant-W panel, off-center wall or target subview cannot.
+    for (int y:{2,7,28,45,59}) {
+        camera()={};
+        assert(fabs(wall(y,480-y)-358)<.001);
+        next();
+        camera()={};
+        assert(fabs(wall(y,474-y)-480)<.001);
+        next();
+        auto box=active.clip(0,y,639,479-y,Origin::UpperLeft).viewport;
+        glViewport(box.x,box.y,box.width,box.height);
+        quad(1,float(y),638,float(480-2*y));
+        for (int format:{2,5,11}) {
+            const materials::Key panel{1,7,128,128,format};
+            for (bool write:{false,true}) {
+                for (auto& t:v) t.az=t.bz=t.cz=write ? .5f : 0;
+                Glide.State.DepthBufferWritting=write;
+                const bool spatial=worldBatch(panel,v,2,false,false,sky);
+                WorldView ui(sky,spatial);
+                assert(!ui.expanded && !camera().bars && !flight);
+            }
+        }
+        plates::shipyardFrame()=true;
+        { WorldView shipyard(false,true); assert(!shipyard.expanded && !flight); }
+        plates::shipyardFrame()=false;
+        widePlate=true;
+        Glide.State.DepthBufferWritting=false;
+        quad(1,float(y),638,float(480-2*y));
+        assert(!worldBatch(alpha,v,2,false,false,sky) && !sky);
+        widePlate=false;
+        glViewport(480,0,720,720);
+        mask(2,y,true);
+        { WorldView mfd(sky,false); assert(!mfd.expanded && !camera().bars && !flight); }
+        glViewport(480,0,2880,2160);
+        quad(1,1,638,478);
+        assert(!worldBatch(alpha,v,2,false,true,sky) && sky);
+        assert(fabs(extent(sky,false)-478)<.001 && fullFlight());
+        next();
+    }
     for (int mode:{0,1,2}) {
         camera()={};
         const auto strip=active.clip(1,236,639,244,Origin::UpperLeft).viewport;

@@ -591,7 +591,7 @@ static bool otherView(const materials::Key& key,const TVertexStruct* v,long coun
         if (!bars.add(t.ax,t.ay,t.az) || !bars.add(t.bx,t.by,t.bz) ||
             !bars.add(t.cx,t.cy,t.cz)) return false;
     }
-    return bars.valid();
+    return bars.valid() || (textured && bars.transition(key));
 }
 
 static Result classify(const materials::Key& key, const TVertexStruct* v, long count, bool textured,

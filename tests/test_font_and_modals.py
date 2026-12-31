@@ -30,6 +30,7 @@ static void vertex(double x,double y) {
 #include "dials.cpp"
 namespace canopy {
 void fallback(const char*) {}
+void shieldProfile(unsigned) {}
 unsigned cockpitSequence() { return 0; }
 bool courierView() { return false; }
 bool cockpitDrawn() { return false; }
@@ -49,7 +50,12 @@ void chrome(const instruments::Rect (&parts)[N]) {
         memcpy(mesh+2*i,v,sizeof v);
         tone[2*i]=tone[2*i+1]={0,0,.251f,1,0,0,.251f,1,0,0,.251f,1};
     }
-    assert(dials::commands({0x0b23d3fd2f722a6dULL,0,64,64,2},mesh,tone,2*N));
+    const materials::Key sheet{0x0b23d3fd2f722a6dULL,0,64,64,2};
+    bool sky=false;
+    const bool spatial=presentation::worldBatch(sheet,mesh,2*N,false,false,sky);
+    presentation::WorldView view(sky,spatial);
+    assert(!view.expanded && !presentation::camera().cinematic && !presentation::flight);
+    assert(dials::commands(sheet,mesh,tone,2*N));
 }
 static void expect(double x,double y,int r,int g,int b) {
     unsigned char rgb[4]{};
@@ -68,6 +74,13 @@ int main() {
     glMatrixMode(GL_PROJECTION); glLoadIdentity(); glOrtho(0,640,480,0,-1,1);
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
     glClearColor(0,0,0,1); glClear(GL_COLOR_BUFFER_BIT);
+    Glide.State.DepthBufferMode=GR_DEPTHBUFFER_WBUFFER;
+    Glide.State.OriginInformation=GR_ORIGIN_UPPER_LEFT;
+    OpenGL.Texture=true;
+    chrome(keychart::tab);
+    chrome(keychart::body);
+    dials::present();
+    glClear(GL_COLOR_BUFFER_BIT);
     chrome(keychart::exitTab);
     chrome(keychart::exitBody);
     // Flight gain doubles these framebuffer values later.

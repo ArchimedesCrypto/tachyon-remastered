@@ -56,7 +56,7 @@ static Rect fit(int screenW,int screenH,bool wide) {
 
 // A CPU-clipped camera can still have an ordinary full Glide clip. Only
 // commit its evidence after WorldView has rejected previews and subviews.
-static bool cameraBatch=false, openingBatch=false;
+static bool cameraBatch=false, openingBatch=false, fullHeightBatch=false;
 static bool& cameraFrame=camera().cinematic;
 bool fullFlight() { return wideView() && flight && !cameraFrame; }
 
@@ -168,7 +168,7 @@ static bool hangarMaterial(const materials::Key& k) {
 bool worldBatch(const materials::Key& material,const TVertexStruct* v,long count,
                 bool multi,bool cockpit,bool& sky) {
     sky=false;
-    hangarBatch=interfaceBatch=cameraBatch=openingBatch=false;
+    hangarBatch=interfaceBatch=cameraBatch=openingBatch=fullHeightBatch=false;
     if (!wideView() || !v || count<1 || Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
         Glide.State.DepthBufferMode!=GR_DEPTHBUFFER_WBUFFER ||
         (widePlate && !flight && !cockpit)) return false;
@@ -177,7 +177,7 @@ bool worldBatch(const materials::Key& material,const TVertexStruct* v,long count
             (orbit::identify(material)>=orbit::Night || spaceMap(material) ||
              (cockpit && material.format==5 && material.width==material.height))) ||
             (OpenGL.Blend && sky::identify(material)==sky::Nebula))) {
-            sky=dome(v,count,true);
+            sky=dome(v,count,true,&fullHeightBatch);
         }
         const bool mask=!OpenGL.Blend && count<=48 &&
             (!OpenGL.Texture || (material.format==5 && material.width==material.height));
@@ -191,7 +191,7 @@ bool worldBatch(const materials::Key& material,const TVertexStruct* v,long count
             }
             openingBatch=launchmask::opening(OpenGL.Texture,count,bounds.left,bounds.top,
                                              bounds.right,bounds.bottom);
-            cameraBatch=bounds.valid() || (OpenGL.Texture && bounds.arriving(material,count)) ||
+            cameraBatch=bounds.valid() || (OpenGL.Texture && bounds.transition(material)) ||
                         openingBatch;
             sky=sky || cameraBatch;
         }
@@ -210,19 +210,25 @@ bool worldBatch(const materials::Key& material,const TVertexStruct* v,long count
     // A menu can write a constant W, even at different depths per quad.
     // Require perspective within a triangle, not just across the batch.
     bool slope=false;
-    float top=480, bottom=0;
+    float top=480, bottom=0, left=640, right=0;
     for (long i=0;i<count;++i) {
         const auto& t=v[i];
         if (!(t.az>0 && t.az<1 && t.bz>0 && t.bz<1 && t.cz>0 && t.cz<1)) return forward;
         slope|=t.az!=t.bz || t.az!=t.cz;
         top=(std::min)({top,t.ay,t.by,t.cy});
         bottom=(std::max)({bottom,t.ay,t.by,t.cy});
+        left=(std::min)({left,t.ax,t.bx,t.cx});
+        right=(std::max)({right,t.ax,t.bx,t.cx});
     }
     // An opaque bay can precede the dome. Match the same clipping planes
     // as orbit::Samples, never a constant-depth movie or menu rectangle.
-    cameraBatch=slope && (std::abs(top-61)<.125 || std::abs(top-60)<.125) &&
-        std::abs(top+bottom-480)<.25;
     hangarBatch=slope && OpenGL.Texture && hangarMaterial(material);
+    const bool spans=left>=.875 && left<=1.125 && right>=638.875 && right<=639.125;
+    fullHeightBatch=slope && spans && std::abs(top-1)<.125 && std::abs(bottom-479)<.125;
+    const bool moving=!hangarBatch && !cockpit && spans &&
+        top>=2 && top<60 && std::abs(top-std::round(top))<.125;
+    cameraBatch=slope && (moving || std::abs(top-61)<.125 || std::abs(top-60)<.125) &&
+        std::abs(top+bottom-480)<.25;
     return forward || (slope && (!flight || camera().opening));
 }
 
@@ -230,8 +236,9 @@ bool worldBatch(const materials::Key& material,const TVertexStruct* v,long count
 // volume at the original pixel pitch. A cinematic has its own 16:9 crop.
 WorldView::WorldView(bool sky,bool spatial) {
     const bool opening=openingBatch, inset=cameraBatch, berth=hangarBatch, overlay=interfaceBatch;
-    hangarBatch=interfaceBatch=cameraBatch=openingBatch=false;
-    if (overlay) return;
+    const bool fullHeight=fullHeightBatch;
+    hangarBatch=interfaceBatch=cameraBatch=openingBatch=fullHeightBatch=false;
+    if (overlay || plates::shipyardFrame()) return;
     if (!wideView() || (!sky && !flight && !spatial) ||
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return;
     GLint view[4];
@@ -250,6 +257,7 @@ WorldView::WorldView(bool sky,bool spatial) {
                std::abs(box[1]+box[3]-244*active.scale())<=1;
     };
     bool narrow=strip(view), masked=cinematic(view);
+    bool moving=active.letterboxClip(view);
     if (view[0]<safe.x || view[1]<0 || (!active.coversSafe(view) && !masked && !narrow)) return;
     // grBufferClear disables scissoring after a clipped clear. The viewport
     // still holds grClipWindow's integer raster edges (1..639 -> 484..3355).
@@ -261,6 +269,7 @@ WorldView::WorldView(bool sky,bool spatial) {
         if (!active.coversSafe(clip) && !cinematic(clip) && !strip(clip)) return;
         narrow|=strip(clip);
         masked|=cinematic(clip);
+        moving|=active.letterboxClip(clip);
         left=(std::max)(left,clip[0]);
         right=(std::min)(right,clip[0]+clip[2]);
         bottom=(std::max)(bottom,clip[1]);
@@ -275,7 +284,7 @@ WorldView::WorldView(bool sky,bool spatial) {
     // The submitted picture ends at x=1..639, y=61..419. Merely opening
     // the sides cannot recover triangles clipped by the game. Inscribe
     // 16:9 in that picture, using one pitch for sky, hulls and later flushes.
-    const bool bars=inset || (history.opening && (sky || spatial)) ||
+    const bool bars=inset || ((moving || history.opening) && (sky || spatial)) ||
         (masked && bottom>=int(59*active.scale()) && bottom<=int(62*active.scale()));
     if (bars) {
         // A deferred hull can already be on the back buffer when the
@@ -289,6 +298,8 @@ WorldView::WorldView(bool sky,bool spatial) {
         cameraFrame=false;
         history.hold=0;
     } else if (!flight) {
+        // A full-height world on the restored clip ends even a short cut immediately.
+        if (fullHeight && !masked) history.hold=0;
         cameraFrame=history.hold || history.berth;
     }
     glPushAttrib(GL_VIEWPORT_BIT|GL_TRANSFORM_BIT|GL_SCISSOR_BIT);
@@ -531,7 +542,7 @@ static void input(bool chord,bool click,bool focused,bool wDown=false,DWORD now=
 static void swap(HDC dc) {
     resolve(dc);
     camera().advance();
-    hangarFrame=hangarBatch=interfaceBatch=openingBatch=cameraBatch=cameraFrame=flight=false;
+    hangarFrame=hangarBatch=interfaceBatch=openingBatch=cameraBatch=fullHeightBatch=cameraFrame=flight=false;
     if (!drawable) return;
     DWORD process=0;
     GetWindowThreadProcessId(GetForegroundWindow(),&process);
