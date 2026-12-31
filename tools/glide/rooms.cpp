@@ -999,7 +999,7 @@ static void aspectIndicator(DWORD now) {
     Draw state;
     glDisable(GL_SCISSOR_TEST);
     glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
-    glViewport(offset(),0,2880,2160);
+    glViewport(offset(),0,active.safeWidth(),active.height);
     glMatrixMode(GL_PROJECTION);
     glPushMatrix();
     glLoadIdentity();
@@ -1014,7 +1014,7 @@ static void aspectIndicator(DWORD now) {
     tile(320-width/2,16,width,.75);
     color(white,opacity);
     const char* label=remasterNotice
-        ? (remastered() ? "REMASTER: ON (4K)" : "REMASTER: OFF (1999 RETAIL)")
+        ? (remastered() ? (active.height==2160 ? "REMASTER: ON (4K)" : "REMASTER: ON") : "REMASTER: OFF (1999 RETAIL)")
         : (active.wide ? "16:9 WIDESCREEN" : "4:3 CLASSIC");
     caption(label,320,27.5,8,width-16);
     glPopMatrix();

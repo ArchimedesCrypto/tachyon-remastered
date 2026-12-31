@@ -101,7 +101,7 @@ Paint offerTone(const Glyph& glyph, Style style) {
 }
 
 double snap(double position) {
-    constexpr double pitch=presentation::Layout::s;
+    const double pitch=presentation::active.scale();
     return std::round(position*pitch)/pitch;
 }
 

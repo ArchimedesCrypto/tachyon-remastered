@@ -81,8 +81,12 @@ static void inspectSwap(HDC dc) {
 static void render(int w,int h,bool wide) {
     using namespace presentation;
     desktopWidth=w; desktopHeight=h;
+    UserConfig.InitFullScreen=true;
+    SetEnvironmentVariableA("TACHYON_RENDER_HEIGHT",nullptr);
     HWND child{}; HGLRC rc{}; HDC dc{};
     assert(tryContext(nullptr,wide ? 3840 : 2880,child,dc,rc) && scene::api.load());
+    assert(!defaultFbo() && active.height==h && OpenGL.WindowHeight==h);
+    assert(OpenGL.WindowWidth==active.safeWidth());
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
     OpenGL.Texture=true;
@@ -153,7 +157,7 @@ static void render(int w,int h,bool wide) {
         OpenGL.Texture=true;
         assert(flight==wide && widePlate==wide);
         // A deferred draw can see the restored full clip without the mask.
-        if (wide && i==2) glViewport(offset(),0,2880,2160);
+        if (wide && i==2) glViewport(offset(),0,active.safeWidth(),h);
         batch({},bay,2,true,true);
         if (i==2) glViewport(box.x,box.y,box.width,box.height);
         if (wide && (i==1 || i==4)) {
@@ -167,8 +171,8 @@ static void render(int w,int h,bool wide) {
             assert(airframe::draw(pose,empty));
             scene::end();
             scene::restore(false);
-            std::vector<float> depth(480*2160);
-            glReadPixels(3360,0,480,2160,GL_DEPTH_COMPONENT,GL_FLOAT,depth.data());
+            std::vector<float> depth(offset()*h);
+            glReadPixels(w-offset(),0,offset(),h,GL_DEPTH_COMPONENT,GL_FLOAT,depth.data());
             unsigned covered=0;
             for (auto d:depth) if (d<1) ++covered;
             assert(covered>100);
@@ -184,7 +188,7 @@ static void render(int w,int h,bool wide) {
     }
     airframe::release();
     scene::release();
-    target.release();
+    releaseTargets();
     assert(wglMakeCurrent(nullptr,nullptr) && wglDeleteContext(rc));
     ReleaseDC(child,dc);
     presentation::close();
@@ -197,7 +201,7 @@ int main() {
     Glide.State.DepthBufferMode=GR_DEPTHBUFFER_WBUFFER;
     OpenGL.WindowWidth=2880; OpenGL.WindowHeight=2160;
     OpenGL.ZNear=-1; OpenGL.ZFar=1;
-    for (int w : {3840,2560,1920}) {
+    for (int w : {3840,2560,2160,1920}) {
         render(w,w*9/16,true);
         render(w,w*9/16,false);
     }

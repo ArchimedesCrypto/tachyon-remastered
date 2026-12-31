@@ -33,15 +33,30 @@ bool remasterNotice=false;
 DWORD aspectStarted=0;
 bool aspectNotice=false;
 
-static Rect fit(int screenW,int screenH,int width) {
-    const int w=MulDiv(screenH,width,2160), h=MulDiv(screenW,2160,width);
+static int renderHeight(int nativeHeight) {
+    char value[16]={};
+    const DWORD length=GetEnvironmentVariableA("TACHYON_RENDER_HEIGHT",value,sizeof(value));
+    if (length && length<sizeof(value)) {
+        int h=0;
+        for (DWORD i=0;i<length;++i) {
+            if (value[i]<'0' || value[i]>'9' || h>2160) return Layout::snapHeight(nativeHeight);
+            h=h*10+value[i]-'0';
+        }
+        if (h>=720 && h<=2160) return Layout::snapHeight(h);
+    }
+    return Layout::snapHeight(nativeHeight);
+}
+
+static Rect fit(int screenW,int screenH,bool wide) {
+    const int units=wide ? 16 : 12;
+    const int w=MulDiv(screenH,units,9), h=MulDiv(screenW,9,units);
     const int dw=w<screenW ? w : screenW, dh=h<screenH ? h : screenH;
     return {(screenW-dw)/2,(screenH-dh)/2,dw,dh};
 }
 
 // A CPU-clipped camera can still have an ordinary full Glide clip. Only
 // commit its evidence after WorldView has rejected previews and subviews.
-static bool cameraBatch=false;
+static bool cameraBatch=false, openingBatch=false;
 static bool& cameraFrame=camera().cinematic;
 bool fullFlight() { return wideView() && flight && !cameraFrame; }
 
@@ -153,7 +168,7 @@ static bool hangarMaterial(const materials::Key& k) {
 bool worldBatch(const materials::Key& material,const TVertexStruct* v,long count,
                 bool multi,bool cockpit,bool& sky) {
     sky=false;
-    hangarBatch=interfaceBatch=cameraBatch=false;
+    hangarBatch=interfaceBatch=cameraBatch=openingBatch=false;
     if (!wideView() || !v || count<1 || Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
         Glide.State.DepthBufferMode!=GR_DEPTHBUFFER_WBUFFER ||
         (widePlate && !flight && !cockpit)) return false;
@@ -174,9 +189,11 @@ bool worldBatch(const materials::Key& material,const TVertexStruct* v,long count
                 if (!bounds.add(t.ax,t.ay,t.az) || !bounds.add(t.bx,t.by,t.bz) ||
                     !bounds.add(t.cx,t.cy,t.cz)) return false;
             }
-            cameraBatch=bounds.valid();
-            sky=sky || cameraBatch || launchmask::opening(OpenGL.Texture,count,bounds.left,
-                                                          bounds.top,bounds.right,bounds.bottom);
+            openingBatch=launchmask::opening(OpenGL.Texture,count,bounds.left,bounds.top,
+                                             bounds.right,bounds.bottom);
+            cameraBatch=bounds.valid() || (OpenGL.Texture && bounds.arriving(material,count)) ||
+                        openingBatch;
+            sky=sky || cameraBatch;
         }
     }
     if (flight && (hangarFrame || cockpit) && OpenGL.Texture && (material.format==11 || material.format==2)) {
@@ -206,14 +223,14 @@ bool worldBatch(const materials::Key& material,const TVertexStruct* v,long count
     cameraBatch=slope && (std::abs(top-61)<.125 || std::abs(top-60)<.125) &&
         std::abs(top+bottom-480)<.25;
     hangarBatch=slope && OpenGL.Texture && hangarMaterial(material);
-    return forward || (slope && !flight);
+    return forward || (slope && (!flight || camera().opening));
 }
 
 // Geometry already arrives projected. Ordinary flight widens its clip
 // volume at the original pixel pitch. A cinematic has its own 16:9 crop.
 WorldView::WorldView(bool sky,bool spatial) {
-    const bool inset=cameraBatch, berth=hangarBatch, overlay=interfaceBatch;
-    hangarBatch=interfaceBatch=cameraBatch=false;
+    const bool opening=openingBatch, inset=cameraBatch, berth=hangarBatch, overlay=interfaceBatch;
+    hangarBatch=interfaceBatch=cameraBatch=openingBatch=false;
     if (overlay) return;
     if (!wideView() || (!sky && !flight && !spatial) ||
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return;
@@ -223,11 +240,17 @@ WorldView::WorldView(bool sky,bool spatial) {
     // Cinematic clips can occupy the full width between symmetric bars.
     // The last edge may be inclusive (one logical pixel plus raster rounding).
     const auto cinematic=[&](const GLint* box) {
-        return box[0]<=safe.x+9 && box[0]+box[2]>=safe.x+safe.width-9 &&
-               box[1]>9 && box[1]<=365 && std::abs(2*box[1]+box[3]-safe.height)<=6;
+        return active.symmetricInset(box) && box[1]<=int(std::ceil(81*active.scale()));
     };
-    bool masked=cinematic(view);
-    if (view[0]<safe.x || view[1]<0 || (!active.coversSafe(view) && !masked)) return;
+    // A real eight-row grClipWindow must reveal only its strip. Accept
+    // that exact clip as evidence, never an arbitrary inset or MFD.
+    const auto strip=[&](const GLint* box) {
+        return opening && active.symmetricInset(box) &&
+               std::abs(box[1]-236*active.scale())<=1 &&
+               std::abs(box[1]+box[3]-244*active.scale())<=1;
+    };
+    bool narrow=strip(view), masked=cinematic(view);
+    if (view[0]<safe.x || view[1]<0 || (!active.coversSafe(view) && !masked && !narrow)) return;
     // grBufferClear disables scissoring after a clipped clear. The viewport
     // still holds grClipWindow's integer raster edges (1..639 -> 484..3355).
     int left=view[0], right=(std::min)(view[0]+view[2],safe.x+safe.width);
@@ -235,23 +258,30 @@ WorldView::WorldView(bool sky,bool spatial) {
     if (glIsEnabled(GL_SCISSOR_TEST)) {
         GLint clip[4];
         glGetIntegerv(GL_SCISSOR_BOX,clip);
-        if (!active.coversSafe(clip) && !cinematic(clip)) return;
+        if (!active.coversSafe(clip) && !cinematic(clip) && !strip(clip)) return;
+        narrow|=strip(clip);
         masked|=cinematic(clip);
         left=(std::max)(left,clip[0]);
         right=(std::min)(right,clip[0]+clip[2]);
         bottom=(std::max)(bottom,clip[1]);
         top=(std::min)(top,clip[1]+clip[3]);
     }
+    auto& history=camera();
+    if (narrow) {
+        history.opening=true;
+        return;
+    }
     const auto pass=active.full(Pass::Wide);
     // The submitted picture ends at x=1..639, y=61..419. Merely opening
     // the sides cannot recover triangles clipped by the game. Inscribe
     // 16:9 in that picture, using one pitch for sky, hulls and later flushes.
-    auto& history=camera();
-    const bool bars=inset || (masked && bottom>=int(59*Layout::s) && bottom<=int(62*Layout::s));
+    const bool bars=inset || (history.opening && (sky || spatial)) ||
+        (masked && bottom>=int(59*active.scale()) && bottom<=int(62*active.scale()));
     if (bars) {
         // A deferred hull can already be on the back buffer when the
         // first CPU-clipped dome arrives. Bring its depth along with it.
         if (flight && !cameraFrame && !hangarFrame) cropEarlyWorld();
+        history.opening=false;
         history.bars=cameraFrame=true;
         hangarFrame=false;
     } else if (berth && !masked && !history.bars) {
@@ -359,8 +389,17 @@ struct Target {
 };
 static Target target;
 
-// Only the late, CPU-only entrance needs a temporary non-overlapping
-// copy. The 358-high crop at flight pitch is 2864 by 1611 raster pixels.
+// The presentation owns one WGL context at a time. Keep the non-overlap
+// copy alive until its raster changes or before detaching that context.
+static Target scratch;
+static GLuint cropFbo=0;
+static int cropHeight=0;
+static void releaseTargets() {
+    scratch.release(cropFbo);
+    cropHeight=0;
+    target.release();
+}
+
 static void cropEarlyWorld() {
     GLint read=0,draw=0,buffer=0,depth=0;
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&draw);
@@ -368,19 +407,24 @@ static void cropEarlyWorld() {
     if (GLuint(draw)!=defaultFbo() || depth!=24 || !scene::api.bindFramebuffer) return;
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&read);
     glGetIntegerv(GL_RENDERBUFFER_BINDING,&buffer);
-    Target scratch{};
-    GLuint temp=0;
+    const auto raster=active.drawable();
+    const int w=MulDiv(358*16,raster.height,480*9), h=MulDiv(358,raster.height,480);
+    const int x=(raster.width-w+1)/2, y=(raster.height-h+1)/2;
     glPushAttrib(GL_SCISSOR_BIT);
     glDisable(GL_SCISSOR_TEST);
-    if (scratch.create(2864,1611,temp)) {
+    if (cropHeight!=raster.height) {
+        scratch.release(cropFbo);
+        cropHeight=raster.height;
+    }
+    if (cropFbo || scratch.create(w,h,cropFbo)) {
         const GLbitfield mask=GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT;
         scratch.bind(GL_READ_FRAMEBUFFER,draw);
-        scratch.blit(488,275,3352,1886,0,0,2864,1611,mask,GL_NEAREST);
-        scratch.bind(GL_READ_FRAMEBUFFER,temp);
+        scratch.bind(GL_DRAW_FRAMEBUFFER,cropFbo);
+        scratch.blit(x,y,x+w,y+h,0,0,w,h,mask,GL_NEAREST);
+        scratch.bind(GL_READ_FRAMEBUFFER,cropFbo);
         scratch.bind(GL_DRAW_FRAMEBUFFER,draw);
-        scratch.blit(0,0,2864,1611,0,0,3840,2160,mask,GL_NEAREST);
-    }
-    scratch.release(temp);
+        scratch.blit(0,0,w,h,0,0,raster.width,raster.height,mask,GL_NEAREST);
+    } else scratch.release(cropFbo);
     scene::api.bindFramebuffer(GL_READ_FRAMEBUFFER,read);
     scene::api.bindFramebuffer(GL_DRAW_FRAMEBUFFER,draw);
     PFNGLBINDRENDERBUFFERPROC bindBuffer;
@@ -412,19 +456,19 @@ static void resolve(HDC dc) {
     if (scissor) glEnable(GL_SCISSOR_TEST);
 }
 
-// Change only presentation resources between frames. Glide's 2880-wide
+// Change only presentation resources between frames. Glide's safe
 // LFB, logical input window, texture objects and WGL context stay alive.
 static bool toggle() {
-    if (!drawable || OpenGL.WindowWidth!=2880 || OpenGL.WindowHeight!=2160) return false;
+    if (!drawable || int(OpenGL.WindowWidth)!=active.safeWidth() || int(OpenGL.WindowHeight)!=active.height) return false;
     const Layout old=active;
-    const int width=old.wide ? 2880 : 3840;
-    const auto next=fit(GetSystemMetrics(SM_CXSCREEN),GetSystemMetrics(SM_CYSCREEN),width);
+    active={!old.wide,0,old.height};
+    const int width=active.drawable().width;
+    const auto next=fit(GetSystemMetrics(SM_CXSCREEN),GetSystemMetrics(SM_CYSCREEN),active.wide);
     Target pending{};
-    active={!old.wide,0};
-    const bool scaled=next.width!=width || next.height!=2160;
+    const bool scaled=next.width!=width || next.height!=active.height;
     GLint limit=0;
     glGetIntegerv(GL_MAX_TEXTURE_SIZE,&limit);
-    if (limit<width || (scaled && !pending.create(width,2160)) ||
+    if (limit<width || (scaled && !pending.create(width,active.height)) ||
         !SetWindowPos(drawable,nullptr,next.x,next.y,next.width,next.height,SWP_NOZORDER|SWP_NOACTIVATE)) {
         pending.release();
         active=old;
@@ -436,7 +480,7 @@ static bool toggle() {
     const auto api=scene::api;
     scene::release();
     scene::api=api;
-    target.release();
+    releaseTargets();
     target=pending;
     active=replacement;
     if (defaultFbo()) target.bind(GL_FRAMEBUFFER,defaultFbo());
@@ -487,7 +531,7 @@ static void input(bool chord,bool click,bool focused,bool wDown=false,DWORD now=
 static void swap(HDC dc) {
     resolve(dc);
     camera().advance();
-    hangarFrame=hangarBatch=interfaceBatch=cameraBatch=cameraFrame=flight=false;
+    hangarFrame=hangarBatch=interfaceBatch=openingBatch=cameraBatch=cameraFrame=flight=false;
     if (!drawable) return;
     DWORD process=0;
     GetWindowThreadProcessId(GetForegroundWindow(),&process);
@@ -502,8 +546,8 @@ static void close() {
     camera()={};
     qHeld=qDebouncing=remasterNotice=false;
     aspectNotice=debouncing=hangarFrame=hangarBatch=interfaceBatch=false;
-    cameraBatch=cameraFrame=flight=aspectHover=keyHeld=buttonHeld=false;
-    target.release();
+    openingBatch=cameraBatch=cameraFrame=flight=aspectHover=keyHeld=buttonHeld=false;
+    releaseTargets();
     display={};
     active={};
     widePlate=false;
@@ -513,11 +557,13 @@ static void close() {
     UnregisterClassA(surfaceClass, GetModuleHandleA(nullptr));
 }
 
-static HWND open(HWND owner, int width, int height) {
+static HWND open(HWND owner, int width) {
     const int screenW=GetSystemMetrics(SM_CXSCREEN), screenH=GetSystemMetrics(SM_CYSCREEN);
-    if ((width!=2880 && width!=3840) || height!=2160 || screenW<640 || screenH<480)
+    const Layout requested{};
+    if ((width!=requested.safeWidth() && width!=requested.wideWidth()) || screenW<640 || screenH<480)
         return nullptr;
-    display=fit(screenW,screenH,width);
+    const bool wide=width==requested.wideWidth();
+    display=fit(screenW,screenH,wide);
     WNDCLASSA wc = {};
     wc.style = CS_OWNDC;
     wc.hInstance = GetModuleHandleA(nullptr);
@@ -527,7 +573,6 @@ static HWND open(HWND owner, int width, int height) {
     if (!RegisterClassA(&wc)) return nullptr;
 
     // The black backing window covers the logical client and both pillarboxes.
-    // Only the final resolve uses the child dimensions.
     const DWORD flags = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
     backdrop = CreateWindowExA(flags, surfaceClass, "Glide presentation",
         WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0, 0, screenW, screenH,
@@ -552,7 +597,12 @@ static HWND open(HWND owner, int width, int height) {
         close();
         return nullptr;
     }
-    active.wide=width==3840;
+    active.wide=wide;
+    // Fullscreen Glide requests the reference raster. Fit its actual child
+    // before InitWindow computes the safe clip, pixel count and LFB stride.
+    active.height=UserConfig.InitFullScreen ? renderHeight(display.height) : requested.height;
+    OpenGL.WindowWidth=active.safeWidth();
+    OpenGL.WindowHeight=active.height;
     return drawable;
 }
 static bool initializeTarget() {
@@ -575,6 +625,7 @@ static bool initializeTarget() {
     if (active.wide) return false; // Retry the safe raster in a fresh context.
     // Glide derives clips, scratch allocation and LFB stride after InitWindow.
     GlideMsg("Presentation: supersampling unavailable, using native 4:3 raster (GL %x)\n",glGetError());
+    active.height=display.height;
     OpenGL.WindowWidth=display.width;
     OpenGL.WindowHeight=display.height;
     return true;
@@ -652,7 +703,7 @@ static void guardDriverStack() {
 }
 
 static bool tryContext(HWND owner, int width, HWND& window, HDC& dc, HGLRC& context) {
-    HWND child=open(owner,width,2160);
+    HWND child=open(owner,width);
     if (!child) return false;
     HDC candidate=GetDC(child);
     PIXELFORMATDESCRIPTOR format={};
@@ -676,7 +727,9 @@ static bool tryContext(HWND owner, int width, HWND& window, HDC& dc, HGLRC& cont
             window=child;
             dc=candidate;
             context=rc;
-            GlideMsg("Presentation: %dx%d+%d+%d\n",display.width,display.height,display.x,display.y);
+            GlideMsg("Presentation: %dx%d+%d+%d (internal %dx%d, scale=%.3f)\n",
+                     display.width,display.height,display.x,display.y,
+                     active.drawable().width,active.height,active.scale());
             return true;
         }
         wglMakeCurrent(nullptr,nullptr);
@@ -690,6 +743,6 @@ static bool tryContext(HWND owner, int width, HWND& window, HDC& dc, HGLRC& cont
 static bool tryWide(HWND owner, HWND& window, HDC& dc, HGLRC& context) {
     const DWORD flags=GetFileAttributesA("LabWidescreen.enabled");
     return (preference>=0 ? preference!=0 : flags!=INVALID_FILE_ATTRIBUTES && !(flags&FILE_ATTRIBUTE_DIRECTORY)) &&
-           tryContext(owner,3840,window,dc,context);
+           tryContext(owner,Layout{}.wideWidth(),window,dc,context);
 }
 } // namespace presentation
