@@ -17,6 +17,7 @@ struct Clip {
 };
 
 struct Layout {
+    // Reference pitch for legacy 4K calibration. Use scale() for raster operations.
     static constexpr double s = 2160.0 / 480;
     static constexpr double r = 4.0 / 3;
     static constexpr double W = 2560.0 / 3;
@@ -25,18 +26,42 @@ struct Layout {
 
     bool wide = false;  // Internal raster, independent of the display size.
     unsigned framebuffer = 0;
+    int height = 2160;
 
-    Rect drawable() const { return {0, 0, wide ? 3840 : 2880, 2160}; }
-    Rect safe() const { return {wide ? 480 : 0, 0, 2880, 2160}; }
+    static int snapHeight(int h) {
+        return h<=720 ? 720 : h>=2160 ? 2160 : ((h+4)/9)*9;
+    }
+    constexpr int safeWidth() const { return height*4/3; }
+    int wideWidth() const { return height*16/9; }
+    constexpr int safeX() const { return wide ? height*2/9 : 0; }
+    constexpr double scale() const { return double(height)/480; }
+    Rect drawable() const { return {0, 0, wide ? wideWidth() : safeWidth(), height}; }
+    constexpr Rect safe() const { return {safeX(), 0, safeWidth(), height}; }
+    int tolerance() const { return int(std::ceil(2*scale())); }
+    bool symmetricInset(const int* box) const {
+        const int pad=tolerance();
+        return box[0]<=safeX()+pad && box[0]+box[2]>=safeX()+safeWidth()-pad &&
+               box[1]>pad && std::abs(2*box[1]+box[3]-height)<=int(std::ceil(scale()))+1;
+    }
 
     // Retail can stop two logical pixels short of the full 640x480 clip.
     bool coversSafe(const int* box) const {
         const auto area=safe();
-        return box[0]<=area.x+9 && box[1]<=9 &&
-               box[0]+box[2]>=area.x+area.width-9 && box[1]+box[3]>=area.height-9;
+        const int pad=tolerance();
+        return box[0]<=area.x+pad && box[1]<=pad &&
+               box[0]+box[2]>=area.x+area.width-pad && box[1]+box[3]>=area.height-pad;
     }
 
-    Point raster(double x, double y) const { return {safe().x + s*x, s*y}; }
+    constexpr Point raster(double x, double y) const { return {safeX() + scale()*x, scale()*y}; }
+
+    // The source-based UI audit and registration fixtures use the original
+    // 4K calibration. Check it at compile time against the dynamic mapping.
+    constexpr bool matchesReference(double x, double y) const {
+        const Rect area={wide ? 480 : 0, 0, 2880, 2160};
+        const Point point={safe().x + s*x, s*y};
+        return safe().x==area.x && safe().y==area.y && safe().width==area.width &&
+               safe().height==area.height && raster(x,y).x==point.x && raster(x,y).y==point.y;
+    }
 
     // Only call for producers that normalized the widened field back to 0..640.
     static double producerX(double x) { return 320 + (x - 320)*r; }
@@ -63,13 +88,13 @@ struct Layout {
     Clip clip(double x0, double y0, double x1, double y1, Origin origin) const {
         const auto edge = [this](double x) {
             if (wide && x == L) return 0;
-            if (wide && x == R) return 3840;
-            return safe().x + int(std::floor(s*x));
+            if (wide && x == R) return wideWidth();
+            return safe().x + int(std::floor(x*height/480));
         };
         const int a = edge(x0), b = edge(x1);
-        const int low = int(std::floor(s*y0)), high = int(std::floor(s*y1));
+        const int low = int(std::floor(y0*height/480)), high = int(std::floor(y1*height/480));
         const bool upper = origin == Origin::UpperLeft;
-        return {{a, upper ? 2160 - high : low, b - a, high - low},
+        return {{a, upper ? height - high : low, b - a, high - low},
                 {x0, x1, upper ? y1 : y0, upper ? y0 : y1}};
     }
 
@@ -77,10 +102,10 @@ struct Layout {
     bool click(Rect outer, double x, double y, Pixel& target) const {
         if (outer.width <= 0 || outer.height <= 0) return false;
         const double u = (x - outer.x)*drawable().width/outer.width;
-        const double v = (y - outer.y)*2160/outer.height;
+        const double v = (y - outer.y)*height/outer.height;
         const Rect area = safe();
-        if (!(u >= area.x && u < area.x + area.width && v >= 0 && v < 2160)) return false;
-        target = {int(std::floor((u - area.x)/s)), int(std::floor(v/s))};
+        if (!(u >= area.x && u < area.x + area.width && v >= 0 && v < height)) return false;
+        target = {int(std::floor((u - area.x)*640/area.width)), int(std::floor(v*480/height))};
         return true;
     }
 
@@ -89,7 +114,9 @@ struct Layout {
         return {dx*640/(wide ? .75*outer.width : outer.width), dy*480/outer.height};
     }
 };
-// Glide keeps its safe buffer width and LFB stride in both UHD modes.
+static_assert(Layout{}.matchesReference(640,480) && Layout{true}.matchesReference(640,480),
+              "Default raster must preserve the 4K UI calibration");
+// Aspect changes preserve the safe buffer width and LFB stride.
 extern Layout active;
 // Keep the physical drawable and safe-area offset fixed during comparison.
 // One state shared by the presentation, Glide and engine translation units.
@@ -107,12 +134,12 @@ bool fullFlight();
 // Never carry widePlate into a new frame (it also gates world detection).
 struct CameraHistory {
     unsigned hold=0, buttons=0;
-    bool berth=false, hangar=false, bars=false, cinematic=false;
+    bool berth=false, hangar=false, bars=false, cinematic=false, opening=false;
     void advance() {
         hold=bars ? 2 : hold ? hold-1 : 0;
         buttons=0;
         berth=hangar;
-        hangar=bars=cinematic=false;
+        hangar=bars=cinematic=opening=false;
     }
 };
 inline CameraHistory& camera() {

@@ -70,6 +70,7 @@ inline bool picture(GLuint texture,double left,double top,double right,double bo
 }
 
 struct Backdrop {
+    // Source dimensions stay fixed. The viewport scales both plates.
     surface::Map centered{2880,2160}, wide{3840,2160};
     void release() {
         surface::release(centered);

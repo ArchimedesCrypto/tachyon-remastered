@@ -182,17 +182,14 @@ bool load(FILE* file,GLuint& image,const Format& format) {
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D,GL_GENERATE_MIPMAP,GL_TRUE);
     glPixelStorei(GL_UNPACK_ALIGNMENT,1);
     glPixelStorei(GL_UNPACK_ROW_LENGTH,0);
     glPixelStorei(GL_UNPACK_SKIP_ROWS,0);
     glPixelStorei(GL_UNPACK_SKIP_PIXELS,0);
     glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,format.width,format.rows,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba.data());
-    GLint x=0, y=0, mip=0;
+    GLint x=0, y=0;
     glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&x);
     glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_HEIGHT,&y);
-    glGetTexLevelParameteriv(GL_TEXTURE_2D,1,GL_TEXTURE_WIDTH,&mip);
-    if (mip == GLint(format.width/2)) glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
     glPopClientAttrib();
     glPopAttrib();
     return x == GLint(format.width) && y == GLint(format.rows);
@@ -279,9 +276,8 @@ bool fullView(bool cockpit=false) {
     const auto covers=[&]() {
         if (layout.coversSafe(view)) return true;
         // Honor the symmetric cinematic masks recognized by WorldView.
-        if (!cockpit || (view[0]<=safe.x+9 && view[0]+view[2]>=safe.x+safe.width-9 &&
-            view[1]>9 && std::abs(2*view[1]+view[3]-safe.height)<=6)) return false;
-        constexpr int margin=int(32*presentation::Layout::s);
+        if (!cockpit || layout.symmetricInset(view)) return false;
+        const int margin=int(32*layout.scale());
         return view[0]<=safe.x+margin && view[1]<=margin &&
                view[0]+view[2]>=safe.x+safe.width-margin && view[1]+view[3]>=safe.height-margin;
     };

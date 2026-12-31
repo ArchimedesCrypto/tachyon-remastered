@@ -29,10 +29,21 @@ bool tried = false;
 GLint globe, axisX, axisY, axisZ, lens, shell, albedo, air;
 unsigned accepted[orbit::Count] = {}, missed[orbit::Count] = {};
 
+// Unlike screen plates, the sphere can minify a map all the way to
+// one texel. Leave the level-zero linear sampler intact on older ICDs.
+void mipmaps() {
+    PFNGLGENERATEMIPMAPPROC generate;
+    if (!scene::entry(generate,"glGenerateMipmap")) return;
+    generate(GL_TEXTURE_2D);
+    GLint width=0;
+    glGetTexLevelParameteriv(GL_TEXTURE_2D,1,GL_TEXTURE_WIDTH,&width);
+    if (width>0) glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
+}
+
 GLuint texture(unsigned index) {
     if (!index || index >= sizeof(maps)/sizeof(*maps)) return 0;
     return surface::texture(maps[index],"World","SKY1",index,GL_REPEAT,
-                            index>=orbit::Night ? GL_REPEAT : GL_CLAMP_TO_EDGE);
+                            index>=orbit::Night ? GL_REPEAT : GL_CLAMP_TO_EDGE, mipmaps);
 }
 
 GLuint sphere(unsigned level) {

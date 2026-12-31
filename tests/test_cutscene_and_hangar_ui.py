@@ -122,6 +122,68 @@ int main() {
         assert(fabs(extent()-358)<.001 && widePlate);
         next();
     }
+    // A verified launch starts at the final pitch even before a wall
+    // spans both borders. A narrow viewport/scissor keeps its own clip.
+    const materials::Key alpha{0x098ec6eff2b2e77aULL,0x68c69c46,128,128,5};
+    auto mask=[&](int count,int top,bool texture) {
+        TVertexStruct batch[36]{};
+        quad(1,float(top),638,float(480-2*top));
+        for (int i=0;i<count;++i) batch[i]=v[i%2];
+        OpenGL.Texture=texture;
+        Glide.State.DepthBufferWritting=false;
+        assert(!worldBatch(texture ? alpha : materials::Key{},batch,count,false,false,sky) && sky);
+    };
+    auto wall=[&](int top,int bottom) {
+        quad(1,float(top),638,float(bottom-top));
+        for (auto& t:v) { t.az=t.bz=.1f; t.cz=.2f; }
+        Glide.State.DepthBufferWritting=true;
+        const bool spatial=worldBatch({},v,2,false,false,sky);
+        return extent(sky,spatial);
+    };
+    for (int mode:{0,1,2}) {
+        camera()={};
+        const auto strip=active.clip(1,236,639,244,Origin::UpperLeft).viewport;
+        if (mode==1) glViewport(strip.x,strip.y,strip.width,strip.height);
+        if (mode==2) {
+            glEnable(GL_SCISSOR_TEST);
+            glScissor(strip.x,strip.y,strip.width,strip.height);
+        }
+        mask(8,236,false);
+        if (!mode) assert(fabs(extent(sky,false)-358)<.001);
+        else {
+            WorldView opening(sky,false);
+            assert(!opening.expanded && camera().opening && !flight);
+            GLint box[4];
+            glGetIntegerv(mode==1 ? GL_VIEWPORT : GL_SCISSOR_BOX,box);
+            assert(box[1]==strip.y && box[3]==strip.height);
+            glDisable(GL_SCISSOR_TEST);
+            glViewport(480,0,2880,2160);
+            // Flat UI and a target preview cannot consume pending evidence.
+            WorldView ui;
+            assert(!ui.expanded);
+            glViewport(480,0,720,720);
+            WorldView preview(false,true);
+            assert(!preview.expanded && camera().opening);
+            glViewport(480,0,2880,2160);
+        }
+        assert(fabs(wall(61,240)-358)<.001 && !camera().opening);
+        assert(fabs(wall(61,419)-358)<.001);
+        next();
+    }
+    camera()={};
+    mask(24,30,true);
+    assert(fabs(extent(sky,false)-358)<.001);
+    mask(24,60,true);
+    assert(fabs(extent(sky,false)-358)<.001);
+    next();
+    camera()={};
+    glViewport(484,1062,2871,36);
+    mask(8,236,false);
+    { WorldView strip(sky,false); assert(!strip.expanded && camera().opening); }
+    next();
+    glViewport(480,0,2880,2160);
+    assert(!camera().opening && fabs(wall(61,240)-480)<.001);
+    next();
     // A flush with neither clip nor prior evidence precedes the CPU mask.
     glClearDepth(1);
     glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
@@ -144,6 +206,12 @@ int main() {
     glReadPixels(1920,int((480-165)*4.5),1,1,GL_DEPTH_COMPONENT,GL_FLOAT,&depth);
     assert(fabs(depth-.5)<.001);
     assert(glGetError()==GL_NO_ERROR);
+    const GLuint cached=cropFbo, color=scratch.buffers[0], z=scratch.buffers[1];
+    assert(cached && color && z);
+    cropEarlyWorld();
+    assert(cropFbo==cached && scratch.buffers[0]==color && scratch.buffers[1]==z);
+    assert(green(320,150)>200 && glGetError()==GL_NO_ERROR);
+    assert(toggle() && !cropFbo && !scratch.buffers[0] && !scratch.buffers[1]);
     printf("%s transition, pills and cross-page type passed\n",glGetString(GL_RENDERER));
     lettering::release(); target.release();
     assert(wglMakeCurrent(nullptr,nullptr) && wglDeleteContext(rc));

@@ -230,7 +230,7 @@ def integrate(directory):
     source = substitute(
         source,
         "if ( UserConfig.InitFullScreen )",
-        """if (UserConfig.InitFullScreen && width == 2880 && height == 2160)
+        """if (UserConfig.InitFullScreen && width == presentation::Layout{}.safeWidth() && height == presentation::Layout{}.height)
     {
         SetWindowLong(hwnd, GWL_STYLE, WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
         MoveWindow(hwnd, 0, 0, 640, 480, false);
@@ -249,7 +249,7 @@ def integrate(directory):
     source = substitute(source, anchor, anchor + "\ncontextReady:")
     source = substitute(source, "    SwapBuffers(hDC);", "    presentation::swap(hDC);")
     anchor = "    wglMakeCurrent( NULL, NULL );"
-    source = substitute(source, anchor, "    presentation::target.release();\n" + anchor)
+    source = substitute(source, anchor, "    presentation::releaseTargets();\n" + anchor)
     anchor = "ReleaseDC( hWND, hDC );"
     source = substitute(source, anchor, anchor + "\n    presentation::close();")
     path.write_text(source, encoding="latin1", newline="\n")

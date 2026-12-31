@@ -136,7 +136,7 @@ bool setup(Layer& layer) {
     GlideMsg("Scene: client %dx%d depth=%d samples=%d\n", layer.width, layer.height, depth, samples);
     if (GLuint(target) != presentation::defaultFbo() || active || samples > 1 || (depth != 16 && depth != 24 && depth != 32) ||
         layer.width <= 0 || layer.height <= 0 || layer.width > maxSize || layer.height > maxSize ||
-        layer.width > presentation::active.drawable().width || layer.height > 2160) return false;
+        layer.width > presentation::active.drawable().width || layer.height > presentation::active.height) return false;
     layer.transfer = api.program(passVertex, passFragment);
     if (!layer.transfer) return false;
     const GLint color = api.uniform(layer.transfer, "surface");

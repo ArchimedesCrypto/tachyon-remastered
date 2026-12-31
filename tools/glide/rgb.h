@@ -12,7 +12,8 @@ struct Map {
     bool tried = false;
 };
 
-inline bool upload(FILE* file, Map& m, unsigned index, const char* magic, GLint wrapS, GLint wrapT) {
+inline bool upload(FILE* file, Map& m, unsigned index, const char* magic, GLint wrapS, GLint wrapT,
+                   void (*mipmaps)()=nullptr) {
     std::vector<uint8_t> image;
     if (!readPacket(file,index,magic,m.width,m.height,image)) return false;
     glGenTextures(1,&m.texture);
@@ -24,24 +25,22 @@ inline bool upload(FILE* file, Map& m, unsigned index, const char* magic, GLint 
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,wrapT);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D,GL_GENERATE_MIPMAP,GL_TRUE);
     glPixelStorei(GL_UNPACK_ALIGNMENT,1);
     glPixelStorei(GL_UNPACK_ROW_LENGTH,0);
     glPixelStorei(GL_UNPACK_SKIP_ROWS,0);
     glPixelStorei(GL_UNPACK_SKIP_PIXELS,0);
     glTexImage2D(GL_TEXTURE_2D,0,GL_RGB8,m.width,m.height,0,GL_RGB,GL_UNSIGNED_BYTE,image.data());
-    GLint w=0,h=0,mip=0;
+    GLint w=0,h=0;
     glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&w);
     glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_HEIGHT,&h);
-    glGetTexLevelParameteriv(GL_TEXTURE_2D,1,GL_TEXTURE_WIDTH,&mip);
-    if (unsigned(mip)==m.width/2) glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
+    if (mipmaps && unsigned(w)==m.width && unsigned(h)==m.height) mipmaps();
     glPopClientAttrib();
     glPopAttrib();
     return unsigned(w)==m.width && unsigned(h)==m.height;
 }
 
 inline GLuint texture(Map& m, const char* group, const char* magic, unsigned index,
-                      GLint wrapS=GL_CLAMP_TO_EDGE, GLint wrapT=GL_CLAMP_TO_EDGE) {
+                      GLint wrapS=GL_CLAMP_TO_EDGE, GLint wrapT=GL_CLAMP_TO_EDGE, void (*mipmaps)()=nullptr) {
     if (!m.tried) {
         m.tried = true;
         char path[40];
@@ -49,7 +48,7 @@ inline GLuint texture(Map& m, const char* group, const char* magic, unsigned ind
         FILE* input = std::fopen(path,"rb");
         bool ok = false;
         if (input) {
-            try { ok = upload(input,m,index,magic,wrapS,wrapT); } catch (...) { ok = false; }
+            try { ok = upload(input,m,index,magic,wrapS,wrapT,mipmaps); } catch (...) { ok = false; }
             std::fclose(input);
         }
         if (!ok && m.texture) {
