@@ -4,6 +4,7 @@
 #include <initializer_list>
 #include "registration.h"
 #include "engine_bridge.h"
+#include "engine_catalog.h"
 #include "cadence.h"
 #include "chaseview.h"
 #include "orion.h"
@@ -206,13 +207,36 @@ bool targetMfd(const TVertexStruct* v,long count) {
            world_hulls::targetMfd(Glide.State,v,count,canopy::cockpitDrawn());
 }
 
-// An upload can be shared by several world profiles. Leave it on the live
-// buffer only if every possible owner already vetoes legacy replacement.
+// Index complete MainWorld models once. A multipart PAK alone doesn't
+// certify an assembly, and a shared upload doesn't identify an instance.
+world_hulls::Mask bridgeCatalog() {
+    world_hulls::Mask mask{};
+    auto include=[&](const char* path) {
+        if (!path) return;
+        for (unsigned i=0;i<world_hulls::count;++i)
+            if (!std::strcmp(path,world_hulls::profiles[i].path))
+                mask.words[i/64]|=uint64_t(1)<<(i%64);
+    };
+    for (const auto& e:engine_catalog::entries)
+        if (e.kind==engine_catalog::SingleWorld) include(e.packFile);
+    for (const auto& v:engine_catalog::variants) include(v.packFile);
+    for (const auto& a:engine_catalog::assemblies) include(a.packFile);
+    return mask;
+}
+
+// Sol shares uploads with the tower even when no tower is in view. Both
+// are bridge-managed, but any legacy-only candidate still needs staging.
 bool bridgeOwnsWorld(const world_hulls::Surface& s) {
-    if (!engine_bridge::active() || !engine_bridge::claims().count || !s.owners.any()) return false;
-    for (unsigned i=0;i<world_hulls::count;++i)
-        if (s.owners.has(i) && !engine_bridge::replacedThisFrame(world_hulls::profiles[i].path))
+    if (!engine_bridge::active() || !s.owners.any()) return false;
+    static const auto managed=bridgeCatalog();
+    auto remaining=s.owners;
+    for (unsigned j=0;j<_countof(remaining.words);++j) remaining.words[j]&=~managed.words[j];
+    if (!remaining.any()) return true;
+    for (unsigned i=0;i<world_hulls::count;++i) if (remaining.has(i)) {
+        const auto path=world_hulls::profiles[i].path;
+        if (!engine_bridge::replacedThisFrame(path) && !engine_bridge::claims().dockProtected(path))
             return false;
+    }
     return true;
 }
 
@@ -705,7 +729,7 @@ void batch(const materials::Key& raw, const TVertexStruct* v, long count, bool e
     const bool station=surface && world_hulls::stationKit(surface->owners);
     // The bridge already removed admitted exteriors before queuing.
     // Remaining station batches are intentional retail (including bays).
-    if (station && !miniature && engine_bridge::claimsStations()) {
+    if (station && !miniature && bridgeOwnsWorld(*surface)) {
         if (scenery.triangles) flush();
         return;
     }
@@ -1171,6 +1195,9 @@ static bool fitKite(Frame& result,bool preview) {
 // Keep the tracked rigid frame orthonormal. Apply profile corrections only
 // to the submitted copy, including a retry from the previous frame.
 static bool bridgeOwns(const Frame& pose) {
+    // A mixed legacy group can resolve to a protected dock after staging.
+    if (pose.hull==Hull::World && engine_bridge::active() &&
+        engine_bridge::claims().dockProtected(world_hulls::profiles[pose.worldIndex].path)) return true;
     if (!engine_bridge::claims().count) return false;
     static const char* const packs[]={
         "LabShape.pack","LabSable.pack","LabPoseidonHull.pack","LabPegasusHull.pack",

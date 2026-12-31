@@ -107,7 +107,7 @@ class Wave44(unittest.TestCase):
                 shutil.copyfile(self.packs / path, self.root / path)
         subprocess.run([exe], cwd=self.root, check=True, timeout=240)
 
-    def test_placement(self):
+    def test_placement_protected_dock(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             sources.prepare(work, False)
@@ -123,49 +123,85 @@ class Wave44(unittest.TestCase):
 WORLD_HOST = (HERE / "renderer/world_runtime.cpp").read_text()
 PLACEMENT = WORLD_HOST.split("static void effects()")[0] + WORLD_HOST[
     WORLD_HOST.index("int main() {"):WORLD_HOST.index("    effects();")
-] + r"""
+].replace("0,0,2880,2160", "0,0,3840,2160") + r"""
+    // Glide retains its 2880-wide safe area on the physical 4K drawable.
+    presentation::active.wide=true;
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
     auto& claims=engine_bridge::claims();
     auto& stats=cadence::performance();
     TVertexStruct v[]={{200,120,.02f,1,440,120,.02f,1,200,360,.02f,1}};
-    materials::Key key{};
-    for (const auto& surface:world_hulls::surfaces) {
-        if (world_hulls::stationKit(surface.owners)) continue;
-        unsigned n=0;
-        for (unsigned j=0;j<world_hulls::count;++j) if (surface.owners.has(j)) {
-            ++n;
-            claims.paths[0]=world_hulls::profiles[j].path;
+    auto owner=[](world_hulls::Mask& mask,const char* label) {
+        for (unsigned i=0;i<world_hulls::count;++i) {
+            if (strcmp(world_hulls::profiles[i].label,label)) continue;
+            mask.words[i/64]|=uint64_t(1)<<(i%64);
+            return world_hulls::profiles[i].path;
         }
-        if (n==1) {
-            key={surface.tag,123,surface.width,surface.height,5};
-            break;
-        }
-    }
-    assert(world_hulls::identify(key));
-    claims.enabled=true;
-    claims.count=1;
-    auto submit=[&](bool expectStage) {
+        abort();
+    };
+    auto material=[](world_hulls::Mask mask) {
+        for (const auto& s:world_hulls::surfaces)
+            if (!memcmp(s.owners.words,mask.words,sizeof(mask.words))) {
+                materials::Key key{s.tag,123,s.width,s.height,5};
+                assert(world_hulls::identify(key)==&s && !world_hulls::stationKit(mask));
+                return key;
+            }
+        abort();
+    };
+    world_hulls::Mask mask{};
+    const auto sol=owner(mask,"sol_starbase");
+    const auto single=material(mask);
+    owner(mask,"starbase_tower");
+    const auto shared=material(mask);
+    auto submit=[&](materials::Key key,bool expectStage) {
         placement::batch(key,v,1,true);
         GLint target;
         glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&target);
+        if ((target!=0)!=expectStage || placement::staged!=expectStage)
+            fprintf(stderr,"tag=%llx target=%d staged=%d expected=%d\n",key.tag,target,placement::staged,expectStage);
         assert((target!=0)==expectStage && placement::staged==expectStage);
+        // The host issues the original retail draw between batch and end.
+        glColor3ub(255,0,0);
+        glRecti(200,120,440,360);
         placement::end();
         placement::flush();
         assert(!glGetError());
     };
-    for (int j=0;j<32;++j) submit(false);
-    assert(stats.legacySkippedBridgeOwned==32 && !stats.legacyStaged && !stats.legacyRestored);
-    stats.report(stdout);
-    claims.enabled=false;
-    submit(true);
     claims.enabled=true;
-    claims.count=0;
-    submit(true);
+    claims.protectDock(sol);
+    assert(!claims.count && !engine_bridge::replacedThisFrame(sol));
+    auto replay=[&](materials::Key key,int groups) {
+        glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        for (int j=0;j<groups;++j) submit(key,false);
+        unsigned char pixel[4]{};
+        glReadPixels(1920,1080,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
+        assert(pixel[0]==255 && !pixel[1] && !pixel[2] && !glGetError());
+    };
+    replay(single,409);
+    claims.paths[claims.count++]="LabArchangelHull.pack";
+    replay(shared,338);
+    assert(stats.legacySkippedBridgeOwned==747 && !stats.legacyStaged && !stats.legacyRestored);
+    stats.report(stdout);
+
+    // An upload with even one unsupported owner cannot bypass staging.
+    auto mixed=*world_hulls::identify(shared);
+    const auto legacy=owner(mixed.owners,"asteroid_mover");
+    assert(!placement::bridgeOwnsWorld(mixed));
+    claims.paths[claims.count++]=legacy;
+    assert(placement::bridgeOwnsWorld(mixed));
+    claims={};
+    claims.enabled=true;
+    submit(shared,false); // Both complete assemblies are catalog-managed.
+    claims.paths[claims.count++]=sol;
+    submit(single,false);
+    claims.enabled=false;
+    submit(single,true);
+    submit(shared,true);
     assert(stats.legacyStaged==2 && stats.legacyRestored==2);
+    claims.enabled=true;
     presentation::remastered()=false;
-    submit(false);
-    assert(stats.legacySkippedBridgeOwned==32 && stats.legacyStaged==2 && stats.legacyRestored==2);
+    submit(single,false);
+    assert(stats.legacySkippedBridgeOwned==749 && stats.legacyStaged==2 && stats.legacyRestored==2);
     stats.report(stdout);
     placement::release();
 }

@@ -107,6 +107,7 @@ HOST = r"""
                 CHECK(queue(d)==!close);
                 if (close) {
                     CHECK(!count && !replacedThisFrame(a.packFile));
+                    CHECK(claims().protectedCount==1 && claims().dockProtected(a.packFile));
                     continue;
                 }
                 if (!strcmp(current.name,"GCARTRS.PAK")) {
@@ -126,6 +127,7 @@ HOST = r"""
                 onFlush();
                 CHECK(!drawn);
                 onSwap();
+                CHECK(!claims().protectedCount);
                 continue;
             }
             for (int j=0;j<3;++j) CHECK(std::abs(pending[0].pos[j]-pos[j])<.01);
