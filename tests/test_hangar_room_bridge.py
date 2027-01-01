@@ -122,6 +122,9 @@ ROOM = r"""
             glEnable(GL_SCISSOR_TEST);
             glClearDepth(1);
             glClear(GL_DEPTH_BUFFER_BIT);
+            // The presentation swap normally consumes this flag. Require
+            // fresh evidence for the brightness pass from every room packet.
+            presentation::roomSubmitted()=false;
             CHECK(queue(Model,0x4860d5,roomDescriptor,bas));
             pending[0].pos[2]=0;
             for (Word j=0;j<5;++j) {
@@ -129,7 +132,7 @@ ROOM = r"""
                 pending[j+1].pos[0]=float(int(j)-2)*15;
             }
             onFlush();
-            CHECK(drawn==6 && glGetError()==GL_NO_ERROR);
+            CHECK(drawn==6 && presentation::roomSubmitted() && glGetError()==GL_NO_ERROR);
             glGetIntegerv(GL_VIEWPORT,box);
             CHECK(box[0]==safe.x && box[2]==safe.width && box[3]==safe.height);
             glGetIntegerv(GL_SCISSOR_BOX,box);

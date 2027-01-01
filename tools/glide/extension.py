@@ -313,7 +313,7 @@ def integrate(directory):
             source = (
                 '#include "orbit.h"\n#include "sky_keys.h"\nnamespace terminal_screens { bool textScreen(); bool debriefReject(const materials::Key&,const char*); }\n'
                 'struct TColorStruct; namespace presentation { bool worldBatch(const materials::Key&, const TVertexStruct*, long, '
-                'bool, bool, bool&, const TColorStruct*); }\n'
+                'bool, bool, bool&, const TColorStruct*, unsigned); }\n'
                 '#include "rooms.h"\n#include "map_ui.h"\n#include "job_board.h"\n'
                 '#include "terminal_screens.h"\n#include "driver_effects.h"\n'
                 'namespace comm_portraits { bool draw(const materials::Key&,const TVertexStruct*,long,'
@@ -321,7 +321,8 @@ def integrate(directory):
                 '#include "comm_portraits.h"\n#include "ui_icons.h"\n'
                 '#include "encyclopedia_plates.h"\n#include "media_plates.h"\n'
                 '#include "plates.h"\n#include "dials.h"\n#include "canopy.h"\n#include "worlds.h"\n'
-                '#include "bolts.h"\n#include "aperture.h"\n#include "architecture.h"\n' + source
+                '#include "bolts.h"\n#include "aperture.h"\n#include "architecture.h"\n'
+                'static unsigned batchSprite = 0;\n' + source
             )
             # A depth decision must see the new draw's blend state. In a
             # formation, a plume can immediately precede an opaque surface.
@@ -331,6 +332,13 @@ def integrate(directory):
             head, sep, tail = source.partition("void RenderAddTriangle(")
             if not sep:
                 raise ValueError("Missing OpenGLide triangle boundary")
+            # The next sprite can be selected before Glide flushes this pair.
+            # Snapshot the descriptor at submission only on a verified host.
+            first = "    pC = &OGLRender.TColor[ OGLRender.NumberOfTriangles ];"
+            tail = substitute(tail, first, """    if (!OGLRender.NumberOfTriangles)
+        batchSprite = OpenGL.Texture && OpenGL.Blend && presentation::wideView() && engine_bridge::active()
+            ? *reinterpret_cast<const unsigned*>(0x5a64c8) : 0;
+""" + first)
             source = (
                 substitute(
                     head,
@@ -376,7 +384,7 @@ def integrate(directory):
     // a hull. The camera projection also applies to the eventual flush.
     const bool spatial = cabin == canopy::Original &&
         presentation::worldBatch(material, OGLRender.TVertex, OGLRender.NumberOfTriangles,
-                                 use_two_tex, canopy::wideCockpit(), backdrop, OGLRender.TColor);
+                                 use_two_tex, canopy::wideCockpit(), backdrop, OGLRender.TColor, batchSprite);
     presentation::WorldView world(backdrop, spatial, true);
     // Scope depth outside any nested plate/effect state saves.
     engine_bridge::CloudDepth clouds(remaster && OpenGL.Texture &&
@@ -579,6 +587,9 @@ def integrate(directory):
             anchor = "    RenderDrawTriangles( );"
             source = substitute(source, anchor, anchor + "\n    placement::flush();")
         elif name == "grguMisc.cpp":
+            anchor = "    OpenGL.ClipMaxY = OpenGL.WindowHeight * maxy / Glide.WindowHeight;"
+            source = substitute(source, anchor, anchor +
+                "\n    if (presentation::closedWipe(minx,miny,maxx,maxy)) OpenGL.ClipMaxY = OpenGL.ClipMinY;")
             anchor = "    Glide.State.ClipMinX = minx;"
             source = substitute(source, anchor,
                 "    if (Glide.State.ClipMinX != minx || Glide.State.ClipMaxX != maxx ||\n"

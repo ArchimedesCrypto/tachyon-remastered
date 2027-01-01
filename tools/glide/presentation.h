@@ -72,12 +72,13 @@ static void cropEarlyWorld();
 struct Picture {
     bool emittedCinematicWorld=false, croppedThisFrame=false;
     int launch=0, edge=0;
-    bool opening=false;
+    bool opening=false, closing=false;
     Rect raster{};
     void advance() {
         launch=hangarFrame || roomSubmitted() || opening ? 2 : (std::max)(0,launch-1);
         roomSubmitted()=false;
-        if (!launch) edge=0;
+        closing=(camera().bars || emittedCinematicWorld) && !launch;
+        if (!launch && !closing) edge=0;
         opening=emittedCinematicWorld=croppedThisFrame=false;
         raster={};
     }
@@ -89,7 +90,12 @@ static instruments::Rect fadeBatch{};
 // The cockpit return can leave a uniform brightness/fade quad clipped to
 // the central 4:3 rectangle. Only the tint spans the picture. Instrument
 // vertices retain their own viewport and the original logical pitch.
-static bool transitionFade(const TVertexStruct* v,const TColorStruct* colors) {
+static bool transitionFade(const TVertexStruct* v,const TColorStruct* colors,bool flat) {
+    TVertexStruct pair[2];
+    if (flat) {
+        if (!instruments::stationPair(v,pair)) return false;
+        v=pair;
+    }
     instruments::Rect box;
     if (!colors || !instruments::rectangle(v,box) || box.left>1 || box.right()<639) return false;
     const int y=int(Glide.State.ClipMinY);
@@ -203,7 +209,7 @@ static bool hangarMaterial(const materials::Key& k) {
 // Recognized space textures can arrive in fragments wholly inside the
 // cinematic bars. A cockpit or a screen-edge vertex is unnecessary there.
 bool worldBatch(const materials::Key& material,const TVertexStruct* v,long count,
-                bool multi,bool cockpit,bool& sky,const TColorStruct* colors=nullptr) {
+                bool multi,bool cockpit,bool& sky,const TColorStruct* colors=nullptr,unsigned sprite=0) {
     fadeBatch={};
     sky=false;
     hangarBatch=interfaceBatch=cameraBatch=openingBatch=fullHeightBatch=false;
@@ -213,8 +219,14 @@ bool worldBatch(const materials::Key& material,const TVertexStruct* v,long count
         shadowBatch=true;
         return true;
     }
-    if ((flight || cockpit) && !multi && !OpenGL.Texture && OpenGL.Blend &&
-        count==2 && transitionFade(v,colors)) return false;
+    // 45BEDD -> 427910 selects WHTFLASH.PCX (5364B4). 427820 sets
+    // the full raster, even while grClipWindow is still opening. 4AC971
+    // and 4AC99A emit the two textured triangles with the same W.
+    const bool flash=OpenGL.Texture && sprite==0x5b0100;
+    const bool room=roomSubmitted() || hangarFrame;
+    if (OpenGL.Blend && count==2 &&
+        (flash || (!multi && !OpenGL.Texture && (flight || cockpit || room))) &&
+        transitionFade(v,colors,flash || room)) return false;
     if (Glide.State.DepthBufferMode!=GR_DEPTHBUFFER_WBUFFER ||
         (widePlate && !flight && !cockpit)) return false;
     if (!Glide.State.DepthBufferWritting && !multi) {
@@ -288,20 +300,23 @@ WorldView::WorldView(bool sky,bool spatial,bool glideRaster) {
     hangarBatch=interfaceBatch=cameraBatch=openingBatch=fullHeightBatch=false;
     const bool roomShadow=shadowBatch && glideRaster && spatial;
     shadowBatch=false;
-    if (overlay || (plates::shipyardFrame() && !roomShadow) || engine_bridge::mfdScope()) return;
-    if (!wideView() || (!fade.width && !sky && !flight && !spatial) ||
-        Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return;
+    // The bridge submits the whole berth before the UI. Its final flat
+    // brightness pass must follow the room even with the shipyard flag set.
+    const bool roomTint=fade.width && roomSubmitted();
+    if (overlay || (plates::shipyardFrame() && !roomShadow && !roomTint) || engine_bridge::mfdScope()) return;
+    if (!wideView() || Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return;
     const auto safe=active.safe();
     // Only GLRender's outer triangle loop owns the Glide viewport. Validate
     // once per contiguous clip and frame. External, nested and scissored
     // draws always consult GL, including after a clipped clear.
-    const bool scissored=glIsEnabled(GL_SCISSOR_TEST)!=0;
     const auto& state=Glide.State;
     const int y=int(state.ClipMinY);
     if ((state.ClipMinX || state.ClipMaxX) && state.ClipMaxX<=state.ClipMinX) return;
     if ((state.ClipMaxY || state.ClipMinY) && state.ClipMaxY<=state.ClipMinY) return;
-    const bool slit=state.ClipMinX==0 && state.ClipMaxX==639 && y>60 && y<=235 &&
+    const bool slit=state.ClipMinX==0 && state.ClipMaxX==639 && y>60 && y<=239 &&
                     int(state.ClipMaxY)==479-y;
+    if (!fade.width && !sky && !flight && !spatial && !(glideRaster && slit && picture.closing)) return;
+    const bool scissored=glIsEnabled(GL_SCISSOR_TEST)!=0;
     GLint view[4];
     const Rect expected={safe.x+int(OpenGL.ClipMinX),safe.height-int(OpenGL.ClipMaxY),
         int(OpenGL.ClipMaxX)-int(OpenGL.ClipMinX),int(OpenGL.ClipMaxY)-int(OpenGL.ClipMinY)};
@@ -319,8 +334,9 @@ WorldView::WorldView(bool sky,bool spatial,bool glideRaster) {
         const auto box=active.clip(0,y,639,479-y,Origin::UpperLeft).viewport;
         if (Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
             view[0]!=box.x || view[1]!=box.y || view[2]!=box.width || view[3]!=box.height ||
-            !(picture.launch || camera().berth || roomSubmitted() || hangarFrame || camera().opening || opening) ||
-            (picture.edge && y>picture.edge)) return;
+            !(picture.closing || picture.launch || camera().berth || roomSubmitted() ||
+              hangarFrame || camera().opening || opening) ||
+            (picture.edge && (picture.closing ? y<picture.edge : y>picture.edge))) return;
         GLint targetId=0;
         glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&targetId);
         if (GLuint(targetId)!=defaultFbo()) return;
@@ -361,6 +377,9 @@ WorldView::WorldView(bool sky,bool spatial,bool glideRaster) {
             if (right<=left || top<=bottom) return;
         }
     }
+    // A scissor installed by grClipWindow moves with the lens. Preserve
+    // independent restrictions (for example a nested render pass).
+    const bool restricted=scissored && memcmp(clip,view,sizeof clip)!=0;
     auto& history=camera();
     if (narrow) {
         picture.opening=history.opening=true;
@@ -390,15 +409,17 @@ WorldView::WorldView(bool sky,bool spatial,bool glideRaster) {
     if (bars) {
         // A deferred hull can already be on the back buffer when the
         // first CPU-clipped dome arrives. Bring its depth along with it.
-        if (flight && !cameraFrame && !hangarFrame &&
+        if (!reveal && flight && !cameraFrame && !hangarFrame &&
             !picture.emittedCinematicWorld && !picture.croppedThisFrame) {
             picture.croppedThisFrame=true;
             cropEarlyWorld();
         }
         if (reveal) {
             picture.edge=y;
-            picture.opening=true;
-            picture.launch=2;
+            if (!picture.closing) {
+                picture.opening=true;
+                picture.launch=2;
+            }
         }
         history.opening=false;
         history.bars=cameraFrame=true;
@@ -418,7 +439,7 @@ WorldView::WorldView(bool sky,bool spatial,bool glideRaster) {
             return (std::max)(0,(std::min)(safe.height,MulDiv(row,safe.height,358)));
         };
         int x=0,r=pass.viewport.width,b=safe.height-edge(418-y),t=safe.height-edge(y-61);
-        if (scissored) {
+        if (restricted) {
             x=(std::max)(x,clip[0]); r=(std::min)(r,clip[0]+clip[2]);
             b=(std::max)(b,clip[1]); t=(std::min)(t,clip[1]+clip[3]);
         }
@@ -453,8 +474,9 @@ WorldView::WorldView(bool sky,bool spatial,bool glideRaster) {
         glEnable(GL_SCISSOR_TEST);
         glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
         glDepthMask(GL_TRUE);
+        if (reveal && picture.closing) glClearColor(0,0,0,1);
         const auto clear=[&](int x,int y,int w,int h) {
-            if (reveal && scissored) {
+            if (reveal && restricted) {
                 const int r=(std::min)(x+w,clip[0]+clip[2]), t=(std::min)(y+h,clip[1]+clip[3]);
                 x=(std::max)(x,clip[0]); y=(std::max)(y,clip[1]);
                 w=r-x; h=t-y;
@@ -673,7 +695,25 @@ static void input(bool chord,bool click,bool focused,bool wDown=false,DWORD now=
              display.width,display.height,ok ? "" : " unavailable");
 }
 
+// After the last slit even a deferred scene restore must leave a black
+// picture. The empty Glide viewport alone cannot erase the previous frame.
+static void finishWipe() {
+    const auto& s=Glide.State;
+    if (!closedWipe(s.ClipMinX,s.ClipMinY,s.ClipMaxX,s.ClipMaxY) ||
+        s.OriginInformation!=GR_ORIGIN_UPPER_LEFT || Glide.WindowWidth!=640 || Glide.WindowHeight!=480) return;
+    GLint draw=0;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&draw);
+    if (GLuint(draw)!=defaultFbo()) return;
+    glPushAttrib(GL_SCISSOR_BIT|GL_COLOR_BUFFER_BIT);
+    glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+    glClearColor(0,0,0,1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glPopAttrib();
+}
+
 static void swap(HDC dc) {
+    finishWipe();
     resolve(dc);
     picture.advance();
     camera().advance();

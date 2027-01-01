@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from tests.test_presentation import compile_presentation
-from tools.glide import model
+from tools.glide import extension, model, sources
 
 
 @unittest.skipUnless(os.name == "nt", "requires x86 MSVC and WGL")
@@ -14,7 +14,20 @@ class Cutscenes(unittest.TestCase):
     def test_external_cameras(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
-            exe = compile_presentation(root, BODY)
+            if not (sources.ROOT / "sources" / sources.REVISION / sources.ARCHIVE.name).is_file():
+                self.skipTest("OpenGLide cache not populated")
+            # Exercise the integrated viewport and scissor arithmetic, including
+            # the inverted bounds. No queued triangles in this isolated caller.
+            driver = root / "driver"
+            driver.mkdir()
+            sources.prepare(driver, False)
+            extension.integrate(driver)
+            misc = (driver / "grguMisc.cpp").read_text("latin1")
+            clip = misc[misc.index("grClipWindow( FxU32"):]
+            clip = clip[:clip.index("\n}") + 2]
+            exe = compile_presentation(root, "void RenderDrawTriangles() {}\n"
+                                       "namespace placement { void flush() {} }\n"
+                                       "void FX_CALL " + clip + BODY)
             (root / "LabShape.pack").write_bytes(model.pack("kite")[1])
             subprocess.run([exe], cwd=root, check=True, timeout=90)
 
@@ -50,6 +63,12 @@ static void batch(const materials::Key& material,TVertexStruct* v,long count,boo
 
 static void inspectSwap(HDC dc) {
     using namespace presentation;
+    if (shot==-3) {
+        std::vector<unsigned> pixels(active.wideWidth()*active.height);
+        glReadPixels(0,0,active.wideWidth(),active.height,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+        for (unsigned p:pixels) assert(!(p&0xffffff));
+        return;
+    }
     if (shot==-2) return; // Transition frames read the back buffer before swap.
     const int w=presentation::display.width,h=presentation::display.height;
     scene::api.bindFramebuffer(GL_READ_FRAMEBUFFER,0);
@@ -341,6 +360,159 @@ static void launch(HDC dc) {
     assert(glGetError()==GL_NO_ERROR);
 }
 
+static void landing(HDC dc) {
+    using namespace presentation;
+    const int h=active.height,w=active.wideWidth();
+    glPushAttrib(GL_ALL_ATTRIB_BITS);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_BLEND);
+    glDisable(GL_SCISSOR_TEST);
+    std::vector<unsigned> pixels(w*h);
+    camera()={};
+    std::vector<int> edges{60,61};
+    for (int y=66;y<=228;y+=6) edges.push_back(y);
+    edges.insert(edges.end(),{229,235,238,239});
+    for (int y:edges) {
+        // Seed stale colour outside the clipped clear, including both wings.
+        glClearColor(0,1,1,1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        grClipWindow(0,y,639,479-y);
+        glEnable(GL_SCISSOR_TEST);
+        glClearColor(0,0,0,1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        if (y%12!=6) glDisable(GL_SCISSOR_TEST);
+        {
+            WorldView world(false,y<235,true);
+            assert(world.expanded && camera().cinematic && !picture.croppedThisFrame);
+            GLdouble m[16]; glGetDoublev(GL_PROJECTION_MATRIX,m);
+            assert(fabs(-2/m[5]-358)<.001);
+            glColor3f(1,0,0);
+            glRecti(1,61,639,419);
+        }
+        glDisable(GL_SCISSOR_TEST);
+        glReadPixels(0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+        const int b=y==60 ? 0 : h-MulDiv(418-y,h,358);
+        const int t=y==60 ? h : h-MulDiv(y-61,h,358);
+        assert(t>b);
+        for (int row=0;row<h;++row) {
+            const unsigned expect=row>=b && row<t ? 255 : 0;
+            for (int x=0;x<w;++x) assert((pixels[row*w+x]&0xffffff)==expect);
+        }
+        widePlate=false;
+        swap(dc);
+    }
+    shot=-3;
+    for (int y:{240,241,241}) {
+        grClipWindow(0,0,640,480);
+        glClearColor(1,1,1,1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        grClipWindow(0,y,639,479-y);
+        GLint view[4]; glGetIntegerv(GL_VIEWPORT,view);
+        assert(view[3]==0 && glGetError()==GL_NO_ERROR);
+        glRecti(0,0,640,480);
+        swap(dc);
+    }
+    shot=-2;
+    grClipWindow(0,0,640,480);
+    glPopAttrib();
+}
+
+static void overlays(bool wide) {
+    using namespace presentation;
+    const int h=active.height,w=active.drawable().width;
+    glPushAttrib(GL_ALL_ATTRIB_BITS);
+    glDisable(GL_DEPTH_TEST);
+    glEnable(GL_BLEND);
+    OpenGL.Blend=true;
+    Glide.State.DepthBufferWritting=false;
+    std::vector<unsigned> pixels(w*h);
+    const auto uniform=[&](int value) {
+        glReadPixels(0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+        for (unsigned p:pixels) for (int shift:{0,8,16})
+            assert(abs(int((p>>shift)&255)-value)<=1);
+    };
+    // 45857E -> 45BEDD -> 427910. Retail submits TL/TR/BL and BR/TR/BL
+    // over the entire logical raster while the inherited clip still moves.
+    GLuint texture=0;
+    glGenTextures(1,&texture);
+    glBindTexture(GL_TEXTURE_2D,texture);
+    const unsigned white=0xffffffff;
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,1,1,0,GL_RGBA,GL_UNSIGNED_BYTE,&white);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+    glEnable(GL_TEXTURE_2D);
+    glBlendFunc(GL_SRC_ALPHA,GL_ONE);
+    OpenGL.Texture=true;
+    bool sky=false;
+    TColorStruct colors[2]{};
+    for (int y:{54,48,42,36,30,24,18,12,6,0}) {
+        grClipWindow(0,y,639,479-y);
+        glDisable(GL_SCISSOR_TEST);
+        glClearColor(0,0,0,1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glEnable(GL_SCISSOR_TEST);
+        const float z=y ? 1.f : 0.f,alpha=(80+y*3)/255.f;
+        TVertexStruct flash[]={{0,0,z,1,640,0,z,1,0,480,z,1},
+                               {640,480,z,1,640,0,z,1,0,480,z,1}};
+        for (auto& c:colors) for (auto p:{&c.ar,&c.br,&c.cr}) {
+            p[0]=p[1]=p[2]=1; p[3]=alpha;
+        }
+        // Same geometry with HUDFLASH.PCX must retain its original clip.
+        worldBatch({},flash,2,false,true,sky,colors,0x5b00c4);
+        assert(!fadeBatch.width);
+        worldBatch({},flash,2,false,true,sky,colors,0x5b0100);
+        {
+            WorldView view(false,false,true);
+            assert(view.expanded==wide);
+            glColor4f(1,1,1,alpha);
+            glBegin(GL_TRIANGLES);
+            for (const auto& v:flash) {
+                glVertex3f(v.ax,v.ay,v.az);
+                glVertex3f(v.bx,v.by,v.bz);
+                glVertex3f(v.cx,v.cy,v.cz);
+            }
+            glEnd();
+        }
+        if (wide) uniform(80+y*3);
+        else {
+            unsigned p=0;
+            glReadPixels(w/2,0,1,1,GL_RGBA,GL_UNSIGNED_BYTE,&p);
+            assert(!(p&0xffffff));
+            glReadPixels(w/2,h/2,1,1,GL_RGBA,GL_UNSIGNED_BYTE,&p);
+            assert(abs(int(p&255)-(80+y*3))<=1);
+        }
+    }
+    glDeleteTextures(1,&texture);
+    glDisable(GL_TEXTURE_2D);
+    OpenGL.Texture=false;
+    // The bridge suppresses the retail bay. No flight or camera batch
+    // precedes the 2x destination-colour pass in the shipyard.
+    roomSubmitted()=plates::shipyardFrame()=true;
+    assert(!flight);
+    glDisable(GL_SCISSOR_TEST);
+    glClearColor(.25f,.25f,.25f,1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glEnable(GL_SCISSOR_TEST);
+    glBlendFunc(GL_DST_COLOR,GL_ONE);
+    TVertexStruct tint[]={{0,0,0,1,639,0,0,1,0,479,0,1},
+                          {639,479,0,1,639,0,0,1,0,479,0,1}};
+    worldBatch({},tint,2,false,false,sky,colors);
+    {
+        WorldView room(false,false,true);
+        assert(room.expanded==wide);
+        glColor3f(1,1,1);
+        glRecti(0,0,639,479);
+    }
+    if (wide) uniform(128);
+    tint[0].bx=200;
+    worldBatch({},tint,2,false,false,sky,colors);
+    { WorldView button(false,false,true); assert(!button.expanded); }
+    roomSubmitted()=plates::shipyardFrame()=false;
+    OpenGL.Texture=true; OpenGL.Blend=false;
+    grClipWindow(0,0,640,480);
+    glPopAttrib();
+    assert(glGetError()==GL_NO_ERROR);
+}
+
 static void render(int w,int h,bool wide) {
     using namespace presentation;
     desktopWidth=w; desktopHeight=h;
@@ -354,7 +526,8 @@ static void render(int w,int h,bool wide) {
     glDepthFunc(GL_LEQUAL);
     OpenGL.Texture=true;
     autopilot(dc,wide);
-    if (wide) launch(dc);
+    if (wide) { launch(dc); landing(dc); }
+    overlays(wide);
     TVertexStruct sky[]={{1,61,0,1,639,61,0,1,1,419,0,1},
                          {1,419,0,1,639,61,0,1,639,419,0,1}};
     TVertexStruct dome[]={{1,1,0,1,639,1,0,1,1,479,0,1},

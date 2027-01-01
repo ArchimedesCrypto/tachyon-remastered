@@ -141,6 +141,12 @@ inline bool& remastered() {
     return enabled;
 }
 inline bool wideView() { return remastered() && active.wide; }
+// 19321's 4524A0 caps y at 241 and submits (0,y,639,479-y).
+// At 240 and 241 the inclusive bounds cross. Keep the logical clip for
+// Glide state queries but give GL an empty raster, never a negative height.
+inline bool closedWipe(unsigned left,unsigned top,unsigned right,unsigned bottom) {
+    return wideView() && left==0 && right==639 && (top==240 || top==241) && bottom==479-top;
+}
 extern bool widePlate;
 // The game supplies the pointer in logical coordinates. Poll only the
 // button edge at swap, even when Options is not being displayed.
