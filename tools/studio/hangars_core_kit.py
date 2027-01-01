@@ -37,14 +37,16 @@ class Kit:
         verts.extend(pts @ self.basis.T + self.origin)
         charts.append(uv)
 
-    def solid(self, key, a, b):
+    def solid(self, key, a, b, *, open_base=False):
         # Sections wind toward the second cap.
         self.face(key, a[::-1])
         self.face(key, b)
         for i in range(len(a)):
+            if open_base and i == 1:  # horizontal bottom edge of a box
+                continue
             self.face(key, [a[i - 1], a[i], b[i], b[i - 1]])
 
-    def box(self, key, x, y, z, w, h, d, bevel=0, roll=0):
+    def box(self, key, x, y, z, w, h, d, bevel=0, roll=0, *, open_base=False):
         a, b = w / 2, h / 2
         f = min(bevel, a * 0.8, b * 0.8) if self.near else 0
         outline = [(-a, -b), (a, -b), (a, b), (-a, b)]
@@ -66,6 +68,7 @@ class Kit:
                 [(x + i * c - j * s, y + i * s + j * c, k) for i, j in outline]
                 for k in (z - d / 2, z + d / 2)
             ],
+            open_base=open_base,
         )
 
     def pipe(self, key, start, end, r, n=12):
@@ -181,7 +184,7 @@ class Kit:
                         0.26,
                     )
             self.at(self.origin, basis)
-        # Slotted guide rails, runway markers and tie-downs.
+        # The structural supports stay under the measured island centre.
         self.box("Frame", 0, -2.57, 0, 18, 1.1, 32, 0.32)
         for side in (-1, 1):
             self.box(
@@ -194,25 +197,82 @@ class Kit:
                 8,
                 0.6,
             )
-            if self.near:
-                for j in range(10):
-                    theta = 2 * pi * (j + 0.25 * side) / 10
-                    u, v = 10 * cos(theta), 10 * sin(theta)
-                    self.pipe("Black", (u, -0.04, v), (u, 0.025, v), 0.44, 8)
-                    self.pipe("Ivory", (u, 0.023, v), (u, 0.05, v), 0.24, 6)
-                    self.box("Black", side * 9, 0.02, -5 + j, 1.6, 0.04, 0.81)
-                    for k in range(4):
-                        self.box(
-                            "Wall",
-                            side * 9,
-                            0.046,
-                            -5 + j + (k - 1.5) * 0.18,
-                            1.44,
-                            0.034,
-                            0.089,
-                        )
-                self.box("Stripe", side * 7.5, 0.021, 8, 3.6, 0.04, 1.3)
+
+        # Clockwise XZ edges have inward normals (dz, -dx). The deepest
+        # perimeter band reaches 1.08 + 0.54/2 = 1.35 units into the deck.
+        socket = np.array(r.berths[index])
+        edges = np.roll(poly, -1, axis=0) - poly
+        normals = edges[:, ::-1] * [1, -1] / np.linalg.norm(edges, axis=1)[:, None]
+        clearance = np.min(np.sum((socket - poly) * normals, axis=1))
+        if clearance <= 2:
+            raise ValueError(f"{r.pak} berth {index + 1} outside safe deck interior")
+        scale = min(1.0, (clearance - 2) / 15.639)
+        self.at((socket[0], r.floor, socket[1]), basis @ np.diag([scale, 1, scale]))
+        self.markings()
+        if self.near:
+            self.hardware()
         self.at(origin, basis)
+
+    def markings(self):
+        # The old 1024px tile spanned 51 units. Draw its dial just once,
+        # leaving the repeating underlying plate seams and wear continuous.
+        unit = 51 / 1024
+
+        def point(radius, angle):
+            t = radians(angle)
+            return (radius * unit * cos(t), 0.012, radius * unit * sin(t))
+
+        rings = [("Safety", 304, 5), ("Ivory", 122, 3)]
+        if self.near:
+            rings.extend([("Black", 314, 4), ("Ivory", 246, 2)])
+        segments = 12 if self.near else 5
+        for key, radius, width in rings:
+            for start in range(0, 360, 45):
+                angles = np.linspace(start + 3, start + 42, segments + 1)
+                for a, b in zip(angles, angles[1:]):
+                    self.face(
+                        key,
+                        [
+                            point(radius, a),
+                            point(radius - width, a),
+                            point(radius - width, b),
+                            point(radius, b),
+                        ],
+                    )
+        for angle in range(0, 360, 5 if self.near else 15):
+            tip = 284 if angle % 15 == 0 else 272
+            self.face(
+                "Safety",
+                [
+                    point(tip, angle - 0.32),
+                    point(262, angle - 0.32),
+                    point(262, angle + 0.32),
+                    point(tip, angle + 0.32),
+                ],
+            )
+
+    def hardware(self):
+        for side in (-1, 1):
+            for j in range(10):
+                theta = 2 * pi * (j + 0.25 * side) / 10
+                u, v = 10 * cos(theta), 10 * sin(theta)
+                self.pipe("Black", (u, -0.04, v), (u, 0.025, v), 0.44, 8)
+                self.pipe("Ivory", (u, 0.023, v), (u, 0.05, v), 0.24, 6)
+                # The deck itself closes the slot at y=0.
+                self.box(
+                    "Black", side * 9, 0.02, -5 + j, 1.6, 0.04, 0.81, open_base=True
+                )
+                for k in range(4):
+                    self.box(
+                        "Wall",
+                        side * 9,
+                        0.046,
+                        -5 + j + (k - 1.5) * 0.18,
+                        1.44,
+                        0.034,
+                        0.089,
+                    )
+            self.box("Stripe", side * 7.5, 0.021, 8, 3.6, 0.04, 1.3)
 
     def bay(self, index, w):
         r = self.room

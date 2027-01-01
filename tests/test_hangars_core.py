@@ -27,6 +27,25 @@ def triangles(path):
         yield doc["materials"][p["material"]]["name"], pts[indices.reshape(-1, 3)]
 
 
+def island(deck, bounds):
+    a, c, b, d = bounds
+    x, z = deck[:, :, 0], deck[:, :, 2]
+    inside = (
+        (x >= a - 0.0001) & (x <= b + 0.0001) & (z >= c - 0.0001) & (z <= d + 0.0001)
+    ).all(1)
+    return deck[inside]
+
+
+def edge_clearances(pad, points):
+    # Recover the convex perimeter from exported triangles in CCW XZ order.
+    corners = np.unique(pad.reshape(-1, 3)[:, ::2], axis=0)
+    x, z = (corners - corners.mean(axis=0)).T
+    poly = corners[np.argsort(np.arctan2(z, x))]
+    edges = np.roll(poly, -1, axis=0) - poly
+    dx, dz = (points[:, None] - poly).transpose(2, 0, 1)
+    return (edges[:, 0] * dz - edges[:, 1] * dx) / np.linalg.norm(edges, axis=1)
+
+
 def hits(tris, eye, ray):
     """Two-sided ray hits and signed normal dot direction, closest first."""
     a, b, c = tris.transpose(1, 0, 2)
@@ -46,6 +65,68 @@ def hits(tris, eye, ray):
 
 
 class Hangars(unittest.TestCase):
+    def test_berth_markings(self):
+        for name, room in ROOMS.items():
+            sockets = np.asarray(room.berths)
+            self.assertEqual(sockets.shape, (5, 2))
+            np.testing.assert_array_equal(sockets * 65536, np.rint(sockets * 65536))
+            for lod in ("near", "far"):
+                with self.subTest(name=name, lod=lod):
+                    groups = dict(triangles(directory(name) / (lod + ".glb")))
+                    full = np.concatenate(list(groups.values()))
+                    paint = full[
+                        (abs(full[:, :, 1] - room.floor - 0.012) < 1e-6).all(1)
+                    ]
+                    a, b, c = paint.transpose(1, 0, 2)
+                    self.assertTrue((np.cross(b - a, c - a)[:, 1] > 0).all())
+                    marks = paint[:, :, ::2]
+                    nearest = np.linalg.norm(
+                        marks.mean(axis=1)[:, None] - sockets, axis=2
+                    ).argmin(axis=1)
+                    errors, margins = [], []
+                    for i, socket in enumerate(sockets):
+                        pad = island(groups["Deck"], room.pads[i])
+                        h = edge_clearances(pad, socket[None]).min()
+                        self.assertGreater(h, 2)
+                        scale = min(1, (h - 2) / 15.639)
+                        near = lod == "near"
+                        segments, ticks = (12, 72) if near else (5, 24)
+                        radii = [119, 122, 299, 304]
+                        if near:
+                            radii.extend([244, 246, 310, 314])
+                        # Two triangles per tick or arc segment. Count all paint,
+                        # including any unexpected duplicate or displaced assembly.
+                        tris = marks[nearest == i]
+                        self.assertEqual(
+                            len(tris), 8 * segments * len(radii) + 2 * ticks
+                        )
+                        pts = np.unique(tris.reshape(-1, 2), axis=0)
+                        margins.append(edge_clearances(pad, pts).min())
+                        self.assertGreaterEqual(margins[-1], 2 - 1e-5)
+                        distances = np.linalg.norm(pts - socket, axis=1)
+                        self.assertEqual(
+                            len(pts), 8 * (segments + 1) * len(radii) + 4 * ticks
+                        )
+                        # Fit both rims of every ring independently in world coordinates.
+                        for radius in radii:
+                            target = radius * 51 / 1024 * scale
+                            rim = pts[abs(distances - target) < 0.001]
+                            self.assertEqual(len(rim), 8 * (segments + 1))
+                            matrix = np.column_stack((2 * rim, np.ones(len(rim))))
+                            fit = np.linalg.lstsq(
+                                matrix, (rim**2).sum(axis=1), rcond=None
+                            )[0]
+                            errors.append(np.linalg.norm(fit[:2] - socket))
+                            self.assertLess(errors[-1], 0.001)
+                    print(
+                        name,
+                        lod,
+                        "max centre error",
+                        max(errors),
+                        "min edge clearance",
+                        min(margins),
+                    )
+
     def test_interiors(self):
         for name, room in ROOMS.items():
             levels = []
@@ -72,14 +153,7 @@ class Hangars(unittest.TestCase):
                     eye = np.array(room.probes[0])
                     counted = 0
                     for a, c, b, d in room.pads:
-                        x, z = deck[:, :, 0], deck[:, :, 2]
-                        inside = (
-                            (x >= a - 0.0001)
-                            & (x <= b + 0.0001)
-                            & (z >= c - 0.0001)
-                            & (z <= d + 0.0001)
-                        ).all(1)
-                        pad = deck[inside]
+                        pad = island(deck, (a, c, b, d))
                         counted += len(pad)
                         np.testing.assert_allclose(
                             pad.min((0, 1)), [a, room.floor, c], atol=0.00002

@@ -7,8 +7,8 @@ Transcribed millimetre-rounded study2_CAD, features, materials and clearance
 measurements. No archive dependency. All dimensions in the audit's Y-up frame.
 The glTF +Y export undoes AXES exactly. No centring or fit: SHP1 to model
 basis = packet_m_per_unit * identity, translation zero for both levels.
-Pad anchors mark measured island AABB centres, not ship sockets. The source
-ledger samples sockets 1 through 4 only. The unmeasured sector boundaries,
+Pad anchors mark measured island AABB centres. Berth anchors project Study 53
+sockets 1 through 5 onto the floor. The unmeasured sector boundaries,
 equipment profiles and gallery are original procedural designs.
 """
 
@@ -39,6 +39,7 @@ class Room:
     floor: float
     hub: tuple
     pads: tuple  # IPAD or OPADH xmin,zmin,xmax,zmax, ordered by azimuth
+    berths: tuple  # XZ in pad order, excluding the facing target (socket 0)
     doors: tuple  # centre x,z and clear span by bay
     sill: float
     lintel: float
@@ -63,6 +64,13 @@ ROOMS = {
             (-9.793, -35.399, 36.357, 13.554),
             (25.164, -45.815, 78.63, 11.622),
             (40.22, -64.273, 96.353, -19.675),
+        ),
+        (
+            (-36.47889709472656, -49.34352111816406),
+            (-17.623077392578125, -23.775619506835938),
+            (13.558868408203125, -14.247573852539062),
+            (43.861480712890625, -24.100448608398438),
+            (63.18229675292969, -50.21479797363281),
         ),
         (
             (-83.124, -35.56, 36.46),
@@ -96,6 +104,13 @@ ROOMS = {
             (27.395, 2.168, 83.527, 46.767),
         ),
         (
+            (-49.234832763671875, 17.870223999023438),
+            (-29.961029052734375, 43.17521667480469),
+            (0.963226318359375, 52.24681091308594),
+            (31.449798583984375, 41.74946594238281),
+            (50.52714538574219, 15.238052368164062),
+        ),
+        (
             (-88.657, 28.876, 45.594),
             (-54.839, 75.722, 45.594),
             (0.09, 93.753, 45.594),
@@ -127,6 +142,13 @@ ROOMS = {
             (26.006, -64.575, 82.139, -19.976),
         ),
         (
+            (-50.969329833984375, -50.62922668457031),
+            (-32.11351013183594, -25.061325073242188),
+            (-0.9315643310546875, -15.533279418945312),
+            (29.371047973632812, -25.386154174804688),
+            (48.69184875488281, -51.50050354003906),
+        ),
+        (
             (-101.874, -35.78, 43.27),
             (-63.999, 17.462, 43.33),
             (-0.679, 37.675, 43.249),
@@ -156,6 +178,13 @@ ROOMS = {
             (-21.454, -35.7, 21.454, 8.402),
             (10.992, -45.386, 60.086, 7.128),
             (24.974, -62.196, 75.696, -21.328),
+        ),
+        (
+            (-45.148284912109375, -48.38470458984375),
+            (-27.532867431640625, -26.1134033203125),
+            (0.0227508544921875, -16.623855590820312),
+            (27.929122924804688, -25.94329833984375),
+            (45.1634521484375, -49.73030090332031),
         ),
         (
             (-72.192, -40.69, 33.091),
@@ -197,6 +226,8 @@ def spec(name):
     anchors = {"eye": room.probes[0]}
     for i, (x, z, u, v) in enumerate(room.pads, 1):
         anchors[f"pad{i}"] = ((x + u) / 2, room.floor, (z + v) / 2)
+    for i, (x, z) in enumerate(room.berths, 1):
+        anchors[f"berth{i}"] = (x, room.floor, z)
     return dict(
         id=name + "_hangar",
         revision="r01",
@@ -243,8 +274,6 @@ def finishes(room):
 
 
 def paint(room, folder):
-    from PIL import Image, ImageDraw
-
     rng = np.random.default_rng(4901)
     for key, tone, size in zip(
         ("Wall", "Shutter", "Deck", "Trim", "Frame"),
@@ -270,34 +299,7 @@ def paint(room, folder):
         field[
             (b > pitch - 19) & (b < pitch - 9) & (a > 24) & (a < 58) & (a % 6 < 3)
         ] *= 0.34
-        img = Image.fromarray(field.clip(0, 255).astype("uint8"))
-        draw = ImageDraw.Draw(img)
-        if key == "Deck":
-            for radius, width, color in [
-                (314, 4, "#171a1e"),
-                (304, 5, "#bba16c"),
-                (246, 2, "#cec7a9"),
-                (122, 3, "#a29877"),
-            ]:
-                for start in range(0, 360, 45):
-                    draw.arc(
-                        (512 - radius, 512 - radius, 512 + radius, 512 + radius),
-                        start + 3,
-                        start + 42,
-                        color,
-                        width,
-                    )
-            for i in range(72):
-                angle = radians(i * 5)
-                draw.line(
-                    [
-                        (512 + r * cos(angle), 512 + r * sin(angle))
-                        for r in (262, 284 if i % 3 == 0 else 272)
-                    ],
-                    "#e1bc78",
-                    3,
-                )
-        np.save(folder / (key + ".npy"), np.asarray(img))
+        np.save(folder / (key + ".npy"), field.clip(0, 255).astype("uint8"))
     np.save(
         folder / "Mill.npy",
         np.stack([0 * x, 160 + noise, 113 + noise * 2], axis=2).astype("uint8"),
