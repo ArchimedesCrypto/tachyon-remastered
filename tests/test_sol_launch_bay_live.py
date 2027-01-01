@@ -29,6 +29,7 @@ REPLAY = r"""
 #include <cstring>
 unsigned GetEnvironmentVariableA(const char*,char*,unsigned) { return 0; }
 #include "world_hulls.h"
+using GLubyte=unsigned char;
 using GLuint=unsigned;
 using GLint=int;
 using GLboolean=bool;
@@ -36,7 +37,16 @@ enum { GL_FALSE, GL_DEPTH_FUNC, GL_DEPTH_WRITEMASK, GL_DEPTH_TEST, GL_LESS, GL_L
        GL_STENCIL_TEST, GL_CURRENT_PROGRAM, GL_ALL_ATTRIB_BITS, GL_FOG,
        GL_LIGHTING, GL_COLOR_SUM, GL_ALPHA_TEST, GL_TEXTURE0, GL_TEXTURE_2D,
        GL_BLEND, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_TRIANGLES,
-       GR_ORIGIN_UPPER_LEFT };
+       GL_ACTIVE_TEXTURE, GL_CLIENT_PIXEL_STORE_BIT, GL_COLOR_BUFFER_BIT, GL_CURRENT_BIT,
+       GL_DEPTH_BUFFER_BIT, GL_ENABLE_BIT, GL_LINEAR, GL_REPEAT, GL_RGBA, GL_RGBA8,
+       GL_TEXTURE_BINDING_2D, GL_TEXTURE_MAG_FILTER, GL_TEXTURE_MIN_FILTER, GL_TEXTURE_WRAP_S,
+       GL_TEXTURE_WRAP_T, GL_UNPACK_ROW_LENGTH, GL_UNPACK_SKIP_PIXELS, GL_UNPACK_SKIP_ROWS,
+       GL_UNSIGNED_BYTE, GR_ORIGIN_UPPER_LEFT };
+void glGenTextures(int,GLuint* name) { *name=1; }
+void glDeleteTextures(int,const GLuint*) {}
+void glPushClientAttrib(int) {} void glPopClientAttrib() {}
+void glPixelStorei(int,int) {} void glTexParameteri(int,int,int) {}
+void glTexImage2D(int,int,int,int,int,int,int,int,const GLubyte*) {}
 struct { int WindowWidth=640,WindowHeight=480;
          struct { int OriginInformation=GR_ORIGIN_UPPER_LEFT; } State; } Glide;
 struct { int SrcBlend=0,DstBlend=0; } OpenGL;
@@ -62,10 +72,13 @@ namespace scene {
     struct {
         bool setMatrix=false;
         bool load() { return setMatrix=true; }
-        unsigned program(const char*,const char*) { return setMatrix ? 1 : 0; }
+        unsigned program(const char*,const char* src) {
+            const char* launch=std::strstr(src,"#define LAUNCH_ROLE ");
+            return !setMatrix ? 0 : launch ? unsigned(launch[20]-'0') : 1;
+        }
         int uniform(unsigned,const char*) { return 0; }
-        void use(int id) { ::program=id; }
-        void setInt(int,int r) { role=r; }
+        void use(int id) { ::program=id; if (id) role=id; }
+        void setInt(int,int r) { if (r) role=r; }
         void activeTexture(int) {} void deleteProgram(int) {}
     } api;
     bool backBuffer() { return buffer==Main && !program; }
@@ -171,10 +184,10 @@ class SolLaunchBay(unittest.TestCase):
             paint = driver.index("    if (art && opaqueWorld", end)
             done = driver.index("    }", paint) + 5
             context = (HERE / "renderer/hull_context.h").read_text()
-            context = context.replace("namespace architecture { void release() {} }", "")
+            context = context.replace("namespace architecture { void release() {} }", "namespace canopy { void leaveView() {} }")
             fixture = (HERE / "renderer/launch_bay.cpp").read_text()
             (work / "launch.cpp").write_text(context + fixture.replace(
-                "// DRIVER", driver[start:end] + driver[paint:done]))
+                "// DRIVER", "const bool place=true;\n" + driver[start:end] + driver[paint:done]))
             env = compiler_environment()
             exe = work / "launch.exe"
             subprocess.run([

@@ -95,7 +95,7 @@ class WorldRuntime(unittest.TestCase):
             r'"(Lab\w+\.pack)"', (INCLUDE / "airframe.cpp").read_text())))
         self.assertLessEqual(set(flyable.values()), set(revisions.FILES))
         files = set(flyable.values()) | set(world.HULL_FILES.values())
-        self.assertEqual(len(files), 146)
+        self.assertEqual(len(files), 156)
         self.assertLessEqual(files, set(installer.FILES))
 
     @unittest.skipUnless(os.name == "nt" and archive_path() and (CACHE/sources.ARCHIVE.name).exists(),
@@ -130,10 +130,10 @@ class WorldRuntime(unittest.TestCase):
             subprocess.run([exe], cwd=work, check=True, input=data, timeout=30)
 
     def test_inventory(self):
-        self.assertEqual(len(world.HULL_FILES), 135)
-        self.assertEqual(len(installer.FILES), 226)
+        self.assertEqual(len(world.HULL_FILES), 145)
+        self.assertEqual(len(installer.FILES), 236)
         self.assertEqual(len(set(installer.FILES)), len(installer.FILES))
-        self.assertEqual(world.SOURCES.keys() | world.VARIANTS.keys(), world.HULL_FILES.keys())
+        self.assertEqual(world.SOURCES.keys() | world.VARIANTS.keys() | world.HANGARS.keys(), world.HULL_FILES.keys())
         self.assertLessEqual(set(world.HULL_FILES.values()), set(installer.FILES))
         rows = (INCLUDE/"world_keys.h").read_text()
         tags = [int(t, 16) for t in re.findall(r"\{0x(\w+)ULL,\d+,\d+,", rows)]
@@ -142,7 +142,7 @@ class WorldRuntime(unittest.TestCase):
         self.assertEqual((len(tags), len(effects)), (23974, 107))
         self.assertEqual(len(set(tags+effects)), len(tags)+len(effects))
         self.assertFalse(set(tags+effects) & world.reserved())
-        self.assertEqual(list(world.HULL_FILES.values()), re.findall(r'"(Lab_\w+.pack)"', rows))
+        self.assertEqual(list(world.PROFILES.values()), re.findall(r'"(Lab_\w+.pack)"', rows))
         sizes = {n: 1 for n in revisions.FILES}
         sizes.update(dict.fromkeys(world.HULL_FILES.values(), 32*1024**2))
         for width in (2880, 3840):
@@ -210,7 +210,7 @@ class WorldRuntime(unittest.TestCase):
             ], cwd=work, env=env, check=True, timeout=180)
             (work/"LabShape.kite").touch()
             records = []
-            for name in world.HULL_FILES:
+            for name in world.PROFILES:
                 packet, row, _ = registry._pack(name)
                 filename = world.HULL_FILES[name]
                 self.assertIn(f'"{filename}",{row.metres_per_unit},', (INCLUDE/"world_keys.h").read_text())
@@ -226,7 +226,7 @@ class WorldRuntime(unittest.TestCase):
             sector = []
             for i, (name, pak) in enumerate((("poseidon", "CLAW"), ("pegasus", "BLADE"))):
                 (work/fleet_packs.HULL_FILES[name]).write_bytes(fleet_packs.pack(name))
-                sector.append(struct.pack("<I", len(world.HULL_FILES)+i) + project(mesh(entries[pak+".PAK"], 218)))
+                sector.append(struct.pack("<I", len(world.PROFILES)+i) + project(mesh(entries[pak+".PAK"], 218)))
                 sector.append(records[list(world.HULL_FILES).index(("sol_starbase", "ganymede_station")[i])])
             for name in ("worker_drone", "asteroid_green", "laser_mine", "light_freighter",
                          "nav_buoy", "asteroid_ice", "space_mine", "cargo_crate"):

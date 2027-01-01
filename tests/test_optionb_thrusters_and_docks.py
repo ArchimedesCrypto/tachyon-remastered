@@ -373,7 +373,7 @@ LIVE = FIXTURE.split("    SetEnvironmentVariableA")[0] + r"""
             CHECK(std::abs(norm-1)<1e-5 && protectedDock(m,i));
         }
     }
-    CHECK(bases==9 && glGetError()==GL_NO_ERROR);
+    CHECK(bases==11 && glGetError()==GL_NO_ERROR);
     drive::release();
     glDeleteLists(empty,1);
     return 0;

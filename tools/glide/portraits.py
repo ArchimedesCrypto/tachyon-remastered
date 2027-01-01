@@ -51,7 +51,7 @@ def pack(root=ROOT):
     return packet.getvalue()
 
 
-def draw_key(raw):
+def draw_key(raw, target=None, masked=False):
     from PIL import Image
 
     with Image.open(BytesIO(raw), formats=["PCX"]) as image:
@@ -59,6 +59,18 @@ def draw_key(raw):
             raise ValueError("Expected 128x128 indexed PCX with trailing palette")
         indices = image.tobytes()
     palette = raw[-768:]
+    if target is not None:
+        import numpy as np
+
+        with Image.open(BytesIO(target), formats=["PCX"]) as pal:
+            if pal.mode != "P" or pal.size != (8, 8) or target[-769] != 12:
+                raise ValueError("Expected an indexed SCR palette")
+            excluded = set(pal.tobytes()) if masked else set()
+        colors = np.frombuffer(target[-768:], np.uint8).reshape(256, 3).astype(np.int32)
+        candidates = colors[[i for i in range(1, 256) if i not in excluded]]
+        source = np.frombuffer(palette, np.uint8).reshape(256, 3)
+        distance = ((source[:, None] - candidates)**2).sum(axis=2)
+        palette = candidates[distance.argmin(axis=1)].astype(np.uint8).tobytes()
     words = [0]
     for i in range(3, 768, 3):
         r, g, b = palette[i:i+3]
@@ -69,6 +81,33 @@ def draw_key(raw):
         for byte in (word & 255, word >> 8):
             tag = ((tag ^ byte) * 1099511628211) & 0xffffffffffffffff
     return tag
+
+
+def remapped(entries):
+    """Reproduce the two neutral SCR translations, retaining first RGB ties."""
+    from tools.studio.ocf_probe import config
+
+    def data(name):
+        return entries[name].read(0, entries[name].size)
+
+    pairs = set()
+    for script in sorted(entries):
+        if not script.endswith(".SCR") or script == "PLAYER.SCR":
+            continue  # PLAYER has duplicate groups and no images.
+        rows = config(entries[script]).get("IMAGES", ())
+        frames = [v[0].upper() for k, v in rows if k == "IMAGE"]
+        if not frames:
+            continue
+        palette = dict(rows)["PAL"][0].upper()
+        if palette not in entries or any(f not in entries for f in frames):
+            continue
+        slots = [SLOTS.index(Path(f).stem) + 1 for f in frames]
+        if len(slots) != 4 or (slots[0]-1)%4 or slots != list(range(slots[0], slots[0]+4)):
+            raise ValueError(script)
+        pairs.update(zip(slots, frames, [palette]*4))
+    for slot, frame, palette in sorted(pairs):
+        raw, target = data(frame), data(palette)
+        yield slot, draw_key(raw, target), draw_key(raw, target, True)
 
 
 def key_header(archive):
@@ -98,6 +137,16 @@ def key_header(archive):
             slot = SLOTS.index(STILLS.get(name, name)) + 1
             label = "JAKEFACE / FJAKEFAC" if name == "JAKEFACE" else name
             lines.append(f"    {{0x{tag:016x}ULL, {slot}}}, // {label}")
+        lines += ["};", "constexpr Entry aliases[] = {"]
+        aliases = {}
+        for slot, default, masked in remapped(entries):
+            for tag in (default, masked):
+                if tag in seen:
+                    if SLOTS.index(STILLS.get(seen[tag], seen[tag])) + 1 != slot:
+                        raise ValueError(f"SCR collision with {seen[tag]}")
+                elif aliases.setdefault(tag, slot) != slot:
+                    raise ValueError(f"SCR collision at {tag:016x}")
+        lines.extend(f"    {{0x{tag:016x}ULL, {slot}}}," for tag, slot in sorted(aliases.items()))
     return "\n".join([*lines, "};", "} // namespace portrait_keys", ""])
 
 

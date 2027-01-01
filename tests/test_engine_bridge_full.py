@@ -41,6 +41,7 @@ FULL = r"""
     GLuint firstArray=0,firstBuffer=0;
     for (auto& e:catalog::entries) if (e.kind<=catalog::SingleWorld) {
         sceneStart();
+        if (!strcmp(e.pak,"SAT2.PAK")) { CHECK(!submit(e.pak,42,10)); continue; }
         if (!singles) printf("Checking singles and variants\n");
         CHECK(submit(e.pak,42,10));
         CHECK(submit(e.pak,42,10) && count==1);
@@ -153,7 +154,7 @@ class FullBridgeTests(unittest.TestCase):
             for key, data in (("IMAGE", b"synthetic image\0"), ("NOP", b"\x90"*5), ("CALL", b"\xe8\x0b\0\0\0")):
                 fixture = fixture.replace(key + "_HASH", sha256(data).hexdigest())
             compile_bridge(root, fixture, exe)
-            self.assertEqual(len(FILES), 146)
+            self.assertEqual(len(FILES), 156)
             for name, path in FILES.items():
                 if os.environ.get("BRIDGE_TEST_PACKS"):
                     shutil.copyfile(Path(os.environ["BRIDGE_TEST_PACKS"]) / path, root / path)

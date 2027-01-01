@@ -110,7 +110,11 @@ class PortraitTests(unittest.TestCase):
             exe = root / "test.exe"
             flags = f'/DWIN32 /D_WINDOWS /DCPPDLL /O2 /I"{stage}" /I"{stage}/platform/windows"'
             with patch.dict(os.environ, {"CL": flags}):
-                compile_fixture(Path(__file__).parent / "renderer/portrait_draw.cpp", exe)
+                fixture = (Path(__file__).parent / "renderer/portrait_draw.cpp").read_text()
+                loader = (INCLUDE / "scene.cpp").read_text().split("namespace scene {", 1)[1].split("namespace {", 1)[0]
+                source = root / "portrait.cpp"
+                source.write_text(fixture + "\n#define GlideMsg printf\nnamespace scene {" + loader + "}")
+                compile_fixture(source, exe)
             packet = pilots(root)
             (root / "valid.pack").write_bytes(portraits.pack())
             (root / "sparse.pack").write_bytes(packet)

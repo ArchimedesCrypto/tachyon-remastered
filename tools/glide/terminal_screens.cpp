@@ -4,6 +4,7 @@
 #include "GLRender.h"
 #include "terminal.h"
 #include "terminal_keys.h"
+#include "job_board.h"
 #include "terminal_screens.h"
 
 namespace terminal_screens {
@@ -359,8 +360,61 @@ void reset() {
     frame={};
 }
 
+bool debriefReject(const materials::Key& k,const char* reason) {
+    static unsigned reports=0;
+    if (reports>=16 || k.height!=256) return false;
+    for (unsigned n=count-1;n<3*count;n+=count)
+        for (auto tag:sheets[n].tags) if (tag==k.tag) {
+            ++reports;
+            if (FILE* log=fopen("OpenGLid.log","a")) {
+                fprintf(log,"Debrief tile reject: %s next=%u tag=%016llx size=%ux%u blend=%d src=%x dst=%x depth=%d\n",
+                        reason,frame.tiles.next,k.tag,unsigned(k.width),unsigned(k.height),
+                        int(OpenGL.Blend),unsigned(OpenGL.SrcBlend),unsigned(OpenGL.DstBlend),
+                        int(Glide.State.DepthBufferMode));
+                fclose(log);
+            }
+            return false;
+        }
+    return false;
+}
+
+bool control(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,const TTextureStruct* uv) {
+    instruments::Panel panel;
+    if (!panel.read(v,c,150./255,724)) return false;
+    const auto& b=panel.box;
+    for (const auto& item:controls) {
+        const bool arrow=item.width==13;
+        if (!contracts::sprite(k,arrow ? 16 : 256,arrow ? 16 : 32) ||
+            b.left!=item.left || b.top!=item.top || b.height!=item.height ||
+            (b.width!=item.width && !(item.left==584 && b.right()==640)) ||
+            !contracts::pictureUV(v,uv,b,k.width,k.height,b.height)) continue;
+        for (int j=0;j<4;++j) if (item.tags[frame.theme][j]==k.tag) {
+            Draw state;
+            const auto& theme=tube(frame.theme);
+            const auto p=j==2 ? white : j==1 ? theme.hot : j==3 ? theme.key : theme.line;
+            const Paint tint{p.r*c->ar,p.g*c->ag,p.b*c->ab};
+            const double alpha=panel.alpha*(j==3 ? .48 : 1.);
+            const double y=b.top+b.height*.5+(j==2 ? 1. : 0.);
+            if (arrow) {
+                const double x=b.left+6.5,d=b.top==43 ? -1. : 1.;
+                color(tint,alpha);
+                facet({{x,y+d*5.4},{x-4.3,y+d*.2},{x+4.3,y+d*.2}});
+                tile(x-2.2,d>0 ? y-4.6 : y-.2,4.4,4.8);
+            } else {
+                const double l=b.left+1.,r=b.left+item.width-1.;
+                const Corners corners{13,13,13,13};
+                slab(l,y-13.5,r,y+13.5,corners,j==2 ? theme.edge : theme.field,
+                     j==2 ? theme.field : theme.edge,alpha);
+                band(l,y-13.5,r,y+13.5,corners,false,-1.5,0,tint,alpha,alpha);
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
 bool textScreen() {
-    return loading || frame.screen==Screen::Shipyard || frame.screen==Screen::Loadout ||
+    return loading || frame.screen==Screen::Debriefing || frame.screen==Screen::Shipyard || frame.screen==Screen::Loadout ||
            frame.screen==Screen::Inventory || frame.screen==Screen::Options;
 }
 
@@ -372,12 +426,23 @@ bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
         Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT ||
         !plates::enabled()) {
+        debriefReject(k,"view or batch");
         frame.tiles.next=0;
         return false;
     }
     if (k.format==2 && textScreen())
         return lettering::draw(k,v,c,uv,count,{},false,lettering::Terminal);
-    if (count!=2 || k.format!=11 || (OpenGL.Blend && OpenGL.DstBlend!=GL_ONE_MINUS_SRC_ALPHA)) return false;
+    if (count!=2 || k.format!=11 || (OpenGL.Blend && OpenGL.DstBlend!=GL_ONE_MINUS_SRC_ALPHA))
+        return debriefReject(k,"format or blend");
+    if (frame.screen==Screen::Debriefing) {
+        if (k.height==16 || k.height==32) return control(k,v,c,uv);
+        if (k.height==256 && panel.read(v,c)) {
+            const auto face=contracts::completionFace(k,panel.box);
+            if (face && (contracts::pictureUV(v,uv,panel.box,256,256,161) ||
+                         contracts::pictureUV(v,uv,panel.box,256,256,256)))
+                return contracts::completion(face,frame.theme,panel.box);
+        }
+    }
     if (presentation::active.wide && pilotButton(k) && instruments::rectangle(v,panel.box)) sky=true;
     if (frame.screen==Screen::Options && k.width==32 && k.height==32 &&
         (k.tag==0xf745085d9fee787bULL || k.tag==0x89556260e1598118ULL) &&
@@ -390,6 +455,7 @@ bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
     if (k.height==256) {
         if (!(c->aa>=0 && c->aa<=1) || !panel.read(v,c,c->aa) ||
             !panel.signal.same(c->ar,c->ar,c->ar)) {
+            debriefReject(k,"geometry or tint");
             frame.tiles.next=0;
             return false;
         }
@@ -405,12 +471,12 @@ bool draw(const materials::Key& k,const TVertexStruct* v,const TColorStruct* c,
         if (loading) return false;
         // These tiles are unique across all 24 sheets. Replace the first
         // exact tile immediately, then consume only matching continuations.
-        if (frame.screen==Screen::Count || frame.screen==Screen::Shipyard) {
+        if (frame.screen==Screen::Count || frame.screen==Screen::Shipyard || frame.screen==Screen::Debriefing) {
             const auto* sheet=frame.tiles.accept(k,b,sheets);
-            if (!sheet && !frame.tiles.next) return false;
+            if (!sheet && !frame.tiles.next) return debriefReject(k,"sequence");
             const auto screen=static_cast<Screen>(frame.tiles.candidate%terminal_screens::count);
-            if (screen==Screen::Shipyard) {
-                if (frame.tiles.next!=1) return frame.screen==Screen::Shipyard;
+            if (screen==Screen::Shipyard || screen==Screen::Debriefing) {
+                if (frame.tiles.next!=1) return frame.screen==screen;
             } else if (!sheet || !panel.signal.same(full,full,full) || c->aa!=1) return false;
             frame.screen=screen;
             frame.theme=sheets[frame.tiles.candidate].theme;

@@ -92,7 +92,7 @@ struct Level {
 // Non-owning binding snapshot. Keep gate_rig's direct member access.
 struct MeshBindings {
     GLuint program;
-    GLint lens, tint, emission, attributes, enabled, position, normal, texcoord;
+    GLint lens, tint, emission, attributes, enabled, position, normal, texcoord, sun, sector;
 };
 struct MeshProgram {
     HGLRC owner=nullptr;
@@ -209,6 +209,8 @@ bool compile(MeshBindings& asset) {
     if (!p) return false;
     asset.program = p;
     api.use(p);
+    asset.sun = api.uniform(p, "sectorSun");
+    asset.sector = api.uniform(p, "sectorColor");
     asset.lens = api.uniform(p, "lens");
     asset.tint = api.uniform(p, "tint");
     asset.emission = api.uniform(p, "emission");
@@ -497,6 +499,10 @@ inline bool BatchScope::submit(const Instance& i,bool forceNear,bool worldMesh,D
         const int index=forceNear ? 0 : mesh.lod(i.focal,i.nearZ,projection,viewport[3],worldMesh ? &i : nullptr,trace);
         if (trace) trace->level=index;
         if (index<0) return false;
+        // A shared program may draw a ship immediately after a station.
+        const auto& s=i.sector;
+        api.setColor(mesh.sun,s.sun[0],s.sun[1],s.sun[2],s.enabled ? 1.f : 0.f);
+        if (s.enabled) api.setColor(mesh.sector,s.rgb[0],s.rgb[1],s.rgb[2],s.ambient);
         api.setVector(mesh.lens,i.cx,i.cy,i.focal);
         const Level& level=mesh.levels[index];
         PartMaps maps;

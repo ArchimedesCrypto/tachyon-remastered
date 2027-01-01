@@ -201,7 +201,7 @@ HOST = r"""
         onSwap();
     }
     CHECK(totals.npcPreserved>0);
-    CHECK(flyables==11 && totals.shipyard==55 && totals.assemblies==42);
+    CHECK(flyables==11 && totals.shipyard==55 && totals.assemblies==50);
     CHECK(!shipyardDescriptor(0x587b7d) && !shipyardDescriptor(0x587b7c+5*0x1b4));
     shutdown();
     CHECK(!active() && !claimsStations());
@@ -234,7 +234,7 @@ class HierarchyTests(unittest.TestCase):
             compile_bridge(root, fixture, exe)
             for name in [*FLY, "mira_vista_shipyard", "ganymede_station", "atlantic_casino",
                          "sol_starbase", "bora_station", "galspan_station", "frontier_starbase",
-                         "mystery_starbase", "alpha_starbase", "galspan_carrier", "zeus_carrier"]:
+                         "mystery_starbase", "alpha_starbase", "liberty_starbase", "hellas_starbase", "galspan_carrier", "zeus_carrier"]:
                 path = FILES[name]
                 if os.environ.get("BRIDGE_TEST_PACKS"):
                     shutil.copyfile(Path(os.environ["BRIDGE_TEST_PACKS"]) / path, root / path)
@@ -243,4 +243,4 @@ class HierarchyTests(unittest.TestCase):
             subprocess.run([exe], cwd=root, check=True, timeout=360)
             log = (root / "OpenGLid.log").read_text()
             self.assertEqual(log.count("Bridge summary:"), 1)
-            self.assertIn("assemblies=42 shipyard=55", log)
+            self.assertIn("assemblies=50 shipyard=55", log)

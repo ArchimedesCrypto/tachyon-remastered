@@ -84,6 +84,31 @@ constexpr navigation::Sheet sheets[]={
 constexpr unsigned count=static_cast<unsigned>(Screen::Count);
 static_assert(sizeof(sheets)/sizeof(*sheets)==3*count, "Incomplete terminal theme");
 
+// ARGB1555, transparent index zero. Normal, hover, pressed, disabled.
+struct Control { int left, top, width, height; uint64_t tags[3][4]; };
+constexpr Control controls[]={
+    {423,441,140,29,{
+        {0xede7ad582c42d171ULL,0xd2c68d1c0fda206bULL,0x8d29ef5c88a23a0dULL,0xede7ad582c42d171ULL}, // GNAVBTN7
+        {0x4930ca611da660fdULL,0x26b62cc7f036d8d6ULL,0xb3797ab6d9b4fe6eULL,0x4930ca611da660fdULL}, // ANAVBTN7
+        {0x7901a2b041d320cdULL,0xd18982e3d61ae6c9ULL,0x011299277375df3dULL,0x7901a2b041d320cdULL}, // NAV_BTN7
+    }},
+    {584,441,140,29,{
+        {0x8cb709b739d48411ULL,0xc471f5cac965e443ULL,0x1eb4b2b2319b55f5ULL,0x8cb709b739d48411ULL}, // GNAVBTN3
+        {0x594c0e9be282b75dULL,0x42236231f61f1552ULL,0x7f54f5955927d20eULL,0x594c0e9be282b75dULL}, // ANAVBTN3
+        {0x2058e984fa53679fULL,0xf041f7a6251f7a4fULL,0x4ad63dd213d2c27dULL,0x284d204184155435ULL}, // NAV_BTN3
+    }},
+    {325,43,13,16,{
+        {0xaa60db7282a2ac33ULL,0xb13bfb14982c08adULL,0x113e1b0c952e8746ULL,0x945d297797a46b8dULL}, // GUPARRW
+        {0xfaaf8b813ecede0dULL,0x9cd40af7b4675c9bULL,0x4bad1498abb5b4d8ULL,0x7e9329d0d488fb89ULL}, // AUPARRW
+        {0xa6bc3523e44dbb33ULL,0xc7db805306e70789ULL,0x0866589227c8e389ULL,0x56f3607ff17451ccULL}, // UP_ARRW
+    }},
+    {325,217,13,16,{
+        {0x9625c98f24211d58ULL,0xb4999f6e06841fe5ULL,0xae8e841a11b91e33ULL,0xc82bd1d293e1665cULL}, // GDNARRW
+        {0x7705193c5919b529ULL,0xdd70673dc35aed6fULL,0x53b339cede3637a8ULL,0x894532032a3abe5eULL}, // ADNARRW
+        {0x85d8df929e918ac2ULL,0xcfcf75e4be44e959ULL,0x95448efd24bfd101ULL,0xa7e4b390c4c3fd04ULL}, // DN_ARRW
+    }},
+};
+
 struct Sequence {
     navigation::TileSequence tiles;
     Screen screen=Screen::Count;

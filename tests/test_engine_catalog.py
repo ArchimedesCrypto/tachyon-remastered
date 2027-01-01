@@ -43,7 +43,7 @@ int main() {
 #ifdef _MSC_VER
     static_assert(sizeof(void*)==4, "Expected x86");
 #endif
-    static_assert(STUDY_COUNT==146 && SINGLE_STUDY_COUNT+MULTI_PAK_COUNT==146, "coverage");
+    static_assert(STUDY_COUNT==156 && SINGLE_STUDY_COUNT+MULTI_PAK_COUNT==156, "coverage");
     assert(!find(nullptr) && !find("") && !find("ORION.") && !find("WASP.PAK.PAK"));
     assert(!find("abcdefghijklmnopqrstuvwxyz0123456789"));
     assert(find("sAbLe")==find("WaSp.pAk"));
@@ -100,6 +100,9 @@ class Retail(unittest.TestCase):
                     continue
                 pak, study, pack = re.findall('"([^"]+)"', line)
                 self.assertNotIn((pak, study), seen)
+                if pak == "SAT2.PAK":
+                    self.assertEqual(pack, "Lab_sat2_spy_probe.pack")
+                    continue
                 seen.add((pak, study))
                 self.assertEqual(pack, cat.FILES[study])
                 arrays = re.findall(r"\{([^{}]+)\}", line)
@@ -182,7 +185,7 @@ class Retail(unittest.TestCase):
                 self.assertEqual(ocf, world.SOURCES[world.VARIANTS.get(study, study)])
                 first, count = map(int, row.split(",")[3:5])
                 data = {**entries, "TRENG.PAK": entries["TRENGN.PAK"]} if ocf == "EDDIE.OCF" else entries
-                assembled = probe.assemble(data, ocf)
+                assembled = world.assemble(data, ocf)
                 scale, start, size = row.rstrip("},").rsplit(",", 3)[-3:]
                 self.assertAlmostEqual(float(scale.rstrip("f")), next(iter(assembled.values()))["fields"]["SCALE"][0])
                 start, size = int(start), int(size)
@@ -206,7 +209,7 @@ class Retail(unittest.TestCase):
                 for j, (key, part) in enumerate(assembled.items()):
                     line = parts[first+j]
                     pak, parent = map(int, line.strip()[1:].split(",")[:2])
-                    self.assertEqual(names[pak], keys[part["key"]])
+                    self.assertEqual(names[pak], keys.get(part["key"], part["key"]))
                     origin, local = map(numbers, re.findall(r"\{([^{}]+)\}", line))
                     np.testing.assert_allclose(origin, part["origin"], atol=1e-9)
                     if "ATTACH" in part["fields"]:
@@ -220,6 +223,6 @@ class Retail(unittest.TestCase):
                     ids[key] = first+j
                 self.assertEqual(len(ids), count)
             self.assertEqual(covered, cat.STARBASES)
-            self.assertEqual(len(seen), 48)
+            self.assertEqual(len(seen), 50)
             singles = {r.split('"')[3] for r in table("entries")+table("variants") if ",Single" in r}
-            self.assertEqual(seen | singles, {n for n in registry.REGISTRY if world.SOURCES.get(n) not in world.PASSTHROUGH})
+            self.assertEqual(seen | singles - {"sat2_spy_probe"}, {n for n in registry.BUNDLED_STUDIES.keys() - registry.ROOMS.keys() if world.SOURCES.get(n) not in world.PASSTHROUGH})

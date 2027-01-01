@@ -62,7 +62,7 @@ ROOM = r"""
     CHECK(!forceDockProtect);
     unsigned certified=0;
     for (const auto& a:catalog::assemblies) {
-        bool clear=!strcmp(a.study,"alpha_starbase") || !strcmp(a.study,"galspan_station");
+        bool clear=!strncmp(a.ocf,"SBASE_",6);
         CHECK(clear==catalog::certifiedDock(a));
         if (a.dockCount) {
             CHECK(useDockGuard(a)!=clear);
@@ -72,7 +72,7 @@ ROOM = r"""
         }
         certified+=clear;
     }
-    CHECK(certified==2);
+    CHECK(certified==8);
     CHECK(!queue(Alternate,0x4860d5,roomDescriptor,bas));
     CHECK(!queue(Model,0x4860d5,roomDescriptor+0x50,bas));
     CHECK(!queue(Model,0x4860fb,roomDescriptor,bas));
@@ -90,7 +90,7 @@ ROOM = r"""
     CHECK(queue(Model,0x4860d5,roomDescriptor,"hubhang.pak"));
     CHECK(count==1 && contexts[0]==HangarRoom && totals.hangarRooms==1);
     CHECK(pending[0].focal==420 && pending[0].cx==318 && pending[0].pos[2]==60);
-    CHECK(pending[0].asset.axes[4]==1 && pending[0].asset.mesh && glGetError()==GL_NO_ERROR);
+    CHECK(pending[0].asset.axes[4]==4 && pending[0].asset.mesh && glGetError()==GL_NO_ERROR);
     CHECK(!queue(Model,0x4860fb,roomDescriptor+0x50,bas));
     for (Word j=0;j<5;++j) {
         const Word desc=yardFirst+j*yardStride;

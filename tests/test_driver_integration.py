@@ -42,12 +42,12 @@ class DriverIntegrationTests(unittest.TestCase):
         tables["media"] = {tag for _, tag, _ in media_pack.SLOTS} | {media_pack.FINA_CLEAR}
         self.assertEqual(len(tables["icons"]), 171)
         self.assertEqual(len(tables["media"]), 291)
-        self.assertEqual(len(set.union(*tables.values())), 1666)
+        self.assertEqual(len(set.union(*tables.values())), 1822)
         art = revisions.steam_plates()
         self.assertIn(plates.SHIPYARD[0], art)
         self.assertIn(plates.SHIPYARD[1].tag, tables["icons"])
         tables["plates"] = {p.tag for p in art} | {a[0] for p in art for a in p.aliases}
-        for name, count in (("world_keys", 23457), ("effect_keys", 107), ("ui_widgets_keys", 99)):
+        for name, count in (("world_keys", 23974), ("effect_keys", 107), ("ui_widgets_keys", 99)):
             # Only the first word is a texture key. World ownership masks follow it.
             source = (extension.HERE / (name + ".h")).read_text()
             tags = re.findall(r"0x([0-9a-f]{16})ULL,\s*\d+,\s*\d+,", source)
@@ -55,11 +55,20 @@ class DriverIntegrationTests(unittest.TestCase):
             self.assertEqual(len(tables[name]), count, name)
         for name in ("shipyard_views_keys", "combat_vfx_keys"):
             tags = re.findall(r"0x([0-9a-f]+)ULL", (extension.HERE / (name + ".h")).read_text())
-            self.assertEqual(len(set(tags)), 608 if name.startswith("combat") else 16)
+            self.assertEqual(len(set(tags)), 2494 if name.startswith("combat") else 16)
             tables[name] = {int(tag, 16) for tag in tags}
             for path in extension.HERE.glob("*.h"):
                 if path.stem != name:
                     self.assertFalse(set(tags) & set(re.findall(r"0x([0-9a-f]+)ULL", path.read_text())), path)
+        # Debriefing and the map intentionally share the three NAV3 states
+        # in each theme. No other cross-screen identity may overlap.
+        nav3 = set()
+        for line in (extension.HERE / "terminal_keys.h").read_text().splitlines():
+            if "NAVBTN3" in line or "NAV_BTN3" in line:
+                nav3.update(int(t, 16) for t in re.findall(r"0x([0-9a-f]+)ULL", line)[:3])
+        self.assertEqual(len(nav3), 9)
+        self.assertEqual(tables["terminal_keys"] & tables["map_keys"], nav3)
+        tables["terminal_keys"] -= nav3
         for a, b in combinations(tables, 2):
             self.assertFalse(tables[a] & tables[b], (a, b, tables[a] & tables[b]))
 

@@ -43,7 +43,7 @@ class ShipyardAndStills(unittest.TestCase):
         tags = set(ships.values()) | set(stills.values())
         self.assertEqual(len(tags), 42)
         world = {int(t, 16) for t in re.findall(r"\{0x(\w+)ULL,\d+,\d+,", source("world_keys"))}
-        self.assertEqual(len(world), 23457)
+        self.assertEqual(len(world), 23974)
         self.assertFalse(tags & world)
         existing = {tag for _, tag, _ in (*ui_icons.SLOTS, *media_pack.SLOTS)} | {media_pack.FINA_CLEAR}
         for table in ("deck", "map_keys", "terminal_keys", "frontend_keys", "sky_keys",
@@ -51,7 +51,8 @@ class ShipyardAndStills(unittest.TestCase):
             existing.update(int(t, 16) for t in re.findall(r"0x([\da-f]+)ULL", source(table), re.I))
         self.assertFalse(tags & existing)
         aliases = re.findall(r"0x(\w+)ULL, (\d+)\}, // (.+)", source("portrait_keys"))
-        self.assertEqual(len(existing | {int(t, 16) for t, _, _ in aliases}), 1666)
+        all_keys = {int(t, 16) for t in re.findall(r"0x([0-9a-f]+)ULL", source("portrait_keys"))}
+        self.assertEqual(len(existing | all_keys), 1822)
         for name, tag in stills.items():
             slot = portraits.SLOTS.index(portraits.STILLS[name]) + 1
             label = "JAKEFACE / FJAKEFAC" if name == "FJAKEFAC" else name

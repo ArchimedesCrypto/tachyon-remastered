@@ -71,7 +71,36 @@ inline unsigned stillIndex(const materials::Key& k,const Rect& b) {
         if (k.tag==stills[i-cardCount]) return i+1;
     return 0;
 }
-enum Screen { UnknownScreen, Course, Union, Corporation };
+enum Screen { UnknownScreen, Course, Union, Corporation, Patrol, JobStill };
+inline Screen completionFace(const materials::Key& k,const Rect& b) {
+    if (!sprite(k,256,256) || !b.at(350,100,256,161)) return UnknownScreen;
+    switch (k.tag) {
+    case 0xd5c55308aea623a0ULL: case 0xef00ee3bbd6013a0ULL: return Course;
+    case 0x6bd3896ed977ebf5ULL: case 0xff45364a15796c71ULL: return Union;
+    case 0x5b573b133e562c68ULL: case 0xf5270f5dd97d5c68ULL: return Corporation;
+    case 0xf87e0a28d5f93b1dULL: case 0x0cf628289d29331dULL: return Patrol;
+    case 0x9162f33790c20b70ULL: case 0x84f23743832db770ULL: return JobStill;
+    default: return UnknownScreen;
+    }
+}
+bool completion(Screen face,navigation::Theme theme,const Rect& box);
+
+// Check all six perspective-divided coordinates against the submitted quad.
+// Accept texel centres as well as pixel boundaries, including a clipped exit.
+template<class V,class T>
+bool pictureUV(const V* vertices,const T* uv,const Rect& b,int width,int height,int rows) {
+    for (int j=0;j<2;++j) {
+        const auto& v=vertices[j];
+        const auto& t=uv[j];
+        auto match=[&](double x,double y,double u,double h,double q) {
+            return q>0 && q==uv[0].aoow && std::abs(u/q*width-(x-b.left))<=.51 &&
+                std::abs(h/q*height-(y-b.top)*rows/b.height)<=.51;
+        };
+        if (!match(v.ax,v.ay,t.as,t.at,t.aoow) || !match(v.bx,v.by,t.bs,t.bt,t.boow) ||
+            !match(v.cx,v.cy,t.cs,t.ct,t.coow)) return false;
+    }
+    return true;
+}
 inline Screen screen(const materials::Key& k, const Rect& b) {
     if (!sprite(k,256,256) || !b.at(38,15,256,161)) return UnknownScreen;
     switch (k.tag) {

@@ -152,7 +152,7 @@ class FleetRuntime(unittest.TestCase):
         for table in ("deck", "map_keys", "terminal_keys", "frontend_keys", "sky_keys", "portrait_keys",
                       "encyclopedia_keys"):
             existing.update(driver_tags(table+".h"))
-        self.assertEqual(len(existing), 1666)
+        self.assertEqual(len(existing), 1822)
         self.assertFalse(existing & driver_tags("fleet_hulls.h"))
         existing.update(driver_tags("sable.h"))
         existing.update(int(row.split(",")[1], 16) for row in

@@ -95,7 +95,7 @@ class Wave44(unittest.TestCase):
                 (cls.root / path).write_bytes(pack_study(name))
 
     def test_crc(self):
-        self.assertEqual(len(FILES), 146)
+        self.assertEqual(len(FILES), 156)
         exe = compile_native(self.root, CRC)
         subprocess.run([exe, *FILES.values()], cwd=self.packs, check=True, timeout=240)
 

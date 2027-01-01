@@ -240,9 +240,9 @@ void main() {
     vec2 p=fract(scale)-.5;
     vec2 t=fract(uv)-.5;
     float seed=grain(cell+vec2(35.,float(role)*19.));
-    vec3 base=portal ? grey*.81 :
-              role==6 ? grey : role==7 ? steel*.72 :
-              role==8 ? mix(steel,grey,.49) :
+    vec3 base=portal ? vec3(132.,120.,108.)/255. :
+              role==6 ? vec3(12.,20.,28.)/255. : role==7 ? vec3(56.,68.,76.)/255. :
+              role==8 ? vec3(132.,128.,128.)/255. :
               role==10 || role==14 ? mix(white,grey,.29) :
               apartment ? steel : pipe ? iron : grey;
     // Preserve the fighter's oxide paint and blue-grey inserts.
@@ -486,20 +486,20 @@ void main() {
             float grate=strip(repeat,.31,12.*flowAA);
             float bar=strip(cycle(along*48.),.12,48.*flowAA);
             float slash=strip(cycle(18.*along+17.*abs(axis)),.245,18.*flowAA+17.*axisAA);
-            paint=mix(paint,tar,track*broad);
-            paint=mix(paint,steel,track*grate*(.44+.56*bar)*fine);
-            paint=mix(paint,mix(tar,gold,slash),strip(edge+.084,.018,axisAA)*coverage*fine);
+            paint=mix(paint,vec3(32.,46.,59.)/255.,track*broad);
+            paint=mix(paint,vec3(100.,100.,112.)/255.,track*grate*(.44+.56*bar)*fine);
+            paint=mix(paint,mix(vec3(12.,20.,40.),vec3(40.,48.,52.),slash)/255.,strip(edge+.084,.018,axisAA)*coverage*fine);
         }
         if (role==6) {
             float window=box(p,vec2(.414,.19),.062,aa);
             float bezel=box(p,vec2(.46,.294),.094,aa);
             paint=mix(paint,tar,bezel*broad);
-            paint=mix(paint,steel,window*broad);
-            emit+=lampWhite*window*strip(p.y,.036,rate.y)*.61*broad;
+            paint=mix(paint,vec3(32.,52.,68.)/255.,window*broad);
+            emit+=vec3(248./255.)*window*strip(p.y,.036,rate.y)*broad;
         } else {
             float arrows=strip(cycle(6.*along-.89*abs(axis)),.068,6.*flowAA)*
                          strip(axis,.114,axisAA);
-            paint=mix(paint,white,.58*arrows*coverage*fine);
+            paint=mix(paint,vec3(100.,100.,112.)/255.,.58*arrows*coverage*fine);
             paint*=1.-.35*strip(abs(axis)-.183,.005,axisAA)*fine;
         }
     } else if (portal) {
@@ -516,7 +516,7 @@ void main() {
                        strip(t.y,.131,footprint.y);
             paint=mix(paint,tar,grip*broad);
             paint=mix(paint,grey,(liner-seam)*broad);
-            paint=mix(paint,gold,grip*coverage*fine);
+            paint=mix(paint,vec3(204.,152.,28.)/255.,grip*coverage*fine);
             float latch=strip(abs(t.x)-.33,.036,footprint.x);
             emit+=lampWhite*latch*strip(abs(t.y)-.361,.005,footprint.y)*.74*fine;
         }
@@ -576,6 +576,10 @@ void main() {
     vec3 bounce=vec3(.17,.177,.184)+shade*vec3(.54,.535,.514);
     vec3 color=paint*(bounce+vec3(.44,.428,.389)*lambert);
     color+=vec3(.94,.921,.87)*(polished*specular+.068*grazing);
+    if (role>=6 && role<=9) {
+        color=paint*(.36+.54*shade+.425*lambert);
+        color+=vec3(.88,.94,1.)*(polished*specular+.068*grazing);
+    }
     if (interior) {
         // Powder and brushed machining follow the grain of each panel. Kill
         // the high frequencies when the projected step is too small.
@@ -603,10 +607,17 @@ void main() {
             float spot=bell(t*vec2(3.24,3.71));
             float bleached=bell(vec2(abs(t.x)-.347,t.y+.08)*vec2(18.,4.));
             float reflection=bell((t-vec2(.02,.21))*vec2(4.,11.));
-            color*=.57+.91*spot+.13*bleached;
-            color+=vec3(.062,.059,.05)*bleached;
-            color+=vec3(.071,.067,.054)*reflection*(.91+grit*.24);
-            color+=vec3(.021,.021,.019)*spot;
+            if (role==7) {
+                color*=.96+.34*spot+.13*bleached;
+                color+=vec3(.045,.059,.078)*(bleached+reflection+.18*spot);
+                // Keep a cool diffuse response on the shaded deck through mip transitions.
+                color.b=max(color.b,color.r+17./255.);
+            } else {
+                color*=.57+.91*spot+.13*bleached;
+                color+=vec3(.062,.059,.05)*bleached;
+                color+=vec3(.071,.067,.054)*reflection*(.91+grit*.24);
+                color+=vec3(.021,.021,.019)*spot;
+            }
         } else if (role==8) {
             float lamp=bell((abs(p)-vec2(.21,.38))*vec2(4.8,6.9));
             float uplight=bell((t-vec2(.0,.38))*vec2(1.4,5.9));

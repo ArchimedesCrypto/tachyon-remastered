@@ -94,6 +94,9 @@ def fleet_basis(name, points, ref):
 
 
 def calibrate(entries, name, pak):
+    if name == "sat2_spy_probe":
+        ref = world.opaque_reference(entries, pak).reshape(-1, 3)
+        return np.eye(3), np.zeros(3), (ref.min(0), ref.max(0)), False
     if name in ("relay", "mega_gate"):
         from tools.studio.tcg_gates_faithful import assembled_closed_reference
         ref = assembled_closed_reference(entries, pak)
@@ -150,7 +153,7 @@ def inventory(entries):
 
 
 def studies(groups):
-    if set(FLY) != set(library.FLYABLE) or FILES.keys() != registry.REGISTRY.keys():
+    if set(FLY) != set(library.FLYABLE) or FILES.keys() != registry.BUNDLED_STUDIES.keys():
         raise ValueError("Study registry changed")
     sources = {k: v+".PAK" for k, v in FLY.items()}
     sources.update(world.SOURCES)
@@ -165,7 +168,7 @@ def studies(groups):
         yield name, pak
 
 
-STARBASES = {f"SBASE_{k}.OCF" for k in "BEFGMN"} | {"MIRVISTA.OCF", "GANYMEDE.OCF", "ATLCITY.OCF"}
+STARBASES = {f"SBASE_{k}.OCF" for k in "BEFGMN"} | {"SBASE_DB.OCF", "SBASE_DG.OCF", "MIRVISTA.OCF", "GANYMEDE.OCF", "ATLCITY.OCF"}
 
 
 def docking_sockets(ocf, assembled, parts):
@@ -231,18 +234,14 @@ struct Assembly {
     float scale[3], offset[3], rootScale;
     int firstDock, dockCount;
 };
-// Interactive BAS rooms are not world PAKs. Their authoring units are
-// already in the descriptor's local frame, with no centering or scaling.
-struct HangarRoom { const char *pak, *packFile; };
+// Restore only the exact binary packet divisor. Never center a BAS room.
+struct HangarRoom { const char *pak, *packFile; float scale; };
 constexpr HangarRoom hangarRooms[] = {
-    {"AGTHANG.PAK","Lab_europa_hangar.pack"},
-    {"HUBHANG.PAK","Lab_alpha_hangar.pack"},
-    {"GALHNGA.PAK","Lab_olympus_hangar.pack"},
-    {"BHANGA.PAK","Lab_freedom_hangar.pack"},
-    {"FRNTHANG.PAK","Lab_new_vegas_hangar.pack"},
-    {"MYSTHANG.PAK","Lab_deep_fringe_hangar.pack"},
-    {"BHANGB.PAK","Lab_liberty_hangar.pack"},
-    {"GALHNGB.PAK","Lab_hellas_hangar.pack"},
+@ROOMS@
+};
+struct Subsystem { const char *pak, *packFile; };
+constexpr Subsystem subsystems[] = {
+@SUBSYSTEMS@
 };
 static inline const HangarRoom* findRoom(const char* name) {
     if (!name) return nullptr;
@@ -258,9 +257,9 @@ static inline const HangarRoom* findRoom(const char* name) {
 // Opt out only after both LODs clear the launch and arrival sightlines.
 struct DockPolicy { const char* ocf; bool certified; };
 constexpr DockPolicy dockPolicies[] = {
-    {"SBASE_E.OCF",false}, {"SBASE_N.OCF",true}, {"SBASE_G.OCF",true},
-    {"SBASE_B.OCF",false}, {"SBASE_F.OCF",false}, {"SBASE_M.OCF",false},
-    {"SBASE_DB.OCF",false}, {"SBASE_DG.OCF",false},
+    {"SBASE_E.OCF",true}, {"SBASE_N.OCF",true}, {"SBASE_G.OCF",true},
+    {"SBASE_B.OCF",true}, {"SBASE_F.OCF",true}, {"SBASE_M.OCF",true},
+    {"SBASE_DB.OCF",true}, {"SBASE_DG.OCF",true},
 };
 static inline bool certifiedDock(const Assembly& a) {
     for (const auto& policy:dockPolicies)
@@ -322,6 +321,9 @@ def generate(entries):
     by_source = defaultdict(list)
     for name, source in studies(groups):
         by_source[source].append(name)
+    # SAT2 and the subsystem kit use native PAK units and origin. They
+    # remain optional until their independently authored packets are staged.
+    by_source["SAT2.PAK"].append("sat2_spy_probe")
     singles = {s for s in by_source if s.endswith(".PAK")}
     multi = by_source.keys() - singles
     roots = {pak for ocf in multi for pak, parent in groups[ocf].values() if parent is None}
@@ -334,6 +336,8 @@ def generate(entries):
     counts = defaultdict(int)
 
     def identity(name):
+        if name == "sat2_spy_probe":
+            return '"sat2_spy_probe","Lab_sat2_spy_probe.pack"'
         return f'"{name}","{FILES[name]}"' if name else "nullptr,nullptr"
 
     for pak in names:
@@ -365,7 +369,7 @@ def generate(entries):
         # Follow world.reference's TRENG socket correction, keeping the
         # original PAK name for lookup and ownership.
         archive = {**entries, "TRENG.PAK": entries["TRENGN.PAK"]} if ocf == "EDDIE.OCF" else entries
-        assembled = probe.assemble(archive, ocf)
+        assembled = world.assemble(archive, ocf)
         first_dock = len(docks)
         for point, axis in docking_sockets(ocf, assembled, groups[ocf]):
             docks.append(f'    {{{vector(point)},{vector(axis)}}}, // {ocf}')
@@ -381,7 +385,7 @@ def generate(entries):
             ids[key] = len(parts)
             parts.append(f'    {{{index[pak]},{ids[parent] if parent else -1},'
                          f'{vector64(origin)},{vector64(local)}}},')
-        ref = world.reference(entries, ocf).reshape(-1, 3)
+        ref = probe.triangles(assembled).reshape(-1, 3)
         for name in by_source[ocf]:
             # The bridge skips the default row for ZEUS.DES. Keep its selector
             # distinct but use the same GalSpan packet and fit for both rows.
@@ -400,7 +404,14 @@ def generate(entries):
                   OCF_COUNT=len(ocfs), SINGLE_FLYABLE_COUNT=counts["SingleFlyable"],
                   SINGLE_WORLD_COUNT=counts["SingleWorld"], UNIQUE_COUNT=counts["MultiPartUnique"],
                   SHARED_COUNT=counts["MultiPartShared"], LAUNCH_BAY_COUNT=counts["LaunchBay"])
-    lines = [PREAMBLE] + [f"constexpr int {k} = {v};" for k, v in counts.items()]
+    rooms = []
+    for name, pak in world.HANGARS.items():
+        scale = world.dimensions(name)[0] / registry.room_spec(name)["retail"]["m_per_unit"]
+        rooms.append(f'    {{"{pak}","{FILES[name]}",{literal(scale)}}},')
+    subsystems = [f'    {{"{pak}.PAK","Lab_cap_{study}.pack"}},'
+                  for pak, study in world.SUBSYSTEMS.items()]
+    preamble = PREAMBLE.replace("@ROOMS@", "\n".join(rooms)).replace("@SUBSYSTEMS@", "\n".join(subsystems))
+    lines = [preamble] + [f"constexpr int {k} = {v};" for k, v in counts.items()]
     for declaration, data in [("Entry entries", rows), ("Entry variants", variants),
                               ("const char* ocfs", [f'    "{s}",' for s in ocfs]),
                               ("OwnerMask owners", masks), ("Part parts", parts),

@@ -53,7 +53,7 @@ def audit():
             yield name, level, bounds(ref), bounds(aligned)
     header = (INCLUDE / "world_keys.h").read_text()
     rows = re.findall(r'\{"(\w+)","[^"]+",(\d+),(-?\d+),([\d.e+-]+)(?:,\{([^}]+)\})?\}', header)
-    assert [r[0] for r in rows] == list(world.HULL_FILES)
+    assert [r[0] for r in rows] == list(world.PROFILES)
     spans = {name: float(value) for value, name in
              re.findall(r"\{\d+,([\d.e+-]+),\d+,\{ // (\w+)", header)}
     with probe.retail() as entries:
@@ -169,7 +169,7 @@ class TargetDial(unittest.TestCase):
                     if name in PAIRED_TARGETS or name == "heavy_freighter":
                         self.assertLessEqual(radius_milli, 32431)
                     if name in PAIRED_TARGETS:
-                        self.assertEqual(owner, list(world.HULL_FILES).index(name))
+                        self.assertEqual(owner, list(world.PROFILES).index(name))
                         bounds_px = (x, y, w, h)
                         baseline = first_bounds.setdefault(name, bounds_px)
                         for actual, expected in zip(bounds_px, baseline, strict=True):

@@ -24,6 +24,7 @@ class ShipyardPolish(unittest.TestCase):
 UI = r"""
 #include "lettering.cpp"
 #include "terminal_screens.cpp"
+#include "job_board.cpp"
 bool materials::surveyFrame() { return false; }
 static void inspectSwap(HDC) { assert(false); }
 

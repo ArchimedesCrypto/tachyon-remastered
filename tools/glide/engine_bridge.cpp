@@ -27,7 +27,7 @@ constexpr CodeSpan codeSpans[]={
     {0x004c9000,0x0198ee,"69781680094d44617dd2fbc4137b5b28388d6224250ca01c561b15dc42539ef5"},
     {0x004e3000,0x04af03,"584535c31551985c7aefe63ec981ae2181fd9861461d25abad342d64f8913752"},
 };
-enum Event { Dispatch, Scene, Single, Model, Alternate, Basis, Multipart, Queue, Flush, MfdEnter, Leave, MfdLeave };
+enum Event { Dispatch, Scene, Single, Model, Alternate, Basis, Multipart, Queue, Flush, MfdEnter, JobEnter, JobReturn, Leave, MfdLeave };
 struct Site {
     Word address, length;
     const char* digest;
@@ -44,7 +44,9 @@ Site sites[]={
     {0x4b4f26,5,"03be7d8fbf4064517e8928aafadfa8f1155f2690789162e5fd95190ea4723659"},
     {0x4babf0,6,"f7e1ddc44f06446b342c0024edaa6a08964fca5ce4a8ed7e484f888c0ff81aa0"},
     // HUD call to 42AC10. Wrap the call so all early returns leave the scope.
-    {0x42c74c,5,"b87474d60677f81d06a385c35ba35e9cef5aa39a1b021c2489ace835170169a1"}
+    {0x42c74c,5,"b87474d60677f81d06a385c35ba35e9cef5aa39a1b021c2489ace835170169a1"},
+    {0x46ded0,5,"bec173e0e4d745a0dd546e85db22475d6b995ce4f8fefecd98ff41b826f63788"},
+    {0x46dff7,8,"d110603ec5fc12c86fc22155c218fee502ab1dcd6940d90efe1ac69d132e6a99"}
 };
 
 bool hashHex(const void* data,Word size,char hex[65]) {
@@ -126,7 +128,7 @@ struct Slot {
 Slot cache[32]{},miniatures[8]{};
 static_assert(_countof(cache)==_countof(claims().paths),"claim capacity");
 uint64_t tick=0;
-struct Totals { Word singles,assemblies,shipyard,hangar,hangarRooms,suppressed,fallback,hulls,emitters,boost,npcPreserved,culledOffscreen; };
+struct Totals { Word singles,assemblies,shipyard,hangar,hangarRooms,jobs,suppressed,fallback,hulls,emitters,boost,npcPreserved,culledOffscreen; };
 Totals totals{};
 struct NpcTotals { Word eligible,authoritative,retailFallback,emitters,boost,capitalRoots; };
 NpcTotals npcTotals{};
@@ -365,7 +367,7 @@ bool single(const catalog::Entry& e,Asset& result,bool miniature=false) {
     return true;
 }
 
-enum RenderContext { Unknown,MainWorld,SingleObject,DirectModel,Shipyard,Assembly,TargetMfd,HangarRoom };
+enum RenderContext { Unknown,MainWorld,SingleObject,DirectModel,Shipyard,Assembly,TargetMfd,HangarRoom,JobPreview };
 using Context=RenderContext;
 struct Capture {
     Context context;
@@ -378,8 +380,12 @@ struct Capture {
     gate_rig::GatePose gatePose;
 };
 Capture current{};
+Word jobGeneration=0;
+GLint jobClip[4];
 Instance pending[512];
 Context contexts[512];
+struct PartClaim { Word root,index; };
+PartClaim children[_countof(pending)]{};
 gate_rig::GatePose pendingGates[512];
 Word count=0,drawn=0,generation=0,owner=0,traceBudget=0;
 bool world=false,claimed=false;
@@ -449,6 +455,7 @@ bool admit(const Instance& i,Context kind,const gate_rig::GatePose& gate={}) {
     if (count==_countof(pending) || !valid(i)) return false;
     contexts[count]=kind;
     pendingGates[count]=gate;
+    children[count]={};
     pending[count++]=i;
     for (auto& slot:cache) if (&slot.mesh==i.asset.mesh) {
         if (!slot.pinned) claims().paths[claims().count++]=slot.path;
@@ -597,6 +604,7 @@ Asset assemblyAsset(const catalog::Assembly& a,const Resident* mesh) {
     auto v=a.scale;
     Asset asset={0,{v[0],0,0,0,v[1],0,0,0,v[2]},{},mesh};
     memcpy(asset.offset,a.offset,sizeof asset.offset);
+    asset.study=a.study;
     return asset;
 }
 
@@ -613,6 +621,8 @@ constexpr Envelope envelopes[]={
     {"frontier_starbase",864,320},  // 720-unit approach.
     {"galspan_station",480,288},    // 319.7-unit departure.
     {"bora_station",512,320},
+    {"liberty_starbase",512,320},
+    {"hellas_starbase",480,288},
     {"mystery_starbase",640,576},   // 418.7-unit lateral approach.
     {"mira_vista_shipyard",512,320},
     {"ganymede_station",640,384},
@@ -733,6 +743,67 @@ void capitalDrive(Capture& c,AssemblyTrack& t,const catalog::Entry& entry) {
     c.owner=t.owner;
 }
 
+SectorLight sectorLight() {
+    SectorLight s{};
+    __try {
+        camera({double(read<int>(0x55ecac)),double(read<int>(0x55ecb0)),double(read<int>(0x55ecb4))},
+               reinterpret_cast<const float*>(0x666ac8),s.sun);
+        s.sun[2]=-s.sun[2];
+        const float length=std::sqrt(s.sun[0]*s.sun[0]+s.sun[1]*s.sun[1]+s.sun[2]*s.sun[2]);
+        const Word ambient=read<Word>(0x666b00);
+        if (!(length>0 && std::isfinite(length)) || ambient>255) return {};
+        for (int j=0;j<3;++j) {
+            const Word channel=read<Word>(0x6691e8+4*j);
+            if (channel>255) return {};
+            s.rgb[j]=.01f*channel;
+            s.sun[j]/=length;
+        }
+        s.ambient=ambient/37.f;
+        s.enabled=true;
+    } __except(EXCEPTION_EXECUTE_HANDLER) { return {}; }
+    return s;
+}
+
+// A targetable child has its own queue and lifetime. Validate the live OCF
+// record even on capitals with no whole-hull study. Do not derive a root pose.
+bool targetChild(const Capture& c) {
+    __try { return read<Word>(c.object+0x70)==0x412a30; }
+    __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+bool targetRecord(const Capture& c,Word& root,Word& index) {
+    __try {
+        const Word obj=c.object, def=read<Word>(obj+0x8c);
+        root=read<Word>(obj+0xd4);
+        if (c.descriptor!=obj+0x18 || !root || root==obj || !def || read<Word>(root+0x8c)!=def) return false;
+        const Word ocf=read<Word>(def+0x154), array=read<Word>(ocf+4), part=read<Word>(obj+0xe0);
+        index=(part-array)/0x80;
+        if (!array || read<Word>(root+0xe0)!=array || part<=array || (part-array)%0x80 ||
+            index>=read<Word>(ocf) || read<Word>(part+0x44)!=index || read<Word>(part)!=c.instance.modelPtr)
+            return false;
+        const Word type=read<Word>(part+0x38);
+        return type && type<=12 && (0x91e & (1u<<(type-1)))!=0;
+    } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+bool subsystem(Capture& c,const catalog::Entry& entry) {
+    Word root,index;
+    if (!targetRecord(c,root,index)) return reject(reasons.partInvalid);
+    for (const auto& kit:catalog::subsystems) if (!strcmp(kit.pak,entry.pak)) {
+        auto& i=c.instance;
+        for (Word j=0;j<count;++j)
+            if (contexts[j]==MainWorld && pending[j].viewGen==i.viewGen &&
+                children[j].root==root && children[j].index==index)
+                return pending[j].objectPtr==i.objectPtr && pending[j].modelPtr==i.modelPtr;
+        auto* slot=load(kit.packFile,false,gpuBudget,kit.pak);
+        if (!slot) return reject(reasons.loadFail);
+        i.asset={0,{1,0,0,0,1,0,0,0,1},{},&slot->mesh,kit.pak};
+        const Word before=count;
+        if (!admit(i,MainWorld)) return reject(reasons.admitFail);
+        if (count>before) children[before]={root,index};
+        return true;
+    }
+    return false;
+}
+
 bool assembly(Capture& c,const catalog::Entry& entry) {
     Module m{};
     if (!resolveModule(c,m)) return false;
@@ -745,6 +816,7 @@ bool assembly(Capture& c,const catalog::Entry& entry) {
             auto exact=source;
             assemblyScale(exact,m);
             exact.asset=pending[t.slot].asset;
+            exact.sector=pending[t.slot].sector;
             exact.propulsion=pending[t.slot].propulsion;
             if (valid(exact)) pending[t.slot]=exact;
         }
@@ -777,6 +849,7 @@ bool assembly(Capture& c,const catalog::Entry& entry) {
     auto slot=load(m.study->packFile,false,gpuBudget,m.study->ocf);
     if (!slot) return reject(reasons.loadFail);
     i.asset=assemblyAsset(*m.study,&slot->mesh);
+    if (!strcmp(m.study->ocf,"SBASE_E.OCF")) i.sector=sectorLight();
     t.accepted=admit(i,Assembly);
     if (!t.accepted) ++reasons.admitFail;
     capitalDrive(c,t,entry);
@@ -912,6 +985,51 @@ bool resolveModel(const char* name,const catalog::Entry* e,Asset& result) {
     return false;
 }
 
+LogicalView logicalView=nullptr;
+bool panelClip() {
+    __try {
+        const int l=read<int>(0x5a67c0), t=read<int>(0x5a67c4);
+        const int r=read<int>(0x5a67c8), b=read<int>(0x5a67cc);
+        if (!(l>=0 && l<r && r<=640 && t>=0 && t<b && b<=480)) return false;
+        const auto rect=presentation::active.clip(l,t,r,b,presentation::Origin::UpperLeft).viewport;
+        jobClip[0]=rect.x; jobClip[1]=rect.y; jobClip[2]=rect.width; jobClip[3]=rect.height;
+        for (int pass=0;pass<2;++pass) {
+            if (pass && !glIsEnabled(GL_SCISSOR_TEST)) break;
+            GLint box[4];
+            glGetIntegerv(pass ? GL_SCISSOR_BOX : GL_VIEWPORT,box);
+            for (int k=0;k<2;++k) {
+                const int end=(std::min)(box[k]+box[k+2],jobClip[k]+jobClip[k+2]);
+                jobClip[k]=(std::max)(box[k],jobClip[k]);
+                jobClip[k+2]=end-jobClip[k];
+                if (jobClip[k+2]<=0) return false;
+            }
+        }
+        return true;
+    } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+
+void finishJob() {
+    if (current.context!=JobPreview) return;
+    const auto preview=current;
+    current={}; // Disarm before draining Glide, including recursive flushes.
+    if (!preview.accepted || !context || context!=wglGetCurrentContext()) return;
+    RenderDrawTriangles();
+    glPushAttrib(GL_VIEWPORT_BIT|GL_TRANSFORM_BIT|GL_SCISSOR_BIT);
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(jobClip[0],jobClip[1],jobClip[2],jobClip[3]);
+    const auto area=presentation::active.safe();
+    glViewport(area.x,area.y,area.width,area.height);
+    glMatrixMode(GL_PROJECTION);
+    glPushMatrix();
+    glLoadIdentity();
+    glOrtho(0,640,480,0,-1,1);
+    draw(preview.instance,true);
+    glMatrixMode(GL_PROJECTION);
+    glPopMatrix();
+    glPopAttrib();
+    ++totals.jobs;
+}
+
 bool replace(Capture& c) {
     auto& i=c.instance;
     if (c.context==HangarRoom) {
@@ -919,17 +1037,29 @@ bool replace(Capture& c) {
         if (!room || c.descriptor!=roomDescriptor || c.object!=roomDescriptor) return false;
         auto* slot=load(room->packFile,false,gpuBudget,room->pak);
         if (!slot) return reject(reasons.loadFail);
-        i.asset={0,{1,0,0,0,1,0,0,0,1},{},&slot->mesh,room->pak};
+        const float u=room->scale;
+        i.asset={0,{u,0,0,0,u,0,0,0,u},{},&slot->mesh,room->pak};
         return admit(i,HangarRoom) || reject(reasons.admitFail);
     }
     const auto e=catalog::find(c.name);
+    if (c.context==JobPreview) {
+        if (!logicalView || !logicalView() || !e || e->kind>catalog::SingleWorld || !(i.pos[2]>0) || !panelClip()) return false;
+        i.viewGen=++jobGeneration;
+        // The panel has no world object or drive. Only a fully uploaded
+        // packet can own this queue, never an external display list.
+        if (!single(*e,i.asset)) return reject(reasons.loadFail);
+        return valid(i) && i.asset.mesh->program && i.asset.mesh->levels[0].count;
+    }
     if (c.context==SingleObject && (!e || e->kind!=catalog::SingleFlyable || !hangar(i))) return false;
     if (c.context==Shipyard && (!e || e->kind!=catalog::SingleFlyable)) return false;
     if (c.context!=MainWorld && c.context!=SingleObject && c.context!=Shipyard) return false;
     c.owner=DriveOwner::None;
     c.jetModule=false;
     c.termite=e && !strcmp(e->pak,"TERMITE.PAK");
-    if (e && e->kind>=catalog::MultiPartUnique) return assembly(c,*e);
+    if (e && e->kind>=catalog::MultiPartUnique) {
+        if (targetChild(c)) return subsystem(c,*e);
+        return assembly(c,*e);
+    }
     c.attempted=true;
     c.resolved=resolveModel(c.name,e,i.asset);
     if (!c.resolved) return reject(e ? reasons.loadFail : reasons.noAssembly);
@@ -988,14 +1118,17 @@ void capture(Word desc,Word part,Word ebp=0) {
         if (unit!=1.f/65536 || read<float>(0x55f238)!=65536) return;
         for (int j=0;j<3;j++) i.pos[j]=read<int>(desc+0x28+4*j)*unit;
         memcpy(i.mat,(void*)0x62c100,sizeof i.mat);
-        if ((read<Word>(desc)&4) || (part && (read<Word>(part+0x10)&0x40)))
+        // Billboard overrides are not joint transforms. Keep the exact
+        // captured basis on a live, independently aimed subsystem.
+        if (((read<Word>(desc)&4) || (part && (read<Word>(part+0x10)&0x40))) &&
+            !(c.context==MainWorld && targetChild(c)))
             i.mat[1]=i.mat[2]=i.mat[3]=i.mat[5]=i.mat[6]=i.mat[7]=0;
         i.cx=read<float>(0x6b082c);
         i.cy=read<float>(0x6b0830);
         i.focal=float(read<int>(0x6b0834));
         i.nearZ=unit*read<int>(0x666ae4);
         i.farZ=unit*read<int>(0x666ae8);
-        c.ready=(c.context==MainWorld && c.category<3) || c.context==TargetMfd || c.context==SingleObject || c.context==Shipyard || c.context==HangarRoom;
+        c.ready=(c.context==MainWorld && c.category<3) || c.context==TargetMfd || c.context==SingleObject || c.context==Shipyard || c.context==HangarRoom || c.context==JobPreview;
     } __except(EXCEPTION_EXECUTE_HANDLER) { c.ready=false; }
 }
 
@@ -1005,13 +1138,30 @@ void trace(const Capture& c) {
     File f(fopen("OpenGLid.log","a"),fclose);
     if (!f) return;
     const auto& i=c.instance;
-    const char* names[]={"Unknown","MainWorld","SingleObject","DirectModel","Shipyard","Assembly","TargetMfd","HangarRoom"};
+    const char* names[]={"Unknown","MainWorld","SingleObject","DirectModel","Shipyard","Assembly","TargetMfd","HangarRoom","JobPreview"};
     fprintf(f.get(),"Bridge: ctx=%s obj=%08x pak=%.31s model=%08x suppress=%d view=%u lens=%g,%g,%g\n",
-        names[c.context],c.object,c.name,i.modelPtr,c.accepted,generation,i.cx,i.cy,i.focal);
+        names[c.context],c.object,c.name,i.modelPtr,c.accepted,i.viewGen,i.cx,i.cy,i.focal);
 }
 
 // pushad order, then saved flags, event slot and original stack.
-struct Registers { Word edi,esi,ebp,esp,ebx,edx,ecx,eax,flags,event,stack[6]; };
+struct Registers { Word edi,esi,ebp,esp,ebx,edx,ecx,eax,flags,event,stack[18]; };
+bool jobCaller(const Registers& r) {
+    // Original ESP follows the saved event. 20h locals, four saved registers,
+    // two arguments and the Alternate return put the outer caller at +3Ch.
+    __try {
+        return r.event==Alternate && r.stack[0]==0x46dff7 && r.stack[1]==0x587880 &&
+            !r.stack[2] && r.stack[16]==0x583420 &&
+            ((r.stack[15]==0x479091 && r.stack[17]==0x552160) ||
+             (r.stack[15]==0x479f4c && r.stack[17]==0x55227c)) &&
+            read<Word>(0x5635c4) && read<Word>(0x5635c4)==read<Word>(0x5878c0) &&
+            context && context==wglGetCurrentContext() && logicalView && logicalView();
+    } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+bool sameJobModel(const Capture& c) {
+    __try { return c.instance.modelPtr && read<Word>(0x5878c0)==c.instance.modelPtr &&
+                   read<Word>(0x5635c4)==c.instance.modelPtr; }
+    __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
 bool shipyardDescriptor(Word desc) {
     constexpr Word first=yardFirst,stride=yardStride;
     if (desc<first || desc>=first+5*stride || (desc-first)%stride) return false;
@@ -1037,6 +1187,12 @@ bool observe(const Registers& r) {
     if (!presentation::remastered()) return false;
     auto& c=current;
     switch (r.event) {
+    case JobEnter:
+        if (c.context==JobPreview) c={};
+        break;
+    case JobReturn:
+        finishJob();
+        break;
     case MfdEnter:
         c={};
         mfdScope()=true;
@@ -1082,7 +1238,12 @@ bool observe(const Registers& r) {
         c.object=r.stack[1];
         break;
     case Model: case Alternate:
-        if (mfdScope()) {
+        if (r.stack[0]==0x46dff7 || r.stack[0]==0x46dcf4 || r.stack[1]==0x587880) {
+            c={};
+            if (mfdScope() || !jobCaller(r)) return false;
+            c.context=JobPreview;
+            c.object=r.stack[1];
+        } else if (mfdScope()) {
             c={};
             if (r.event!=Alternate || !mfd.dispatch(r.stack[0],r.stack[1])) return false;
             c.context=TargetMfd;
@@ -1094,7 +1255,7 @@ bool observe(const Registers& r) {
         } else if (r.event==Alternate && r.stack[0]==0x486119 && shipyardDescriptor(r.stack[1])) {
             c.context=Shipyard;
             c.object=r.stack[1]-0x118;
-        } else if (!c.object || c.context==Shipyard || c.context==HangarRoom || r.stack[0]==0x4860d5 ||
+        } else if (!c.object || c.context==JobPreview || c.context==Shipyard || c.context==HangarRoom || r.stack[0]==0x4860d5 ||
                    r.stack[0]==0x4860fb || r.stack[0]==0x48348d ||
                    r.stack[0]==0x486119) c.context=DirectModel;
         c.descriptor=r.stack[1];
@@ -1110,6 +1271,7 @@ bool observe(const Registers& r) {
         // The previous argument block still contains the descriptor. A
         // single PAK may have many internal parts, all sharing this root.
         if (!c.descriptor || r.stack[5]!=c.descriptor) return false;
+        if (c.context==JobPreview && !sameJobModel(c)) return false;
         if (!c.decided) {
             c.decided=true;
             if (c.context==TargetMfd) {
@@ -1289,7 +1451,7 @@ bool resolveModel(const char* name,Asset& result) {
     return name && *name && resolveModel(name,catalog::find(name),result);
 }
 
-void init() {
+void init(LogicalView view) {
     if (code) return;
     try {
         if (env("TACHYON_ENGINE_BRIDGE","0")) return;
@@ -1303,6 +1465,7 @@ void init() {
             return;
         }
         cutsceneBudget=env("TACHYON_TRACE_CUTSCENE","1") ? 8192 : 0;
+        logicalView=view;
         configureDocks();
         owner=GetCurrentThreadId();
         context=wglGetCurrentContext();
@@ -1414,9 +1577,9 @@ void summary(bool detailed=true,bool performance=true) {
     File f(fopen("OpenGLid.log","a"),fclose);
     if (f && performance) cadence::performance().report(f.get());
     if (!detailed) return;
-    if (f) fprintf(f.get(),"Bridge summary: active=%d singles=%u assemblies=%u shipyard=%u hangar=%u suppressed=%u fallback=%u mfd_ok=%u mfd_fallback=%u mfd_rejected=%u culledOffscreen=%u hangarRooms=%u\n",
+    if (f) fprintf(f.get(),"Bridge summary: active=%d singles=%u assemblies=%u shipyard=%u hangar=%u suppressed=%u fallback=%u mfd_ok=%u mfd_fallback=%u mfd_rejected=%u culledOffscreen=%u hangarRooms=%u jobs=%u\n",
         active(),totals.singles,totals.assemblies,totals.shipyard,totals.hangar,totals.suppressed,totals.fallback,
-        mfd.ok,mfd.fallback,mfd.rejected,totals.culledOffscreen,totals.hangarRooms);
+        mfd.ok,mfd.fallback,mfd.rejected,totals.culledOffscreen,totals.hangarRooms,totals.jobs);
     if (f) fprintf(f.get(),"Bridge fallback: cbReject=%u partInvalid=%u noAssembly=%u dockProtected=%u loadFail=%u admitFail=%u\n",
         reasons.cbReject,reasons.partInvalid,reasons.noAssembly,reasons.dockProtected,reasons.loadFail,reasons.admitFail);
     if (f) fprintf(f.get(),"Bridge NPC drives: eligible=%u authoritative=%u retailFallback=%u emitters=%u boost=%u capitalRoots=%u\n",
@@ -1463,6 +1626,7 @@ void shutdown() {
     if (code) summary();
     claims()={};
     tracing=false;
+    logicalView=nullptr;
     forceDockProtect=true;
     cutsceneBudget=0;
     playerView={};

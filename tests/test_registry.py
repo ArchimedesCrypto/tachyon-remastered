@@ -16,11 +16,11 @@ class RegistryTests(unittest.TestCase):
         names = list(registry.REGISTRY)
         self.assertEqual(len(names), 146)
         self.assertCountEqual(names, [n for group in registry.GROUPS.values() for n in group])
-        self.assertCountEqual(names, [p.stem for p in (library.ROOT / "art").glob("*.json")])
+        self.assertCountEqual(registry.BUNDLED_STUDIES.keys() - registry.ROOMS.keys(), [p.stem for p in (library.ROOT / "art").glob("*.json")])
         self.assertCountEqual(registry.GROUPS["flyable"], library.FLYABLE)
         for level in ("near", "far"):
             files = (library.ROOT / "assets/studies").glob(f"*/r01/{level}.glb")
-            self.assertCountEqual(names, [p.parents[1].name for p in files])
+            self.assertCountEqual(registry.BUNDLED_STUDIES, [p.parents[1].name for p in files])
         for name in names:
             self.assertEqual(library.specification(name)["revision"], "r01")
         with self.assertRaisesRegex(ValueError, "Unknown bundled"):

@@ -199,7 +199,8 @@ int main() {
             terminal_screens::reset();
             tiles(sheet,[](materials::Key k,int i) {
                 bool handled=terminal_screens::draw(k,v,colors,uv,2);
-                assert(handled==(terminal_screens::frame.screen==terminal_screens::Screen::Shipyard || i==5));
+                assert(handled==(terminal_screens::frame.screen==terminal_screens::Screen::Shipyard ||
+                                 terminal_screens::frame.screen==terminal_screens::Screen::Debriefing || i==5));
             });
         },sheet.theme!=navigation::Violet,index==unsigned(terminal_screens::Screen::Options));
     }

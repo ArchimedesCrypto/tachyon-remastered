@@ -45,10 +45,10 @@ bool illustrate(const materials::Key& key,const Rect& box) {
 
 // This empty preview is covered naturally when the application submits
 // a briefing, an animation, or a still at the measured picture aperture.
-void standby(Screen face=UnknownScreen) {
-    const Tube& tube=frame.tube();
-    const bool green=frame.sheet->theme==navigation::Green;
-    const Paint tint=face==Union ? amber : face==Corporation ? blue : tube.line;
+void standby(Screen face,navigation::Theme theme,bool labels=true) {
+    const Tube& tube=terminal::tube(theme);
+    const bool green=theme==navigation::Green;
+    const Paint tint=face==Union ? amber : face==Corporation ? blue : face==Patrol ? ice : tube.line;
     gradient(38,15,294,176,{0,0,0},green ? (face ? plate : Paint{.003,.012,.005}) : tube.edge);
     if (!face) return;
     shimmer(166,92,123,77,tint,.24);
@@ -74,7 +74,7 @@ void standby(Screen face=UnknownScreen) {
         tile(49,y,d,.61);
         tile(283-d,y,d,.61);
     }
-    if (face==Union || face==Corporation) {
+    if (labels && (face==Union || face==Corporation)) {
         color(green ? ink : tube.edge,.925);
         tile(72,153,188,17);
         color(tint);
@@ -160,7 +160,7 @@ void directory() {
     gradient(35,180,299,199,black,black);
     falloff(24,180,35,199,black,.15,1);
     falloff(299,180,310.5,199,black,1,.15);
-    standby();
+    standby(UnknownScreen,frame.sheet->theme);
     glowFrame(24,-20,310.5,200.5,tube.line);
 
     glowFrame(369,27,618,50,tube.line,1.3,{8,8,0,0},true);
@@ -226,6 +226,23 @@ bool frameParts(const materials::Key& k, const TVertexStruct* v, const TColorStr
 }
 } // namespace
 
+bool completion(Screen face,navigation::Theme theme,const Rect& box) {
+    if (!face) return false;
+    if (face==JobStill) {
+        auto& image=images[fileCount-1];
+        image.width=1280;
+        image.height=805;
+        const GLuint source=surface::texture(image,"Brief","ART1",fileCount);
+        return station::picture(source,box.left,box.top,box.right(),box.bottom());
+    }
+    Draw state;
+    glPushMatrix();
+    glTranslated(box.left-38,box.top-15,0);
+    standby(face,theme,false);
+    glPopMatrix();
+    return true;
+}
+
 bool draw(const materials::Key& k, const TVertexStruct* v, const TColorStruct* c,
           const TTextureStruct* uv, long count) {
     if (!v || !c || !uv || count<2 || count%2 || k.palette ||
@@ -278,7 +295,7 @@ bool draw(const materials::Key& k, const TVertexStruct* v, const TColorStruct* c
         const auto face=screen(k,p.box);
         if (face && !frame.screenDrawn) {
             Draw state;
-            standby(face);
+            standby(face,frame.sheet->theme);
             frame.screenDrawn=true;
             ++stats.monitors;
             return true;

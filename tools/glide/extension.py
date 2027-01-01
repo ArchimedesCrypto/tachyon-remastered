@@ -311,11 +311,13 @@ def integrate(directory):
             )
         elif name == "GLRender.cpp":
             source = (
-                '#include "orbit.h"\n#include "sky_keys.h"\nnamespace terminal_screens { bool textScreen(); }\n'
+                '#include "orbit.h"\n#include "sky_keys.h"\nnamespace terminal_screens { bool textScreen(); bool debriefReject(const materials::Key&,const char*); }\n'
                 'struct TColorStruct; namespace presentation { bool worldBatch(const materials::Key&, const TVertexStruct*, long, '
                 'bool, bool, bool&, const TColorStruct*); }\n'
                 '#include "rooms.h"\n#include "map_ui.h"\n#include "job_board.h"\n'
                 '#include "terminal_screens.h"\n#include "driver_effects.h"\n'
+                'namespace comm_portraits { bool draw(const materials::Key&,const TVertexStruct*,long,'
+                'const TColorStruct*,const TTextureStruct*,bool); }\n'
                 '#include "comm_portraits.h"\n#include "ui_icons.h"\n'
                 '#include "encyclopedia_plates.h"\n#include "media_plates.h"\n'
                 '#include "plates.h"\n#include "dials.h"\n#include "canopy.h"\n#include "worlds.h"\n'
@@ -396,7 +398,9 @@ def integrate(directory):
         placement::batch(material, OGLRender.TVertex, OGLRender.NumberOfTriangles, opaqueWorld && !launch);
     // Preserve placement observations and survey diagnostics while art is off.
     if (remaster && cabin == canopy::Original && OpenGL.Texture && !use_two_tex &&
-        (comm_portraits::draw(material, OGLRender.TVertex, OGLRender.NumberOfTriangles) ||
+        (comm_portraits::draw(material, OGLRender.TVertex, OGLRender.NumberOfTriangles,
+                              OGLRender.TColor, OGLRender.TTexture,
+                              OpenGL.Blend && OpenGL.SrcBlend==GL_SRC_ALPHA && OpenGL.DstBlend==GL_ONE) ||
          ui_icons::draw(material, OGLRender.TVertex, OGLRender.NumberOfTriangles, OGLRender.TTexture) ||
          encyclopedia_plates::draw(material, OGLRender.TVertex, OGLRender.NumberOfTriangles) ||
          media_plates::draw(material, OGLRender.TVertex, OGLRender.NumberOfTriangles)))
@@ -438,12 +442,14 @@ def integrate(directory):
         OGLRender.NumberOfTriangles = 0;
         return;
     }
-    if (art && OpenGL.Texture && !use_two_tex && cabin == canopy::Original &&
+    const bool terminalBatch = art && OpenGL.Texture && !use_two_tex && cabin == canopy::Original &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
         ((!OpenGL.Blend && material.format == 11 && material.height == 256) ||
          (OpenGL.Blend && OpenGL.SrcBlend == GL_SRC_ALPHA &&
-          (OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA || OpenGL.DstBlend == GL_ONE))) &&
-        terminal_screens::draw(material, OGLRender.TVertex, OGLRender.TColor,
+          (OpenGL.DstBlend == GL_ONE_MINUS_SRC_ALPHA || OpenGL.DstBlend == GL_ONE)));
+    if (!terminalBatch && remaster && OpenGL.Texture && material.format==11 && material.height==256)
+        terminal_screens::debriefReject(material,"driver state");
+    if (terminalBatch && terminal_screens::draw(material, OGLRender.TVertex, OGLRender.TColor,
                                OGLRender.TTexture, OGLRender.NumberOfTriangles))
     {
         OGLRender.NumberOfTriangles = 0;
@@ -545,7 +551,7 @@ def integrate(directory):
         elif name == "grguSstGlide.cpp":
             source = '#include "plates.h"\nnamespace ui_icons { void warm(); }\n' + source
             anchor = "        InternalConfig.NoSplash = true;\n    }"
-            source = substitute(source, anchor, anchor + "\n    plates::present();\n    ui_icons::warm();\n    engine_bridge::init();")
+            source = substitute(source, anchor, anchor + "\n    plates::present();\n    ui_icons::warm();\n    engine_bridge::init([] { return Glide.WindowWidth==640 && Glide.WindowHeight==480 && Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT; });")
             anchor = "    Glide.State.OriginInformation = origin;"
             source = substitute(source, anchor, "    placement::flush();\n" + anchor)
             anchor = "    FinaliseOpenGLWindow( );"

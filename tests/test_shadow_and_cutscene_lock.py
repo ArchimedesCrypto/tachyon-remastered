@@ -113,7 +113,7 @@ int main() {
             }
         }
     }
-    CHECK(bases==9);
+    CHECK(bases==11);
     materials::Key runway{0x95f1bfc945f77a0cULL,0x1ca01373,128,128,5};
     TVertexStruct v{};
     for (int distance:{250,499,500,501,720,1000,1500}) {

@@ -27,18 +27,24 @@ struct DrawTrace {
     unsigned left=0,right=0,bottom=0,top=0,nearMask=0,farMask=0,triangles=0;
     int level=-2; // -2 no submission, -1 culled
 };
+struct SectorLight {
+    float sun[3], rgb[3], ambient;
+    bool enabled;
+};
 struct Instance {
     unsigned viewGen, objectPtr, modelPtr;
     float pos[3], mat[9];
     float cx, cy, focal, nearZ, farZ;
     Asset asset;
     Propulsion propulsion;
+    SectorLight sector;
 };
 
 using Resolver = bool (*)(const char*, Asset&);
 void setResolver(Resolver);
 bool resolveModel(const char* pakName, Asset&);
-void init();
+using LogicalView = bool (*)();
+void init(LogicalView logicalView=nullptr);
 void shutdown();
 void onFlush();
 void onSwap();

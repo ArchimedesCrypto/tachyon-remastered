@@ -15,6 +15,23 @@ from tools.studio.contract import check
 from . import fleet_packs, model
 
 
+# Keep installer inventory independent of the offline NumPy authoring tools.
+ROOMS = {
+    "europa_hangar": "AGTHANG.PAK", "alpha_hangar": "HUBHANG.PAK",
+    "olympus_hangar": "GALHNGA.PAK", "hellas_hangar": "GALHNGB.PAK",
+    "freedom_hangar": "BHANGA.PAK", "new_vegas_hangar": "FRNTHANG.PAK",
+    "deep_fringe_hangar": "MYSTHANG.PAK", "liberty_hangar": "BHANGB.PAK",
+}
+
+
+def room_spec(name):
+    from tools.studio import hangars_core as core, hangars_fringe as fringe
+    spec = fringe.design(name) if name in fringe.ROOMS else core.spec(name.removesuffix("_hangar"))
+    retail = spec["retail"]
+    check((retail.get("pak") or retail["package"] + ".PAK") == ROOMS[name], "Room binding changed")
+    return spec
+
+
 GROUPS = {
     "flyable": library.FLYABLE,
     "craft": (
@@ -67,11 +84,18 @@ GROUPS = {
 REGISTRY = {name: group for group, studies in GROUPS.items() for name in studies}
 
 
+# Keep the historical survey/triage register and P8 profile indices stable.
+# Descriptor-only studies are staged after the original world profiles.
+BRIDGE_ONLY = {**dict.fromkeys(ROOMS, "hangar"),
+               "liberty_starbase": "structure", "hellas_starbase": "structure"}
+BUNDLED_STUDIES = {**REGISTRY, **BRIDGE_ONLY}
+
+
 def _check_inventory():
-    expected = set(REGISTRY)
-    check(len(expected) == sum(map(len, GROUPS.values())), "Duplicate registry entry")
+    expected = set(BUNDLED_STUDIES)
+    check(len(expected) == len(BRIDGE_ONLY) + sum(map(len, GROUPS.values())), "Duplicate registry entry")
     specs = {p.stem for p in (library.ROOT / "art").glob("*.json")}
-    check(specs == expected, f"Registry/spec mismatch: {sorted(specs ^ expected)}")
+    check(specs | ROOMS.keys() == expected, f"Registry/spec mismatch: {sorted(specs ^ expected)}")
     for level in ("near", "far"):
         paths = (library.ROOT / "assets/studies").glob(f"*/r01/{level}.glb")
         names = {p.parents[1].name for p in paths}
@@ -153,8 +177,8 @@ def _fit_positions(packet, stats):
 
 
 def _pack(name):
-    check(name in REGISTRY, f"Unknown bundled study: {name}")
-    spec = library.specification(name)
+    check(name in BUNDLED_STUDIES, f"Unknown bundled study: {name}")
+    spec = room_spec(name) if name in ROOMS else library.specification(name)
     directory, stats = library.audited(spec, library.BUNDLED)
     reduced = _reductions(name, stats)
     packet = model.encode(spec, directory, stats, half_size_maps=reduced)
@@ -177,7 +201,7 @@ def verify_all(names=None, *, report=None):
 
     if names is None:
         _check_inventory()
-        names = REGISTRY
+        names = BUNDLED_STUDIES
     results = []
     failures = []
     with tempfile.TemporaryDirectory() as folder:
@@ -197,11 +221,11 @@ def verify_all(names=None, *, report=None):
             except (ValueError, OSError, subprocess.SubprocessError) as exc:
                 failures.append(f"{name}: {exc}")
                 if report:
-                    report(f"FAIL {REGISTRY.get(name, 'unknown')} {name} {exc}")
+                    report(f"FAIL {BUNDLED_STUDIES.get(name, 'unknown')} {name} {exc}")
                 continue
             results.append(row)
             if report:
-                report(f"PASS {REGISTRY[name]} {name} {row.near} {row.far} {row.batches} "
+                report(f"PASS {BUNDLED_STUDIES[name]} {name} {row.near} {row.far} {row.batches} "
                        f"{row.size} {row.metres_per_unit} {', '.join(row.reduced) or '-'}")
     check(not failures, "\n".join(failures))
     return results
@@ -217,7 +241,7 @@ def main():
     except (SkipTest, ValueError, AssertionError, OSError, subprocess.SubprocessError) as exc:
         parser.exit(1, f"Audit failed: {exc}\n")
     sizes = [row.size for row in rows]
-    print(f"{len(rows)}/{len(REGISTRY)} passed, bytes min {min(sizes)} "
+    print(f"{len(rows)}/{len(BUNDLED_STUDIES)} passed, bytes min {min(sizes)} "
           f"max {max(sizes)} total {sum(sizes)}")
 
 

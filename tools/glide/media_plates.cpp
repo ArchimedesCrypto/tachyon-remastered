@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "streamed_plates.h"
 #include "media_plates.h"
+#include "job_board.h"
 #include "briefing_story_keys.h"
 #include "briefing_bora_keys.h"
 #include "briefing_galspan_keys.h"
@@ -98,6 +99,11 @@ bool draw(const materials::Key& key, const TVertexStruct* vertices, long count) 
     if (count!=2 || key.format!=11 || key.palette ||
         (key.width!=128 && key.width!=256) ||
         (key.height!=128 && key.height!=256) || !plates::enabled()) return false;
+    // Completion ART1 and procedural backdrops belong to the themed
+    // terminal pass, which also has access to the original UVs and tint.
+    instruments::Rect aperture;
+    if (key.width==256 && instruments::rectangle(vertices,aperture,Glide.WindowWidth) &&
+        contracts::completionFace(key,aperture)) return false;
     const auto tag = key.tag==jake_strip_keys::TNS_FINA_clear ? jake_strip_keys::TNS_FINA : key.tag;
     for (unsigned slot=1; slot<=slots; ++slot) {
         const auto& entry = index.entries[slot];
