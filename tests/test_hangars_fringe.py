@@ -15,6 +15,32 @@ from tools.studio import contract, ocf_probe, scrub
 from tools.studio.hangars_fringe import ROOMS, STUDIES, design
 
 
+def pad_markings(batches, floor, berths):
+    """Group exported horizontal faces by nearest socket, including box and stud caps."""
+
+    def layer(material, height):
+        tris = batches[material]
+        return tris[(abs(tris[:, :, 1] - floor - height) < 1e-6).all(axis=1)][:, :, [0, 2]]
+
+    def group(tris):
+        distances = np.linalg.norm(tris.mean(axis=1)[:, None] - berths, axis=2)
+        nearest = distances.argmin(axis=1)
+        return [tris[nearest == i] for i in range(len(berths))]
+
+    rings = layer("Trim", 0.012)
+    details = np.concatenate(
+        [
+            layer("Alloy", 0.012),
+            layer("Recess", 0.012),
+            layer("Work", 0.012),
+            layer("Alloy", 0.015),
+            layer("Recess", 0.011),
+            layer("Alloy", 0.018),
+        ]
+    )
+    return zip(group(rings), group(details))
+
+
 def triangles(path):
     doc, blob = unpack_glb(path.read_bytes())
     for mesh in doc["meshes"]:
@@ -52,8 +78,49 @@ class FringeHangars(unittest.TestCase):
                     low, high = (40000, 95000) if level == "near" else (4000, 9000)
                     self.assertTrue(low <= row["triangles"] <= high)
                     self.assertLessEqual(len(row["textures"]), 16)
-                    np.testing.assert_allclose(row["minimum"], room.low, atol=0.00003)
-                    np.testing.assert_allclose(row["maximum"], room.high, atol=0.00003)
+                    np.testing.assert_array_equal(row["minimum"], np.float32(room.low))
+                    np.testing.assert_array_equal(row["maximum"], np.float32(room.high))
+
+    def test_berth_anchors(self):
+        for name, room in ROOMS.items():
+            self.assertEqual(len(room.berths), 5)
+            for level in self.stats[name]:
+                doc, _ = unpack_glb((STUDIES / name / "r01" / (level + ".glb")).read_bytes())
+                nodes = {node["name"]: node for node in doc["nodes"]}
+                self.assertFalse({"matrix", "translation", "rotation", "scale"} & nodes[name].keys())
+                for i, (x, z) in enumerate(room.berths, 1):
+                    self.assertTrue((x * 65536).is_integer() and (z * 65536).is_integer())
+                    np.testing.assert_array_equal(
+                        nodes[f"anchor.berth.{i:02}"]["translation"], np.float32([x, room.floor, z])
+                    )
+                    np.testing.assert_array_equal(
+                        nodes[f"anchor.pad.{i:02}"]["translation"], np.float32(room.centers[i - 1])
+                    )
+
+    def check_marking(self, level, berth, deck, ring, details):
+        # Both boundaries of one complete annulus have equally spaced samples.
+        count = 96 if level == "near" else 16
+        points = np.unique(ring.reshape(-1, 2), axis=0)
+        self.assertEqual(len(ring), 2 * count)
+        self.assertEqual(len(points), 2 * count)
+        center = points.mean(axis=0)
+        self.assertLess(np.linalg.norm(center - berth), 0.001)
+        radii = np.sort(np.linalg.norm(points - center, axis=1)).reshape(2, count)
+        self.assertLess(np.ptp(radii, axis=1).max(), 0.0001)
+
+        # Reconstruct the convex outline from Landing, independent of the generator's clipping.
+        p = np.unique(deck, axis=0)
+        x, z = (p - p.mean(axis=0)).T
+        p = p[np.argsort(np.arctan2(z, x))]
+        edges = np.roll(p, -1, axis=0) - p
+        normals = edges[:, [1, 0]] * (-1, 1) / np.linalg.norm(edges, axis=1)[:, None]
+        self.assertGreater(len(details), 0)
+        marks = np.vstack((points, details.reshape(-1, 2)))
+        clearance = ((marks[:, None] - p) * normals).sum(axis=2)
+        self.assertGreaterEqual(clearance.min(), 2 - 1e-5)
+        midpoint = (p.min(axis=0) + p.max(axis=0)) / 2
+        trim = 0.087 * ((midpoint - p) * normals).sum(axis=1)
+        self.assertGreater((clearance - trim).min(), 0.14)
 
     def test_shp1_reader_without_reductions(self):
         from tests.test_renderer import HERE, compile_fixture
@@ -108,8 +175,9 @@ class FringeHangars(unittest.TestCase):
                     deck = batches["Landing"]
                     a, b, c = deck.transpose(1, 0, 2)
                     self.assertTrue((np.cross(b - a, c - a)[:, 1] > 0).all())
-                    np.testing.assert_allclose(deck[:, :, 1], room.floor, atol=0.00001)
-                    for (x, _, z), rect in zip(room.centers, room.pads):
+                    np.testing.assert_array_equal(deck[:, :, 1], np.float32(room.floor))
+                    markings = pad_markings(batches, room.floor, room.berths)
+                    for i, ((x, _, z), rect) in enumerate(zip(room.centers, room.pads)):
                         # Collect the entire connected island under each anchor.
                         selected = intersects(deck, (x, 2, z), (x, -1, z))
                         self.assertTrue(selected.any())
@@ -121,9 +189,11 @@ class FringeHangars(unittest.TestCase):
                             selected = linked
                         xz = deck[selected].reshape(-1, 3)[:, [0, 2]]
                         np.testing.assert_allclose(np.r_[xz.min(0), xz.max(0)], rect, atol=0.00003)
+                        with self.subTest(slot=i):
+                            self.check_marking(level, room.berths[i], xz, *next(markings))
                     eye = np.array(room.socket) + [0, 5, 0]
                     low, high = tris.min(axis=1), tris.max(axis=1)
-                    for x, z in (*room.probes, *[(x, z) for x, _, z in room.centers]):
+                    for x, z in (*room.probes, *room.berths, *[(x, z) for x, _, z in room.centers]):
                         self.assertTrue(intersects(deck, (x, 2, z), (x, -1, z)).any())
                         # Conservative clearance box above the painted surface, independent of winding.
                         upper = (x + 4, 12, z + 4)

@@ -7,7 +7,8 @@ Transcribed from study2_CAD, features, materials and clearance (model units).
 Each pad record is its horizontal finish island's XZ extrema. Socket 0 is
 the origin of the inspection rays. Clearance only samples sockets 1 through 4.
 FRNTHANG has additional platforms above/below the five active OPADH islands.
-No archive dependency. Dimensions are rounded independently in the survey.
+Berths are exact XZ sockets 1-5 from Study 53 (16.16), independent of the
+rounded survey and the archive. The deck always supplies the marking height.
 """
 
 from collections import defaultdict
@@ -32,6 +33,29 @@ AXES = np.array(((1, 0, 0), (0, 0, -1), (0, 1, 0)))
 BORA_PROBES = ((-45.013, -48.014), (-27.533, -26.113), (0.023, -16.624), (27.929, -25.943))
 
 
+BORA_BERTHS = (
+    (-45.0133056640625, -48.01399230957031),
+    (-27.532867431640625, -26.1134033203125),
+    (0.0227508544921875, -16.623855590820312),
+    (27.929122924804688, -25.94329833984375),
+    (45.86109924316406, -50.56663513183594),
+)
+VEGAS_BERTHS = (
+    (-35.55467224121094, -49.35295104980469),
+    (-16.143051147460938, -21.80322265625),
+    (16.447540283203125, -13.447860717773438),
+    (46.71382141113281, -24.441162109375),
+    (65.72225952148438, -50.22276306152344),
+)
+TWILIGHT_BERTHS = (
+    (-65.12239074707031, 23.8333740234375),
+    (-40.70765686035156, 57.960235595703125),
+    (0.4595489501953125, 70.81906127929688),
+    (41.42877197265625, 58.11822509765625),
+    (65.87162780761719, 22.8292236328125),
+)
+
+
 @dataclass(frozen=True)
 class Room:
     pak: str
@@ -39,6 +63,7 @@ class Room:
     high: tuple
     socket: tuple
     probes: tuple
+    berths: tuple
     pads: tuple
     floor: float
     roof: float
@@ -61,6 +86,7 @@ ROOMS = {
         (127.7, 44.012, 64.668),
         (0, 0.648, -64.288),
         BORA_PROBES,
+        BORA_BERTHS,
         (
             (-75.908, -61.177, -25.114, -20.309),
             (-59.975, -44.804, -10.881, 7.710),
@@ -78,6 +104,7 @@ ROOMS = {
         (282.304, 52.810, 223.908),
         (12.361, 0.143, -66.239),
         ((-35.555, -49.353), (-16.143, -21.803), (16.448, -13.448), (46.714, -24.441)),
+        VEGAS_BERTHS,
         (
             (-69.538, -63.566, -13.647, -18.403),
             (-51.398, -43.578, 2.764, 14.280),
@@ -95,6 +122,7 @@ ROOMS = {
         (269.242, 56.179, 256.835),
         (0, 0, 0),
         ((-65.122, 23.833), (-40.708, 57.960), (0.460, 70.819), (41.429, 58.118)),
+        TWILIGHT_BERTHS,
         (
             (-76.263, 5.135, -45.949, 37.429),
             (-55.108, 36.472, -20.057, 70.852),
@@ -112,6 +140,7 @@ ROOMS = {
         (91.227, 35.751, 23.104),
         (0, 0.648, -64.288),
         BORA_PROBES,
+        BORA_BERTHS,
         (
             (-75.768, -62.294, -24.974, -21.328),
             (-60.086, -45.386, -10.992, 7.166),
@@ -141,7 +170,13 @@ def design(name):
             dict(id="near", triangles=95000, min_height_px=180),
             dict(id="far", triangles=9000, min_height_px=0),
         ],
-        anchors={f"pad.{i:02}": (AXES @ p * EXPORT_SCALE).tolist() for i, p in enumerate(room.centers, 1)},
+        anchors={
+            **{f"pad.{i:02}": (AXES @ p * EXPORT_SCALE).tolist() for i, p in enumerate(room.centers, 1)},
+            **{
+                f"berth.{i:02}": (AXES @ (x, room.floor, z) * EXPORT_SCALE).tolist()
+                for i, (x, z) in enumerate(room.berths, 1)
+            },
+        },
         bounds_m=[max(b - a + 0.01, 1.34 * abs(a), 1.34 * abs(b)) for a, b in zip(room.low, room.high)],
         required_materials=list(FINISHES),
     )
@@ -250,13 +285,15 @@ class Fabricator:
             self.face(edge, top[i - 1], top[i], foot[i], foot[i - 1])
 
     def digit(self, number, x, y, z, scale, vertical=False):
+        # Keep coplanar floor strokes clear of the horizontal bars.
+        height = 0.85 if vertical else 0.80
         strokes = (
             (0, 1, 1, 0.18),
-            (0.5, 0.5, 0.18, 0.85),
-            (0.5, -0.5, 0.18, 0.85),
+            (0.5, 0.5, 0.18, height),
+            (0.5, -0.5, 0.18, height),
             (0, -1, 1, 0.18),
-            (-0.5, -0.5, 0.18, 0.85),
-            (-0.5, 0.5, 0.18, 0.85),
+            (-0.5, -0.5, 0.18, height),
+            (-0.5, 0.5, 0.18, height),
             (0, 0, 1, 0.18),
         )
         for k in ("12", "01643", "01236", "1256", "05623")[number - 1]:
@@ -342,13 +379,31 @@ def pad(f, i):
                     0.4,
                     0.12,
                 )
-    f.frame((i - 2) * 36, (x, z))
+    # CCW convex deck. Signed distances to each supporting line also test containment.
+    outline = np.array(poly)
+    edges = np.roll(outline, -1, axis=0) - outline
+    inward = edges[:, [1, 0]] * (-1, 1) / np.linalg.norm(edges, axis=1)[:, None]
+
+    def distances(point):
+        return ((point - outline) * inward).sum(axis=1)
+
+    berth = room.berths[i]
+    clearance = distances(local(*berth))
+    # The inner edge of the perimeter trim is 8.7% of the way to the survey center.
+    trim = 0.087 * distances(local(x, z))
+    available = (clearance - np.maximum(2.0, trim + 0.15)).min()
+    if available <= 0:
+        raise ValueError(f"{room.pak} berth {num} outside usable deck")
+
+    f.frame((i - 2) * 36, berth)
     radius = 9 if twilight else 12
+    scale = min(1.0, available / (radius + 1.3))  # Include outer tabs even at Far.
     count = 96 if f.near else 16
     for k in range(count):
         a, b = 2 * pi * k / count, 2 * pi * (k + 1) / count
 
         def pt(r, t):
+            r *= scale
             return (r * cos(t), y + 0.012, r * sin(t))
 
         for r, w, key in (
@@ -364,16 +419,17 @@ def pad(f, i):
         if f.near and k % 3 == 0:
             for r, w, key in ((radius + 0.6, 0.7, "Alloy"), (radius - 1.6, 0.64, "Recess")):
                 f.face(key, pt(r, a), pt(r, a + 0.019), pt(r + w, a + 0.019), pt(r + w, a))
-    f.digit(num, 0, y + 0.015, 0, radius * 0.29)
+    f.digit(num, 0, y + 0.015, 0, radius * 0.29 * scale)
     if f.near:
         for sign in (-1, 1):
             for j in range(7):
-                d = sign * (radius * 0.37)
-                f.box("Recess", (d, y + 0.005, j * 0.74 - 2.2), (0.46, 0.012, 0.5))
+                d = sign * radius * 0.37 * scale
+                f.box("Recess", (d, y + 0.005, (j * 0.74 - 2.2) * scale), (0.46 * scale, 0.012, 0.5 * scale))
         for a in range(16):
             angle = a * pi / 8
-            px, pz = (radius - 0.41) * cos(angle), (radius - 0.41) * sin(angle)
-            f.bar("Alloy", (px, y - 0.13, pz), (px, y + 0.018, pz), 0.21, sides=8)
+            r = (radius - 0.41) * scale
+            px, pz = r * cos(angle), r * sin(angle)
+            f.bar("Alloy", (px, y - 0.13, pz), (px, y + 0.018, pz), 0.21 * scale, sides=8)
 
 
 def gallery(f, d, height, width, number):
