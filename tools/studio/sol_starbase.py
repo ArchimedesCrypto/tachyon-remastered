@@ -22,8 +22,11 @@ class OpenDeck(Kit):
     def raw(self, finish, vertices, faces, bevel=0):
         x, y, z = np.asarray(vertices).T
         if x.min() > 32 and y.max() > -14 and y.min() < 23:
-            if z.max() > -99 and z.min() < 144:
+            if z.max() > -154 and z.min() < 144:
                 return
+        # Recess the port wall and its service ribs together for the taxi camera.
+        if x.max() < -32 and y.max() > -14 and y.min() < 23:
+            vertices = np.asarray(vertices) - [9, 0, 0]
         super().raw(finish, vertices, faces, bevel)
 
 
@@ -39,31 +42,31 @@ def flight_deck(kit):
     # Hub coordinates. The runway slab ends at x=39. Carry the roof across
     # to a closed service gallery just inside the octagonal pressure hull.
     box = kit.box
-    box("Ink", (42, 8, -196.5), (6, 50, 195))
+    box("Ink", (42, 8, -224), (6, 50, 140))
     box("Ink", (42, 8, 145), (6, 50, 2))
-    box("Ink", (42, 28, 22.5), (6, 10, 243))
-    box("Deck", (76, -20.6, 22.5), (74, 4, 243))
-    box("Titanium", (76, 27, 22.5), (74, 6, 243))
-    box("Ink", (111, 3, 22.5), (4, 46, 243))
-    for z in (-97, 142):
+    box("Ink", (42, 28, -5), (6, 10, 298))
+    box("Deck", (76, -20.6, -5), (74, 4, 298))
+    box("Titanium", (76, 27, -5), (74, 6, 298))
+    box("Ink", (114, 3, -5), (4, 46, 298))
+    for z in (-152, 142):
         box("Ink", (76, 3, z), (74, 46, 4))
         box("Titanium", (41, 4, z), (6, 42, 6))
         box("Brass", (37.8, 4, z), (0.6, 40, 4))
         box("Signal", (37.4, 4, z), (0.4, 27, 1))
-    box("Titanium", (39, 22, 22.5), (9, 6, 243))
-    box("Brass", (34, 20, 22.5), (1, 1, 239))
-    for i in range(6):
-        z = -77.5 + i * 40
-        box("Titanium", (107, 3, z), (5, 43, 3))
-        box("Drive", (104, 3, z), (1, 25, 0.6))
+    box("Titanium", (39, 22, -5), (9, 6, 298))
+    box("Brass", (34, 20, -5), (1, 1, 294))
+    for i in range(7):
+        z = -132 + i * 42
+        box("Titanium", (113, 3, z), (5, 43, 3))
+        box("Drive", (111, 3, z), (1, 25, 0.6))
         box("Drive", (39, 18.8, z), (3, 0.6, 23))
         box("Brass", (74, -18.6, z), (60, 0.4, 0.6))
         if kit.fine:
             box("Titanium", (75, 23, z), (61, 3, 2))
             for side in (-1, 1):
                 for j in range(8):
-                    box("Deck", (108, -10 + j * 3, z + side * 10), (3, 2.6, 14))
-                box("Signal", (106, 15, z + side * 10), (1, 1, 13))
+                    box("Deck", (113, -10 + j * 3, z + side * 10), (3, 2.6, 14))
+                box("Signal", (111, 15, z + side * 10), (1, 1, 13))
 
 
 if __name__ == "__main__":

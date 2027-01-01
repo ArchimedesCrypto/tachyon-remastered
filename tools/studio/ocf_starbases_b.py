@@ -40,6 +40,7 @@ ROCK = "Asteroid Rock"
 
 class Station(Kit):
     polished = False
+    campaign = False
 
     def mullion(self, a, b, width, normal):
         if self.fine:
@@ -140,7 +141,7 @@ class Station(Kit):
                 for z in range(24, length, 64):
                     self.box(DARK, (0, sign * 16, z - length / 2), (22, 15, 5))
                 self.box(TRIM, (0, sign * 23, 0), (4, 1, length * 0.94))
-        if not half:
+        if not half and (self.fine or not self.campaign):
             count = 1 if length < 300 or not self.fine and not self.array else 2
             for i in range(count):
                 z = length * ((i + 1) / (count + 1) - 0.5)
@@ -282,24 +283,45 @@ class Station(Kit):
                     ],
                 )
             if self.fine:
+                # Recess fittings on the two campaign hubs. Other users of
+                # this shared module retain their original projection.
+                inset = self.campaign and self.faction == "mystery"
+                wall = 111 if self.campaign else 114
                 for y in (-89, 36, 119):
-                    deck(STEEL, y, y + 9, 3)
-                deck("Glass", 45, 65, 2)
+                    deck(STEEL, y, y + 9, 0.4 if inset else 3)
+                deck("Glass", 45, 65, 0.6 if inset else 2)
                 for s in (-1, 1):
                     for x in range(-156, 157, 26):
                         self.box(
-                            "Drive" if x % 3 else "Signal", (x, 54, s * 114), (15, 4, 2)
+                            "Drive" if x % 3 else "Signal",
+                            (x, 54, s * wall),
+                            (15, 4, 2),
                         )
                     for x in (-178, 178):
-                        self.box(DARK, (x, 10, s * 114), (12, 215, 10))
+                        self.box(DARK, (x, 10, s * wall), (12, 215, 10))
                         if s == 1:
                             self.box(STEEL, (x, 138, 0), (23, 4, 189))
                     for x in range(-128, 129, 32):
                         self.box(DARK, (x, 139, s * 72), (21, 5, 41))
                         self.box(STEEL, (x, 142, s * 72), (15, 2, 35))
-                    self.drum(DARK, (0, -17, s * 114), 49, 8, axis="z", count=16)
-                    self.ring(STEEL, (0, -17, s * 119), 47, 34, 7, axis="z", count=16)
-                    self.drum("Glass", (0, -17, s * 120), 28, 5, axis="z", count=16)
+                    self.drum(DARK, (0, -17, s * wall), 49, 8, axis="z", count=16)
+                    self.ring(
+                        STEEL,
+                        (0, -17, s * (113 if self.campaign else 119)),
+                        47,
+                        34,
+                        7,
+                        axis="z",
+                        count=16,
+                    )
+                    self.drum(
+                        "Glass",
+                        (0, -17, s * (114 if self.campaign else 120)),
+                        28,
+                        5,
+                        axis="z",
+                        count=16,
+                    )
         elif key == "IHABTOP":
             self.loft(
                 "Glass" if self.polished else DARK,
@@ -349,7 +371,28 @@ class Station(Kit):
         # Four open throats between the sill and canopy. Taper the jambs
         # from the outer apron to the narrower internal guide channel.
         self.origin = self.origin + self.matrix @ np.array([1.8, 0, 1.33])
-        self.square(STEEL, [(-1, 472), (159, 630), (232.77, 637.65)])
+        # The apron is a shell around the inner pad. A solid cap across
+        # the plenum would bisect the descending New Vegas runway.
+        frontier = self.faction == "frontier"
+        self.loft(
+            STEEL,
+            [
+                [
+                    (x * r, h, z * (575 if frontier and z < 0 and r == 397 else r))
+                    for x, z in ((-1, -1), (-1, 1), (1, 1), (1, -1))
+                ]
+                for h, r in [
+                    (-1, 472),
+                    (159, 630),
+                    (232.77, 637.65),
+                    (232.77, 397),
+                    (105, 397),
+                    (-1, 397),
+                ]
+            ],
+            loop=True,
+        )
+        self.square(DARK, [(-1, 398), (102 if frontier else 230, 398)])
         self.square(
             FACIA,
             [
@@ -370,22 +413,41 @@ class Station(Kit):
             ],
             loop=True,
         )
-        self.square(STEEL, [(276.5, 587.23), (330, 567), (397, 567)])
+        # Leave a skylight over the lateral pads and observation gallery.
+        self.loft(
+            STEEL,
+            [
+                [(x * r, h, z * r) for x, z in ((-1, -1), (-1, 1), (1, 1), (1, -1))]
+                for h, r in [
+                    (276.5, 587.23),
+                    (330, 567),
+                    (397, 567),
+                    (397, 530),
+                    (276.5, 530),
+                ]
+            ],
+            loop=True,
+        )
+        self.box(STEEL, (0, 279.5, 464), (200, 6, 138))
         for i in (-1, 1):
             for j in (-1, 1):
 
                 def corner(h, r, w, d, b, c):
+                    # Flare both side rooms behind the approach jambs.
+                    throat = 399 if not frontier else 100
                     return [
                         (i * x, h, j * z)
                         for x, z in [
-                            (w, w),
+                            (throat, throat),
+                            (w, throat),
                             (w, d),
                             (c, d),
                             (b, r),
                             (r, r),
                             (r, b),
                             (d, c),
-                            (d, w),
+                            (d, 119 if not frontier else w),
+                            (throat, 119 if not frontier else w),
                         ]
                     ]
 
@@ -403,8 +465,6 @@ class Station(Kit):
         bulkheads(self, self.faction, 401, 585, 233, 276.23, 87.84, 57.45, 6)
         if self.fine:
             for h, r in [
-                (154, 632),
-                (221, 640),
                 (493, 402),
                 (592, 356),
                 (705, 275),
@@ -425,7 +485,7 @@ class Station(Kit):
                 for k in range(-5, 6):
                     if abs(k) < 2:
                         continue
-                    for x, z in [(k * 105, s * 662), (s * 662, k * 105)]:
+                    for x, z in [(k * 105, s * 655), (s * 655, k * 105)]:
                         self.box("Signal", (x, 392, z), (16, 5, 16))
                 for x in (-98, 98):
                     self.box("Drive", (x, 231, s * 638), (8, 4, 8))
@@ -446,11 +506,38 @@ class Station(Kit):
         elif key == "IBDMAIN":
             self.hub()
         elif key in ("IVGBAY", "IBDBAY"):
-            self.box(DARK, (0, 216 - self.origin[1], 0), (650, 30, 630))
-            self.box(STEEL, (0, 288 - self.origin[1], 0), (510, 22, 420))
-            self.box("Glass", (0, 255 - self.origin[1], 0), (420, 44, 6))
-            self.box("Drive", (0, 254 - self.origin[1], 7), (170, 6, 5))
-            self.box(TRIM, (0, 272 - self.origin[1], 7), (210, 6, 5))
+            self.origin = np.zeros(3)
+            if key == "IVGBAY":
+                # Long section from the pad through the core to the apron.
+                profile = [(-567, 121), (-280, 121), (110, 197), (397, 232)]
+                self.loft(
+                    "Deck",
+                    [
+                        [
+                            (x, y + dy, z)
+                            for x, dy in [(-135, -7), (135, -7), (135, 0), (-135, 0)]
+                        ]
+                        for z, y in profile
+                    ],
+                )
+                for (a, h), (b, t) in zip(profile, profile[1:]):
+                    for side in (-1, 1):
+                        self.beam(
+                            "Drive",
+                            (side * 111, h + 1, a),
+                            (side * 111, t + 1, b),
+                            2,
+                            1,
+                        )
+            else:
+                self.box("Deck", (0, 231, 0), (794, 3, 794))
+                for side in (-1, 1):
+                    self.box("Drive", (side * 181, 233, 0), (2, 1, 620))
+            self.box("Glass", (0, 299, -522), (420, 44, 6))
+            self.box(TRIM, (0, 322, -522), (420, 6, 6))
+            if self.fine:
+                for i in range(-9, 10):
+                    self.box("Signal", (i * 21, 299, -518), (12, 2, 1))
         elif key == "IBDOCK":
             self.box(STEEL, (0, -2.48, 0), (350, 75, 421))
             runway(self, "mystery", -205, 210, 35.14, 119, 10)
@@ -509,9 +596,9 @@ class Station(Kit):
                     self.beam(
                         PAINT,
                         (
-                            s * 131 * cos(a) + 647 * sin(a),
+                            s * 131 * cos(a) + 385 * sin(a),
                             -135,
-                            647 * cos(a) - s * 131 * sin(a),
+                            385 * cos(a) - s * 131 * sin(a),
                         ),
                         (
                             s * 78 * cos(a) + 195 * sin(a),
@@ -557,10 +644,10 @@ class Station(Kit):
                 for s in (-1, 1):
                     for j in (-1, 1):
                         self.box(PAINT, (s * 290, 0, j * 290), (36, 289, 36))
-        elif key == "IVGTWR" and self.fine:
-            self.turn(STEEL, [(20, 42), (500, 42), (623, 4)], 8, (167, 0, 0))
-            for y in range(410, 540, 31):
-                self.turn(PAINT, [(y, 55), (y + 9, 55)], 8, (167, 0, 0))
+        elif key == "IVGTWR":
+            self.turn(STEEL, [(20, 28), (497, 28), (623, 1)], 8, (167, 0, 0))
+            for y in range(513, 575, 30) if self.fine else ():
+                self.turn(PAINT, [(y, 55), (y + 1, 55)], 8, (167, 0, 0))
             self.box("Signal", (167, 618, 0), (9, 14, 9))
         elif key == "VTOP" and self.fine:
             self.turn(DARK, [(-74, 6), (-4, 47), (0, 180)], 8, angle=tau / 16)
@@ -704,9 +791,29 @@ class Station(Kit):
             )
         elif key.startswith("BEACN"):
             self.box("Signal", center, size * [0.38, 1, 1])
-        elif key == "IGENTOP":
+        elif key == "IGENTOP" and not self.campaign:
             self.box(STEEL, (0, -55, 0), (268, 190, 255))
             self.box(DARK, (0, 41, 0), (90, 18, 405))
+        elif key == "IGENTOP":
+            self.loft(
+                STEEL,
+                [
+                    [(i * w, y, j * d) for i, j in ((-1, -1), (-1, 1), (1, 1), (1, -1))]
+                    for w, y, d in [
+                        (136, -150, 125),
+                        (136, 0, 125),
+                        (136, 134, 78),
+                        (75, 239, 75),
+                        (75, 262, 42),
+                    ]
+                ],
+            )
+            self.box(DARK, (0, 25, 30), (150, 50, 410))
+        elif key == "ILPLTFRM" and self.campaign:
+            self.turn(STEEL, [(0, 190), (32, 190)], 8, angle=tau / 16)
+            for i in (-1, 1):
+                for j in (-1, 1):
+                    self.beam(PAINT, (i * 140, 4, j * 208), (i * 208, 4, j * 140), 7, 7)
         else:
             self.box(PAINT if key.startswith("V") else STEEL, center, size)
             if self.fine:
@@ -718,6 +825,7 @@ def build(parts, fine):
     kit.faction = "mystery" if any("IBDOCK" in key for key in parts) else "frontier"
     kit.colony = any("COL-" in name for name in parts)
     kit.polished = kit.colony
+    kit.campaign = any("DOCK" in part["fields"] for part in parts.values())
     kit.array = any("CRY-" in name for name in parts)
     for part in parts.values():
         key = part["key"].split("-")[1].split(".")[0]
@@ -1037,6 +1145,10 @@ def worker(name, action):
         {m: SCALE / 32 if m == "Deck" else 0.63 for m in spec["required_materials"]},
         lambda mats: dress(mats, name),
     )
+    if name == "frontier_starbase":
+        from tools.studio.starbase_docks import register
+
+        register(name, parts)
     view = {
         "frontier_starbase": (1, 0.46, 0.39),
         "mystery_starbase": (0.24, 0.51, 1),
