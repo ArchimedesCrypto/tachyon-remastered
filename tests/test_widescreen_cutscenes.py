@@ -278,6 +278,66 @@ static void launch(HDC dc) {
     }
     state.ClipMinY=0; state.ClipMaxY=480; state.ClipMaxX=640;
     camera()={};
+    // Gate return in ordinary cockpit flight, with no cinematic history.
+    assert(!picture.emittedCinematicWorld);
+    glPushAttrib(GL_ALL_ATTRIB_BITS);
+    const auto safe=active.safe();
+    glViewport(safe.x,0,safe.width,h);
+    glDisable(GL_DEPTH_TEST);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+    OpenGL.Texture=false; OpenGL.Blend=true;
+    TVertexStruct screen[]={{0,0,0,1,640,0,0,1,0,480,0,1},
+                            {0,480,0,1,640,0,0,1,640,480,0,1}};
+    for (float tone:{0.f,1.f}) {
+        glDisable(GL_SCISSOR_TEST);
+        glClearColor(1-tone,1-tone,1-tone,1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(safe.x,0,safe.width,h);
+        bool sky=false;
+        TColorStruct colors[2]{};
+        for (auto& c:colors) for (auto p:{&c.ar,&c.br,&c.cr}) {
+            p[0]=p[1]=p[2]=tone; p[3]=.5f;
+        }
+        worldBatch({},screen,2,false,true,sky,colors);
+        {
+            WorldView fade(false,false,true);
+            assert(fade.expanded);
+            glColor4f(tone,tone,tone,.5f);
+            glRecti(0,0,640,480);
+        }
+        std::vector<unsigned char> pixels(w*h*4);
+        glReadPixels(0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+        for (int j=0;j<w*h;++j) for (int k=0;k<3;++k)
+            assert(std::abs(int(pixels[j*4+k])-128)<=1);
+        GLint box[4]; glGetIntegerv(GL_VIEWPORT,box);
+        assert(box[0]==safe.x && box[2]==safe.width && glIsEnabled(GL_SCISSOR_TEST));
+    }
+    // The contact shadow keeps the same pitch as the room and ships.
+    // Following button artwork stays aligned with safe-area hit testing.
+    OpenGL.Texture=true;
+    roomSubmitted()=plates::shipyardFrame()=true;
+    bool sky=false;
+    const materials::Key shadow{yard::singleShadow,0,128,128,2};
+    assert(worldBatch(shadow,screen,2,false,false,sky));
+    {
+        WorldView floor(false,true,true);
+        assert(floor.expanded);
+        GLint box[4]; GLdouble projection[16];
+        glGetIntegerv(GL_VIEWPORT,box);
+        glGetDoublev(GL_PROJECTION_MATRIX,projection);
+        assert(box[0]==0 && box[2]==w);
+        for (int x:{0,160,320,480,640}) {
+            const double projected=(projection[0]*x+projection[12]+1)*w/2;
+            assert(std::abs(projected-active.raster(x,0).x)<.01);
+        }
+    }
+    assert(!worldBatch({0,0,128,32,11},screen,2,false,false,sky));
+    { WorldView button(false,false,true); assert(!button.expanded); }
+    roomSubmitted()=plates::shipyardFrame()=false;
+    glPopAttrib();
+    OpenGL.Texture=true; OpenGL.Blend=false;
     assert(glGetError()==GL_NO_ERROR);
 }
 

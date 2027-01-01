@@ -9,7 +9,7 @@ import unittest
 
 from tests.test_engine_bridge import FIXTURE, compile_bridge
 from tests.test_renderer import INCLUDE
-from tools.glide import model
+from tools.glide import model, registry
 
 
 ROOM = r"""
@@ -85,7 +85,7 @@ ROOM = r"""
     const char* path=room(bas)->packFile;
     CHECK(CopyFileA("bad.pack",path,true));
     CHECK(!queue(Model,0x4860d5,roomDescriptor,bas) && !count);
-    CHECK(CopyFileA("LabShape.pack",path,false));
+    CHECK(CopyFileA("valid.pack",path,false));
     glEnable(0xffffffffu); // unrelated GL_INVALID_ENUM left by an earlier draw
     CHECK(queue(Model,0x4860d5,roomDescriptor,"hubhang.pak"));
     CHECK(count==1 && contexts[0]==HangarRoom && totals.hangarRooms==1);
@@ -105,6 +105,49 @@ ROOM = r"""
     glGetIntegerv(GL_SCISSOR_BOX,box);
     CHECK(glIsEnabled(GL_SCISSOR_TEST) && box[0]==120 && box[1]==80 && box[2]==2500 && box[3]==1800);
     onSwap();
+    // Actual room packets, looking forward from inside each bay. Seed the
+    // wings with the old menu colour and stale near depth before each pass.
+    for (const auto& entry:catalog::hangarRooms) {
+        strcpy_s(bas,16,entry.pak);
+        for (int width:{1620,2160,3840}) {
+            auto& layout=presentation::active;
+            layout.wide=width!=1620;
+            layout.height=width==3840 ? 2160 : 1215;
+            const auto safe=layout.safe();
+            glDisable(GL_SCISSOR_TEST);
+            glClearColor(0,1,0,1); glClearDepth(0);
+            glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+            glViewport(safe.x,0,safe.width,safe.height);
+            glScissor(safe.x,0,safe.width,safe.height);
+            glEnable(GL_SCISSOR_TEST);
+            glClearDepth(1);
+            glClear(GL_DEPTH_BUFFER_BIT);
+            CHECK(queue(Model,0x4860d5,roomDescriptor,bas));
+            pending[0].pos[2]=0;
+            for (Word j=0;j<5;++j) {
+                CHECK(queue(Alternate,0x486119,yardFirst+j*yardStride,"ORION.PAK"));
+                pending[j+1].pos[0]=float(int(j)-2)*15;
+            }
+            onFlush();
+            CHECK(drawn==6 && glGetError()==GL_NO_ERROR);
+            glGetIntegerv(GL_VIEWPORT,box);
+            CHECK(box[0]==safe.x && box[2]==safe.width && box[3]==safe.height);
+            glGetIntegerv(GL_SCISSOR_BOX,box);
+            CHECK(box[0]==safe.x && box[2]==safe.width);
+            for (int x:{width/12,width/2,width-width/12}) {
+                std::vector<unsigned char> pixels(4*safe.height);
+                glReadPixels(x,0,1,safe.height,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+                int lit=0;
+                for (int y=0;y<safe.height;++y) {
+                    const auto p=&pixels[y*4];
+                    lit+=p[0]+p[2]>8;
+                }
+                printf("%s %d x=%d lit=%d\n",bas,width,x,lit);
+                CHECK(lit>safe.height/8);
+            }
+            onSwap();
+        }
+    }
     cutsceneBudget=2;
     const Word player=roomDescriptor+0x200;
     *reinterpret_cast<Word*>(0x5b3300)=player;
@@ -145,6 +188,9 @@ class HangarRoomBridge(unittest.TestCase):
                 fixture = fixture.replace(key + "_HASH", sha256(data).hexdigest())
             compile_bridge(root, fixture, exe)
             data = model.pack("kite")[1]
+            for name, pak in registry.ROOMS.items():
+                path = "valid.pack" if pak == "HUBHANG.PAK" else f"Lab_{name}.pack"
+                (root / path).write_bytes(registry.pack_study(name))
             (root / "LabShape.pack").write_bytes(data)
             (root / "bad.pack").write_bytes(data[:-1] + bytes([data[-1] ^ 1]))
             subprocess.run([exe], cwd=root, check=True, timeout=60)
@@ -154,6 +200,6 @@ class HangarRoomBridge(unittest.TestCase):
             self.assertIn("stage=crc", log)
             self.assertIn("staleGlError=0x500", log)
             self.assertIn("Bridge retry success:", log)
-            self.assertIn("hangarRooms=1", log)
+            self.assertIn("hangarRooms=25", log)
             self.assertEqual(log.count("Cutscene:"), 1)
             self.assertIn("dispatch=1 category=0 accepted=1 suppressed=1 fallback=0 culled=0", log)

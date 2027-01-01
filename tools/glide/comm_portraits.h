@@ -4,5 +4,6 @@
 
 namespace comm_portraits {
 bool draw(const materials::Key& key, const TVertexStruct* vertices, long count);
+void present();
 void release();
 }

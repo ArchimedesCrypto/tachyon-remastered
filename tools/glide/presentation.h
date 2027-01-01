@@ -11,6 +11,7 @@
 #include "launchmask.h"
 #include "engine_bridge.h"
 #include "instruments.h"
+#include "yard.h"
 
 namespace presentation {
 Layout active{};
@@ -65,7 +66,7 @@ bool fullFlight() { return wideView() && flight && !cameraFrame; }
 // The moving berth is CPU-clipped to the legacy raster. Identify its
 // indexed level-zero textures before choosing a projection for the frame.
 static bool& hangarFrame=camera().hangar;
-static bool hangarBatch=false, interfaceBatch=false;
+static bool hangarBatch=false, interfaceBatch=false, shadowBatch=false;
 static void cropEarlyWorld();
 // HUD draws invalidate camera history, never work already submitted to this target.
 struct Picture {
@@ -206,12 +207,17 @@ bool worldBatch(const materials::Key& material,const TVertexStruct* v,long count
     fadeBatch={};
     sky=false;
     hangarBatch=interfaceBatch=cameraBatch=openingBatch=fullHeightBatch=false;
-    if (!wideView() || !v || count<1 || Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
-        Glide.State.DepthBufferMode!=GR_DEPTHBUFFER_WBUFFER ||
+    shadowBatch=false;
+    if (!wideView() || !v || count<1 || Glide.WindowWidth!=640 || Glide.WindowHeight!=480) return false;
+    if (roomSubmitted() && OpenGL.Texture && OpenGL.Blend && !multi && yard::shadow(material,count)) {
+        shadowBatch=true;
+        return true;
+    }
+    if ((flight || cockpit) && !multi && !OpenGL.Texture && OpenGL.Blend &&
+        count==2 && transitionFade(v,colors)) return false;
+    if (Glide.State.DepthBufferMode!=GR_DEPTHBUFFER_WBUFFER ||
         (widePlate && !flight && !cockpit)) return false;
     if (!Glide.State.DepthBufferWritting && !multi) {
-        if (flight && picture.emittedCinematicWorld && !OpenGL.Texture && OpenGL.Blend &&
-            count==2 && transitionFade(v,colors)) return false;
         if (OpenGL.Texture && ((!OpenGL.Blend &&
             (orbit::identify(material)>=orbit::Night || spaceMap(material) ||
              (cockpit && material.format==5 && material.width==material.height))) ||
@@ -280,8 +286,10 @@ WorldView::WorldView(bool sky,bool spatial,bool glideRaster) {
     const auto fade=fadeBatch;
     fadeBatch={};
     hangarBatch=interfaceBatch=cameraBatch=openingBatch=fullHeightBatch=false;
-    if (overlay || plates::shipyardFrame() || engine_bridge::mfdScope()) return;
-    if (!wideView() || (!sky && !flight && !spatial) ||
+    const bool roomShadow=shadowBatch && glideRaster && spatial;
+    shadowBatch=false;
+    if (overlay || (plates::shipyardFrame() && !roomShadow) || engine_bridge::mfdScope()) return;
+    if (!wideView() || (!fade.width && !sky && !flight && !spatial) ||
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return;
     const auto safe=active.safe();
     // Only GLRender's outer triangle loop owns the Glide viewport. Validate
@@ -362,7 +370,7 @@ WorldView::WorldView(bool sky,bool spatial,bool glideRaster) {
     // The submitted picture ends at x=1..639, y=61..419. Merely opening
     // the sides cannot recover triangles clipped by the game. Inscribe
     // 16:9 in that picture, using one pitch for sky, hulls and later flushes.
-    if (fade.width && !reveal) {
+    if ((fade.width || roomShadow) && !reveal) {
         if (masked && !moving) return;
         glPushAttrib(GL_VIEWPORT_BIT|GL_TRANSFORM_BIT|GL_SCISSOR_BIT);
         glDisable(GL_SCISSOR_TEST);
@@ -370,7 +378,8 @@ WorldView::WorldView(bool sky,bool spatial,bool glideRaster) {
         glMatrixMode(GL_PROJECTION);
         glPushMatrix();
         glLoadIdentity();
-        glOrtho(fade.left,fade.right(),fade.bottom(),fade.top,OpenGL.ZNear,OpenGL.ZFar);
+        if (roomShadow) glOrtho(pass.ortho.left,pass.ortho.right,480,0,OpenGL.ZNear,OpenGL.ZFar);
+        else glOrtho(fade.left,fade.right(),fade.bottom(),fade.top,OpenGL.ZNear,OpenGL.ZFar);
         glMatrixMode(GL_MODELVIEW);
         expanded=true;
         ++expandedDepth;

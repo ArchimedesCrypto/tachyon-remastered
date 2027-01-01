@@ -378,6 +378,9 @@ def integrate(directory):
         presentation::worldBatch(material, OGLRender.TVertex, OGLRender.NumberOfTriangles,
                                  use_two_tex, canopy::wideCockpit(), backdrop, OGLRender.TColor);
     presentation::WorldView world(backdrop, spatial, true);
+    // Scope depth outside any nested plate/effect state saves.
+    engine_bridge::CloudDepth clouds(remaster && OpenGL.Texture &&
+        engine_bridge::twilightFan(OGLRender.TVertex,OGLRender.NumberOfTriangles));
     // A benign intervening batch draws normally, but placement can flush
     // the shared scene target. Explicit state and swap boundaries still flush.
     const bool place = remaster && cabin == canopy::Original && !canopy::stagingActive();
@@ -559,7 +562,7 @@ def integrate(directory):
                 source, anchor, "    engine_bridge::shutdown();\n    placement::release();\n    materials::release();\n" + anchor
             )
         elif name == "grguBuffer.cpp":
-            source = '#include "cadence.h"\n' + source
+            source = '#include "cadence.h"\n#include "comm_portraits.h"\n' + source
             if source.count("    RenderDrawTriangles( );") != 3:
                 raise ValueError("Unexpected OpenGLide buffer boundaries")
             source = source.replace(
@@ -568,7 +571,7 @@ def integrate(directory):
             source = substitute(
                 source,
                 "    SwapBuffers( );",
-                "    engine_bridge::onFlush();\n    placement::present();\n    engine_bridge::onSwap();\n    materials::present();\n    cadence::beforeSwap();\n"
+                "    engine_bridge::onFlush();\n    placement::present();\n    engine_bridge::onSwap();\n    materials::present();\n    comm_portraits::present();\n    cadence::beforeSwap();\n"
                 "    const bool wasRemastered=presentation::remastered();\n    SwapBuffers( );\n"
                 "    if (wasRemastered && !presentation::remastered()) placement::resetContinuity();\n    cadence::afterSwap();",
             )

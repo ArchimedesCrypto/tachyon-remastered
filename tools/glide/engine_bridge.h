@@ -78,6 +78,38 @@ inline bool& mfdScope() {
     static bool inside=false;
     return inside;
 }
+struct CloudDepth {
+    bool enabled;
+    explicit CloudDepth(bool apply);
+    ~CloudDepth();
+    CloudDepth(const CloudDepth&)=delete;
+    CloudDepth& operator=(const CloudDepth&)=delete;
+};
+
+// Build 19321 calls 425000 after 4BABF0 at 458574. 4B9250 draws
+// successive four-triangle fog sheets with a centre vertex and four
+// screen corners. 4B9579 writes 10/distance at vertex+8, but the
+// 3dfx path (Hw_3dfx+8DE3) takes oow from +12, fixed at 1 by 4B93A0.
+// That places every sheet in front of the ship's reciprocal eye depth.
+inline bool& twilightView() {
+    static bool enabled=false;
+    return enabled;
+}
+template<class Vertex> bool twilightFan(const Vertex* vertices,long count) {
+    if (!twilightView() || mfdScope() || !vertices || count<=0) return false;
+    for (long j=0;j<count;++j) {
+        const auto& v=vertices[j];
+        int centres=0;
+        auto point=[&](float x,float y) {
+            if (std::abs(x-320)<=1 && std::abs(y-240)<=1) { ++centres; return true; }
+            return (std::abs(x)<=1 || std::abs(x-639)<=1) &&
+                   (std::abs(y)<=1 || std::abs(y-479)<=1);
+        };
+        if (!point(v.ax,v.ay) || !point(v.bx,v.by) || !point(v.cx,v.cy) ||
+            centres!=1 || v.az!=v.bz || v.az!=v.cz) return false;
+    }
+    return true;
+}
 inline bool ownsMfd() { return active() && mfdScope(); }
 inline bool claimsStations() { return active(); }
 inline bool replacedThisFrame(const char* path) {

@@ -1024,10 +1024,11 @@ static void aspectIndicator(DWORD now) {
 
 void present() {
     // Resolve physical scenes intact. Only flat terminals can repaint glass.
-    const bool paint=presentation::remastered() && margins.repaint();
+    const bool room=presentation::remastered() && presentation::roomSubmitted();
+    const bool paint=!room && presentation::remastered() && margins.repaint();
     if (frame.active || paint || margins.source==Evidence::Physical) presentation::camera()={};
     reportMargins(paint);
-    const bool clear=presentation::active.wide && (!presentation::remastered() ||
+    const bool clear=!room && presentation::active.wide && (!presentation::remastered() ||
         (!presentation::widePlate && !presentation::flight)) && !paint;
     if (paint || clear || presentation::aspectNotice) {
         // Resolve reads the presentation attachment, irrespective of the draw

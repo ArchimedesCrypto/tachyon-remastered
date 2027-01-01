@@ -128,7 +128,7 @@ struct Slot {
 Slot cache[32]{},miniatures[8]{};
 static_assert(_countof(cache)==_countof(claims().paths),"claim capacity");
 uint64_t tick=0;
-struct Totals { Word singles,assemblies,shipyard,hangar,hangarRooms,jobs,suppressed,fallback,hulls,emitters,boost,npcPreserved,culledOffscreen; };
+struct Totals { Word singles,assemblies,shipyard,hangar,hangarRooms,jobs,suppressed,fallback,hulls,emitters,boost,npcPreserved,culledOffscreen,subsystems,cloudBatches; };
 Totals totals{};
 struct NpcTotals { Word eligible,authoritative,retailFallback,emitters,boost,capitalRoots; };
 NpcTotals npcTotals{};
@@ -658,6 +658,16 @@ void finishView() {
         d.level,d.triangles,v.station,v.root,v.dockProtected);
     v={};
 }
+// A cockpit looking away from the base may dispatch no station parts.
+// 4682B8 passes background+DC and its PCX name at +124 to 424EE0.
+bool twilightBackground() {
+    __try {
+        if (read<int>(0x666ae8)!=1500*65536) return false;
+        const Word background=read<Word>(0x5b9084);
+        return background && read<Word>(background+0xdc) &&
+            !_strnicmp(reinterpret_cast<const char*>(background+0x124),"fogdblu.pcx",12);
+    } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
 void beginView() {
     auto& v=playerView;
     v.player=read<Word>(0x5b3300);
@@ -780,28 +790,37 @@ bool targetRecord(const Capture& c,Word& root,Word& index) {
         if (!array || read<Word>(root+0xe0)!=array || part<=array || (part-array)%0x80 ||
             index>=read<Word>(ocf) || read<Word>(part+0x44)!=index || read<Word>(part)!=c.instance.modelPtr)
             return false;
-        const Word type=read<Word>(part+0x38);
-        return type && type<=12 && (0x91e & (1u<<(type-1)))!=0;
+        // 412B96 tests the drive bit first, then 412BB6 tests the
+        // packed OCF flags. +38 is not the callback selection mask.
+        const Word flags=read<Word>(part+0x34);
+        return !(flags&0x20) && (flags&0x91e)!=0;
     } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+bool subsystemAsset(const catalog::Entry& entry,Asset& asset,bool miniature) {
+    for (const auto& kit:catalog::subsystems) if (!strcmp(kit.pak,entry.pak)) {
+        auto* slot=load(kit.packFile,miniature,gpuBudget,kit.pak);
+        if (!slot) return reject(reasons.loadFail);
+        asset={0,{1,0,0,0,1,0,0,0,1},{},&slot->mesh,kit.pak};
+        return true;
+    }
+    return false;
 }
 bool subsystem(Capture& c,const catalog::Entry& entry) {
     Word root,index;
     if (!targetRecord(c,root,index)) return reject(reasons.partInvalid);
-    for (const auto& kit:catalog::subsystems) if (!strcmp(kit.pak,entry.pak)) {
-        auto& i=c.instance;
-        for (Word j=0;j<count;++j)
-            if (contexts[j]==MainWorld && pending[j].viewGen==i.viewGen &&
-                children[j].root==root && children[j].index==index)
-                return pending[j].objectPtr==i.objectPtr && pending[j].modelPtr==i.modelPtr;
-        auto* slot=load(kit.packFile,false,gpuBudget,kit.pak);
-        if (!slot) return reject(reasons.loadFail);
-        i.asset={0,{1,0,0,0,1,0,0,0,1},{},&slot->mesh,kit.pak};
-        const Word before=count;
-        if (!admit(i,MainWorld)) return reject(reasons.admitFail);
-        if (count>before) children[before]={root,index};
-        return true;
+    auto& i=c.instance;
+    for (Word j=0;j<count;++j)
+        if (contexts[j]==MainWorld && pending[j].viewGen==i.viewGen &&
+            children[j].root==root && children[j].index==index)
+            return pending[j].objectPtr==i.objectPtr && pending[j].modelPtr==i.modelPtr;
+    if (!subsystemAsset(entry,i.asset,false)) return false;
+    const Word before=count;
+    if (!admit(i,MainWorld)) return reject(reasons.admitFail);
+    if (count>before) {
+        children[before]={root,index};
+        ++totals.subsystems;
     }
-    return false;
+    return true;
 }
 
 bool assembly(Capture& c,const catalog::Entry& entry) {
@@ -852,6 +871,7 @@ bool assembly(Capture& c,const catalog::Entry& entry) {
     if (!strcmp(m.study->ocf,"SBASE_E.OCF")) i.sector=sectorLight();
     t.accepted=admit(i,Assembly);
     if (!t.accepted) ++reasons.admitFail;
+    else if (i.farZ==1500 && !strcmp(m.study->ocf,"SBASE_M.OCF")) twilightView()=true;
     capitalDrive(c,t,entry);
     return t.accepted;
 }
@@ -864,7 +884,9 @@ bool linkedParts(const Module& root) {
         for (int n=1;(object=read<Word>(object+0xd8))!=0;++n) {
             if (n>=root.study->count || mfd.count==_countof(mfd.children)) return false;
             Capture child{};
-            child.object=root.root;
+            // 411E30 is the alternate MFD routine. The live root keeps
+            // 411D80 at +70 and each child has its own world callback.
+            child.object=object;
             child.descriptor=object+0x18;
             child.instance.modelPtr=read<Word>(object+0x58);
             Module part{};
@@ -887,6 +909,9 @@ bool admitMfd(const Capture& c) {
             for (const auto& v:catalog::variants)
                 if (!strcmp(v.pak,e->pak) && single(v,i.asset,true)) break;
         }
+    } else if (!mfd.linked && targetChild(c)) {
+        Word root,index;
+        if (!targetRecord(c,root,index) || !subsystemAsset(*e,i.asset,true)) return false;
     } else {
         Module module{};
         if (!resolveModule(c,module) || !module.direct || (mfd.linked && !linkedParts(module))) return false;
@@ -1121,7 +1146,7 @@ void capture(Word desc,Word part,Word ebp=0) {
         // Billboard overrides are not joint transforms. Keep the exact
         // captured basis on a live, independently aimed subsystem.
         if (((read<Word>(desc)&4) || (part && (read<Word>(part+0x10)&0x40))) &&
-            !(c.context==MainWorld && targetChild(c)))
+            !((c.context==MainWorld || c.context==TargetMfd) && targetChild(c)))
             i.mat[1]=i.mat[2]=i.mat[3]=i.mat[5]=i.mat[6]=i.mat[7]=0;
         i.cx=read<float>(0x6b082c);
         i.cy=read<float>(0x6b0830);
@@ -1210,6 +1235,7 @@ bool observe(const Registers& r) {
         count=drawn=0;
         ++generation;
         tracked=0;
+        twilightView()=active() && twilightBackground();
         world=true;
         if (cutsceneBudget) beginView();
         c={};
@@ -1484,6 +1510,21 @@ void init(LogicalView view) {
     } catch (...) { shutdown(); }
 }
 
+// Preserve the animated cloud layers on clear sky, including in 4:3.
+// Never let a late fog sheet cover nearer world depth or seed the next sheet.
+CloudDepth::CloudDepth(bool apply):enabled(apply) {
+    if (!enabled) return;
+    ++totals.cloudBatches;
+    glPushAttrib(GL_DEPTH_BUFFER_BIT|GL_VIEWPORT_BIT);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    glDepthMask(GL_FALSE);
+    glDepthRange(1,1);
+}
+CloudDepth::~CloudDepth() {
+    if (enabled) glPopAttrib();
+}
+
 void onFlush() {
     static bool draining=false;
     if (draining) return;
@@ -1541,8 +1582,8 @@ void onFlush() {
             }
             continue;
         }
-        // The shipyard uses the UI camera. Keep the game's current panel
-        // scissor and constrain the projection to the centred 640x480 UI.
+        // The room and its five slots share the flight pitch. Keep
+        // standalone previews and genuine sub-clips in the safe area.
         glPushAttrib(GL_VIEWPORT_BIT|GL_TRANSFORM_BIT|GL_SCISSOR_BIT);
         GLint box[4],clip[4];
         glGetIntegerv(GL_VIEWPORT,box);
@@ -1555,14 +1596,32 @@ void onFlush() {
                 box[k+2]=(std::max)(0,end-box[k]);
             }
         }
+        const auto& layout=presentation::active;
+        const bool wide=layout.wide && presentation::roomSubmitted() && layout.coversSafe(box);
+        const auto pass=layout.full(wide ? presentation::Pass::Wide : presentation::Pass::Safe);
+        const auto& area=pass.viewport;
         glEnable(GL_SCISSOR_TEST);
-        glScissor(box[0],box[1],box[2],box[3]);
-        auto area=presentation::active.safe();
+        if (wide) {
+            if (contexts[drawn]==HangarRoom) {
+                // Glide clears only its safe clip. Discard last frame's wing depth.
+                glPushAttrib(GL_DEPTH_BUFFER_BIT|GL_COLOR_BUFFER_BIT);
+                glDepthMask(GL_TRUE);
+                glClearDepth(1);
+                glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+                glClearColor(0,0,0,1);
+                for (int x:{0,layout.safeX()+layout.safeWidth()}) {
+                    glScissor(x,0,layout.safeX(),area.height);
+                    glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+                }
+                glPopAttrib();
+            }
+            glScissor(0,0,area.width,area.height);
+        } else glScissor(box[0],box[1],box[2],box[3]);
         glViewport(area.x,area.y,area.width,area.height);
         glMatrixMode(GL_PROJECTION);
         glPushMatrix();
         glLoadIdentity();
-        glOrtho(0,640,480,0,-1,0);
+        glOrtho(pass.ortho.left,pass.ortho.right,480,0,-1,0);
         // Keep the room in its original slot ahead of the preview shadows.
         // Each Instance retains its captured room or flyable pose and lens.
         if (contexts[drawn]==HangarRoom) draw(pending[drawn++],true);
@@ -1577,9 +1636,9 @@ void summary(bool detailed=true,bool performance=true) {
     File f(fopen("OpenGLid.log","a"),fclose);
     if (f && performance) cadence::performance().report(f.get());
     if (!detailed) return;
-    if (f) fprintf(f.get(),"Bridge summary: active=%d singles=%u assemblies=%u shipyard=%u hangar=%u suppressed=%u fallback=%u mfd_ok=%u mfd_fallback=%u mfd_rejected=%u culledOffscreen=%u hangarRooms=%u jobs=%u\n",
+    if (f) fprintf(f.get(),"Bridge summary: active=%d singles=%u assemblies=%u shipyard=%u hangar=%u suppressed=%u fallback=%u mfd_ok=%u mfd_fallback=%u mfd_rejected=%u culledOffscreen=%u hangarRooms=%u jobs=%u subsystems=%u cloudBatches=%u\n",
         active(),totals.singles,totals.assemblies,totals.shipyard,totals.hangar,totals.suppressed,totals.fallback,
-        mfd.ok,mfd.fallback,mfd.rejected,totals.culledOffscreen,totals.hangarRooms,totals.jobs);
+        mfd.ok,mfd.fallback,mfd.rejected,totals.culledOffscreen,totals.hangarRooms,totals.jobs,totals.subsystems,totals.cloudBatches);
     if (f) fprintf(f.get(),"Bridge fallback: cbReject=%u partInvalid=%u noAssembly=%u dockProtected=%u loadFail=%u admitFail=%u\n",
         reasons.cbReject,reasons.partInvalid,reasons.noAssembly,reasons.dockProtected,reasons.loadFail,reasons.admitFail);
     if (f) fprintf(f.get(),"Bridge NPC drives: eligible=%u authoritative=%u retailFallback=%u emitters=%u boost=%u capitalRoots=%u\n",
@@ -1616,9 +1675,10 @@ void onSwap() {
     for (auto& slot:cache) slot.pinned=false;
     unpinMfd();
     ++swaps;
-    const bool detailed=tracing && swaps%120==0;
-    if (detailed || swaps%240==0) summary(detailed,swaps%240==0);
+    const bool detailed=swaps%240==0 || (tracing && swaps%120==0);
+    if (detailed) summary(true,swaps%240==0);
     mfdScope()=false;
+    twilightView()=false;
     claimed=world=false;
 }
 void shutdown() {

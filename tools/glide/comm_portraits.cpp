@@ -3,6 +3,7 @@
 #include "comm_portraits.h"
 #include "portrait_keys.h"
 #include "scene.h"
+#include <cstdio>
 
 namespace comm_portraits {
 namespace {
@@ -17,6 +18,15 @@ static_assert(sizeof(Record)==8, "PRT1 layout");
 streamed_plates::Cache<Record,portrait_keys::slots,6> cache = {};
 GLuint radio=0;
 bool attempted=false;
+struct Counts { unsigned frames,matched,shown,fallback,grain; };
+Counts counts{};
+void report() {
+    FILE* log=nullptr;
+    if (fopen_s(&log,"OpenGLid.log","a")) return;
+    fprintf(log,"Portraits: matched=%u shown=%u fallback=%u grain=%u\n",
+             counts.matched,counts.shown,counts.fallback,counts.grain);
+    fclose(log);
+}
 constexpr char vertex[]=R"glsl(#version 120
 void main() {
     gl_Position=ftransform();
@@ -106,15 +116,26 @@ bool draw(const materials::Key& key,const TVertexStruct* vertices,long count,
     instruments::Rect box;
     if (!instruments::rectangle(vertices,box,Glide.WindowWidth)) return false;
     const bool speaking=box.at(492,20,128,128) && colors;
+    auto speak=[&](unsigned slot) {
+        ++counts.matched;
+        const bool shown=additive && transmission(slot,vertices,colors,uv);
+        if (shown) ++counts.shown;
+        if (shown && radio) ++counts.grain;
+        else ++counts.fallback;
+        return shown;
+    };
     for (const auto& entry:portrait_keys::keys) {
         if (entry.tag!=key.tag) continue;
         // Source quartets precede Jake and the F-still aliases.
         if (speaking && &entry < portrait_keys::keys+portrait_keys::slots-1)
-            return additive && transmission(entry.slot,vertices,colors,uv);
+            return speak(entry.slot);
         return cache.draw(entry.slot,box,"LabPortraits.pack","PRT1");
     }
-    if (speaking && additive) for (const auto& alias:portrait_keys::aliases)
-        if (alias.tag==key.tag) return transmission(alias.slot,vertices,colors,uv);
+    if (speaking && additive) {
+        for (const auto& alias:portrait_keys::aliases)
+            if (alias.tag==key.tag) return speak(alias.slot);
+        ++counts.fallback;
+    }
     return false;
 }
 
@@ -122,7 +143,13 @@ bool draw(const materials::Key& key,const TVertexStruct* vertices,long count) {
     return draw(key,vertices,count,nullptr,nullptr,false);
 }
 
+void present() {
+    if (++counts.frames%240==0) report();
+}
+
 void release() {
+    report();
+    counts={};
     if (radio) scene::api.deleteProgram(radio);
     radio=0;
     attempted=false;

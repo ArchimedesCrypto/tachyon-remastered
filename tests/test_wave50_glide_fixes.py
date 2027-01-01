@@ -102,7 +102,8 @@ BRIDGE = HOST.split("    for (const auto& a:catalog::assemblies)")[0] + r"""
         return queue(d);
     };
     send(Scene); CHECK(!childDraw());
-    put(part+0x38,2); put(d,4); CHECK(!childDraw() && !count);
+    put(part+0x34,0x22); CHECK(!childDraw());
+    put(part+0x34,2); put(d,4); CHECK(!childDraw() && !count);
     CHECK(CopyFileA("LabShape.pack","Lab_cap_turret_single.pack",true));
     CHECK(childDraw() && childDraw() && count==1);
     CHECK(!memcmp(pending[0].mat,basis,sizeof basis) && pending[0].pos[0]*65536==65537);
@@ -232,6 +233,9 @@ PANELS = r"""
     }
     comm_portraits::radio=radioProgram;
     colors[1].ca=1; assert(!speak());
+    const auto& counts=comm_portraits::counts;
+    assert(counts.matched==4 && counts.shown==3 && counts.grain==2 && counts.fallback==2);
+    for (int j=0;j<240;++j) comm_portraits::present();
     comm_portraits::release();
     contracts::release();
 """
@@ -266,3 +270,5 @@ class Live(unittest.TestCase):
             (root / "LabPortraits.pack").write_bytes(portraits.pack())
             (root / "LabBrief11.pack").write_bytes(dict(briefings.available())[11])
             subprocess.run([exe], cwd=root, check=True, timeout=90)
+            log = (root / "OpenGLid.log").read_text()
+            self.assertEqual(log.count("Portraits: matched=4 shown=3 fallback=2 grain=2"), 2)
