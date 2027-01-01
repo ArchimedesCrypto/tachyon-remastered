@@ -12,6 +12,32 @@ from zipfile import ZipFile
 from tools.lab import tour
 
 
+# JOB stem, symbol, retail ID, destination override and required completions.
+JOBS = {
+    "EARTH": ("EARTH00", "MISSION_6", 1007, 7, ()),
+    "NEUTRAL": ("NEUTRA13", "I01", 4000, 6, ()),
+    "GALSPAN": ("GALSPA07", "R54", 4053, None, ("GC01",)),
+    "BORA": ("BORA07", "R50", 4049, None, ("BC01",)),
+    "FRONTIER": ("FRONTI24", "R52", 4051, None, ("GC02",)),
+    "MYSTERY": ("MYSTER08", "R60", 4059, None, ("BC04",)),
+    "BDISPUTE": ("DISPUT10", "R64", 4063, None, ("BC06", "BC07")),
+    "GDISPUTE": ("DISPUT08", "R55", 4054, None, ("GC041",)),
+}
+UNLOCKS = {
+    "GC01": ("NEUTRAL_REGION", 0xE28),
+    "BC01": ("NEUTRAL_REGION", 0xE18),
+    "GC02": ("NEUTRAL_REGION", 0xE30),
+    "BC04": ("BORA_REGION", 0x2774),
+    "BC06": ("BORA_REGION", 0x277C),
+    "BC07": ("MYSTERY_REGION", 0x40E4),
+    "GC041": ("GALSPAN_REGION", 0x1AC8),
+}
+
+
+def region_for(base):
+    return "DISPUTED" if base in ("BDISPUTE", "GDISPUTE") else base
+
+
 def config(sections):
     strings = {}
 
@@ -39,23 +65,24 @@ def config(sections):
     return header + body
 
 
-def fixture(path):
+def fixture(path, earth_job="MISSION_6"):
     # Deliberately change category positions, enum values and field offsets.
     enums = {
         "STARBASES": [stop.base for stop in tour.BASES],
-        "REGION_NAMES": ["EARTH", "DISPUTED"],
+        "REGION_NAMES": ["DISPUTED", "EARTH", "NEUTRAL", "GALSPAN", "BORA", "FRONTIER", "MYSTERY"],
         "SHIP_TYPE": ["GALSPAN_ORION", "GALSPAN_PEGASUS"],
         "BOOL": ["FALSE", "TRUE"],
-        "OWNED": ["HAS"],
-        "JOB": ["NO_JOB"],
+        "OWNED": ["NONE", "HAS"],
+        "JOBS": ["NO_JOB", *(job[1] for job in JOBS.values())],
+        "PLAYER_SIDE": ["AGT", "BORA"],
         "GATE_STATE": ["CLOSED", "GATE_OPEN"],
-        "GATE_VISIT_STATE": ["TRUE"],
+        "GATE_VISIT_STATE": ["FALSE", "TRUE"],
         "CARD": ["TARGET_LEAD_PIP", "SHIELD_INCREASE", "AFTERBURNER"],
         "STATE": ["MOUNTED"],
         "WEAPON": ["GALSPAN_LIGHT_LASER"],
     }
     main = {
-        "CURRENT_JOB": "JOB",
+        "CURRENT_JOB": "JOBS",
         "CURRENT_SECTOR": None,
         "CURRENT_REGION": "REGION_NAMES",
         "DESTINATION_REGION": "REGION_NAMES",
@@ -64,6 +91,11 @@ def fixture(path):
         "CREDITS": None,
         "CURRENT_SHIP": "SHIP_TYPE",
         "STARBASE": "STARBASES",
+        "JOB_REGION": "REGION_NAMES",
+        "CAMPAIGN_MISSION": "BOOL",
+        "PLAYER_SIDE": "PLAYER_SIDE",
+        "JOB_COMPLETED": "JOBS",
+        "CURRENT_EMPLOYER": None,
     }
     ship = {"STARBASE": "STARBASES", "MOUNT_1": "WEAPON"}
     for i in (1, 2, 9):
@@ -79,8 +111,18 @@ def fixture(path):
         "PLAYER_MOUNTED_WEAPONS": dict.fromkeys(enums["WEAPON"], "OWNED"),
         "PLAYER_HARDWARE": dict.fromkeys(enums["CARD"]),
         "PLAYER_MOUNTED_HARDWARE": dict.fromkeys(enums["CARD"], "OWNED"),
-        "EARTH_REGION": {"LOAD_INTRO": "BOOL", "STATUS": "GATE_STATE", "SEEN": "GATE_VISIT_STATE"},
+        **{region + "_REGION": {} for region in enums["REGION_NAMES"]},
     }
+    groups["EARTH_REGION"]["LOAD_INTRO"] = "BOOL"
+    for i in range(1, 177):
+        groups["NEUTRAL_REGION"][f"GATE_{i:02}A_STATUS"] = "GATE_STATE"
+        groups["NEUTRAL_REGION"][f"GATE_{i:02}A_VISITED"] = "GATE_VISIT_STATE"
+    for key, (group, _) in UNLOCKS.items():
+        groups[group][key + "_COMPLETE"] = "BOOL"
+    for base, (_, symbol, _, _, _) in JOBS.items():
+        group = groups[region_for(base) + "_REGION"]
+        group[symbol + "_STATUS"] = None
+        group[symbol + "_COMPLETE"] = "BOOL"
     definitions = {
         "equate_categories": [("CATEGORY", name) for name in enums],
         "var_categories": [("CATEGORY", name, i) for i, name in enumerate(groups)],
@@ -101,6 +143,7 @@ def fixture(path):
                     ("VAR", tour.MAIN, "credits", 111),
                     ("VAR", tour.MAIN, "credits", 222),
                     ("VAR", tour.MAIN, "current_ship", "galspan_pegasus"),
+                    ("VAR", tour.MAIN, "campaign_mission", "true"),
                     ("VAR", "earth_region", "obsolete", "closed"),
                 ]
             }
@@ -117,7 +160,27 @@ def fixture(path):
         "FRON01": ["ATLANTIC_CASINO_STATION"],
     }
     for stop in tour.BASES:
-        region = "DISPUTED" if stop.quadrant.startswith("DISP") else "EARTH"
+        region = region_for(stop.base)
+        group = region + "_REGION"
+        stem, symbol, _, destination, _ = JOBS[stop.base]
+        rows = [
+            ("STATUS_VAR", group, symbol + "_STATUS"),
+            ("VAR_ACCEPT", tour.MAIN, "CURRENT_JOB", earth_job if region == "EARTH" else symbol),
+            ("VAR_ACCEPT", tour.MAIN, "CAMPAIGN_MISSION", "FALSE"),
+            ("VAR_COMPLETE", group, symbol + "_COMPLETE", "TRUE"),
+            ("VAR_RESET", tour.MAIN, "CURRENT_JOB", "NO_JOB"),
+            ("VAR_RETURN", group, symbol + "_STATUS", 1),
+        ]
+        if destination is not None:
+            rows.extend(
+                [
+                    ("VAR_ACCEPT", tour.MAIN, "DESTINATION_REGION", region),
+                    ("VAR_ACCEPT", tour.MAIN, "DESTINATION_SECTOR", destination),
+                ]
+            )
+        if region == "NEUTRAL":
+            rows.append(("VAR_ACCEPT", group, "GATE_06A_VISITED", "TRUE"))
+        entries[stem + ".JOB"] = config({"MAIN": rows})
         entries[stop.base + ".BAS"] = config(
             {"ingame": [("region", region), ("base_quadrant", stop.quadrant + ".spx")]}
         )
@@ -148,6 +211,37 @@ def unpack_save(case, data, schema):
         pos += stride
     case.assertEqual(pos, len(data))
     return groups
+
+
+def check_pilot(case, schema, groups, stop):
+    def value(group, key):
+        return groups[schema.groups[group]][schema.fields[group][key].index]
+
+    _, symbol, _, destination, prerequisites = JOBS[stop.base]
+    region = region_for(stop.base)
+    sector = int(stop.quadrant[-2:]) - 1
+    for key in ("JOB_REGION", "CURRENT_REGION", "DESTINATION_REGION"):
+        case.assertEqual(value(tour.MAIN, key), schema.enums["REGION_NAMES"][region])
+    case.assertEqual(value(tour.MAIN, "CURRENT_SECTOR"), sector)
+    case.assertEqual(value(tour.MAIN, "DESTINATION_SECTOR"), sector if destination is None else destination)
+    case.assertEqual(value(tour.MAIN, "CURRENT_JOB"), schema.enums["JOBS"][symbol])
+    for key in ("PLAYER_SIDE", "JOB_COMPLETED", "CURRENT_EMPLOYER", "CAMPAIGN_MISSION"):
+        case.assertEqual(value(tour.MAIN, key), 0, key)
+    for suffix in ("_STATUS", "_COMPLETE"):
+        case.assertEqual(value(region + "_REGION", symbol + suffix), 0)
+    for key, (group, _) in UNLOCKS.items():
+        case.assertEqual(value(group, key + "_COMPLETE"), int(key in prerequisites), key)
+    ship = schema.enums["SHIP_TYPE"][stop.ship]
+    case.assertEqual(value("PLAYER_SHIPS", stop.ship), 1)
+    case.assertEqual(value(f"SHIP_{ship:02}_DATA", "STARBASE"), schema.enums["STARBASES"][stop.base])
+    for enum, state in (("GATE_STATE", "GATE_OPEN"), ("GATE_VISIT_STATE", "TRUE")):
+        gates = [
+            value(group, key)
+            for group, fields in schema.fields.items()
+            for key, field in fields.items()
+            if field.enum == enum
+        ]
+        case.assertEqual(gates, [schema.enums[enum][state]] * 176)
 
 
 class TourTests(unittest.TestCase):
@@ -194,6 +288,11 @@ class TourTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 tour.load(self.archive)
 
+    def test_wrong_accepted_job(self):
+        fixture(self.archive, earth_job="I01")
+        with self.assertRaisesRegex(ValueError, "Unexpected CURRENT_JOB for EARTH00"):
+            tour.load(self.archive)
+
     def check_pack(self, mode):
         with redirect_stdout(StringIO()):
             tour.main(
@@ -222,7 +321,7 @@ class TourTests(unittest.TestCase):
             self.assertEqual(groups[2][16], schema.enums["STARBASES"][stop.base])
             self.assertEqual(groups[2][10], 1)
             self.assertEqual(groups[2][14], int(stop.ship.endswith("PEGASUS")))
-            self.assertEqual(groups[-1][2], 1)
+            check_pilot(self, schema, groups, stop)
         with ZipFile(self.zip) as archive:
             self.assertEqual(set(archive.namelist()), expected)
             for name in expected:
@@ -311,30 +410,32 @@ class RetailTests(unittest.TestCase):
             ],
             [1, 2, 3, 8, 12, 13],
         )
-        for stop, base, region, sector in zip(
-            tour.stops("isolated").values(),
-            (0, 1, 2, 3, 4, 5, 8, 7, 0, 4),
-            (0, 1, 2, 3, 4, 5, 6, 6, 0, 4),
-            (2, 0, 0, 0, 0, 0, 0, 7, 2, 0),
+        for mode, bases in (
+            ("isolated", (0, 1, 2, 3, 4, 5, 8, 7, 0, 4)),
+            ("coexist", (None, 0, 1, 2, 3, 4, 5, 8, 7, 4)),
         ):
-            groups = unpack_save(self, pack.save(stop), schema)
-            main = groups[0]
-            self.assertEqual(main[1:5], (schema.enums["SHIP_TYPE"][stop.ship], 999999, base, 0))
-            self.assertEqual(main[8], 1)
-            self.assertEqual(main[10:14], (region, sector, region, sector))
-            self.assertEqual(groups[22][schema.fields["PLAYER_SHIPS"][stop.ship].index], 1)
-            self.assertEqual(groups[2][1], 1)
-            self.assertEqual((groups[4][1], groups[4][3], groups[4][19]), (1, 1, 1))
-            self.assertEqual(groups[9][1:4], (65536, 65536, 65536))
-            ship = groups[23 + main[1]]
-            self.assertEqual((ship[0], ship[2]), (base, 1))
-            self.assertEqual(ship[18:22], (1, 1, 19, 1))
-            self.assertEqual(ship[34:36], (3, 1))
-            for enum, state in (("GATE_STATE", 0), ("GATE_VISIT_STATE", 1)):
-                gates = [
-                    groups[schema.groups[g]][f.index]
-                    for g, fields in schema.fields.items()
-                    for f in fields.values()
-                    if f.enum == enum
-                ]
-                self.assertEqual(gates, [state] * 176)
+            for slot, stop in tour.stops(mode).items():
+                with self.subTest(mode=mode, slot=slot, pilot=stop.pilot):
+                    data = pack.save(stop)
+                    groups = unpack_save(self, data, schema)
+                    check_pilot(self, schema, groups, stop)
+                    main = groups[0]
+                    base = bases[slot]
+                    self.assertEqual(main[1:4], (schema.enums["SHIP_TYPE"][stop.ship], 999999, base))
+                    _, _, job_id, destination, prerequisites = JOBS[stop.base]
+                    region = min(base, 6)
+                    sector = 2 if base == 0 else 7 if base == 7 else 0
+                    self.assertEqual(main[4:7], (job_id, 0, region))
+                    self.assertEqual(main[8:10], (1, 0))
+                    self.assertEqual(main[10:14], (region, destination or sector, region, sector))
+                    for key, (_, offset) in UNLOCKS.items():
+                        self.assertEqual(
+                            struct.unpack_from("<I", data, offset)[0], int(key in prerequisites)
+                        )
+                    self.assertEqual(groups[2][1], 1)
+                    self.assertEqual((groups[4][1], groups[4][3], groups[4][19]), (1, 1, 1))
+                    self.assertEqual(groups[9][1:4], (65536, 65536, 65536))
+                    ship = groups[23 + main[1]]
+                    self.assertEqual((ship[0], ship[2]), (base, 1))
+                    self.assertEqual(ship[18:22], (1, 1, 19, 1))
+                    self.assertEqual(ship[34:36], (3, 1))

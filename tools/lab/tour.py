@@ -51,6 +51,23 @@ GATES = Stop(
     "QA_GATES", "FRONTIER", "SBASE_F", "FRON01", "New Vegas / Relay and Mega Gates", "GALSPAN_PEGASUS"
 )
 
+# JOB file, expected JOBS symbol and minimal campaign flags for an eligible offer.
+# The Pegasus pilots use the same contracts as their home bases.
+CONTRACTS = {
+    "EARTH": ("EARTH00.JOB", "MISSION_6", ()),
+    "NEUTRAL": ("NEUTRA13.JOB", "I01", ()),
+    "GALSPAN": ("GALSPA07.JOB", "R54", (("NEUTRAL_REGION", "GC01_COMPLETE"),)),
+    "BORA": ("BORA07.JOB", "R50", (("NEUTRAL_REGION", "BC01_COMPLETE"),)),
+    "FRONTIER": ("FRONTI24.JOB", "R52", (("NEUTRAL_REGION", "GC02_COMPLETE"),)),
+    "MYSTERY": ("MYSTER08.JOB", "R60", (("BORA_REGION", "BC04_COMPLETE"),)),
+    "BDISPUTE": (
+        "DISPUT10.JOB",
+        "R64",
+        (("BORA_REGION", "BC06_COMPLETE"), ("MYSTERY_REGION", "BC07_COMPLETE")),
+    ),
+    "GDISPUTE": ("DISPUT08.JOB", "R55", (("GALSPAN_REGION", "GC041_COMPLETE"),)),
+}
+
 
 def stops(mode):
     if mode == "isolated":
@@ -188,10 +205,17 @@ def save_bytes(values):
     return struct.pack("<II", 8 + len(body), len(values)) + body
 
 
+@dataclass(frozen=True)
+class Job:
+    status_group: str
+    accept: tuple[tuple[str, str, str | int], ...]
+
+
 @dataclass
 class Tour:
     schema: Schema
     locations: dict[str, tuple[str, int]]
+    jobs: dict[str, Job]
 
     def save(self, stop):
         schema = self.schema
@@ -232,6 +256,17 @@ class Tour:
                     set_value(group, key, "GATE_OPEN")
                 elif field.enum == "GATE_VISIT_STATE":
                     set_value(group, key, "TRUE")
+
+        # 479440 derives JOB_REGION from STATUS_VAR before applying VAR_ACCEPT.
+        filename, expected, prerequisites = CONTRACTS[stop.base]
+        job = self.jobs[stop.base]
+        for group, key in prerequisites:
+            set_value(group, key, "TRUE")
+        set_value(MAIN, "JOB_REGION", job.status_group.removesuffix("_REGION"))
+        for group, key, value in job.accept:
+            set_value(group, key, value)
+        current = values[schema.groups[MAIN]][schema.fields[MAIN]["CURRENT_JOB"].index]
+        require(current == schema.enums["JOBS"][expected], f"Unexpected CURRENT_JOB for {filename}")
         return save_bytes(values)
 
 
@@ -246,6 +281,7 @@ def load(path):
                     f"Missing variables for {enum}",
                 )
             locations = {}
+            jobs = {}
             for stop in BASES:
                 # 435D10 resolves the enum to a BAS. Disputed bases share one region.
                 game = dict(cbin(entries[stop.base + ".BAS"])["INGAME"])
@@ -270,6 +306,19 @@ def load(path):
                 label = b"QUAD_" + stop.quadrant[-2:].encode("ascii")
                 require(len(names) == count and names.count(label) == 1, f"Invalid quadrant for {spx}")
                 locations[stop.base] = region, names.index(label)
+
+                filename, _, _ = CONTRACTS[stop.base]
+                rows = cbin(entries[filename])["MAIN"]
+                status = [row for row in rows if row[0] == "STATUS_VAR"]
+                require(len(status) == 1, f"Expected one STATUS_VAR for {filename}")
+                _, status_group, status_key = status[0]
+                require(
+                    status_group == region + "_REGION" and status_key in schema.fields[status_group],
+                    f"Invalid STATUS_VAR for {filename}",
+                )
+                jobs[stop.base] = Job(
+                    status_group, tuple(tuple(args) for tag, *args in rows if tag == "VAR_ACCEPT")
+                )
             for destination, kind in (
                 ("EARTH02", "MIRA_VISTA_SHIPYARD"),
                 ("EARTH04", "GANYMEDE_STATION"),
@@ -280,7 +329,7 @@ def load(path):
                 require(
                     kind in sector(entries[destination + ".SPX"])[0], f"Missing {kind} in {destination}"
                 )
-            tour = Tour(schema, locations)
+            tour = Tour(schema, locations, jobs)
             for stop in stops("isolated").values():
                 tour.save(stop)
             return tour
@@ -316,8 +365,10 @@ Continue to the Neptune gate (EARTH05). Start the gate tour at New Vegas
 in FRON01, near Atlantic Casino. Try the regional Relay and Mega Gates.
 All defined gates start open and visited. Mission scripts may change them.
 
-Choose Play, check the hangar and 999,999 credits, then launch. Switch to F2
-for an exterior pass, target the starbase and press A for autopilot landing.
+Each pilot starts with a local contract accepted. Choose Play, check the
+hangar and 999,999 credits, then launch. Before taking a gate, switch to F2,
+target the local starbase and press A for autopilot landing. Check the
+contract again after landing.
 In flight press Numpad 7, enter im a cheater and press Enter. Repeat with
 say ahh for gates. Other cheats to try are ragtag, boom stick and quickening.
 """.encode("ascii")
