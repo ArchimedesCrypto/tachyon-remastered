@@ -15,6 +15,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.studio import ocf_bora_fleet as mounts
 from tools.studio import ocf_probe as probe
 from tools.studio.ocf_bora_fleet import PRIVATE, ROOT, folder, pack, render
 from tools.studio.parts import Kit
@@ -41,7 +42,7 @@ def reference(entries, key, textured=False):
     actual = dict(probe.config(entries[des])["MAIN"])["OCF_FILE"][0].upper()
     if actual != ocf:
         raise ValueError(f"{des} references {actual}, expected {ocf}")
-    return probe.assemble(entries, actual, textured)
+    return mounts.assembly(entries, actual, textured)
 
 
 class Slip(Kit):
@@ -345,44 +346,6 @@ class Slip(Kit):
                 (at + s * t * 0.7, y - height * 0.12, z + length * (i - 2) * 0.18),
                 (t * 0.6, height * 0.42, length * 0.09),
             )
-
-    def fittings(self, parts):
-        """Original turrets and generators inside the measured equipment envelopes."""
-        for part in parts.values():
-            tris = probe.triangles({0: part})
-            if not len(tris):
-                continue
-            low, high = tris.min((0, 1)), tris.max((0, 1))
-            dims, pivot = high - low, (low + high) / 2
-            if max(dims) > 32:
-                continue
-            axis, up = int(dims.argmax()), int(dims.argmin())
-            across = 3 - axis - up
-            if "GEN" in part["key"]:
-                self.group = "Generators"
-                self.box(BLUE, pivot, dims, min(dims) * 0.1)
-                for i in range(3 if self.fine else 0):
-                    size, at = dims * 1.02, pivot.copy()
-                    at[axis] += dims[axis] * (i - 1) * 0.3
-                    size[axis] = dims[axis] * 0.1
-                    size[across] *= 0.8
-                    self.box(WHITE, at, size)
-                continue
-            self.group = "Point defence"
-            # The barrel tips carry most of the vertices in these envelopes.
-            way = 1 if pivot[axis] < tris[:, :, axis].mean() else -1
-            mount, size = pivot.copy(), dims.copy()
-            mount[axis] -= way * dims[axis] * 0.24
-            size[axis] *= 0.5
-            size[up] *= 0.55
-            self.box(ALLOY, mount, size, min(size) * 0.12)
-            radius = min(size[axis], size[across]) * 0.4
-            self.drum(HULL, mount, radius, dims[up] * 0.98, "xyz"[up], count=18)
-            for s in (-1, 1):
-                barrel = pivot.copy()
-                barrel[axis] += way * dims[axis] * 0.22
-                barrel[across] += s * dims[across] * 0.14
-                self.drum(DARK, barrel, dims[up] * 0.09, dims[axis] * 0.56, "xyz"[axis], count=12)
 
     def fit(self, ref):
         """Calibrate both LODs independently to the visible OCF limits."""
@@ -1105,8 +1068,7 @@ def build(key, parts, fine):
     shape, pitch = SHAPES[key]
     k = Slip(fine, pitch)
     shape(k)
-    k.fittings(parts)
-    return k.fit(probe.triangles(parts))
+    return mounts.finish_hull(k, key, parts)
 
 
 def dress(paints):

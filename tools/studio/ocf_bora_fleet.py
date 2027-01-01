@@ -48,7 +48,126 @@ def reference(entries, key, textured=False):
     actual = dict(probe.config(entries[des])["MAIN"])["OCF_FILE"][0].upper()
     if actual != ocf:
         raise ValueError(f"{des} references {actual}, expected {ocf}")
-    return probe.assemble(entries, actual, textured)
+    return assembly(entries, actual, textured)
+
+
+# Alias strings differ across fleets. A type-zero FRIGTWR or beam is structural.
+LIVE_PAKS = {
+    2: {"FRGTRT", "FRGTRTD", "FRGTRTBA", "FRGTRTBC", "FRGTRTBD"},
+    4: {"WGENTR"},
+    5: {"SGENTR"},
+    9: {"GENRTR"},
+    12: {"FRIGTWR"},
+}
+
+
+def assembly(entries, ocf, textured=False):
+    parts = probe.assemble(entries, ocf, textured)
+    names = {
+        key.upper(): Path(file).stem.upper()
+        for _, (key, file, *_) in probe.config(entries[ocf])["PAKS"]
+    }
+    for part in parts.values():
+        part["pak"] = names[part["key"]]
+    return parts
+
+
+def live(part):
+    return part.get("pak") in LIVE_PAKS.get(
+        part.get("fields", {}).get("TYPE", [0])[0], ()
+    )
+
+
+# Some r01 limits were set by removable equipment. Carry those same survey
+# planes on tapered navigation aerials away from the mounts, so the existing
+# fit leaves *every* structural vertex in place. Axis, root, far and near tip.
+AERIALS = {
+    "bora_carrier": [
+        ("x", (-406, -96, -385), -414.740868, -414.909719),
+        ("x", (406, -96, -385), 414.123955, 414.292806),
+        ("y", (239, -116, -333), -126.531372, -126.700224),
+        ("z", (20, 56, -749), -753.193876, -753.395849),
+        ("z", (10, 86, 756), 762.105695, 762.307669),
+    ],
+    "bora_cruiser": [
+        ("x", (-102, -10, -231), -109.718658, -109.887510),
+        ("x", (102, -10, -231), 112.031952, 112.200804),
+    ],
+    "bora_destroyer": [
+        ("y", (-144, -102, -80), -110.194960, -110.378429),
+        ("z", (14, 47, -470), -477.540937, -477.709789),
+    ],
+    "bora_frigate": [
+        ("z", (19, 6, -304), -308.796933, -308.965784),
+        ("z", (15, -8, 306), 312.137099, 312.170735),
+    ],
+    "bora_minelayer": [
+        ("x", (-129, -16, 55), -137.943306, -138.126775),
+        ("x", (129, 4, 71), 138.297524, 138.480993),
+        ("z", (-27, -6, 322), 330.051590, 331.514605),
+    ],
+    "galspan_carrier": [
+        ("x", (-364, 18, -28), -373.054678, -373.054678),
+        ("x", (374, -5, -40), 385.341346, 385.341346),
+        ("y", (34, -188, -104), -198.400764, -198.400764),
+        ("y", (-10, 57, -423), 67.385580, 67.385580),
+    ],
+    "galspan_destroyer": [("y", (9, 90, 210), 99.696463, 99.696463)],
+    "ibis": [("z", (-28, 36, -352), -369.395721, -369.395721)],
+    "galspan_miner": [("y", (-2, 28, 45), 35.237831, 35.237831)],
+    "light_freighter": [("y", (0, 5.6, 33), 6.573157, 6.573157)],
+    "heavy_freighter": [("y", (1, -13, -43), -16.047336, -16.047336)],
+    "tycho_brahe": [("y", (9, 46, -18), 70.4, 70.4)],
+    "deliverance": [
+        ("z", (32, 1, -306), -308.796933, -308.965784),
+        ("z", (16, 0, 304), 312.137099, 312.170735),
+    ],
+    "star_patrol_capital": [
+        ("y", (20, -115, -600), -120.942964, -121.779761),
+        ("z", (16, 58, -661), -667.430161, -667.915613),
+        ("z", (-1, -21, 663), 670.874402, 671.662376),
+    ],
+    "valiant_fighter": [("z", (30, 1, -304), -313.588739, -313.524375)],
+}
+
+
+def sockets(kit, parts, paint=DARK, scale=1):
+    """Low collars in the child's frame, independent of the hull's CAD fit."""
+    kit.group = "Mounting sockets"
+    children = [p for p in parts.values() if live(p)]
+    anchors = np.array([p["sockets"][p["fields"]["ATTACH"][2]] for p in children])
+    for part, at in zip(children, anchors):
+        # EDDIE and BORCRUIS have coincident attachments. Leave shared seats bare.
+        if np.count_nonzero(np.linalg.norm(anchors - at, axis=1) < 0.01) > 1:
+            continue
+        # All nine families bolt down along local -Y. The deepest foot
+        # extends 0.039 below its attach point. Leave another .041 clear.
+        radius = {2: 2.55, 4: 3.2, 5: 2.35, 9: 4.7, 12: 1.05}[part["fields"]["TYPE"][0]]
+        pad = Kit(kit.fine)
+        pad.drum(paint, (0, -0.16, 0), radius, 0.16, "y", count=12)
+        (body,) = pad.bodies.values()
+        points = np.array(body.points) @ part["matrix"].T + at
+        Kit.raw(
+            kit, paint, (points[:, [0, 2, 1]] * [1, -1, 1] / scale).tolist(), body.faces
+        )
+
+
+def finish_hull(kit, key, parts, paint=DARK):
+    kit.group = "Navigation aerials"
+    for axis, root, far, near in AERIALS.get(key, ()):
+        length = (near if kit.fine else far) - root["xyz".index(axis)]
+        radius = min(0.8, abs(length) * 0.15)
+        kit.lathe(
+            IRON,
+            root,
+            axis,
+            [(0, radius), (length, radius * 0.15)],
+            count=8,
+            loop=False,
+        )
+    kit.fit(probe.triangles(parts))
+    sockets(kit, parts, paint)
+    return kit
 
 
 class Yard(Kit):
@@ -226,41 +345,18 @@ class Yard(Kit):
                 self.box("Signal", (x + i * 0.21 * w, y, z + 0.51 * w), (0.14 * w, 0.043 * w, 0.04 * w))
 
     def fittings(self, parts):
-        """Replace each small attached assembly with a new gun or service pod."""
+        """The destroyer's type-zero survey mast remains part of the hull."""
         for part in parts.values():
-            tris = probe.triangles({0: part})
-            if not len(tris):
+            if part["key"] != "BDTOWER" or part["fields"]["TYPE"] != [0]:
                 continue
+            tris = probe.triangles({0: part})
             low, high = tris.min((0, 1)), tris.max((0, 1))
             dims = high - low
-            if max(dims) > 35:
-                continue
-            pivot = (low + high) / 2
-            if "TOWER" in part["key"]:
-                self.group = "Sensor mast"
-                x, y, z = pivot
-                self.drum(IRON, (x, y - 5, z), 1.3, dims[1] + 10, "y", count=12)
-                self.box(LIGHT, (x, y, z), (dims[0], 1.8, dims[2]))
-                self.box("Signal", (x, high[1] - 1, z), (2, 2, 2))
-                continue
-            axis = int(dims.argmax())
-            up = int(dims.argmin())
-            across = 3 - axis - up
-            size = dims.copy()
-            size[axis] *= 0.48
-            # The cradle occupies the thicker end of the assembly.
-            direction = np.sign(pivot[axis] - tris[:, :, axis].mean())
-            centre = pivot.copy()
-            centre[axis] -= direction * dims[axis] * 0.26
-            self.group = "Point defence"
-            self.box(IRON, centre, size, min(size) * 0.14)
-            for s in (-1, 1):
-                barrel = pivot.copy()
-                barrel[axis] += direction * dims[axis] * 0.22
-                barrel[across] += s * dims[across] * 0.21
-                self.drum(DARK, barrel, min(size) * 0.145, dims[axis] * 0.56, "xyz"[axis], count=12)
-            if self.fine:
-                self.drum(GOLD, centre, dims[across] * 0.42, dims[up] * 1.06, "xyz"[up], count=12)
+            x, y, z = (high + low) / 2
+            self.group = "Sensor mast"
+            self.drum(IRON, (x, y - 5, z), 1.3, dims[1] + 10, "y", count=12)
+            self.box(LIGHT, (x, y, z), (dims[0], 1.8, dims[2]))
+            self.box("Signal", (x, high[1] - 1, z), (2, 2, 2))
 
     def fit(self, ref):
         """Calibrate both LODs independently to the visible OCF limits."""
@@ -831,7 +927,7 @@ def build(key, parts, fine):
     k = Yard(fine, pitch)
     shape(k)
     k.fittings(parts)
-    return k.fit(probe.triangles(parts))
+    return finish_hull(k, key, parts)
 
 
 def dress(paints):

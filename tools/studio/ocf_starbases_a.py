@@ -63,10 +63,10 @@ def flight_deck(k):
     k.box("Deck", (0, -16.4, -57.5), (78, 4, 475))
     k.box("Deck", (0, 33, -74), (78, 4, 440))
     for s in (-1, 1):
-        k.box("Ink", (s * 42, 8, -74), (6, 50, 440))
-        k.box("Brass", (s * 19, -14.37, -14), (0.32, 0.08, 386))
+        k.box("Wall", (s * 42, 8, -74), (6, 50, 440))
+        k.box("Slot", (s * 19, -14.37, -14), (0.32, 0.08, 386))
         k.box("Ceramic", (s * 18.4, -14.37, -14), (0.12, 0.08, 386))
-        k.box("Ink", (s * 29, -14.37, -14), (2.5, 0.08, 386))
+        k.box("Slot", (s * 29, -14.37, -14), (2.5, 0.08, 386))
         for j in range(20):
             z = 169 - j * 19
             k.box("Drive", (s * 32, -14.34, z), (0.85, 0.14, 5))
@@ -76,7 +76,7 @@ def flight_deck(k):
             for i in range(5):
                 a = z - 8 + i * 3.8
                 k.beam(
-                    "Brass",
+                    "Ceramic",
                     (s * 27.98, -14.31, a),
                     (s * 30.02, -14.31, a + 1.5),
                     0.06,
@@ -87,26 +87,26 @@ def flight_deck(k):
                 continue
             # A recessed service hatch between paired diagonal braces.
             x = s * 37
-            k.box("Titanium", (s * 38.6, 0, z), (1, 29, 17.8))
+            k.box("Wall", (s * 38.6, 0, z), (1, 29, 17.8))
             k.box("Ink", (s * 37.9, -1, z), (0.6, 13, 10))
             for i in range(9):
-                k.box("Deck", (s * 37.55, -6 + i * 1.25, z), (0.32, 0.92, 9.6))
+                k.box("Wall", (s * 37.55, -6 + i * 1.25, z), (0.32, 0.92, 9.6))
             for d in (-1, 1):
-                k.beam("Ceramic", (x, -11, z + d * 8), (x, 9, z + d * 5), 1.3, 1.1)
+                k.beam("Ink", (x, -11, z + d * 8), (x, 9, z + d * 5), 1.3, 1.1)
                 k.box("Brass", (s * 36.2, -7, z + d * 7.4), (0.5, 2, 1.3))
                 k.box("Drive", (x, 6.6, z + d * 2.3), (0.5, 0.28, 4))
-            k.box("Titanium", (s * 35.8, 0, z - 9), (4, 29, 1.2))
+            k.box("Ink", (s * 35.8, 0, z - 9), (4, 29, 1.2))
             k.box("Signal", (s * 33.7, 3, z - 9), (0.3, 1.8, 0.38))
             k.box("Deck", (s * 36, -12, z), (4, 4, 17.5))
-            k.box("Brass", (s * 33.9, -10.6, z), (0.3, 0.45, 17))
-            k.beam("Titanium", (s * 35, 10, z - 9), (s * 33.7, 15, z - 9), 1.2, 1.2)
-            k.box("Titanium", (s * 17, 30, z - 9), (34, 1.65, 1.4))
-            k.beam("Ceramic", (s * 5, 30, z - 9), (s * 25, 30, z + 9), 1, 1)
+            k.box("Ceramic", (s * 33.9, -10.6, z), (0.3, 0.45, 17))
+            k.beam("Ink", (s * 35, 10, z - 9), (s * 33.7, 15, z - 9), 1.2, 1.2)
+            k.box("Ink", (s * 17, 30, z - 9), (34, 1.65, 1.4))
+            k.beam("Ink", (s * 5, 30, z - 9), (s * 25, 30, z + 9), 1, 1)
             k.box("Ink", (s * 13, 29.9, z), (2.6, 1.6, 14))
             k.box("Drive", (s * 13, 29.08, z), (1.2, 0.16, 12))
     for j in range(20):
         z = 169 - j * 19
-        k.box("Brass", (2.52, -14.37, z - 3), (0.55, 0.08, 10))
+        k.box("Drive", (2.52, -14.37, z - 3), (0.55, 0.08, 10))
         for s in (-1, 1):
             for x in (2.52, -22, 22):
                 k.beam(
@@ -172,7 +172,7 @@ def sol(k, key):
             ]
 
         k.loft(
-            "Brass",
+            "Wall",
             [
                 octagon,
                 port(42, 18, 176),
@@ -182,7 +182,7 @@ def sol(k, key):
             loop=True,
         )
         k.loft(
-            "Titanium",
+            "Ink",
             [
                 port(42, 18, 179.4),
                 port(37.8, 14.3, 179.4),
@@ -191,7 +191,9 @@ def sol(k, key):
             ],
             loop=True,
         )
-        flight_deck(k)
+        from tools.studio import sol_starbase
+
+        sol_starbase.flight_deck(k)
         for s in (-1, 1):
             k.box("Signal", (s * 40, 0, 180), (1, 24, 1))
             k.box("Drive", (0, s * 16, 180), (65, 0.8, 1))
@@ -784,15 +786,18 @@ def build(name, parts, fine):
             template = Kit(fine)
             recipe(template, key)
             templates[key] = template
-        kit.group = key
         for (_, finish, r), body in templates[key].bodies.items():
+            # Keep the contract's nine batches. Reserve a small paint swatch
+            # on each sheet for the neutral lining and recessed runway slots.
+            kit.group = finish if finish in ("Wall", "Slot") else key
+            finish = {"Wall": "Titanium", "Slot": "Deck"}.get(finish, finish)
             points = np.array(body.points) @ part["matrix"].T + part["origin"]
             kit.raw(finish, (points[:, [0, 2, 1]] * [1, -1, 1]).tolist(), body.faces, r)
     return kit
 
 
 PALETTE = {
-    "sol_starbase": ("dddedd", "838a94", "e5ac37", "86ccff", "ff8d23"),
+    "sol_starbase": ("aeb3b8", "787f87", "b58931", "f8f8f8", "ff8d23"),
     "bora_station": ("726353", "55575a", "b57d3b", "ffcf83", "ef5122"),
     "galspan_station": ("73788f", "494e64", "d8b544", "bee3ff", "ff3321"),
 }
@@ -841,11 +846,49 @@ def weather(materials, faction="sol"):
         image.pack()
 
 
+def sol_paint(materials):
+    """Calibrate weathered sRGB paint while preserving seam and scuff contrast."""
+    from tools.studio.finishes import texture
+    import bpy
+
+    targets = {
+        "Deck": (56, 68, 76),
+        "Ceramic": (174, 179, 184),
+        "Titanium": (120, 127, 135),
+        "Brass": (181, 137, 49),
+    }
+    for role, rgb in targets.items():
+        node = (
+            materials[role]
+            .node_tree.nodes["Principled BSDF"]
+            .inputs[0]
+            .links[0]
+            .from_node
+        )
+        old = node.image
+        # The generated byte buffers hold display-space RGB.
+        paint = np.array(old.pixels[:]).reshape(512, 512, 4)[:, :, :3]
+        paint *= np.array(rgb) / (255 * np.median(paint, axis=(0, 1)))
+        if role == "Deck":
+            paint[:16, :16] = np.array((32, 46, 59)) / 255
+        elif role == "Titanium":
+            paint[:16, :16] = np.array((132, 128, 128)) / 255
+        name = old.name
+        node.image = texture(name + " calibrated", paint)
+        bpy.data.images.remove(old)
+        node.image.name = name
+
+
 def station_finishes(name):
     """Keep the station material roles independently editable in both LODs."""
     import bpy
 
     if name == "sol_starbase":
+        for level in ("near", "far"):
+            for obj in bpy.data.collections[level].objects:
+                if obj.name.startswith(("Wall |", "Slot |")):
+                    for loop in obj.data.uv_layers.active.data:
+                        loop.uv = (8 / 512, 8 / 512)
         return
     # Start from the matching alloy or coating and share its baked paint.
     if name == "bora_station":
@@ -911,6 +954,7 @@ def create(name, parts):
 
     paint, alloy, trim, light, beacon = PALETTE[name]
     FINISHES.update(
+        Ink=("27303a", 0.74, 0.34),
         Deck=("788796", 0.49, 0.63),
         Ceramic=(paint, 0.33, 0.45),
         Titanium=(alloy, 0.64, 0.47),
@@ -919,6 +963,14 @@ def create(name, parts):
         Drive=(light, 0.15, 0.24),
         Signal=(beacon, 0.15, 0.24),
     )
+    if name == "sol_starbase":
+        FINISHES.update(
+            Deck=("38444c", 0.24, 0.66),
+            Ceramic=(paint, 0.12, 0.62),
+            Titanium=(alloy, 0.55, 0.52),
+            Brass=(trim, 0.68, 0.49),
+            Ink=("0c141c", 0.42, 0.58),
+        )
     design = library.specification(name)
     folder = library.location(design, library.BUNDLED)
     folder.mkdir(parents=True, exist_ok=True)
@@ -935,6 +987,13 @@ def create(name, parts):
         },
         lambda mats: weather(mats, name.split("_")[0]),
     )
+    if name == "sol_starbase":
+        from tools.studio.capital import export_channels
+
+        paints = {role: bpy.data.materials[role] for role in design["required_materials"]}
+        sol_paint(paints)
+        metal_maps(design)
+        export_channels(paints)
     station_finishes(name)
     from tools.studio.starbase_docks import register
 
@@ -948,7 +1007,8 @@ def export(design, folder):
     import bpy
     from tools.studio import author
 
-    metal_maps(design)
+    if design["id"] != "sol_starbase":
+        metal_maps(design)
     # The 74 repeated habitat castings use a single chamfer in the flight mesh.
     # Retain the rounded second segment in the source and Cycles review.
     for obj in bpy.data.collections["near"].objects:

@@ -136,24 +136,15 @@ def shoulder(k):
     for s in SIDES:
         k.beam(GOLD, (s * 6, -61, 9), (s * 12, -52, 13), 1.5, 1.35, 0.08)
         k.beam(EDGE, (s * 6, -54, 9), (s * 15, -50, 3), 1.7, 2, 0.1)
-    for title, x, r in [
-        ("03 Shield generator", -9.28, 4.42),
-        ("04 Generator", 9.215, 6.175),
-    ]:
-        k.group = title
-        k.box(INDICATOR, (x, -51.33, -3.1), (1.1, 0.14, 0.36))
-        k.box(DARK, (x, -50, -7.5), (r * 0.54, 2.6, 13), 0.16)
-        for z in (-13.85, -1.86):
-            k.box(STEEL, (x, -49.9, z), (2 * r, 2.94, 1.06), 0.1)
-        for s in SIDES:
-            cx = x + s * (r - 1.5)
-            k.drum(EDGE, (cx, -49.9, -7.5), 1.26, 13.3)
-            for i in range(12 if k.fine else 2):
-                k.drum(GOLD if i in (1, 10) else STEEL, (cx, -49.9, -13 + i), 1.5, 0.49)
-            k.beam(EDGE, (cx, -49.9, -13), (x, -45, -8), 0.58, 0.58)
-        if k.fine:
-            for j in range(16):
-                k.box(EDGE, (x, -51.32, -12.7 + j * 0.7), (1.7, 0.16, 0.26))
+    k.group = "Shoulder markers"
+    for side in SIDES:
+        k.box(INDICATOR, (side * 7.8, -55, 14.22), (1.1, .36, .14))
+    # GENMINET mounts both generators facing aft. Convert the attachment
+    # plane into the centred Burkhart frame (Z = 51.369), then recess the
+    # two seats towards the bow. Their live modules own the drums and lights.
+    k.group = "Mounting sockets"
+    for x, radius in ((-9.297, 2.35), (9.220, 4.7)):
+        k.drum(DARK, (x, -51.53, -7.791), radius, .16, "y", count=12)
 
 
 def pod(k, index, x, start, z, w, h):

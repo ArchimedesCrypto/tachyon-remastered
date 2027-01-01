@@ -5,7 +5,6 @@ Coordinates are probe space: x to port, y up and z towards the bow, in metres.
 
 import numpy as np
 
-from tools.studio import ocf_probe as probe
 from tools.studio.ocf_bora_fleet import Yard
 
 # The material names are fixed by the study contract. Each hull paints them its
@@ -278,28 +277,6 @@ class Slip(Yard):
         """Loft through free three-dimensional sections, for wings and offset towers."""
         self.group = name
         self.loft(paint, rings)
-
-    def fittings(self, parts):
-        """New guns and field emitters within each small equipment envelope."""
-        super().fittings({k: p for k, p in parts.items() if "TURET" in p["key"] or "BEAM" in p["key"]})
-        # Gun rings are bare metal here; Ochre is a livery colour on these hulls.
-        for name in [n for n in self.bodies if n[:2] == ("Point defence", GOLD)]:
-            self.bodies[(name[0], LIGHT, *name[2:])] = self.bodies.pop(name)
-        for part in parts.values():
-            if "GEN" not in part["key"] and "SHIELD" not in part["key"]:
-                continue
-            tris = probe.triangles({0: part})
-            low, high = tris.min((0, 1)), tris.max((0, 1))
-            dims, middle = high - low, (low + high) / 2
-            up = int(dims.argmin())
-            outward = np.sign(middle[up]) or 1
-            self.group = "Field emitters"
-            for paint, cover, floor, top in ((IRON, 1, 0, 0.45), (LIGHT, 0.72, 0.4, 0.7), (GEM, 0.42, 0.6, 1)):
-                size = dims * cover
-                size[up] = dims[up] * (top - floor)
-                centre = middle.copy()
-                centre[up] += outward * dims[up] * ((top + floor) / 2 - 0.5)
-                self.box(paint, centre, size)
 
 
 # Display colour, grime colour, grime strength, enamelled, map size.

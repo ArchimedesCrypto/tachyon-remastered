@@ -12,6 +12,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
+from tools.studio import ocf_bora_fleet as mounts  # noqa: E402
 from tools.studio import library, ocf_probe as probe, ocf_starbases_b as base  # noqa: E402
 from tools.studio.ocf_starbases_b import STEEL, DARK, FACIA, TRIM, PAINT, PRIVATE  # noqa: E402
 from tools.studio.parts import Kit  # noqa: E402
@@ -27,6 +28,8 @@ STATIONS = {
 
 def measure(parts):
     for part in parts.values():
+        if part["key"].startswith("GML") and mounts.live(part):
+            continue
         # Restrict the dimensional survey to visible components.
         t = probe.triangles(
             {"module": dict(part, matrix=np.eye(3), origin=np.zeros(3))}
@@ -310,6 +313,22 @@ def dress(materials, name):
     base.dress(dict(materials, Lagoon=materials["Brass"]), palettes[name])
 
 
+def hull(name, parts, fine, scale):
+    kit = build(measure(parts), fine, scale)
+    if name == "minelayer_vessel":
+        # Preserve the r01 beam with lateral aerials on the centre
+        # section. The removed generators sat one section forward.
+        kit.group = "Navigation aerials"
+        kit.origin, kit.matrix = np.zeros(3), np.eye(3)
+        for sign, reach in ((-1, 40.026355), (1, 41.335082)):
+            kit.lathe(
+                STEEL, (0, 1, -12), "x",
+                [(sign * 37, .55), (sign * reach, .12)], count=8, loop=False,
+            )
+        mounts.sockets(kit, parts, DARK, scale)
+    return kit
+
+
 def worker(name, action):
     import bpy
     from tools.studio import author
@@ -318,7 +337,7 @@ def worker(name, action):
     out = library.location(spec, library.BUNDLED)
     scale = spec["ocf_units_per_m"]
     with probe.retail() as entries:
-        parts = probe.assemble(entries, spec["reference"], textured=action == "stock")
+        parts = mounts.assembly(entries, spec["reference"], textured=action == "stock")
     ref = probe.triangles(parts)
     if action in ("stock", "compare"):
         if action == "stock":
@@ -334,10 +353,9 @@ def worker(name, action):
                 PRIVATE / f"{name}_{action}_{key}.png",
             )
         return
-    measurements = list(measure(parts))
     author.make_source(
         spec,
-        lambda fine: build(measurements, fine, scale),
+        lambda fine: hull(name, parts, fine, scale),
         {m: 0.63 for m in spec["required_materials"]},
         lambda mats: dress(mats, name),
     )

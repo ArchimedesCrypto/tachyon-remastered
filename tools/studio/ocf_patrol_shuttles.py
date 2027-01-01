@@ -20,6 +20,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
+from tools.studio import ocf_bora_fleet as mounts  # noqa: E402
 from tools.studio import ocf_probe as probe  # noqa: E402
 from tools.studio.parts import Kit  # noqa: E402
 
@@ -59,7 +60,7 @@ def reference(entries, key, textured=False):
         # PART_12 to PART_14 attach to engine sockets 3 to 5, which only the
         # supplemental TRENGN revision of the engine room defines.
         entries = {**entries, "TRENG.PAK": entries["TRENGN.PAK"]}
-    parts = probe.assemble(entries, source, textured)
+    parts = mounts.assembly(entries, source, textured)
     if key == "armon_patroli":
         # The assembly origin is in the bow. Centre the vessel along Z.
         z = probe.triangles(parts)[:, :, 2]
@@ -358,14 +359,14 @@ class Slip(Kit):
         self.drum("Glass", (x, y + r * 0.7, z), r * 0.6, r * 0.35, "y", count=10)
 
     def emplace(self, parts):
-        """A new gun, beam lens or generator inside each small attached envelope."""
+        """Retain the type-zero beam castings and type-eight bay hardware."""
         shells = [(part, probe.triangles({0: part})) for part in parts.values()]
         for part, tris in shells:
-            if not len(tris):
+            if part["key"] not in ("BFBEAM", "TRAROWS") or mounts.live(part) or not len(tris):
                 continue
             low, high = tris.min((0, 1)), tris.max((0, 1))
             size = high - low
-            if len(parts) == 1 or size.max() > 40 or size.min() < 0.05:
+            if size.min() < 0.05:
                 continue
             mid = (low + high) / 2
             up, along = int(size.argmin()), int(size.argmax())
@@ -386,14 +387,14 @@ class Slip(Kit):
                 p[up] += rise * c * size[up]
                 return tuple(p)
 
-            if "TUR" not in part["key"] and "BEAM" not in part["key"]:
-                self.group = "Generators"
+            if part["key"] == "TRAROWS":
+                self.group = "Bay hardware"
                 r = min(size[along], size[across]) / 2
                 self.drum(IRON, spot(0, 0, -0.2), r, size[up] * 0.6, axes[up], count=16)
                 self.drum("Signal", spot(0, 0, 0.12), r * 0.6, size[up] * 0.3, axes[up], count=16)
                 self.ring(DARK, spot(0, 0, 0.2), r * 0.9, r * 0.66, size[up] * 0.6, axes[up], count=16)
                 continue
-            self.group = "Point defence"
+            self.group = "Fixed beam"
             r = size[across] * 0.5
             self.drum(DARK, spot(-0.24, 0, -0.36), r, size[up] * 0.28, axes[up], count=16)
             house = size.copy()
@@ -438,7 +439,7 @@ def surface(tris, point, axis):
     area = cross(b - a, c - a)
     with np.errstate(divide="ignore", invalid="ignore"):
         s, t = cross(p - a, c - a) / area, cross(b - a, p - a) / area
-    hit = (s >= 0) & (t >= 0) & (s + t <= 1)
+        hit = (s >= 0) & (t >= 0) & (s + t <= 1)
     if not hit.any():
         return point[axis]
     w = tris[hit][:, :, axis]
@@ -1606,7 +1607,7 @@ def build(key, parts, fine):
     kit = Slip(fine, FLEET[key][2], BLENDS[key])
     SHAPES[key](kit)
     kit.emplace(parts)
-    return kit.fit(probe.triangles(parts))
+    return mounts.finish_hull(kit, key, parts)
 
 
 # Finish: display colour, stain colour, metallic, roughness, stain cover, map size.

@@ -13,6 +13,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.studio import ocf_bora_fleet as mounts
 from tools.studio import ocf_probe as probe
 from tools.studio.ocf_bora_fleet import pack  # noqa: F401  Shared SHP1 path for the tests.
 from tools.studio.ocf_civilian_kit import (
@@ -56,7 +57,7 @@ def reference(entries, key, textured=False):
     actual = dict(probe.config(entries[des])["MAIN"])["OCF_FILE"][0].upper()
     if actual != ocf:
         raise ValueError(f"{des} references {actual}, expected {ocf}")
-    return probe.assemble(entries, actual, textured)
+    return mounts.assembly(entries, actual, textured)
 
 
 # Medical frigate -----------------------------------------------------------
@@ -1148,9 +1149,6 @@ def tycho(k):
     k.group = "Bridge glazing"
     for y, z in ((33, 129), (36, 127)):
         k.box(GLASS, (0, y, z), (9, 1.6, 5))
-    k.spire(0, 48, 70.4, 102, 1, 7.4, 0.6, 4)
-    k.spire(0, 45, 56, 128, 0.7, 4, 0.6, 2.4)
-    k.spire(0, 36, 47, 194, 0.7, 4, 0.6, 2.4)
 
 
 # Deliverance ---------------------------------------------------------------
@@ -1521,8 +1519,7 @@ def build(key, parts, fine):
     shape, pitch = SHIPS[key]
     k = Slip(fine, pitch)
     shape(k)
-    k.fittings(parts)
-    return k.fit(probe.triangles(parts))
+    return mounts.finish_hull(k, key, parts, GEM)
 
 
 # Build, review and comparison ----------------------------------------------
