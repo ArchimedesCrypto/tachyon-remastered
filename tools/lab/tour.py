@@ -1,7 +1,9 @@
 """Build disposable pilots from the local build 19321 archive. No save input needed.
 
 Use --archive with the installed PFF on Windows or Proton. Generate into an
-empty staging directory, then copy only the desired pairs with the game closed.
+empty staging directory. Follow QA_TOUR_README.txt for the loose SPX setup.
+433303 checks /D and sets 6038B4 via 4A0D40. 435617 then reads raw loose
+SPX data first via 4A18E0, falling back to PFF for absent files.
 443D60 discovers pilots by filename independently of the 448-byte space.sav.
 42EEC0 reads default keys before overlaying any optional per-pilot bindings.
 """
@@ -46,26 +48,44 @@ BASES = (
     Stop("QA_LIBERTY", "BDISPUTE", "SBASE_DB", "DISP01", "Bora Disputed / Liberty"),
     Stop("QA_HELLAS", "GDISPUTE", "SBASE_DG", "DISP08", "GalSpan Disputed / Hellas"),
 )
-STATIONS = Stop("QA_STATIONS", "EARTH", "SBASE_E", "EARTH03", "Europa / station run", "GALSPAN_PEGASUS")
+STATIONS = Stop(
+    "QA_STATIONS", "EARTH", "SBASE_E", "EARTH03", "Europa / carrier, spy probe and mine", "GALSPAN_PEGASUS"
+)
 GATES = Stop(
     "QA_GATES", "FRONTIER", "SBASE_F", "FRON01", "New Vegas / Relay and Mega Gates", "GALSPAN_PEGASUS"
 )
 
-# JOB file, expected JOBS symbol and minimal campaign flags for an eligible offer.
-# The Pegasus pilots use the same contracts as their home bases.
+
+@dataclass(frozen=True)
+class Contract:
+    stem: str
+    symbol: str
+    overlay: str
+    side: str = "AGT"
+    unlocks: tuple[tuple[str, str], ...] = ()
+
+
+# The last letter selects the job-specific sub-sector in the home SPX.
+# Leave the main sector, base, gates, LE and DO entirely retail.
 CONTRACTS = {
-    "EARTH": ("EARTH00.JOB", "MISSION_6", ()),
-    "NEUTRAL": ("NEUTRA13.JOB", "I01", ()),
-    "GALSPAN": ("GALSPA07.JOB", "R54", (("NEUTRAL_REGION", "GC01_COMPLETE"),)),
-    "BORA": ("BORA07.JOB", "R50", (("NEUTRAL_REGION", "BC01_COMPLETE"),)),
-    "FRONTIER": ("FRONTI24.JOB", "R52", (("NEUTRAL_REGION", "GC02_COMPLETE"),)),
-    "MYSTERY": ("MYSTER08.JOB", "R60", (("BORA_REGION", "BC04_COMPLETE"),)),
-    "BDISPUTE": (
-        "DISPUT10.JOB",
-        "R64",
-        (("BORA_REGION", "BC06_COMPLETE"), ("MYSTERY_REGION", "BC07_COMPLETE")),
-    ),
-    "GDISPUTE": ("DISPUT08.JOB", "R55", (("GALSPAN_REGION", "GC041_COMPLETE"),)),
+    "EARTH": Contract("EARTH04", "MISSION_2", "C"),
+    "NEUTRAL": Contract("NEUTRA13", "I01", "D"),
+    "GALSPAN": Contract("GALSPA01", "G07", "E", "GALSPAN", (("NEUTRAL", "GC01"),)),
+    "BORA": Contract("BORA01", "BC04", "A", "BORA", (("FRONTIER", "BC03"),)),
+    "FRONTIER": Contract("FRONTI06", "I11", "I", "AGT", (("NEUTRAL", "GC02"),)),
+    "MYSTERY": Contract("MYSTER00", "BC041", "A", "BORA", (("BORA", "BC04"),)),
+    "BDISPUTE": Contract("DISPUT00", "BC08", "C", "BORA", (("BORA", "BC06"), ("MYSTERY", "BC07"))),
+    "GDISPUTE": Contract("DISPUT04", "GC07", "B", "GALSPAN", (("MYSTERY", "GC06"),)),
+}
+
+# Separate unmodified sorties. QA_STATIONS also gets the probe mission.
+CARRIER = Stop("QA_CARRIER", "GALSPAN", "SBASE_G", "GALS01", "Olympus / GalSpan carrier")
+PROBE = Stop("QA_PROBE", "EARTH", "SBASE_E", "EARTH03", "Europa / spy probes", "GALSPAN_PEGASUS")
+MINES = Stop("QA_MINES", "EARTH", "SBASE_E", "EARTH03", "Europa / instructor mines")
+SCENARIOS = {
+    CARRIER: Contract("GALSPA02", "G08", "F", "GALSPAN", (("NEUTRAL", "GC01"),)),
+    PROBE: Contract("EARTH05", "MISSION_1", "A"),
+    MINES: Contract("EARTH00", "MISSION_6", "F"),
 }
 
 
@@ -74,6 +94,8 @@ def stops(mode):
         return dict(enumerate((*BASES, STATIONS, GATES)))
     if mode == "coexist":
         return dict(enumerate((*BASES, GATES), 1))
+    if mode == "scenarios":
+        return dict(enumerate(SCENARIOS, 1))
     raise ValueError("Unknown tour mode")
 
 
@@ -207,6 +229,7 @@ def save_bytes(values):
 
 @dataclass(frozen=True)
 class Job:
+    contract: Contract
     status_group: str
     accept: tuple[tuple[str, str, str | int], ...]
 
@@ -215,7 +238,7 @@ class Job:
 class Tour:
     schema: Schema
     locations: dict[str, tuple[str, int]]
-    jobs: dict[str, Job]
+    jobs: dict[Stop, Job]
 
     def save(self, stop):
         schema = self.schema
@@ -235,9 +258,14 @@ class Tour:
             "CREDITS": 999999,
             "INTRO_HAS_PLAYED": "TRUE",
             "CURRENT_JOB": "NO_JOB",
+            "JOB_COMPLETED": "NO_JOB",
         }.items():
             set_value(MAIN, key, value)
         set_value("EARTH_REGION", "LOAD_INTRO", "FALSE")
+        # GALS01 tests group 14, field 600 before playing GAL_INT1.
+        # Liberty and Hellas have distinct flags in the same save group.
+        for base, (area, _) in self.locations.items():
+            set_value(area + "_REGION", base + "_SB_INTRO", "TRUE")
         set_value("PLAYER_SHIPS", stop.ship, "HAS")
         ship = f"SHIP_{schema.enums['SHIP_TYPE'][stop.ship]:02d}_DATA"
         set_value(ship, "STARBASE", stop.base)
@@ -258,15 +286,25 @@ class Tour:
                     set_value(group, key, "TRUE")
 
         # 479440 derives JOB_REGION from STATUS_VAR before applying VAR_ACCEPT.
-        filename, expected, prerequisites = CONTRACTS[stop.base]
-        job = self.jobs[stop.base]
-        for group, key in prerequisites:
-            set_value(group, key, "TRUE")
+        job = self.jobs[stop]
+        contract = job.contract
+        set_value(MAIN, "PLAYER_SIDE", contract.side)
+        for area, symbol in contract.unlocks:
+            set_value(area + "_REGION", symbol + "_COMPLETE", "TRUE")
         set_value(MAIN, "JOB_REGION", job.status_group.removesuffix("_REGION"))
         for group, key, value in job.accept:
+            # 48FC40 ignores this stale FRONTI06 row. All real gates are set above.
+            if (group, key) == ("FRONTIER_REGION", "GATE_00A_VISITED"):
+                continue
             set_value(group, key, value)
         current = values[schema.groups[MAIN]][schema.fields[MAIN]["CURRENT_JOB"].index]
-        require(current == schema.enums["JOBS"][expected], f"Unexpected CURRENT_JOB for {filename}")
+        require(
+            current == schema.enums["JOBS"][contract.symbol],
+            f"Unexpected CURRENT_JOB for {contract.stem}.JOB",
+        )
+        if stop not in SCENARIOS:
+            set_value(MAIN, "DESTINATION_REGION", region)
+            set_value(MAIN, "DESTINATION_SECTOR", number)
         return save_bytes(values)
 
 
@@ -307,19 +345,57 @@ def load(path):
                 require(len(names) == count and names.count(label) == 1, f"Invalid quadrant for {spx}")
                 locations[stop.base] = region, names.index(label)
 
-                filename, _, _ = CONTRACTS[stop.base]
-                rows = cbin(entries[filename])["MAIN"]
-                status = [row for row in rows if row[0] == "STATUS_VAR"]
-                require(len(status) == 1, f"Expected one STATUS_VAR for {filename}")
-                _, status_group, status_key = status[0]
-                require(
-                    status_group == region + "_REGION" and status_key in schema.fields[status_group],
-                    f"Invalid STATUS_VAR for {filename}",
+                for tag in ("UNDOCK_SCENE", "DOCK_SCENE"):
+                    (scene,) = [name for key, name, *rest in model if key == tag]
+                    require(scene in entries, f"Missing {scene}")
+
+            for stop in (*BASES, STATIONS, GATES, *SCENARIOS):
+                contract = (
+                    SCENARIOS[PROBE] if stop == STATIONS else SCENARIOS.get(stop, CONTRACTS[stop.base])
                 )
-                jobs[stop.base] = Job(
-                    status_group, tuple(tuple(args) for tag, *args in rows if tag == "VAR_ACCEPT")
+                filename = contract.stem + ".JOB"
+                region, _ = locations[stop.base]
+                rows = cbin(entries[filename])["MAIN"]
+                group = region + "_REGION"
+                symbol = contract.symbol
+                require(
+                    ["STATUS_VAR", group, symbol + "_STATUS"] in rows
+                    and symbol + "_STATUS" in schema.fields[group]
+                    and ["VAR_COMPLETE", group, symbol + "_COMPLETE", "TRUE"] in rows
+                    and ["VAR_COMPLETE", MAIN, "CURRENT_JOB", symbol] in rows,
+                    f"Invalid completion predicates for {filename}",
+                )
+                # A save alone cannot add an objective. Verify that this JOB
+                # actually selects the SPX we intend to use, including side.
+                spx = entries[stop.quadrant + ".SPX"]
+                width, count, offset = spx.fields(40, "III")
+                name = stop.quadrant + contract.overlay + ".SPX"
+                require(width == 44 and count <= 100 and name in entries, f"Missing overlay {name}")
+                selectors = [spx.fields(offset + i * width, "16s7i") for i in range(count)]
+                require(
+                    any(
+                        raw.rstrip(b"\0").decode("ascii").upper() == name
+                        and args
+                        == [
+                            schema.groups[MAIN],
+                            schema.fields[MAIN]["CURRENT_JOB"].index,
+                            schema.enums["JOBS"][symbol],
+                            0,
+                            -1,
+                            0,
+                            0,
+                        ]
+                        for raw, *args in selectors
+                    ),
+                    f"Wrong job selector for {name}",
+                )
+                jobs[stop] = Job(
+                    contract, group, tuple(tuple(args) for tag, *args in rows if tag == "VAR_ACCEPT")
                 )
             for destination, kind in (
+                ("GALS01F", "GALSPAN_CARRIER"),
+                ("EARTH06A", "SPY_PROBE"),
+                ("EARTH08A", "TRAINING_MINE"),
                 ("EARTH02", "MIRA_VISTA_SHIPYARD"),
                 ("EARTH04", "GANYMEDE_STATION"),
                 ("EARTH05", "MEGA_GATE"),
@@ -329,12 +405,121 @@ def load(path):
                 require(
                     kind in sector(entries[destination + ".SPX"])[0], f"Missing {kind} in {destination}"
                 )
+            voice = cbin(entries["ARI2.SCR"])
+            require(
+                ["SHOW_IMAGE", 1] in voice["EARTH_000"]
+                and ["WAV", "ARI2001.WAV"] in voice["EARTH_000"]
+                and "ARI2001.WAV" in entries
+                and voice["IMAGES"]
+                and all(row[1] in entries for row in voice["IMAGES"]),
+                "Missing ARI2 speaking portrait or audio",
+            )
             tour = Tour(schema, locations, jobs)
-            for stop in stops("isolated").values():
+            for stop in jobs:
                 tour.save(stop)
             return tour
         except (KeyError, TypeError, ValueError, struct.error) as exc:
             raise FormatError(f"Unsupported tour archive ({exc})") from exc
+
+
+def range_objects():
+    """Standalone type-3 records, away from Europa and its departure path.
+
+    Use neutral ungrouped objects (no AI, name or path table references).
+    Coordinates are 16.16. EARTH03 has IDs through 920. The three types
+    also occur in GALS01F, EARTH06A and EARTH08A respectively.
+    """
+    targets = (
+        (b"GalSpan_Carrier", 1200, 350, 800),
+        (b"Spy_Probe", 350, 100, 300),
+        (b"Training_Mine", -350, 100, 300),
+    )
+    types = bytearray()
+    objects = bytearray()
+    for index, (name, x, y, z) in enumerate(targets):
+        types.extend(struct.pack("<32sI", name, 0))
+        record = bytearray(164)
+        struct.pack_into("<HHI3i", record, 0, 3, 164, index, x << 16, y << 16, z << 16)
+        struct.pack_into("<II", record, 32, 950 + index, 4)
+        struct.pack_into("<11i", record, 60, 65535, 0, -1, -1, -1, 0, -1, 0, -1, -1, -1)
+        objects.extend(record)
+    return bytes(types), bytes(objects)
+
+
+def landing_script(tour, stop):
+    """Build a QA SPD v1 sub-sector with one player-undocked trigger.
+
+    455090 -> 454FD0 queries the selected object before fallback navigation.
+    40BA98 requires both the local base and 58F488. 450870 resets that bit,
+    and 416800 -> 450990 sets it on adding objective type 8 (450A22).
+    No SAV field sets it. Use the same action as EARTH06A on success.
+    4696A0 evaluates VAR_COMPLETE back in port, copies CURRENT_JOB into
+    JOB_COMPLETED and clears CURRENT_JOB. 479940 requires a matching job
+    and nonzero STATUS_VAR. Setting completion in the hangar risks clearing
+    the launch contract, so write both result fields only after takeoff.
+    """
+    schema = tour.schema
+    job = tour.jobs[stop]
+    region, number = tour.locations[stop.base]
+    area = schema.enums["REGION_NAMES"][region]
+
+    def result(suffix, value):
+        field = schema.fields[job.status_group][job.contract.symbol + suffix]
+        variable = schema.groups[job.status_group] << 16 | field.index
+        return (1, variable, 0, schema.enums[field.enum][value])
+
+    actions = [
+        result("_COMPLETE", "TRUE"),
+        result("_STATUS", "SUCCESS"),
+        (8, 0, 8, 0),
+    ]
+    actors = b""
+    if stop.base == "EARTH":
+        # ARI2 EARTH_000 has SHOW_IMAGE=1, unlike instructor dialogue.
+        actors = struct.pack("<16s", b"ARI2.SCR")
+        actions.append((2, 0, 0, 0))
+
+    # 435617 reads a 420-byte header. Empty tables point to the next
+    # table. Offsets are absolute, including condition and action arrays.
+    types, objects = range_objects() if stop == STATIONS else (b"", b"")
+    count = len(types) // 36
+    actor_start = 420 + len(types)
+    trigger = actor_start + len(actors)
+    object_start = trigger + 20 + 40 + len(actions) * 16
+    end = object_start + len(objects)
+    header = bytearray(420)
+    struct.pack_into(
+        "<I4s11I",
+        header,
+        0,
+        420,
+        b"SPD\1",
+        36,
+        count,
+        420,
+        count,
+        object_start,
+        20,
+        1,
+        trigger,
+        44,
+        0,
+        actor_start,
+    )
+    struct.pack_into("<32s", header, 52, ("QUAD_" + stop.quadrant[-2:]).encode("ascii"))
+    struct.pack_into("<9I", header, 84, 16, len(actors) // 16, actor_start, 16, 0, trigger, 32, 0, trigger)
+    struct.pack_into("<I", header, 144, end)
+    struct.pack_into("<I", header, 164, count)
+    struct.pack_into("<9Ii", header, 236, end, 32, 0, end, area, number, 32, 0, end, -1)
+    return (
+        bytes(header)
+        + types
+        + actors
+        + struct.pack("<5I", 1, len(actions), 0, trigger + 20, trigger + 60)
+        + struct.pack("<10I", 0, 0, 9, 0, 0, 0, 0, 0, 0, 0)
+        + b"".join(struct.pack("<4I", *action) for action in actions)
+        + objects
+    )
 
 
 def describe(pilots):
@@ -345,33 +530,47 @@ def describe(pilots):
 
 
 def readme(pilots):
-    mode = (
-        "Replaces all ten slots. Use a fresh copy."
-        if 0 in pilots
-        else "Uses slots 01-09 only. Slot 00 stays in place."
-    )
-    return f"""Tachyon QA tour - disposable pilots
+    intro = """Tachyon QA tour - disposable pilots only
 
-Quit the game and back up your profiles. {mode}
-Extract the DAT and SAV pairs beside space.exe in a disposable game copy.
-On Proton, check for differently cased filenames before copying. Never merge
-over a pilot you want to keep. No space.sav or controls CFG is needed.
-The game can rewrite profiles and settings when it runs.
+Close the game and back up profiles. Never install in Steam or over a pilot
+you want to keep. Use a clean disposable copy for each pack. Copy the DAT
+and SAV pairs beside space.exe. No space.sav or controls CFG is needed.
+"""
+    if CARRIER in pilots.values():
+        instructions = """Slots 01-03 only. Launch normally WITHOUT /D for retail missions.
+QA_CARRIER - launch at Olympus. Target the GalSpan carrier in GALS01F
+before taking a gate. Cycle its subsystems and inspect with F3.
+QA_PROBE - wait four seconds for the radio, then follow the mission
+route to EARTH06A. Inspect SPY_PROBE (SAT2) and the minelayer.
+QA_MINES - follow Instructor Training to EARTH08A for TRAINING_MINE.
+These routes intentionally keep their outbound objectives.
+"""
+    else:
+        slots = "Replaces all ten slots." if 0 in pilots else "Slots 01-09 only. Slot 00 stays in place."
+        instructions = (
+            slots
+            + """
+For immediate landing, also copy all SPX files FROM QA_FLIGHT
+directly beside space.exe in the disposable copy. Use a copy without
+loose retail PFF members (including SZDD installer files). Keep the PFF,
+runtime, drivers, banks and remaster files. Start space.exe /D (uppercase)
+from that directory. /D enables loose files first. Never run real pilots
+in this setup. Discard the copy after the test.
 
-{describe(pilots)}
-
-From Europa jump once to Mira Vista (EARTH02) or Ganymede (EARTH04).
-Continue to the Neptune gate (EARTH05). Start the gate tour at New Vegas
-in FRON01, near Atlantic Casino. Try the regional Relay and Mega Gates.
-All defined gates start open and visited. Mission scripts may change them.
-
-Each pilot starts with a local contract accepted. Choose Play, check the
-hangar and 999,999 credits, then launch. Before taking a gate, switch to F2,
-target the local starbase and press A for autopilot landing. Check the
-contract again after landing.
-In flight press Numpad 7, enter im a cheater and press Enter. Repeat with
-say ahh for gates. Other cheats to try are ragtag, boom stick and quickening.
-""".encode("ascii")
+Choose Play, check the hangar and 999,999 credits. Launch once. Watch LE
+through cockpit handoff. On Europa check the ARI2 speaking portrait.
+Look for Return to Base, select the home station with F4, press A and
+record DO, then check the debrief. If the objective is missing, check /D
+and the SPX location. DAT/SAV alone cannot grant docking permission.
+The QA sub-sectors mark the job successful after undocking. Restore the
+original QA pair before repeating. QA_GATES can explore New Vegas instead.
+All defined gates start open and visited.
+"""
+        )
+        if STATIONS in pilots.values():
+            instructions += "QA_STATIONS adds a nearby carrier, spy probe and training mine at Europa.\n"
+        instructions += "Use the separate scenarios pack for carrier, probe and training mine runs.\n"
+    return (intro + "\n" + describe(pilots) + "\n\n" + instructions).encode("ascii")
 
 
 def files_in(folder, allow_game_dir):
@@ -435,6 +634,25 @@ def generate(tour, out, mode="isolated", zip_path=None, force=False, allow_game_
     payload[help_name] = readme(pilots)
     destinations[help_name] = target(out, existing, help_name)
 
+    # Keep overrides separate even with --allow-game-dir. Never write over
+    # a loose retail mission or follow a pre-existing directory link.
+    flight = None
+    if mode != "scenarios":
+        flight = existing.get("qa_flight", out / "QA_FLIGHT")
+        if flight is None or flight.is_symlink() or flight.resolve() != out.resolve() / "QA_FLIGHT":
+            raise ValueError("Unsafe QA_FLIGHT directory")
+        scripts = files_in(flight, False)
+        for stop in pilots.values():
+            if stop == GATES:
+                continue  # Shares the New Vegas script.
+            name = stop.quadrant + tour.jobs[stop].contract.overlay + ".SPX"
+            path = target(flight, scripts, name)
+            key = "QA_FLIGHT/" + name
+            payload[key] = landing_script(tour, stop)
+            if path.exists() and path.read_bytes() != payload[key] and not force:
+                raise ValueError(f"Conflicting QA script {name}")
+            destinations[key] = path
+
     if zip_path is not None:
         if zip_path.suffix.lower() != ".zip" or ":" in zip_path.name:
             raise ValueError("Specify a .zip output file")
@@ -444,12 +662,15 @@ def generate(tour, out, mode="isolated", zip_path=None, force=False, allow_game_
             raise ValueError("Zip exists. Use --force to replace it.")
         if (
             zip_path.resolve() == out.resolve()
+            or (flight is not None and zip_path.resolve() == flight.resolve())
             or zip_path.resolve() in out.resolve().parents
             or any(path.resolve() in zip_path.resolve().parents for path in destinations.values())
         ):
             raise ValueError("Zip conflicts with output directory")
 
     out.mkdir(parents=True, exist_ok=True)
+    if flight is not None:
+        flight.mkdir(exist_ok=True)
     for name, path in destinations.items():
         publish(path, payload[name])
     if zip_path is not None:
@@ -490,7 +711,7 @@ def main(argv=None):
     build = commands.add_parser("generate", help="Create disposable DAT/SAV pairs")
     build.add_argument("--archive", type=Path, help="Local PFF (defaults to TACHYON_DIR or Steam)")
     build.add_argument("--out", type=Path, required=True)
-    build.add_argument("--mode", choices=("isolated", "coexist"), default="isolated")
+    build.add_argument("--mode", choices=("isolated", "coexist", "scenarios"), default="isolated")
     build.add_argument("--zip", type=Path)
     build.add_argument("--force", action="store_true", help="Replace occupied slots and zip")
     build.add_argument(
@@ -508,6 +729,8 @@ def main(argv=None):
         else:
             generate(tour, args.out, args.mode, args.zip, args.force, args.allow_game_dir)
             print(describe(stops(args.mode)))
+            if args.mode != "scenarios":
+                print("Landing requires QA_FLIGHT scripts and /D. See QA_TOUR_README.txt.")
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
 
