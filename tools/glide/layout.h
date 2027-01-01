@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Logical coordinates are pixel edges. Only raster clips and clicks round to integers.
 #pragma once
+#include <algorithm>
 #include <cmath>
 #include <initializer_list>
 
@@ -214,16 +215,18 @@ struct WorldView {
     WorldView(const WorldView&)=delete;
     WorldView& operator=(const WorldView&)=delete;
 
-    // The legacy black frame uses the last pixel (639,479), not the
-    // exclusive clip limit. Its sides become interior lines in a wide view.
+    // The legacy black frame uses the last pixel (639,479) or the active
+    // symmetric letterbox clip (0,y)-(639,479-y). Its sides become interior
+    // 1-pixel seams in a wide view, including over bridged 16:9 hangar rooms.
     template<class Vertex,class Color>
     bool frameLine(const Vertex& v,const Color& primary,const Color& secondary) const {
-        if (!expanded) return false;
-        const auto spans=[](float a,float b,float last) {
-            return (a==0 && b==last) || (a==last && b==0);
-        };
-        const bool side=v.ax==v.bx && (v.ax==0 || v.ax==639) && spans(v.ay,v.by,479);
-        const bool cap=v.ay==v.by && (v.ay==0 || v.ay==479) && spans(v.ax,v.bx,639);
+        if (!expanded && !(wideView() && (roomSubmitted() || camera().hangar))) return false;
+        const auto minX=(std::min)(v.ax,v.bx), maxX=(std::max)(v.ax,v.bx);
+        const auto minY=(std::min)(v.ay,v.by), maxY=(std::max)(v.ay,v.by);
+        const bool spansX=minX<=1.f && maxX>=638.f;
+        const bool spansY=minY<=61.f && maxY>=418.f && std::abs(minY+maxY-479.f)<=1.5f;
+        const bool side=v.ax==v.bx && (v.ax<=1.f || v.ax>=638.f) && spansY;
+        const bool cap=v.ay==v.by && (v.ay<=61.f || v.ay>=418.f) && spansX;
         const auto black=[](const Color& c) {
             return c.ar==0 && c.ag==0 && c.ab==0 && c.br==0 && c.bg==0 && c.bb==0;
         };
