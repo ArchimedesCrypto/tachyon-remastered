@@ -78,9 +78,9 @@ static inline bool certifiedDock(const Assembly& a) {
     return false;
 }
 
-constexpr int STUDY_COUNT = 156;
+constexpr int STUDY_COUNT = 166;
 constexpr int SINGLE_PAK_COUNT = 99;
-constexpr int SINGLE_STUDY_COUNT = 106;
+constexpr int SINGLE_STUDY_COUNT = 116;
 constexpr int MULTI_PAK_COUNT = 50;
 constexpr int ASSEMBLY_COUNT = 48;
 constexpr int ENTRY_COUNT = 573;

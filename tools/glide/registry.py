@@ -22,6 +22,14 @@ ROOMS = {
     "freedom_hangar": "BHANGA.PAK", "new_vegas_hangar": "FRNTHANG.PAK",
     "deep_fringe_hangar": "MYSTHANG.PAK", "liberty_hangar": "BHANGB.PAK",
 }
+SUBSYSTEMS = {
+    "cap_turret_single": "FRGTRT.PAK", "cap_turret_double": "FRGTRTD.PAK",
+    "cap_beam_a": "FRGTRTBA.PAK", "cap_beam_c": "FRGTRTBC.PAK",
+    "cap_beam_d": "FRGTRTBD.PAK", "cap_weapon_gen": "WGENTR.PAK",
+    "cap_shield_gen": "SGENTR.PAK", "cap_power_gen": "GENRTR.PAK",
+    "cap_tycho_tower": "FRIGTWR.PAK",
+}
+NATIVE_BRIDGE = {**SUBSYSTEMS, "sat2_spy_probe": "SAT2.PAK"}
 
 
 def room_spec(name):
@@ -29,6 +37,13 @@ def room_spec(name):
     spec = fringe.design(name) if name in fringe.ROOMS else core.spec(name.removesuffix("_hangar"))
     retail = spec["retail"]
     check((retail.get("pak") or retail["package"] + ".PAK") == ROOMS[name], "Room binding changed")
+    return spec
+
+
+def native_spec(name):
+    from tools.studio import cap_subsystems
+    spec = cap_subsystems.specification(name)
+    check(spec["reference"] == NATIVE_BRIDGE[name], "Native study binding changed")
     return spec
 
 
@@ -87,6 +102,8 @@ REGISTRY = {name: group for group, studies in GROUPS.items() for name in studies
 # Keep the historical survey/triage register and P8 profile indices stable.
 # Descriptor-only studies are staged after the original world profiles.
 BRIDGE_ONLY = {**dict.fromkeys(ROOMS, "hangar"),
+               **dict.fromkeys(SUBSYSTEMS, "subsystem"),
+               "sat2_spy_probe": "craft",
                "liberty_starbase": "structure", "hellas_starbase": "structure"}
 BUNDLED_STUDIES = {**REGISTRY, **BRIDGE_ONLY}
 
@@ -95,7 +112,7 @@ def _check_inventory():
     expected = set(BUNDLED_STUDIES)
     check(len(expected) == len(BRIDGE_ONLY) + sum(map(len, GROUPS.values())), "Duplicate registry entry")
     specs = {p.stem for p in (library.ROOT / "art").glob("*.json")}
-    check(specs | ROOMS.keys() == expected, f"Registry/spec mismatch: {sorted(specs ^ expected)}")
+    check(specs | ROOMS.keys() | NATIVE_BRIDGE.keys() == expected, f"Registry/spec mismatch: {sorted(specs ^ expected)}")
     for level in ("near", "far"):
         paths = (library.ROOT / "assets/studies").glob(f"*/r01/{level}.glb")
         names = {p.parents[1].name for p in paths}
@@ -178,7 +195,12 @@ def _fit_positions(packet, stats):
 
 def _pack(name):
     check(name in BUNDLED_STUDIES, f"Unknown bundled study: {name}")
-    spec = room_spec(name) if name in ROOMS else library.specification(name)
+    if name in ROOMS:
+        spec = room_spec(name)
+    elif name in NATIVE_BRIDGE:
+        spec = native_spec(name)
+    else:
+        spec = library.specification(name)
     directory, stats = library.audited(spec, library.BUNDLED)
     reduced = _reductions(name, stats)
     packet = model.encode(spec, directory, stats, half_size_maps=reduced)
