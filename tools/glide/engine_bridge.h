@@ -22,6 +22,11 @@ struct Propulsion {
     const npc_drives::Hull* sockets;
     bool npc;
 };
+// Optional per-player diagnostics. One bit per bounding-box corner per plane.
+struct DrawTrace {
+    unsigned left=0,right=0,bottom=0,top=0,nearMask=0,farMask=0,triangles=0;
+    int level=-2; // -2 no submission, -1 culled
+};
 struct Instance {
     unsigned viewGen, objectPtr, modelPtr;
     float pos[3], mat[9];

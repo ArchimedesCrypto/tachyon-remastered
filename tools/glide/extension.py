@@ -312,8 +312,8 @@ def integrate(directory):
         elif name == "GLRender.cpp":
             source = (
                 '#include "orbit.h"\n#include "sky_keys.h"\nnamespace terminal_screens { bool textScreen(); }\n'
-                'namespace presentation { bool worldBatch(const materials::Key&, const TVertexStruct*, long, '
-                'bool, bool, bool&); }\n'
+                'struct TColorStruct; namespace presentation { bool worldBatch(const materials::Key&, const TVertexStruct*, long, '
+                'bool, bool, bool&, const TColorStruct*); }\n'
                 '#include "rooms.h"\n#include "map_ui.h"\n#include "job_board.h"\n'
                 '#include "terminal_screens.h"\n#include "driver_effects.h"\n'
                 '#include "comm_portraits.h"\n#include "ui_icons.h"\n'
@@ -374,8 +374,8 @@ def integrate(directory):
     // a hull. The camera projection also applies to the eventual flush.
     const bool spatial = cabin == canopy::Original &&
         presentation::worldBatch(material, OGLRender.TVertex, OGLRender.NumberOfTriangles,
-                                 use_two_tex, canopy::wideCockpit(), backdrop);
-    presentation::WorldView world(backdrop, spatial);
+                                 use_two_tex, canopy::wideCockpit(), backdrop, OGLRender.TColor);
+    presentation::WorldView world(backdrop, spatial, true);
     // A benign intervening batch draws normally, but placement can flush
     // the shared scene target. Explicit state and swap boundaries still flush.
     const bool place = remaster && cabin == canopy::Original && !canopy::stagingActive();

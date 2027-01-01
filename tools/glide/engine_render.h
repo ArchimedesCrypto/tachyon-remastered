@@ -114,10 +114,10 @@ struct Resident : MeshBindings {
     // Far simplification may extend past the Near bounds used for MFD fitting.
     float worldLow[3]{}, worldHigh[3]{};
     void release();
-    bool upload(const shape::Model&);
+    bool upload(const shape::Model&,GLenum* error=nullptr,const char* path=nullptr);
     int lod(float focal, float nearZ) const;
     int lod(float focal, float nearZ, const float* projection, int height,
-            const Instance* worldInstance=nullptr) const;
+            const Instance* worldInstance=nullptr,DrawTrace* trace=nullptr) const;
 };
 
 inline void Resident::release() {
@@ -288,8 +288,25 @@ void render(const Resident& asset, const Part& part, PartMaps& maps, float gain,
     glDrawElements(GL_TRIANGLES, m.indices, GL_UNSIGNED_INT, nullptr);
 }
 
-inline bool Resident::upload(const shape::Model& model) {
-    if (!api.load() || !gpu.load() || model.levels[0].parts.empty()) return false;
+inline bool Resident::upload(const shape::Model& model,GLenum* error,const char* path) {
+    if (!wglGetCurrentContext()) return false;
+    // Errors are sticky across the retail GL and bridge paths. Consume all
+    // prior flags before the first upload operation, even on a retry.
+    static unsigned staleReports=0;
+    for (GLenum stale=glGetError();stale!=GL_NO_ERROR;stale=glGetError()) {
+        if (staleReports<16) {
+            ++staleReports;
+            if (FILE* log=fopen("OpenGLid.log","a")) {
+                fprintf(log,"Bridge pre-upload: packFile=%s staleGlError=0x%x context=%p\n",
+                    path ? path : "-",stale,wglGetCurrentContext());
+                fclose(log);
+            }
+        }
+    }
+    if (!api.load() || !gpu.load() || model.levels[0].parts.empty()) {
+        if (error) *error=glGetError();
+        return false;
+    }
     GLint vao,buffer,previous;
     glGetIntegerv(GL_VERTEX_ARRAY_BINDING,&vao);
     glGetIntegerv(GL_ARRAY_BUFFER_BINDING,&buffer);
@@ -332,7 +349,9 @@ inline bool Resident::upload(const shape::Model& model) {
     gpu.activate(vao);
     gpu.bind(GL_ARRAY_BUFFER,buffer);
     glPopAttrib();
-    if (!ok || glGetError()!=GL_NO_ERROR) { release(); return false; }
+    const GLenum status=glGetError();
+    if (error) *error=status;
+    if (!ok || status!=GL_NO_ERROR) { release(); return false; }
     return true;
 }
 
@@ -351,7 +370,7 @@ inline int Resident::lod(float focal,float nearZ) const {
 
 // Only ordinary world meshes opt into rejection (-1) and temporal history.
 // Gate articulation and single-object views still use the stateless LOD path.
-inline int Resident::lod(float focal,float nearZ,const float* p,int height,const Instance* instance) const {
+inline int Resident::lod(float focal,float nearZ,const float* p,int height,const Instance* instance,DrawTrace* trace) const {
     if (!instance && !levels[1].count) return 0;
     GLfloat m[16];
     glGetFloatv(GL_MODELVIEW_MATRIX,m);
@@ -371,12 +390,24 @@ inline int Resident::lod(float focal,float nearZ,const float* p,int height,const
         // Engine camera Z is positive forward. Only a wholly rearward
         // box can be discarded when any corner touches the near plane.
         behind &= z<=0;
-        if (z<=nearZ) { clipped=true; continue; }
-        if (instance && outside) {
+        const unsigned bit=1u<<corner;
+        if (trace && instance && z>instance->farZ) trace->farMask|=bit;
+        if (z<=nearZ) {
+            if (trace) trace->nearMask|=bit;
+            clipped=true;
+            continue;
+        }
+        if (instance && (outside || trace)) {
             // Match the vertex shader and Glide's pixel-space glOrtho.
             const float cx=p[0]*(instance->cx*z+focal*x)+p[12]*z;
             const float cy=p[5]*(instance->cy*z-focal*y)+p[13]*z;
             const float margin=1.08f*z;
+            if (trace) {
+                if (cx < -z) trace->left|=bit;
+                if (cx > z) trace->right|=bit;
+                if (cy < -z) trace->bottom|=bit;
+                if (cy > z) trace->top|=bit;
+            }
             outside &= (cx < -margin ? 1u : 0u) | (cx > margin ? 2u : 0u) |
                        (cy < -margin ? 4u : 0u) | (cy > margin ? 8u : 0u);
         }
@@ -439,10 +470,10 @@ public:
         glPopAttrib();
         if (srgb) glEnable(framebufferSRGB);
     }
-    bool submit(const Instance& i,bool forceNear=false,bool worldMesh=false) const;
+    bool submit(const Instance& i,bool forceNear=false,bool worldMesh=false,DrawTrace* trace=nullptr) const;
 };
 
-inline bool BatchScope::submit(const Instance& i,bool forceNear,bool worldMesh) const {
+inline bool BatchScope::submit(const Instance& i,bool forceNear,bool worldMesh,DrawTrace* trace) const {
     const bool reflected=(determinant(i.mat)<0)!=(determinant(i.asset.axes)<0);
     if (!meshes) glFrontFace(reflected ? GL_CCW : GL_CW);
     glDisable(GL_BLEND);
@@ -463,7 +494,8 @@ inline bool BatchScope::submit(const Instance& i,bool forceNear,bool worldMesh) 
 
     if (i.asset.mesh) {
         const auto& mesh=*i.asset.mesh;
-        const int index=forceNear ? 0 : mesh.lod(i.focal,i.nearZ,projection,viewport[3],worldMesh ? &i : nullptr);
+        const int index=forceNear ? 0 : mesh.lod(i.focal,i.nearZ,projection,viewport[3],worldMesh ? &i : nullptr,trace);
+        if (trace) trace->level=index;
         if (index<0) return false;
         api.setVector(mesh.lens,i.cx,i.cy,i.focal);
         const Level& level=mesh.levels[index];
@@ -477,7 +509,10 @@ inline bool BatchScope::submit(const Instance& i,bool forceNear,bool worldMesh) 
                 glDepthMask(GL_FALSE);
             }
             for (unsigned j=0;j<level.count;++j)
-                if (level.parts[j].material.blend==pass) render(mesh,level.parts[j],maps,gain,reflected);
+                if (level.parts[j].material.blend==pass) {
+                    render(mesh,level.parts[j],maps,gain,reflected);
+                    if (trace) trace->triangles+=level.parts[j].material.indices/3;
+                }
         }
     } else glCallList(i.asset.list);
     return true;

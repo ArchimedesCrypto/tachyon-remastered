@@ -7,6 +7,7 @@
 #include "engine_catalog.h"
 #include <bcrypt.h>
 #include <cstdio>
+#include <cerrno>
 #include <cstdlib>
 #include <memory>
 
@@ -125,7 +126,7 @@ struct Slot {
 Slot cache[32]{},miniatures[8]{};
 static_assert(_countof(cache)==_countof(claims().paths),"claim capacity");
 uint64_t tick=0;
-struct Totals { Word singles,assemblies,shipyard,hangar,suppressed,fallback,hulls,emitters,boost,npcPreserved,culledOffscreen; };
+struct Totals { Word singles,assemblies,shipyard,hangar,hangarRooms,suppressed,fallback,hulls,emitters,boost,npcPreserved,culledOffscreen; };
 Totals totals{};
 struct NpcTotals { Word eligible,authoritative,retailFallback,emitters,boost,capitalRoots; };
 NpcTotals npcTotals{};
@@ -231,13 +232,53 @@ void evict(Slot& slot,bool miniature) {
     slot.used=slot.bytes=0;
 }
 
-Slot* load(const char* path,bool miniature=false,uint64_t budget=gpuBudget) {
+struct LoadFailure {
+    char path[128];
+    const char* stage;
+    bool miniature,recovered;
+};
+LoadFailure failures[64]{};
+unsigned failureCount=0,unrecovered=0;
+
+Slot* failedLoad(const char* path,const char* source,bool miniature,const char* stage,
+                 int code=0,GLenum error=0,long size=0) {
+    for (unsigned j=0;j<failureCount;++j) {
+        const auto& f=failures[j];
+        if (f.miniature==miniature && !strcmp(f.path,path) && !strcmp(f.stage,stage)) return nullptr;
+    }
+    if (failureCount==_countof(failures)) return nullptr;
+    auto& f=failures[failureCount++];
+    ++unrecovered;
+    strncpy_s(f.path,path,_TRUNCATE);
+    f.stage=stage;
+    f.miniature=miniature;
+    File log(fopen("OpenGLid.log","a"),fclose);
+    if (log) fprintf(log.get(),"Bridge load failure: frame=%u pak/ocf=%s packFile=%s cache=%s stage=%s errno=%d glError=0x%x size=%ld context=%p\n",
+        swaps,source,path,miniature ? "mfd" : "main",stage,code,error,size,wglGetCurrentContext());
+    return nullptr;
+}
+
+Slot* loaded(Slot* slot,const char* source,bool miniature) {
+    if (!unrecovered) return slot;
+    for (unsigned j=0;j<failureCount;++j) {
+        auto& f=failures[j];
+        if (f.recovered || f.miniature!=miniature || strcmp(f.path,slot->path)) continue;
+        f.recovered=true;
+        --unrecovered;
+        File log(fopen("OpenGLid.log","a"),fclose);
+        if (log) fprintf(log.get(),"Bridge retry success: frame=%u pak/ocf=%s packFile=%s cache=%s stage=%s\n",
+            swaps,source,slot->path,miniature ? "mfd" : "main",f.stage);
+    }
+    return slot;
+}
+
+Slot* load(const char* path,bool miniature=false,uint64_t budget=gpuBudget,const char* source="-") {
     auto& stats=cadence::performance();
     if (miniature) for (auto& slot:cache) {
         if (slot.path && !strcmp(slot.path,path)) {
             ++stats.mfdSharedHits;
             slot.used=++tick;
-            return &slot;
+            return loaded(&slot,source,miniature);
         }
     }
     Slot* victim=nullptr;
@@ -247,35 +288,42 @@ Slot* load(const char* path,bool miniature=false,uint64_t budget=gpuBudget) {
         if (slot.path && !strcmp(slot.path,path)) {
             ++(miniature ? stats.mfdHits : stats.hits);
             slot.used=++tick;
-            return &slot;
+            return loaded(&slot,source,miniature);
         }
         if (!slot.pinned && !slot.mfdPinned && (!victim || slot.used<victim->used)) victim=&slot;
     }
     ++(miniature ? stats.mfdMisses : stats.misses);
     if (!victim) {
         if (!miniature) ++stats.pinnedExhausted;
-        return nullptr;
+        return failedLoad(path,source,miniature,"pinned");
     }
     LoadTimer timer;
     shape::Model model{};
     size_t size;
     {
         File f(fopen(path,"rb"),fclose);
-        if (!f || fseek(f.get(),0,SEEK_END)) return nullptr;
+        if (!f) return failedLoad(path,source,miniature,"open",errno);
+        if (fseek(f.get(),0,SEEK_END)) return failedLoad(path,source,miniature,"size",errno);
         long n=ftell(f.get());
-        if (n<=0 || n>long(shape::limit+sizeof(shape::Header))) return nullptr;
-        rewind(f.get());
+        if (n<=0 || n>long(shape::limit+sizeof(shape::Header)))
+            return failedLoad(path,source,miniature,"size",n<0 ? errno : 0,0,n);
+        if (fseek(f.get(),0,SEEK_SET)) return failedLoad(path,source,miniature,"read",errno);
         size=size_t(n);
         if (staging.size()<size) staging.resize(size);
-        if (fread(staging.data(),1,size,f.get())!=size) return nullptr;
+        if (fread(staging.data(),1,size,f.get())!=size)
+            return failedLoad(path,source,miniature,"read",errno,0,n);
     }
     timer.next(&stats.parseMs);
+    bool badCrc=false;
     if (!shape::parse(staging.data(),size,model,[&](const uint8_t* data,size_t n) {
         timer.next(&stats.crcMs);
         const auto crc=transport::checksum(data,n);
+        shape::Header header;
+        memcpy(&header,staging.data(),sizeof header);
+        badCrc=crc!=header.checksum;
         timer.next(&stats.parseMs);
         return crc;
-    })) return nullptr;
+    })) return failedLoad(path,source,miniature,badCrc ? "crc" : "parse",0,0,long(size));
     timer.next(&stats.uploadMs);
     const auto bytes=shape::gpuBytes(model);
     if (victim->path) evict(*victim,miniature);
@@ -288,7 +336,9 @@ Slot* load(const char* path,bool miniature=false,uint64_t budget=gpuBudget) {
         if (!oldest) break;
         evict(*oldest,false);
     }
-    if (!victim->mesh.upload(model)) return nullptr;
+    GLenum error=0;
+    if (!victim->mesh.upload(model,&error,path))
+        return failedLoad(path,source,miniature,"upload",0,error,long(size));
     victim->path=path;
     victim->used=++tick;
     victim->bytes=bytes;
@@ -296,7 +346,7 @@ Slot* load(const char* path,bool miniature=false,uint64_t budget=gpuBudget) {
         ++stats.residentCount;
         stats.residentGpuBytes+=bytes;
     }
-    return victim;
+    return loaded(victim,source,miniature);
 }
 
 void unpinMfd() {
@@ -305,7 +355,7 @@ void unpinMfd() {
 }
 
 bool single(const catalog::Entry& e,Asset& result,bool miniature=false) {
-    auto slot=load(e.packFile,miniature);
+    auto slot=load(e.packFile,miniature,gpuBudget,e.pak);
     if (!slot) return false;
     result={};
     result.mesh=&slot->mesh;
@@ -315,7 +365,7 @@ bool single(const catalog::Entry& e,Asset& result,bool miniature=false) {
     return true;
 }
 
-enum RenderContext { Unknown,MainWorld,SingleObject,DirectModel,Shipyard,Assembly,TargetMfd };
+enum RenderContext { Unknown,MainWorld,SingleObject,DirectModel,Shipyard,Assembly,TargetMfd,HangarRoom };
 using Context=RenderContext;
 struct Capture {
     Context context;
@@ -335,6 +385,9 @@ Word count=0,drawn=0,generation=0,owner=0,traceBudget=0;
 bool world=false,claimed=false;
 HGLRC context=nullptr;
 
+// Verified 19321 Model call only. The companion and the five Alternate
+// calls share this camera but have independent retail descriptors.
+constexpr Word roomDescriptor=0x56e340;
 constexpr Word yardFirst=0x587b7c,yardStride=0x1b4;
 // Keep only changes in outcome. A rotating camera changes the matrix every
 // frame and must never consume the budget before the other slots appear.
@@ -401,7 +454,11 @@ bool admit(const Instance& i,Context kind,const gate_rig::GatePose& gate={}) {
         if (!slot.pinned) claims().paths[claims().count++]=slot.path;
         slot.pinned=true;
     }
-    if (kind==Shipyard) ++totals.shipyard;
+    if (kind==HangarRoom) {
+        ++totals.hangarRooms;
+        presentation::roomSubmitted()=true;
+    }
+    else if (kind==Shipyard) ++totals.shipyard;
     else if (kind==SingleObject) ++totals.hangar;
     else if (kind==MainWorld) ++totals.singles;
     else ++totals.assemblies;
@@ -561,6 +618,55 @@ constexpr Envelope envelopes[]={
     {"ganymede_station",640,384},
     {"atlantic_casino",640,384},
 };
+// Collect through the last flush, including views where retail never
+// dispatched the player. Do not query GL or read game globals when disabled.
+struct PlayerView {
+    Word player=0,dispatch=0,category=0,accepted=0,suppressed=0,fallback=0,root=0;
+    const char* station="-";
+    bool dockProtected=false;
+    float eye[3]{},distance=1e30f;
+    char pak[32]{};
+    Instance pose{};
+    DrawTrace draw{};
+};
+PlayerView playerView;
+Word cutsceneBudget=0;
+void finishView() {
+    auto& v=playerView;
+    if (!v.player) { v={}; return; }
+    --cutsceneBudget;
+    const auto& i=v.pose;
+    const auto& d=v.draw;
+    File log(fopen("OpenGLid.log","a"),fclose);
+    if (log) fprintf(log.get(),"Cutscene: frame=%u view=%u player=%08x pak=%.31s dispatch=%u category=%u "
+        "accepted=%u suppressed=%u fallback=%u culled=%d cornersLRBTNF=%02x,%02x,%02x,%02x,%02x,%02x "
+        "camera=%g,%g,%g pos=%g,%g,%g near=%g far=%g focal=%g lod=%d triangles=%u "
+        "station=%s root=%08x dockProtected=%d\n",
+        swaps,generation,v.player,v.pak,v.dispatch,v.category,v.accepted,v.suppressed,v.fallback,
+        d.level==-1,d.left,d.right,d.bottom,d.top,d.nearMask,d.farMask,
+        v.eye[0],v.eye[1],v.eye[2],i.pos[0],i.pos[1],i.pos[2],i.nearZ,i.farZ,i.focal,
+        d.level,d.triangles,v.station,v.root,v.dockProtected);
+    v={};
+}
+void beginView() {
+    auto& v=playerView;
+    v.player=read<Word>(0x5b3300);
+    if (!v.player) return;
+    if (auto pak=playerShipPak()) strncpy_s(v.pak,pak,_TRUNCATE);
+    for (Word j=0;j<3;++j) v.eye[j]=float(read<int>(0x666ab0+j*4))/65536;
+    v.pose.nearZ=float(read<int>(0x666ae4))/65536;
+    v.pose.farZ=float(read<int>(0x666ae8))/65536;
+    v.pose.focal=float(read<int>(0x6b0834));
+}
+
+// Until init has verified the host, retain the conservative corridor policy.
+bool forceDockProtect=true;
+void configureDocks() {
+    forceDockProtect=env("TACHYON_FORCE_DOCK_PROTECT","1") || env("TACHYON_CERTIFIED_DOCK_4K","0");
+}
+bool useDockGuard(const catalog::Assembly& station) {
+    return station.dockCount && (forceDockProtect || !catalog::certifiedDock(station));
+}
 bool protectedDock(const Module& m,const Instance& i) {
     const auto& a=*m.study;
     if (!a.dockCount) return false;
@@ -653,11 +759,22 @@ bool assembly(Capture& c,const catalog::Entry& entry) {
     i.modelPtr=m.model;
     if (!m.direct && !derive(m.root,i)) return reject(reasons.partInvalid);
     assemblyScale(i,m);
-    if (protectedDock(m,i)) {
+    const bool protect=useDockGuard(*m.study) && protectedDock(m,i);
+    if (cutsceneBudget && m.study->dockCount) {
+        const auto p=i.pos;
+        const float distance=p[0]*p[0]+p[1]*p[1]+p[2]*p[2];
+        if (distance<playerView.distance) {
+            playerView.distance=distance;
+            playerView.root=m.root;
+            playerView.station=m.study->ocf;
+            playerView.dockProtected=protect;
+        }
+    }
+    if (protect) {
         claims().protectDock(m.study->packFile);
         return reject(reasons.dockProtected);
     }
-    auto slot=load(m.study->packFile);
+    auto slot=load(m.study->packFile,false,gpuBudget,m.study->ocf);
     if (!slot) return reject(reasons.loadFail);
     i.asset=assemblyAsset(*m.study,&slot->mesh);
     t.accepted=admit(i,Assembly);
@@ -702,7 +819,7 @@ bool admitMfd(const Capture& c) {
         if (!resolveModule(c,module) || !module.direct || (mfd.linked && !linkedParts(module))) return false;
         const auto& a=*module.study;
         if (e!=&catalog::entries[catalog::parts[a.first].pak]) return false;
-        auto slot=load(a.packFile,true);
+        auto slot=load(a.packFile,true,gpuBudget,a.ocf);
         if (!slot) return false;
         for (int j=0;j<3;++j) i.asset.axes[4*j]=a.scale[j];
         i.asset.mesh=&slot->mesh;
@@ -785,7 +902,11 @@ bool propulsionMaterial(Word material,bool termite,bool jetModule=false) {
 bool resolveModel(const char* name,const catalog::Entry* e,Asset& result) {
     if (!name || !*name) return false;
     if (resolver) { result={}; return resolver(name,result); }
-    if (!e || e->kind>catalog::SingleWorld || !context || context!=wglGetCurrentContext()) return false;
+    if (!e || e->kind>catalog::SingleWorld) return false;
+    if (!context || context!=wglGetCurrentContext()) {
+        failedLoad(e->packFile,e->pak,false,"context");
+        return false;
+    }
     if (single(*e,result)) return true;
     for (auto& v:catalog::variants) if (!strcmp(v.pak,e->pak) && single(v,result)) return true;
     return false;
@@ -793,6 +914,14 @@ bool resolveModel(const char* name,const catalog::Entry* e,Asset& result) {
 
 bool replace(Capture& c) {
     auto& i=c.instance;
+    if (c.context==HangarRoom) {
+        const auto* room=catalog::findRoom(c.name);
+        if (!room || c.descriptor!=roomDescriptor || c.object!=roomDescriptor) return false;
+        auto* slot=load(room->packFile,false,gpuBudget,room->pak);
+        if (!slot) return reject(reasons.loadFail);
+        i.asset={0,{1,0,0,0,1,0,0,0,1},{},&slot->mesh,room->pak};
+        return admit(i,HangarRoom) || reject(reasons.admitFail);
+    }
     const auto e=catalog::find(c.name);
     if (c.context==SingleObject && (!e || e->kind!=catalog::SingleFlyable || !hangar(i))) return false;
     if (c.context==Shipyard && (!e || e->kind!=catalog::SingleFlyable)) return false;
@@ -847,6 +976,10 @@ void capture(Word desc,Word part,Word ebp=0) {
             if (j==31 || ch<32 || ch>126) return;
             c.name[j]=ch;
         }
+        if (c.context==HangarRoom) {
+            const auto* room=catalog::findRoom(c.name);
+            if (!room || room!=catalog::findRoom(reinterpret_cast<const char*>(0x587a44))) return;
+        }
         const auto gateKind=gate_rig::classify(c.name);
         if (gateKind!=gate_rig::Kind::None && c.context==MainWorld) {
             if (!ebp || !gate_rig::capturePose(gateKind,desc,part,ebp,c.gatePose)) return;
@@ -862,7 +995,7 @@ void capture(Word desc,Word part,Word ebp=0) {
         i.focal=float(read<int>(0x6b0834));
         i.nearZ=unit*read<int>(0x666ae4);
         i.farZ=unit*read<int>(0x666ae8);
-        c.ready=(c.context==MainWorld && c.category<3) || c.context==TargetMfd || c.context==SingleObject || c.context==Shipyard;
+        c.ready=(c.context==MainWorld && c.category<3) || c.context==TargetMfd || c.context==SingleObject || c.context==Shipyard || c.context==HangarRoom;
     } __except(EXCEPTION_EXECUTE_HANDLER) { c.ready=false; }
 }
 
@@ -872,7 +1005,7 @@ void trace(const Capture& c) {
     File f(fopen("OpenGLid.log","a"),fclose);
     if (!f) return;
     const auto& i=c.instance;
-    const char* names[]={"Unknown","MainWorld","SingleObject","DirectModel","Shipyard","Assembly","TargetMfd"};
+    const char* names[]={"Unknown","MainWorld","SingleObject","DirectModel","Shipyard","Assembly","TargetMfd","HangarRoom"};
     fprintf(f.get(),"Bridge: ctx=%s obj=%08x pak=%.31s model=%08x suppress=%d view=%u lens=%g,%g,%g\n",
         names[c.context],c.object,c.name,i.modelPtr,c.accepted,generation,i.cx,i.cy,i.focal);
 }
@@ -885,6 +1018,21 @@ bool shipyardDescriptor(Word desc) {
     __try { return read<Word>(desc-0x118)!=0; }
     __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
+bool readyContext(const Capture& c) {
+    if (context && context==wglGetCurrentContext()) return true;
+    const bool mini=c.context==TargetMfd;
+    if (const auto* room=catalog::findRoom(c.name))
+        failedLoad(room->packFile,room->pak,mini,"context");
+    else if (const auto* e=catalog::find(c.name)) {
+        if (e->kind<=catalog::SingleWorld) failedLoad(e->packFile,e->pak,mini,"context");
+        else {
+            Module m{};
+            if (resolveModule(c,m)) failedLoad(m.study->packFile,m.study->ocf,mini,"context");
+        }
+    }
+    return false;
+}
+
 bool observe(const Registers& r) {
     if (!presentation::remastered()) return false;
     auto& c=current;
@@ -901,11 +1049,13 @@ bool observe(const Registers& r) {
         break;
     case Scene:
         onFlush();
+        if (cutsceneBudget) finishView();
         memset(lookups,0,sizeof lookups);
         count=drawn=0;
         ++generation;
         tracked=0;
         world=true;
+        if (cutsceneBudget) beginView();
         c={};
         break;
     case Dispatch:
@@ -913,12 +1063,17 @@ bool observe(const Registers& r) {
         c.context=world ? MainWorld : Unknown;
         c.object=r.eax;
         c.category=r.ebp;
+        if (cutsceneBudget && c.object && c.object==playerView.player) {
+            ++playerView.dispatch;
+            playerView.category=c.category;
+        }
         break;
     case Leave: c={}; break;
     case Single:
         // This call establishes its own camera, even if the shipyard
         // reuses the physical object for a different selection.
         onFlush();
+        if (cutsceneBudget) finishView();
         count=drawn=0;
         ++generation;
         c={};
@@ -932,10 +1087,14 @@ bool observe(const Registers& r) {
             if (r.event!=Alternate || !mfd.dispatch(r.stack[0],r.stack[1])) return false;
             c.context=TargetMfd;
             c.object=mfd.target;
+        } else if (r.event==Model && r.stack[0]==0x4860d5 && r.stack[1]==roomDescriptor) {
+            c={};
+            c.context=HangarRoom;
+            c.object=roomDescriptor;
         } else if (r.event==Alternate && r.stack[0]==0x486119 && shipyardDescriptor(r.stack[1])) {
             c.context=Shipyard;
             c.object=r.stack[1]-0x118;
-        } else if (!c.object || c.context==Shipyard || r.stack[0]==0x4860d5 ||
+        } else if (!c.object || c.context==Shipyard || c.context==HangarRoom || r.stack[0]==0x4860d5 ||
                    r.stack[0]==0x4860fb || r.stack[0]==0x48348d ||
                    r.stack[0]==0x486119) c.context=DirectModel;
         c.descriptor=r.stack[1];
@@ -956,7 +1115,7 @@ bool observe(const Registers& r) {
             if (c.context==TargetMfd) {
                 if (!mfd.decided) {
                     mfd.decided=true;
-                    mfd.accepted=active() && c.ready && context && context==wglGetCurrentContext() && admitMfd(c);
+                    mfd.accepted=active() && c.ready && readyContext(c) && admitMfd(c);
                     if (!mfd.accepted) ++mfd.fallback;
                 }
                 c.accepted=mfd.accepted && !mfd.flushed;
@@ -964,8 +1123,13 @@ bool observe(const Registers& r) {
                 trace(c);
                 return c.accepted;
             }
-            c.accepted=active() && c.ready && context && context==wglGetCurrentContext() &&
+            c.accepted=active() && c.ready && readyContext(c) &&
                 replace(c);
+            if (cutsceneBudget && c.context==MainWorld && c.object==playerView.player) {
+                if (*c.name) strcpy_s(playerView.pak,c.name);
+                if (c.ready) playerView.pose=c.instance;
+                ++(c.accepted ? playerView.accepted : playerView.fallback);
+            }
             if (c.context==Shipyard) recordYard(c);
             if (!c.accepted) ++totals.fallback;
             trace(c);
@@ -975,7 +1139,10 @@ bool observe(const Registers& r) {
             ++totals.npcPreserved;
             return false;
         }
-        if (c.accepted && c.context!=TargetMfd) ++totals.suppressed;
+        if (c.accepted && c.context!=TargetMfd) {
+            ++totals.suppressed;
+            if (cutsceneBudget && c.context==MainWorld && c.object==playerView.player) ++playerView.suppressed;
+        }
         return c.accepted;
     case Flush:
         if (mfdScope()) {
@@ -1135,6 +1302,8 @@ void init() {
                 base,length,digest[0] ? digest : "unknown");
             return;
         }
+        cutsceneBudget=env("TACHYON_TRACE_CUTSCENE","1") ? 8192 : 0;
+        configureDocks();
         owner=GetCurrentThreadId();
         context=wglGetCurrentContext();
         claims().enabled=!env("TACHYON_ENGINE_BRIDGE","observe");
@@ -1162,17 +1331,18 @@ void onFlush() {
     }
     while (drawn<count) {
         const bool singleView=contexts[drawn]==SingleObject;
-        if (singleView || contexts[drawn]==Shipyard) {
+        const bool panel=contexts[drawn]==Shipyard || contexts[drawn]==HangarRoom;
+        if (singleView || panel) {
             // Commit ALWAYS-depth shadows with Glide's original camera and clip.
             draining=true;
             RenderDrawTriangles();
             draining=false;
         }
-        if (contexts[drawn]!=Shipyard) {
+        if (!panel) {
             presentation::WorldView view(false,true);
             Word first=drawn;
             auto sameView=[&] {
-                return drawn<count && contexts[drawn]!=Shipyard &&
+                return drawn<count && contexts[drawn]!=Shipyard && contexts[drawn]!=HangarRoom &&
                     (contexts[drawn]==SingleObject)==singleView;
             };
             do {
@@ -1184,7 +1354,9 @@ void onFlush() {
                     BatchScope batch(pending[idx]);
                     auto submit=[&](Word j) {
                         const bool worldMesh=contexts[j]==MainWorld || contexts[j]==Assembly;
-                        if (!batch.submit(pending[j],contexts[j]==TargetMfd,worldMesh))
+                        auto* diagnostic=cutsceneBudget && worldMesh && pending[j].objectPtr==playerView.player
+                            ? &playerView.draw : nullptr;
+                        if (!batch.submit(pending[j],contexts[j]==TargetMfd,worldMesh,diagnostic))
                             ++totals.culledOffscreen;
                     };
                     submit(idx);
@@ -1228,7 +1400,10 @@ void onFlush() {
         glPushMatrix();
         glLoadIdentity();
         glOrtho(0,640,480,0,-1,0);
-        do draw(pending[drawn++],true); while (drawn<count && contexts[drawn]==Shipyard);
+        // Keep the room in its original slot ahead of the preview shadows.
+        // Each Instance retains its captured room or flyable pose and lens.
+        if (contexts[drawn]==HangarRoom) draw(pending[drawn++],true);
+        else do draw(pending[drawn++],true); while (drawn<count && contexts[drawn]==Shipyard);
         glMatrixMode(GL_PROJECTION);
         glPopMatrix();
         glPopAttrib();
@@ -1239,9 +1414,9 @@ void summary(bool detailed=true,bool performance=true) {
     File f(fopen("OpenGLid.log","a"),fclose);
     if (f && performance) cadence::performance().report(f.get());
     if (!detailed) return;
-    if (f) fprintf(f.get(),"Bridge summary: active=%d singles=%u assemblies=%u shipyard=%u hangar=%u suppressed=%u fallback=%u mfd_ok=%u mfd_fallback=%u mfd_rejected=%u culledOffscreen=%u\n",
+    if (f) fprintf(f.get(),"Bridge summary: active=%d singles=%u assemblies=%u shipyard=%u hangar=%u suppressed=%u fallback=%u mfd_ok=%u mfd_fallback=%u mfd_rejected=%u culledOffscreen=%u hangarRooms=%u\n",
         active(),totals.singles,totals.assemblies,totals.shipyard,totals.hangar,totals.suppressed,totals.fallback,
-        mfd.ok,mfd.fallback,mfd.rejected,totals.culledOffscreen);
+        mfd.ok,mfd.fallback,mfd.rejected,totals.culledOffscreen,totals.hangarRooms);
     if (f) fprintf(f.get(),"Bridge fallback: cbReject=%u partInvalid=%u noAssembly=%u dockProtected=%u loadFail=%u admitFail=%u\n",
         reasons.cbReject,reasons.partInvalid,reasons.noAssembly,reasons.dockProtected,reasons.loadFail,reasons.admitFail);
     if (f) fprintf(f.get(),"Bridge NPC drives: eligible=%u authoritative=%u retailFallback=%u emitters=%u boost=%u capitalRoots=%u\n",
@@ -1270,6 +1445,7 @@ const char* playerShipPak() {
 void onSwap() {
     if (!code) return;
     onFlush();
+    if (cutsceneBudget) finishView();
     ++generation;
     current={};
     count=drawn=0;
@@ -1287,6 +1463,9 @@ void shutdown() {
     if (code) summary();
     claims()={};
     tracing=false;
+    forceDockProtect=true;
+    cutsceneBudget=0;
+    playerView={};
     yardCount=yardMask=0;
     totals={};
     npcTotals={};
@@ -1296,6 +1475,8 @@ void shutdown() {
     mfdScope()=false;
     miniatureInstance={};
     memset(lookups,0,sizeof lookups);
+    failureCount=unrecovered=0;
+    memset(failures,0,sizeof failures);
     swaps=0;
     memset(lodHistory,0,sizeof lodHistory);
     while (installed) {

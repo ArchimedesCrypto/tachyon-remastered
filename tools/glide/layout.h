@@ -158,6 +158,12 @@ struct CameraHistory {
         hangar=bars=cinematic=opening=false;
     }
 };
+// The room bridge can suppress all retail berth materials. Preserve that
+// launch evidence without changing the lens used for the shipyard UI.
+inline bool& roomSubmitted() {
+    static bool submitted=false;
+    return submitted;
+}
 inline CameraHistory& camera() {
     static CameraHistory history;
     return history;
@@ -197,6 +203,7 @@ bool dome(const Vertex* vertices,long count,bool cockpit=false,bool* touchesEdge
 struct WorldView {
     bool expanded=false;
     explicit WorldView(bool sky=false,bool spatial=false);
+    WorldView(bool sky,bool spatial,bool glideRaster);
     ~WorldView();
     WorldView(const WorldView&)=delete;
     WorldView& operator=(const WorldView&)=delete;

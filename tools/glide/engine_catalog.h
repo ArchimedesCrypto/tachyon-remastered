@@ -30,6 +30,42 @@ struct Assembly {
     float scale[3], offset[3], rootScale;
     int firstDock, dockCount;
 };
+// Interactive BAS rooms are not world PAKs. Their authoring units are
+// already in the descriptor's local frame, with no centering or scaling.
+struct HangarRoom { const char *pak, *packFile; };
+constexpr HangarRoom hangarRooms[] = {
+    {"AGTHANG.PAK","Lab_europa_hangar.pack"},
+    {"HUBHANG.PAK","Lab_alpha_hangar.pack"},
+    {"GALHNGA.PAK","Lab_olympus_hangar.pack"},
+    {"BHANGA.PAK","Lab_freedom_hangar.pack"},
+    {"FRNTHANG.PAK","Lab_new_vegas_hangar.pack"},
+    {"MYSTHANG.PAK","Lab_deep_fringe_hangar.pack"},
+    {"BHANGB.PAK","Lab_liberty_hangar.pack"},
+    {"GALHNGB.PAK","Lab_hellas_hangar.pack"},
+};
+static inline const HangarRoom* findRoom(const char* name) {
+    if (!name) return nullptr;
+    for (const auto& room:hangarRooms) {
+        const char* p=name;
+        const char* key=room.pak;
+        while (*p && (*p>='a' && *p<='z' ? *p-'a'+'A' : *p)==*key) { ++p; ++key; }
+        if (!*p && !*key) return &room;
+    }
+    return nullptr;
+}
+
+// Opt out only after both LODs clear the launch and arrival sightlines.
+struct DockPolicy { const char* ocf; bool certified; };
+constexpr DockPolicy dockPolicies[] = {
+    {"SBASE_E.OCF",false}, {"SBASE_N.OCF",true}, {"SBASE_G.OCF",true},
+    {"SBASE_B.OCF",false}, {"SBASE_F.OCF",false}, {"SBASE_M.OCF",false},
+    {"SBASE_DB.OCF",false}, {"SBASE_DG.OCF",false},
+};
+static inline bool certifiedDock(const Assembly& a) {
+    for (const auto& policy:dockPolicies)
+        if (!strcmp(policy.ocf,a.ocf)) return policy.certified;
+    return false;
+}
 
 constexpr int STUDY_COUNT = 146;
 constexpr int SINGLE_PAK_COUNT = 98;

@@ -189,6 +189,98 @@ static void autopilot(HDC dc,bool wide) {
     assert(glGetError()==GL_NO_ERROR);
 }
 
+static void launch(HDC dc) {
+    using namespace presentation;
+    auto& state=Glide.State;
+    const int h=active.height,w=active.wideWidth();
+    const auto clip=[&](int y) {
+        state.ClipMinX=0; state.ClipMaxX=639;
+        state.ClipMinY=y; state.ClipMaxY=479-y;
+        auto box=active.clip(0,y,639,479-y,Origin::UpperLeft).viewport;
+        glViewport(box.x,box.y,box.width,box.height);
+    };
+    glDisable(GL_SCISSOR_TEST);
+    clip(235);
+    { WorldView unrelated(false,true); assert(!unrelated.expanded); }
+    camera().hangar=true;
+    swap(dc);
+    swap(dc); // loading
+    double previous=0;
+    for (int y=235;y>=60;y=y==60 ? 0 : (std::max)(60,y-6)) {
+        clip(y);
+        for (int pass=0;pass<3;++pass) {
+            if (pass==2) {
+                glEnable(GL_SCISSOR_TEST);
+                glScissor(9,0,w-18,h);
+            }
+            {
+                WorldView world(pass==1,pass!=1);
+                assert(world.expanded && camera().cinematic && picture.emittedCinematicWorld);
+                GLdouble m[16]; glGetDoublev(GL_PROJECTION_MATRIX,m);
+                assert(fabs(-2/m[5]-358)<.001);
+                if (previous) assert(fabs(m[5]/previous-1)<.02);
+                previous=m[5];
+                if (y>60) {
+                    GLint box[4]; glGetIntegerv(GL_SCISSOR_BOX,box);
+                    assert(glIsEnabled(GL_SCISSOR_TEST));
+                    assert(box[0]==(pass==2 ? 9 : 0) && box[2]==w-2*box[0]);
+                    assert(box[1]==h-MulDiv(418-y,h,358));
+                    assert(box[3]==h-box[1]-MulDiv(y-61,h,358));
+                }
+            }
+            glDisable(GL_SCISSOR_TEST);
+        }
+        if (y==60) for (int j=0;j<12;++j) {
+            camera()={};
+            WorldView again(false,true);
+            assert(again.expanded && camera().cinematic && !picture.croppedThisFrame);
+        }
+        widePlate=false;
+        swap(dc);
+    }
+    // Recorded cockpit handoff. The full-picture blend must cover both
+    // wings after HUD resets, with no change to the next world lens.
+    for (int y:{54,48,42,36,30,24,18,12}) {
+        clip(y);
+        OpenGL.ClipMinX=0; OpenGL.ClipMaxX=639*h/480;
+        OpenGL.ClipMinY=y*h/480; OpenGL.ClipMaxY=(479-y)*h/480;
+        { WorldView bridge(false,true); assert(bridge.expanded && cameraFrame); }
+        for (int j=0;j<9;++j) camera()={};
+        glClearColor(0,0,0,1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        OpenGL.Texture=false;
+        OpenGL.Blend=true;
+        state.DepthBufferWritting=false;
+        const float t=float(y),b=479-t;
+        TVertexStruct quad[]={{0,t,0,1,639,t,0,1,0,b,0,1},{0,b,0,1,639,t,0,1,639,b,0,1}};
+        TColorStruct colors[2]{};
+        bool sky=false;
+        glDisable(GL_DEPTH_TEST);
+        for (int j=0;j<2;++j) {
+            worldBatch({},quad,2,false,false,sky,colors);
+            WorldView fade(false,false,true);
+            assert(fade.expanded && !picture.croppedThisFrame);
+            glColor3f(0,1,0);
+            glRectf(0,t,639,b);
+        }
+        GLubyte pixel[4];
+        for (int x:{1,w/2,w-2}) {
+            glReadPixels(x,h/2,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
+            assert(pixel[1]>200);
+        }
+        glEnable(GL_DEPTH_TEST);
+        glViewport(0,0,120,90);
+        { WorldView preview(false,true); assert(!preview.expanded); }
+        OpenGL.Texture=true;
+        OpenGL.Blend=false;
+        widePlate=false;
+        swap(dc);
+    }
+    state.ClipMinY=0; state.ClipMaxY=480; state.ClipMaxX=640;
+    camera()={};
+    assert(glGetError()==GL_NO_ERROR);
+}
+
 static void render(int w,int h,bool wide) {
     using namespace presentation;
     desktopWidth=w; desktopHeight=h;
@@ -202,6 +294,7 @@ static void render(int w,int h,bool wide) {
     glDepthFunc(GL_LEQUAL);
     OpenGL.Texture=true;
     autopilot(dc,wide);
+    if (wide) launch(dc);
     TVertexStruct sky[]={{1,61,0,1,639,61,0,1,1,419,0,1},
                          {1,419,0,1,639,61,0,1,639,419,0,1}};
     TVertexStruct dome[]={{1,1,0,1,639,1,0,1,1,479,0,1},
