@@ -104,7 +104,10 @@ REGISTRY = {name: group for group, studies in GROUPS.items() for name in studies
 BRIDGE_ONLY = {**dict.fromkeys(ROOMS, "hangar"),
                **dict.fromkeys(SUBSYSTEMS, "subsystem"),
                "sat2_spy_probe": "craft",
-               "liberty_starbase": "structure", "hellas_starbase": "structure"}
+               "liberty_starbase": "structure", "hellas_starbase": "structure",
+               "independent_shipyard": "structure", "independent_construction": "structure",
+               "pirate_landing_platform": "structure", "galspan_space_station": "structure",
+               "independence_base": "structure", "galspan_research": "structure"}
 BUNDLED_STUDIES = {**REGISTRY, **BRIDGE_ONLY}
 
 

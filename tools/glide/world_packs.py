@@ -45,6 +45,12 @@ valiant_fighter VALIANT
 alpha_starbase SBASE_N
 liberty_starbase SBASE_DB
 hellas_starbase SBASE_DG
+independent_shipyard SHIPYRD3
+independent_construction CONSTRC1
+pirate_landing_platform PLTFRM1
+galspan_space_station GSTATN1
+independence_base INDPNDCE
+galspan_research GRSRCH1
 atlantic_casino ATLCITY
 baron_hajod_station HAJOD
 bora_station SBASE_B
@@ -330,6 +336,9 @@ def assemble(entries, source):
     if source == "SBASE_DB.OCF":
         from tools.studio.liberty_starbase import liberty_parts
         return liberty_parts(entries)
+    if source == "CONSTRC1.OCF":
+        from tools.studio.ocf_wave55_bases_a import construction
+        return construction(entries)
     from tools.studio import ocf_probe as probe
     return probe.assemble(entries, source)
 

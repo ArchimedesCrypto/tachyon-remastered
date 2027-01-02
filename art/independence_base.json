@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "id": "independence_base",
+  "revision": "r01",
+  "type": "structure",
+  "units": "m",
+  "label": "Independence Base",
+  "source": "Original procedural CAD and PBR finishes at surveyed station frames",
+  "axes": {
+    "up": "+Y",
+    "forward": "+Z"
+  },
+  "reference": "INDPNDCE.OCF",
+  "ocf_units_per_m": 160,
+  "levels": [
+    {
+      "id": "near",
+      "min_height_px": 165,
+      "triangles": 120000
+    },
+    {
+      "id": "far",
+      "min_height_px": 0,
+      "triangles": 9000
+    }
+  ],
+  "bounds_m": [
+    18,
+    22,
+    14
+  ],
+  "max_texture": 1024,
+  "required_materials": [
+    "Titanium",
+    "Ceramic",
+    "Ink",
+    "Pearl",
+    "Glass",
+    "Drive",
+    "Signal",
+    "Brass"
+  ],
+  "anchors": {
+    "berth.a": [
+      1.0751187500000001,
+      -5.76739375,
+      -10.267025
+    ],
+    "berth.b": [
+      1.08090625,
+      2.4273499999999997,
+      -10.26636875
+    ]
+  }
+}
