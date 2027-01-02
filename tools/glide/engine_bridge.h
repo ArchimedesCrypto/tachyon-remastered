@@ -97,7 +97,7 @@ inline bool& mfdScope() {
 }
 struct CloudDepth {
     bool enabled;
-    explicit CloudDepth(bool apply);
+    explicit CloudDepth(bool apply,bool finiteBody=false);
     ~CloudDepth();
     CloudDepth(const CloudDepth&)=delete;
     CloudDepth& operator=(const CloudDepth&)=delete;
@@ -108,6 +108,10 @@ struct CloudDepth {
 // screen corners. 4B9579 writes 10/distance at vertex+8, but the
 // 3dfx path (Hw_3dfx+8DE3) takes oow from +12, fixed at 1 by 4B93A0.
 // That places every sheet in front of the ship's reciprocal eye depth.
+inline bool& lateFog() {
+    static bool rendering=false;
+    return rendering;
+}
 inline bool& twilightView() {
     static bool enabled=false;
     return enabled;

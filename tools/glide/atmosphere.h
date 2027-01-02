@@ -3,6 +3,14 @@
 // shading comes from this study and its own independent weather maps.
 #pragma once
 namespace atmosphere {
+// Extended orbit catalogs interleave square vaults and 2:1 bodies.
+// Argument-dependent lookup also keeps the original contiguous catalog usable.
+template<class Kind> constexpr auto vaultSlot(Kind k,int) -> decltype(isVault(k)) {
+    return isVault(k);
+}
+template<class Kind> constexpr bool vaultSlot(Kind k,long) { return k>=Kind::Night; }
+template<class Kind> constexpr bool vault(Kind k) { return vaultSlot(k,0); }
+
 // The painted patch occupies only part of the sky. Its outside edges meet
 // clear space, even when the camera clips it to a very narrow strip.
 const char* const vaultVertex = R"glsl(#version 120

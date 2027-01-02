@@ -6,24 +6,40 @@
 #include <GL/gl.h>
 #include "scene.h"
 namespace shading {
+inline bool eligibleHull(const char* study) {
+    if (!study) return false;
+    static const char* const studies[]={
+        "galspan_carrier","zeus_carrier","galspan_cruiser","galspan_destroyer","galspan_miner",
+        "bora_carrier","bora_cruiser","bora_destroyer","bora_frigate","bora_minelayer","bora_miner",
+        "heavy_freighter","light_freighter","luxury_liner","mineral_mining_vessel","sistine_barge",
+        "science_vessel","tycho_brahe","deliverance","armon_patroli","star_patrol_capital",
+        "haven","ibis","tern","minelayer_vessel",
+        "FRGTRT.PAK","FRGTRTD.PAK","FRGTRTBA.PAK","FRGTRTBC.PAK","FRGTRTBD.PAK",
+        "WGENTR.PAK","SGENTR.PAK","GENRTR.PAK","FRIGTWR.PAK"
+    };
+    for (auto name:studies) if (!std::strcmp(study,name)) return true;
+    return false;
+}
 // Programs are shared with previews. Always write both enable masks.
 struct SectorUniforms {
-    GLint sun, response, fog, range;
+    GLint sun, response, fog, range, reflection;
     void locate(GLuint program) {
         auto& api=scene::api;
         sun=api.uniform(program,"sectorSun");
         response=api.uniform(program,"response");
         fog=api.uniform(program,"sectorFog");
+        reflection=api.uniform(program,"hullReflection");
         range=api.uniform(program,"fogRange");
         api.setInt(api.uniform(program,"lightTable"),3);
     }
-    void apply(const engine_bridge::SectorLight& s) const {
+    void apply(const engine_bridge::SectorLight& s,bool eligible=false) const {
         auto& api=scene::api;
         const bool live=s.enabled && s.table;
         const auto& f=s.fog;
         api.setColor(sun,s.sun[0],s.sun[1],s.sun[2],live ? 1.f : 0.f);
         api.setColor(fog,f.rgb[0],f.rgb[1],f.rgb[2],live && f.enabled ? 1.f : 0.f);
         api.setVector(response,s.scaleQ16/65536.f,float(s.bias),live ? 1.f : 0.f);
+        api.setFloat(reflection,live && eligible ? 1.f : 0.f);
         if (!live) return;
         api.setVector(range,f.nearEye,f.farEye,s.gain);
         api.activeTexture(GL_TEXTURE0+3);
@@ -41,7 +57,10 @@ varying vec3 eyeNormal;
 varying vec2 uv;
 void main() {
     eyePosition = (objectToCamera * vec4(position, 1.0)).xyz;
-    eyeNormal = mat3(objectToCamera) * normal;
+    // Orthogonal columns, including reflections and nonuniform placement scales.
+    mat3 m = mat3(objectToCamera);
+    vec3 scale2 = vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]));
+    eyeNormal = m * (normal / max(scale2,vec3(1e-12)));
     uv = texcoord;
     float w = -eyePosition.z;
     vec2 xy = lens.xy * w + lens.z * vec2(eyePosition.x, -eyePosition.y);
@@ -52,6 +71,7 @@ void main() {
 const char* const fragment = R"glsl(#version 120
 uniform vec4 tint;
 uniform vec4 sectorSun, sectorColor, sectorFog;
+uniform float hullReflection;
 uniform vec3 response, fogRange;
 uniform sampler2D lightTable;
 uniform vec3 emission;
@@ -119,6 +139,16 @@ void main() {
         vec3 bounce = .86*shade*(1.0-smoothstep(vec3(.06),vec3(.16),table));
         vec3 spec = illuminate(n,v,sectorSun.xyz,vec3(0.0),f0,rough,.03);
         vec3 hull = paintCode*(table+bounce)+key*metal*min(spec,vec3(.085));
+        if (hullReflection > .5) {
+            float fullJ = 2.0*clamp(floor(128.0*response.x),0.0,127.0)+response.y;
+            vec3 spanRGB = max(retail(fullJ)-shade,vec3(0.0));
+            float gloss = 1.0-rough;
+            float grazing = fifth(1.0-clamp(dot(n,v),0.0,1.0));
+            vec3 F = mix(f0,max(f0,vec3(gloss)),grazing);
+            float facing = .5+.5*clamp(dot(r,sectorSun.xyz),-1.0,1.0);
+            vec3 env = .32*shade + .075*spanRGB*mix(.15,facing*facing,gloss);
+            hull += min(vec3(.035),metal*gloss*F*env);
+        }
         if (sectorFog.a > .5) {
             float fade = clamp((-eyePosition.z-fogRange.x)/(fogRange.y-fogRange.x),0.0,1.0);
             hull = mix(hull,sectorFog.rgb,fade);

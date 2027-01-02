@@ -9,9 +9,11 @@ constexpr const char* vertex=R"glsl(#version 120
 varying vec4 tint;
 varying vec2 uv;
 varying vec3 projective;
+varying vec3 eye;
 void main() {
     gl_Position=gl_ModelViewProjectionMatrix*gl_Vertex;
     tint=gl_Color;
+    eye=vec3((gl_Vertex.xy-vec2(320,240))/640.0,1.0);
     projective=gl_MultiTexCoord0.stq;
     uv=gl_MultiTexCoord0.st/gl_MultiTexCoord0.q;
 }
@@ -21,6 +23,7 @@ constexpr const char* fragment=R"glsl(#version 120
 varying vec4 tint;
 varying vec2 uv;
 varying vec3 projective;
+varying vec3 eye;
 uniform int effect;
 uniform float u;
 uniform int layer; // 0 main, 1 debris streak, 2 decoy flare, 3 endpoint or engine cap
@@ -86,16 +89,35 @@ vec3 explosion(vec2 p,float r,out float smoke) {
     fire=mix(fire,vec3(1.5,.84,.17),smoothstep(.32,.74,h));
     float body=1.0-smoothstep(.81,1.12,d);
     smoke=body*(1.0-.69*u);
-    return (fire*body+vec3(2.3,2.1,1.9)*bell(r,.24)*(1.0-u))*(1.0-u*u);
+    return (fire*body+vec3(2.3,2.1,1.9)*bell(r,.24)*(1.0-u))*(1.0-.94*u*u);
 }
 vec3 shock(float r) {
     float d=r-(.1+.79*u);
     return vec3(1.4,.89,.39)*bell(d,.045)+vec3(.82,.18,.05)*bell(d+.05,.14);
 }
-vec3 shield(float r) {
-    float ring=bell(r-u,.065);
-    float flash=exp(-18.0*r*r)*(1.0-u);
-    return vec3(1.35*ring+flash+.33*bell(r-u+.15,.033)*u);
+vec3 shield(vec2 p,float r) {
+    vec3 hue=vec3(1.0);
+    if (layer==2) hue=vec3(255,239,234)/255.0;
+    if (layer==3) hue=vec3(60,134,210)/210.0;
+    if (layer==4) hue=vec3(236,208,216)/236.0;
+    if (layer==7) hue=vec3(148.0/248.0);
+
+    // Reconstruct a local view ray from the submitted reciprocal depth.
+    // No dependence on the visible bounds of the clipped hit mesh.
+    vec3 pos=eye.xyz/max(1e-7,projective.z);
+    vec3 n=cross(dFdx(pos),dFdy(pos));
+    float facing=abs(dot(n,normalize(pos)))*inversesqrt(max(1e-28,dot(n,n)));
+    float rim=pow(clamp(1.0-facing,0.0,1.0),3.0);
+    vec2 q=p*12.0, cell=vec2(1.7320508,1.0);
+    vec2 a=mod(q,cell)-.5*cell, b=mod(q+.5*cell,cell)-.5*cell;
+    vec2 h=abs(dot(a,a)<dot(b,b) ? a : b);
+    float edge=.5-max(h.y,dot(h,vec2(.8660254,.5)));
+    float px=max(.001,length(fwidth(q)));
+    float grid=(1.0-smoothstep(.012,.012+px,edge))*(1.0-smoothstep(.22,.7,px));
+    float d=r-.87*u;
+    float wave=bell(d,.068)+.37*bell(d+.15,.036)*u;
+    float volume=bell(d,.25)*(.16+.22*grid+.39*rim);
+    return hue*(wave+volume+exp(-18.0*r*r)*(1.0-u));
 }
 vec3 arc(float x,float y,float px) {
     float f=0.0, amp=.72;
@@ -120,7 +142,12 @@ vec3 buoy(vec2 p) {
 }
 vec3 filteredBuoy(vec2 p,vec2 dx,vec2 dy) {
     float span=max(length(dx),length(dy));
-    if (span<.04) return buoy(p);
+    float tight=1.0-smoothstep(.003,.0078,span), r=length(p);
+    if (span<.04) {
+        vec3 core=(1.12*bell(r,.085)+.09*bell(r,.315))*vec3(.93,1.0,1.14);
+        vec3 ring=bell(r-.95,.046)*vec3(.14,.028,.009);
+        return mix(buoy(p),min(vec3(1.0),core+ring)*(1.0-smoothstep(.97,1.0,r)),tight);
+    }
     // A slightly narrower reconstruction preserves the resolved core.
     // Integrate the full pixel once the diameter drops below four pixels.
     float stride=.25*mix(.8,1.0,smoothstep(.5,1.0,span));
@@ -170,7 +197,7 @@ void main() {
         gl_FragColor=vec4(energy*tint.rgb/gain,gain*tint.a);
         return;
     }
-    vec2 chart=(effect==6 || effect==3) ? projective.xy/projective.z : uv;
+    vec2 chart=(effect>=3 && effect<=6) ? projective.xy/projective.z : uv;
     vec2 p=chart*2.0-1.0;
     float r=length(p), x=chart.x, y=p.y, smoke=0.0;
     vec2 dx=dFdx(p), dy=dFdy(p);
@@ -192,6 +219,10 @@ void main() {
     } else if (layer==3 && (effect==0 || effect==3)) {
         vec3 cap=effect==0 ? vec3(.73) : vec3(1.0,.42,.11);
         light=cap*bell(r,.47)+vec3(1.8)*bell(r,.18);
+    } else if (effect==6) light=shield(p,r);
+    else if (effect==4 && layer>=4) {
+        vec3 color=layer==4 ? vec3(1,.09,.025) : layer==5 ? vec3(.1,1,.2) : vec3(.68,.17,1);
+        light=color*(bell(r,.38)+.26*bell(r,.74));
     } else if (layer!=0) discard;
     else if (effect==0) light=beam(x,y);
     else if (effect==1) light=plasma(p);
@@ -199,7 +230,6 @@ void main() {
     else if (effect==3) light=rocket(x,y);
     else if (effect==4) light=explosion(p,r,smoke);
     else if (effect==5) light=shock(r);
-    else if (effect==6) light=shield(r);
     else if (effect==7) light=arc(x,y,px);
     else discard;
     bool ribbon=(effect==7 && layer==1) || (layer==0 && (effect==0 || effect==2 || effect==3 || effect==7));

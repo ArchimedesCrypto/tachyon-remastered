@@ -42,6 +42,7 @@ struct Binding {
     uint64_t tag=0;
     unsigned width=0,height=0,effect=0;
     float phase=0,inner=0;
+    bool mega=false;
 
     bool read() {
         char value[96], extra;
@@ -102,13 +103,11 @@ struct Context {
     }
 };
 Context ctx;
-struct Signature { uint64_t tag; unsigned width,height,effect; };
-constexpr Signature signatures[]={
-#include "effect_keys.h"
-};
+using gate_effects::signatures;
 unsigned frameNumber=0;
 
 const combat_vfx::Key* combatKey(const materials::Key& key) {
+    if (key.format==14) return aperture::explosionPair(key);
     if (key.format!=5 || !key.palette) return nullptr;
     unsigned lo=0, hi=sizeof(combat_vfx::keys)/sizeof(combat_vfx::Key);
     while (lo<hi) {
@@ -121,12 +120,14 @@ const combat_vfx::Key* combatKey(const materials::Key& key) {
     return nullptr;
 }
 
-bool combatGeometry(int effect,const TVertexStruct* v,const TColorStruct* c,
+bool combatGeometry(const combat_vfx::Key& key,const TVertexStruct* v,const TColorStruct* c,
                     const TTextureStruct* uv,long count) {
     using namespace combat_vfx;
     // Bind a shader around the existing draw. Clipped shell triangles and
     // crossed exhaust ribbons retain the driver's exact vertices and depth.
-    if (effect==ShieldHit || (effect==RocketFlame && count==4) ||
+    const int effect=key.effect;
+    if (effect==Shockwave || (effect==Explosion && key.layer>=4) ||
+        effect==ShieldHit || (effect==RocketFlame && count==4) ||
         effect==Tractor || effect==Beacon) {
         light::Bounds b;
         if ((effect==ShieldHit && count>256) || !b.collect(v,c,uv,count) ||
@@ -148,7 +149,10 @@ bool automatic(const materials::Key& key,Binding& binding) {
     if (key.format!=5 || !key.palette) return false;
     for (const auto& s:signatures) {
         if (key.tag!=s.tag || key.width!=s.width || key.height!=s.height) continue;
-        binding={s.tag,s.width,s.height,s.effect,(frameNumber%72)/72.f,(frameNumber%47)/47.f};
+        if (s.count) {
+            if (key.palette!=s.palette) return false;
+            binding={s.tag,s.width,s.height,s.effect,float(s.ordinal)/s.count,s.height==32 ? 1.f : 0.f,s.mega!=0};
+        } else binding={s.tag,s.width,s.height,s.effect,(frameNumber%72)/72.f,(frameNumber%47)/47.f};
         return true;
     }
     return false;
@@ -164,7 +168,7 @@ bool begin(const materials::Key& key,const TVertexStruct* v,const TColorStruct* 
         static constexpr combat_vfx::Key buoy={0,64,64,combat_vfx::Beacon,4,0};
         const auto* s=light::berthLight(key,count) ? &buoy : combatKey(key);
         if (s) {
-            const bool ok=combatGeometry(s->effect,v,c,uv,count) && !glIsEnabled(GL_FOG) &&
+            const bool ok=combatGeometry(*s,v,c,uv,count) && !glIsEnabled(GL_FOG) &&
                 scene::backBuffer() && ctx.combat(*s);
             auto& totals=ctx.counts[s->effect];
             ++(ok ? totals.shown : totals.fallback);
@@ -214,10 +218,7 @@ bool begin(const materials::Key& key,const TVertexStruct* v,const TColorStruct* 
         if (live && (g.effect==gate_effects::Trail || g.effect==gate_effects::Pulse) &&
             !bolts::projectileCard(box,g.effect==gate_effects::Pulse,g.phase)) return false;
         api.use(ctx.gateProgram);
-        api.setInt(ctx.gateUniforms.effect,g.effect);
-        api.setFloat(ctx.gateUniforms.phase,g.phase);
-        api.setFloat(ctx.gateUniforms.innerPhase,g.inner);
-        api.setVector(ctx.gateUniforms.gateColor,.035f,.65f,1.f);
+        gate_effects::configure(api,ctx.gateUniforms,g.effect,g.phase,g.inner,g.mega);
     }
     return true;
 }

@@ -4,6 +4,8 @@
 #pragma once
 #include "plates.h"
 #include "light.h"
+#include "combat_vfx_keys.h"
+#include "gate_effects.h"
 struct TColorStruct;
 
 namespace aperture {
@@ -54,7 +56,7 @@ struct Effect {
     Pass pass=Other;
     float phase=0;
     float centerX=0,centerY=0,radius=0;
-    bool wrappedTunnel=false;
+    bool wrappedTunnel=false, mega=false;
 };
 constexpr uint64_t fronts[]={
     0x3b09eb254a89b94aULL,0x5ddebc51b423fa23ULL,0x98e19396e8f09e6eULL,
@@ -76,16 +78,6 @@ inline bool radial(Effect& fx,double left,double top,double right,double bottom,
     fx.radius=float(.25*(width+height));
     return true;
 }
-constexpr uint64_t fields[] = {
-    0x8a23ce9b0e448bd9ULL,0xde00075a356c6172ULL,0x479be3932c630b61ULL,0xc26560d6724b6439ULL,
-    0x99ba3e407bf414a4ULL,0xeff21eb0c7337057ULL,0xf9b16f1c83180c33ULL,0xc8d5be6add3155b0ULL,
-    0x736ab27d3676586aULL,0xb36c9cb67ad8fdc8ULL,0x7330aefbde2d344dULL,0x5a25c86a4c45b859ULL,
-    0xf32496c266f350d4ULL,0xbdc8d77371b2362aULL,0xaa40a8d884ff93b6ULL,0x6625a02f64df1877ULL
-};
-constexpr uint64_t beacons[] = {
-    0xd79a68e31ee80382ULL,0xe2596e778c5946d7ULL,0x2b981b113a4c629aULL,0x90019b70a57db3a2ULL,
-    0xf60a7aad236788f5ULL,0x77beef4d86575faeULL,0x0097a2e86fef61d8ULL,0x9e1703c1ab781725ULL
-};
 // The two tunnel layers advance independently, often skipping a frame
 // on the faster inner layer. A phase is local to exactly one light draw.
 // WRPTUBE2 has independent WRPT2_00..15 and WZAP_01..08 sequences.
@@ -173,6 +165,14 @@ inline bool chartFits(Pass p,const light::Bounds& b) {
 }
 // Offline catalog checks use the measured palette. Live P8 uploads may
 // have a brightness-adjusted palette with no standalone PAL to reverse.
+// Paired alpha/index uploads belong to the combat program only. Never
+// interpret either companion plane as an independent aperture light.
+inline const combat_vfx::Key* explosionPair(const materials::Key& k) {
+    if (k.format!=14 || k.width!=64 || k.height!=64 || k.palette!=0x4921afa9) return nullptr;
+    for (const auto& pair:combat_vfx::ap88) if (k.tag==pair.tag) return &pair;
+    return nullptr;
+}
+
 enum class PaletteSource { Catalog, Live };
 inline Effect identify(const materials::Key& k,long n,bool blended,bool depthWrite=false,
                        PaletteSource source=PaletteSource::Catalog) {
@@ -191,6 +191,12 @@ inline Effect identify(const materials::Key& k,long n,bool blended,bool depthWri
         Effect fx=k.width==64 ? cycle(Tunnel,k.tag,wall2) : cycle(Wake,k.tag,zap2);
         fx.wrappedTunnel=fx.pass!=Other;
         return fx;
+    }
+    if (blended && n<=500 && k.palette && k.width==k.height) {
+        for (const auto& key:transients)
+            if ((key.pass==Stream || key.pass==Fleck) && key.tag==k.tag &&
+                key.extent==k.width && (source==PaletteSource::Live || key.palette==k.palette))
+                return {key.pass};
     }
     if (n>256) return {};
     if (k.palette==0x24057737 && k.width==128 && k.height==128 && n<=12) {
@@ -222,13 +228,17 @@ inline Effect identify(const materials::Key& k,long n,bool blended,bool depthWri
         if (wall.pass) return wall;
         return cycle(Wake,k.tag,inner);
     }
-    if (k.palette==0xae191379 && k.width==64 && k.height==64) {
-        const Effect field=cycle(Veil,k.tag,fields);
-        if (field.pass) return field;
-        if (n<=8) return cycle(Beacon,k.tag,beacons);
+    if (k.width==64 || k.width==128) {
+        for (const auto& s:gate_effects::signatures) {
+            if (!s.count || k.tag!=s.tag || k.palette!=s.palette ||
+                k.width!=s.width || k.height!=s.height) continue;
+            const Pass pass=s.effect==gate_effects::Vortex ? Veil : s.height==32 ? Glint : Beacon;
+            if (pass!=Veil && n>8) return {};
+            Effect fx{pass,6.28318530718f*s.ordinal/s.count};
+            fx.mega=s.mega!=0;
+            return fx;
+        }
     }
-    if (k.palette==0xa297b655 && k.width==64 && k.height==32 && n<=8 &&
-        k.tag==0xd9531b017490d073ULL) return {Glint};
     if (k.palette==0xc3ede574 && k.width==16 && k.height==32 && n<=32 &&
         k.tag==0x3aa8babd9d1d864bULL) return {Mote};
     if (k.palette==0x85d20256 && k.width==8 && k.height==32 && n<=8 &&

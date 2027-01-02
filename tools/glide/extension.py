@@ -311,7 +311,7 @@ def integrate(directory):
             )
         elif name == "GLRender.cpp":
             source = (
-                '#include "orbit.h"\n#include "sky_keys.h"\nnamespace terminal_screens { bool textScreen(); bool debriefReject(const materials::Key&,const char*); }\n'
+                '#include "orbit.h"\n#include "atmosphere.h"\n#include "sky_keys.h"\nnamespace terminal_screens { bool textScreen(); bool debriefReject(const materials::Key&,const char*); }\n'
                 'struct TColorStruct; namespace presentation { bool worldBatch(const materials::Key&, const TVertexStruct*, long, '
                 'bool, bool, bool&, const TColorStruct*, unsigned, bool*); }\n'
                 '#include "rooms.h"\n#include "map_ui.h"\n#include "job_board.h"\n'
@@ -446,6 +446,22 @@ def integrate(directory):
         OGLRender.NumberOfTriangles = 0;
         return;
     }
+    // A split planet batch may have too few samples to fit a sphere.
+    // Guard its stock triangles only for a known body and verified far q.
+    const auto fallbackBody = [&]() {
+        if (!remaster || !opaqueWorld || sheet || engine_bridge::mfdScope() ||
+            presentation::camera().hangar || Glide.WindowWidth!=640 || Glide.WindowHeight!=480)
+            return false;
+        const auto kind=orbit::identify(material);
+        if (kind<orbit::Jovian || atmosphere::vault(kind)) return false;
+        for (long j=0;j<OGLRender.NumberOfTriangles;++j) {
+            const auto& v=OGLRender.TVertex[j];
+            if (!(v.az>0 && v.az<=.0005 && v.bz>0 && v.bz<=.0005 && v.cz>0 && v.cz<=.0005))
+                return false;
+        }
+        return true;
+    };
+    engine_bridge::CloudDepth planetDepth(fallbackBody(),true);
     if (art && cabin == canopy::Original && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && !Glide.State.DepthBufferWritting &&
         bolts::draw(material, OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture,

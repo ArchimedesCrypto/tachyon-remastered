@@ -13,7 +13,7 @@ GROUPS = (
     "BULLET BLTTAIL FBLAST GAT",
     "HELOSMSL ROKTHELOS ROKTHLOS ROKTPLAS ROKTSPIR MISSLE MISSHEVY MISSSWRM MISSTIGR",
     "EXPLODE EXPLODE1 EXPLODE2 EXPLODE3 EXPLODE5 EXPLODE6 EXPLODE7 "
-    "BFLASH BFLASH_A FLASH03 FIRE FIRE2 SMOKE WHT_SMK TORPBLST",
+    "BFLASH BFLASH_A FLASH03 FIRE FIRE2 SMOKE WHT_SMK TORPBLST RED_PART GRN_PART VLT_PART",
     "BIGSHOCK SHOCKWAV BLSTSPHR BLSTFLSH",
     "SHIELD2 SHIELD3 SHIELD4 SHIELD5 SHIELD6 SHIELD7 SHLD_2 SHLD_3 TARGET",
     "LTNING LTNING1 LTNING2 F2ZAP R2ZAP S5ZAP GOLD4ZAP SINZAP DEBRIS1 DEBRIS2 DEBRIS3 "
@@ -158,6 +158,8 @@ def signatures(entries):
                     tables = set(remaps(rgb, external))
                     previous = rgb
                 variants = {data.translate(table) for table in tables}
+                if stem in ("SHIELD2", "SHIELD3", "SHIELD4", "SHIELD6", "SHIELD7"):
+                    variants.add(data.replace(b"\xff", b"\xfe"))
                 tags = {fnv(plane) for plane in variants if len(set(plane)) > 1}
                 if not eligible(effect, name) or len(set(data)) <= 1:
                     excluded.update(tags)
@@ -170,11 +172,30 @@ def signatures(entries):
                         part = 1
                     elif stem in ("BFLASH", "BFLASH_A", "FLASH03"):
                         part = 2
+                    elif stem.endswith("_PART"):
+                        part = {"RED_PART": 4, "GRN_PART": 5, "VLT_PART": 6}[stem]
+                    elif stem in ("SHIELD2", "SHIELD3", "SHIELD4", "SHIELD6", "SHIELD7"):
+                        part = int(stem[-1])
                     for tag in tags:
                         candidates[tag].add((w, h, effect, part, i/max(1, len(rows)-1)))
     # A shared plane cannot select a unique phase or family.
     return {tag: next(iter(values)) for tag, values in candidates.items()
             if len(values) == 1 and tag not in excluded}
+
+
+def explosion_pairs(entries):
+    """AP88 combines the index with its unmodified companion alpha byte."""
+    frames = list(planes(entries["EXPLODE.PAK"]))
+    assert len(frames) == 16
+    pairs = {}
+    for i, (color, alpha) in enumerate(zip(frames[::2], frames[1::2])):
+        assert color[:3] == (f"EX3_000{i+1}", 64, 64)
+        assert alpha[:3] == (f"EX3_00{i+1}A", 64, 64)
+        packed = bytearray(8192)
+        packed[::2], packed[1::2] = color[3], alpha[3]
+        pairs[fnv(packed)] = (64, 64, 4, 0, i/7)
+    assert len(pairs) == 8
+    return pairs
 
 
 def key_header(keys):
@@ -187,6 +208,10 @@ def key_header(keys):
     lines += ["};", "constexpr Key keys[] = {"]
     for tag, (w, h, effect, part, u) in sorted(keys.items()):
         lines.append(f"    {{0x{tag:016x}ULL,{w},{h},{effect},{part},{u:.8f}f}},")
+    if hasattr(keys, "ap88"):
+        lines.append("};\nconstexpr Key ap88[] = {")
+        for tag, (_, _, _, _, u) in sorted(keys.ap88.items()):
+            lines.append(f"    {{0x{tag:016x}ULL,64,64,4,0,{u:.8f}f}},")
     return "\n".join(lines + ["};", "} // namespace combat_vfx", ""])
 
 

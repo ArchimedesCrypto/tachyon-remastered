@@ -54,7 +54,7 @@ void beaconOverHull(float distance) {
     driver_effects::end();
     glPopAttrib();
     read(after.data());
-    int bright[2]={},protectedPixels=0,rim=0;
+    int bright[2]={},halo[2]={},protectedPixels=0,rim=0;
     for (int i=0;i<n*n;++i) {
         if (depth[i]<.5f-.5f*q-1e-6f) {
             assert(before[i]==after[i]);
@@ -63,12 +63,19 @@ void beaconOverHull(float distance) {
         if (before[i]&0xffffff) continue;
         const auto* p=(const BYTE*)&after[i];
         if (p[0]>=230 && p[1]>=240 && p[2]>=250) ++bright[i/n>=radius];
+        // The center can be entirely behind the hub. Measure exposed
+        // cool halo separately from the saturated core on large cards.
+        if (p[0]>=20 && p[2]>p[1] && p[1]>p[0]) ++halo[i/n>=radius];
         if (p[0]>20 && p[1]<10 && p[2]<5) ++rim;
     }
     printf("Buoy distance %.1f white=%d/%d rim=%d protected=%d\n",
            distance,bright[0],bright[1],rim,protectedPixels);
     fflush(stdout);
-    assert(bright[0]>100 && bright[1]>100 && rim>100 && protectedPixels>100);
+    printf("Cool halo %d/%d, ring coverage %.3f\n",halo[0],halo[1],double(rim)/(radius*radius));
+    assert(halo[0]>100 && halo[1]>100 && protectedPixels>100);
+    assert(bright[0]+bright[1]<.01*radius*radius);
+    // At distance 50 the warm rim covered 155468 pixels at radius 648.
+    assert(rim>.90*(155468./(648*648))*radius*radius);
     assert(glGetError()==GL_NO_ERROR);
 }
 
@@ -365,7 +372,14 @@ class TrainingTests(unittest.TestCase):
                     (path + "\0" + world.TRAINING[path] + "\0").encode(), data[offset - 20 :].upper()
                 )
             for path, rows in world.headers(entries):
-                self.assertEqual((INCLUDE / path).read_text().splitlines(), rows)
+                actual = (INCLUDE / path).read_text()
+                if path == "effect_keys.h":
+                    self.assertEqual(actual, flight_vfx.effect_header(entries))
+                    # The first four fields retain the original world_packs ownership.
+                    bare = [",".join(row.split(",")[:4]) + "}," for row in actual.splitlines()[2:]]
+                    self.assertEqual(bare, rows[1:])
+                else:
+                    self.assertEqual(actual.splitlines(), rows)
             effects = flight_vfx.signatures(entries)
             self.assertEqual(sum(row[2] == 9 for row in effects.values()), 73)
             self.assertEqual(sum(row[2] == 8 for row in effects.values()), 33)

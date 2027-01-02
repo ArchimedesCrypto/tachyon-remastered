@@ -31,7 +31,7 @@ def samples(entries, keys):
         for name, w, h, data, palette in kit.planes(entries[stem+".PAK"]):
             if name.startswith(prefix):
                 width, height, family, part, u = keys[kit.fnv(data)]
-                assert (width, height, family, part) == (w, h, effect, 0)
+                assert (width, height, family, part) == (w, h, effect, 4 if effect == 6 else 0)
                 image = Image.frombytes("P", (w, h), data)
                 image.putpalette(palette)
                 strip.append((u, image.convert("RGB")))

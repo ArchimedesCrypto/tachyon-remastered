@@ -17,10 +17,8 @@ using scene::api;
 using orbit::Vec;
 using orbit::Kind;
 using surface::Map;
-Map maps[] = {{0,0}, {4096,2048}, {512,256}, {1024,512}, {1024,512}, {1024,512},
-              {4096,2048}, {2048,1024}, {4096,2048}, {2048,2048}, {2048,2048}, {2048,2048},
-              {2048,2048}, {2048,2048}, {2048,2048}, {2048,2048}, {2048,2048}, {2048,2048}};
-static_assert(sizeof(maps)/sizeof(*maps)==orbit::Count,"surface index mismatch");
+Map maps[orbit::Count] = {{0,0}, {4096,2048}, {512,256}, {1024,512}, {1024,512}, {1024,512},
+                          {4096,2048}, {2048,1024}, {4096,2048}};
 GLuint globeProgram = 0, grids[3] = {};
 GLuint vaultProgram = 0;
 GLint vaultMap = -1, vaultRepeat = -1, vaultBlack = -1;
@@ -42,8 +40,11 @@ void mipmaps() {
 
 GLuint texture(unsigned index) {
     if (!index || index >= sizeof(maps)/sizeof(*maps)) return 0;
+    const bool vault=atmosphere::vault(Kind(index));
+    // SKY1 validates slot, dimensions and CRC before allocation/upload.
+    if (!maps[index].width) maps[index]={vault ? 2048u : 4096u,2048};
     return surface::texture(maps[index],"World","SKY1",index,GL_REPEAT,
-                            index>=orbit::Night ? GL_REPEAT : GL_CLAMP_TO_EDGE, mipmaps);
+                            vault ? GL_REPEAT : GL_CLAMP_TO_EDGE, mipmaps);
 }
 
 GLuint sphere(unsigned level) {
@@ -100,7 +101,9 @@ bool prepare() {
 void set(GLint id, Vec a) { api.setVector(id,float(a.x),float(a.y),float(a.z)); }
 
 bool submit(Kind kind, const orbit::Body& b) {
-    if (kind<orbit::Jovian || kind>=orbit::Night || !prepare()) return false;
+    if (kind<orbit::Jovian || atmosphere::vault(kind) || !prepare()) return false;
+    // Include the largest atmosphere shell when bounding reciprocal W.
+    if (-b.center.z-1.062*b.radius<2000.) return false;
     const GLuint map = texture(unsigned(kind));
     if (!map) return false;
     const double diameter = 2*b.radius/(-b.center.z)*registration::focal*OpenGL.WindowHeight/480;
@@ -115,6 +118,8 @@ bool submit(Kind kind, const orbit::Body& b) {
     glDisable(GL_POLYGON_OFFSET_FILL);
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
+    // Background q <= .0005. Keep its depth ordering beyond d=32768.
+    glDepthRange(31.0 / 32.0, 1.0);
     api.activeTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D,map);
     api.use(globeProgram);
@@ -170,6 +175,10 @@ bool sky(Kind kind, const TVertexStruct* v, const TColorStruct* colors, const TT
     glDisable(GL_ALPHA_TEST);
     glDisable(GL_BLEND);
     glDisable(GL_CULL_FACE);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    glDisable(GL_POLYGON_OFFSET_FILL);
+    glDepthRange(1,1);
     glDepthMask(GL_FALSE);
     api.activeTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D,map);
@@ -177,8 +186,8 @@ bool sky(Kind kind, const TVertexStruct* v, const TColorStruct* colors, const TT
     api.setInt(vaultMap,0);
     // Encoded Y medians, in orbit::Night ... Cinder order (study 54-A).
     constexpr float median[]={7.152f,6.437f,12.521f,10.155f,4.646f,4.148f,4.858f,8.158f,4.148f};
-    static_assert(_countof(median)==orbit::Count-orbit::Night,"vault calibration");
-    api.setFloat(vaultBlack,median[kind-orbit::Night]/255.f);
+    const unsigned slot=unsigned(kind-orbit::Night);
+    api.setFloat(vaultBlack,slot<_countof(median) ? median[slot]/255.f : 0.f);
     api.setFloat(vaultRepeat,kind==orbit::Belt || kind>=orbit::Spire ? 1.f : 2.f);
     glBegin(GL_TRIANGLES);
     for (long i=0;i<count;++i) {
@@ -204,7 +213,7 @@ bool sky(Kind kind, const TVertexStruct* v, const TColorStruct* colors, const TT
 bool draw(const materials::Key& k, const TVertexStruct* v, const TTextureStruct* t, long count, const TColorStruct* colors) {
     if (!presentation::remastered()) return false;
     const auto kind = orbit::identify(k);
-    const bool backdrop=kind>=orbit::Night;
+    const bool backdrop=atmosphere::vault(kind);
     if (!kind || !plates::enabled() || !v || !t ||
         Glide.WindowWidth!=640 || Glide.WindowHeight!=480 ||
         Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT ||

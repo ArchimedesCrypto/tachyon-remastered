@@ -28,7 +28,8 @@ HOST = FIXTURE.split("    SetEnvironmentVariableA")[0] + r"""
         CHECK(cloudBackground());
     }
     presentation::active.wide=false;
-    CHECK(!cloudBackground());
+    CHECK(cloudBackground());
+    put(0x564ae4,0); CHECK(!cloudBackground()); put(0x564ae4,1);
     put(0x5b9084,0);
     put(0x55ecb4,-32768);
     put(0x55ed18,0x4b4d70);
@@ -323,6 +324,7 @@ int main() {
     assert(tryContext(nullptr,3840,child,dc,rc));
     assert(scene::api.load());
     glViewport(0,0,256,256);
+    glClear(GL_DEPTH_BUFFER_BIT);
     glMatrixMode(GL_PROJECTION);
     glOrtho(0,640,480,0,-1,1);
     glMatrixMode(GL_MODELVIEW);

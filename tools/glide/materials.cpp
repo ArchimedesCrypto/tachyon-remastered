@@ -516,7 +516,7 @@ void upload(unsigned texture, unsigned width, unsigned height, int format,
         tag *= 1099511628211ULL;
     }
     Key key{tag,palette,width,height,format};
-    if (format==5 && palette) {
+    if ((format==5 || format==14) && palette) {
         gamma_alias::refresh();
         const auto it=gamma_alias::palettes.find(palette);
         if (it!=gamma_alias::palettes.end() && it->second) key.palette=it->second;
@@ -546,7 +546,7 @@ void select(unsigned texture) {
     currentPalette = it == identifiers.end() ? 0 : it->second.palette;
     currentRaw = it == identifiers.end() ? 0 : it->second.raw;
     // Cached pixels retain the identity established at upload across slider changes.
-    if (current.format==5 || (current.format==11 && !current.palette)) gamma_alias::refresh();
+    if (current.format==5 || current.format==14 || (current.format==11 && !current.palette)) gamma_alias::refresh();
 }
 
 void batch(const TVertexStruct* triangles, const TColorStruct* colors, const TTextureStruct* uv,

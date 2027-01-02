@@ -12,7 +12,11 @@
 namespace aperture {
 namespace {
 using scene::api;
-GLuint program=0;
+GLuint program=0,gateProgram=0;
+gate_effects::Locations gateUniforms{};
+bool gate(Pass pass) {
+    return pass==Tunnel || pass==Wake || pass==Veil || pass==Beacon || pass==Glint;
+}
 GLint settings=-1;
 bool tried=false;
 unsigned drawn[Count]={},rejected[Count]={};
@@ -27,7 +31,11 @@ bool painted=false;
 unsigned clipped=0, streakReports=0, streakFailures=0;
 int highWater=0;
 
-bool prepare() {
+bool prepare(Pass pass) {
+    if (gate(pass)) {
+        if (!gateProgram && api.load()) gateProgram=gate_effects::prepare(api,gateUniforms);
+        return gateProgram!=0;
+    }
     if (tried) return program!=0;
     if (!api.load()) return false;
     tried=true;
@@ -104,7 +112,7 @@ void coverage(Pass p) {
         glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
     } else {
         glDepthMask(GL_FALSE);
-        glBlendFunc(GL_ONE,GL_ONE);
+        glBlendFunc(gate(p) ? GL_SRC_ALPHA : GL_ONE,GL_ONE);
     }
 }
 
@@ -112,6 +120,27 @@ bool blendMatches(Pass p) {
     if (radialLight(p)) return bolts::additiveState();
     return p==Sun || (OpenGL.SrcBlend==GL_SRC_ALPHA &&
                       OpenGL.DstBlend==(masked(p) ? GL_ONE_MINUS_SRC_ALPHA : GL_ONE));
+}
+
+void bindEffect(Effect fx) {
+    if (gate(fx.pass)) {
+        int role=fx.pass==Veil ? gate_effects::Vortex : gate_effects::Flare;
+        float phase=fx.phase/6.28318530718f;
+        if (fx.pass==Tunnel || fx.pass==Wake) {
+            const bool wall=fx.pass==Tunnel;
+            role=fx.wrappedTunnel ? (wall ? gate_effects::Wall : gate_effects::Lightning)
+                                  : (wall ? gate_effects::Lines : gate_effects::Strands);
+            // The original lookup arrays begin at WLIN0005 and WRPTB_07.
+            if (!fx.wrappedTunnel) phase+=wall ? 5.f/32 : 7.f/16;
+        }
+        api.use(gateProgram);
+        gate_effects::configure(api,gateUniforms,role,phase,fx.pass==Glint ? 1.f : 0.f,fx.mega);
+        return;
+    }
+    api.use(program);
+    if (fx.radius>0)
+        api.setColor(settings,float(fx.pass),fx.centerX,fx.centerY,fx.radius);
+    else api.setColor(settings,float(fx.pass),fx.phase,0,0);
 }
 
 void start(Effect fx) {
@@ -126,10 +155,7 @@ void start(Effect fx) {
     if (!radialLight(fx.pass)) glDisable(GL_POLYGON_OFFSET_FILL);
     glEnable(GL_BLEND);
     if (!radialLight(fx.pass)) coverage(fx.pass);
-    api.use(program);
-    if (fx.radius>0)
-        api.setColor(settings,float(fx.pass),fx.centerX,fx.centerY,fx.radius);
-    else api.setColor(settings,float(fx.pass),fx.phase,0,0);
+    bindEffect(fx);
 }
 
 void triangles(const TVertexStruct* v,const TColorStruct* c,const TTextureStruct* uv,long count) {
@@ -191,7 +217,7 @@ bool ready(Effect& fx,const TVertexStruct* v,const TColorStruct* c,const TTextur
     if (!blendMatches(fx.pass)) return reject(fx.pass,"blend/depth");
     if (!valid(fx,v,c,uv,count)) return reject(fx.pass,"geometry/UV");
     if (!scene::backBuffer()) return reject(fx.pass,"target");
-    return prepare() || reject(fx.pass,"shader");
+    return prepare(fx.pass) || reject(fx.pass,"shader");
 }
 } // namespace
 
@@ -278,9 +304,12 @@ void finish(unsigned deliveredLights) {
     start(queued[0]);
     for (int i=0;i<pending;++i) {
         const Effect fx=queued[i];
-        if (i && masked(fx.pass)!=masked(queued[i-1].pass)) coverage(fx.pass);
-        if (i && (fx.pass!=queued[i-1].pass || fx.phase!=queued[i-1].phase))
-            api.setColor(settings,float(fx.pass),fx.phase,0,0);
+        if (i) {
+            const auto& prev=queued[i-1];
+            if (masked(fx.pass)!=masked(prev.pass) || gate(fx.pass)!=gate(prev.pass)) coverage(fx.pass);
+            if (fx.pass!=prev.pass || fx.phase!=prev.phase || fx.mega!=prev.mega ||
+                fx.wrappedTunnel!=prev.wrappedTunnel) bindEffect(fx);
+        }
         if (fx.pass==Propulsion && (deliveredLights&unsigned(fx.phase))) continue;
         glCallList(lists+i);
         record(fx.pass,true);
@@ -316,6 +345,8 @@ void release() {
     clipped=streakReports=streakFailures=0;
     lists=resolved=batches=overflow=0;
     pending=highWater=0;
+    if (gateProgram) api.deleteProgram(gateProgram);
+    gateProgram=0;
     if (program) api.deleteProgram(program);
     program=0;
     settings=-1;

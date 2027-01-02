@@ -503,7 +503,8 @@ inline bool BatchScope::submit(const Instance& i,bool forceNear,bool worldMesh,D
         if (trace) trace->level=index;
         if (index<0) return false;
         // A shared program may draw a ship immediately after a station.
-        mesh.lighting.apply(worldMesh ? i.sector : SectorLight{});
+        mesh.lighting.apply(worldMesh ? i.sector : SectorLight{},
+                            worldMesh && shading::eligibleHull(i.asset.study));
         api.setVector(mesh.lens,i.cx,i.cy,i.focal);
         const Level& level=mesh.levels[index];
         PartMaps maps;

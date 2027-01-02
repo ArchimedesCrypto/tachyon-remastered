@@ -483,7 +483,8 @@ static bool submit(const registration::Frame& measured, const registration::Dept
     const bool flight=sector.enabled && sector.owner==uintptr_t(wglGetCurrentContext()) &&
         !miniature && presentation::remastered() && !engine_bridge::mfdScope() &&
         !(at.support & (registration::Opening|registration::Corridor));
-    asset.lighting.apply(flight ? sector : engine_bridge::SectorLight{});
+    asset.lighting.apply(flight ? sector : engine_bridge::SectorLight{},
+                         flight && world && shading::eligibleHull(world_hulls::profiles[at.worldIndex].label));
     api.setVector(asset.lens, float(x), float(y), float(lens));
     api.setMatrix(asset.transform, 1, GL_FALSE, matrix);
     const Level& level = asset.levels[index];

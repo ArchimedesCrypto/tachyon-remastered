@@ -6,6 +6,7 @@
 #include "scene.h"
 #include "GLRender.h"
 #include "orbit.h"
+#include "atmosphere.h"
 #include "sky_keys.h"
 #include "sable.h"
 #include "launchmask.h"
@@ -209,10 +210,12 @@ static bool hangarMaterial(const materials::Key& k) {
 // 4B9250 submits an already clipped screen fan, sometimes with two TMUs.
 // It needs the dome projection even when Glide reports constant W.
 static bool fogSheet(const materials::Key& material,const TVertexStruct* v,long count,unsigned sprite) {
-    if (!remastered() || !OpenGL.Texture ||
-        !engine_bridge::twilightView() || engine_bridge::mfdScope()) return false;
-    if (!wideView()) return engine_bridge::twilightFan(v,count);
-    if (sprite==0x5b0100 || roomSubmitted() || hangarFrame) return false;
+    if (!remastered() || !OpenGL.Texture || !v || count<1 || engine_bridge::mfdScope() ||
+        sprite==0x5b0100 || roomSubmitted() || hangarFrame) return false;
+    // Both boundaries drain Glide, so even a single clipped triangle is
+    // unambiguous inside the verified 425000 call.
+    if (engine_bridge::lateFog()) return true;
+    if (!engine_bridge::twilightView()) return false;
     if (engine_bridge::twilightFan(v,count)) return true;
     if (count!=2 || !v) return false;
     const auto role=sky::identify(material);
@@ -260,7 +263,7 @@ bool worldBatch(const materials::Key& material,const TVertexStruct* v,long count
         (widePlate && !flight && !cockpit)) return false;
     if (!Glide.State.DepthBufferWritting && !multi) {
         if (OpenGL.Texture && ((!OpenGL.Blend &&
-            (orbit::identify(material)>=orbit::Night || spaceMap(material) ||
+            (atmosphere::vault(orbit::identify(material)) || spaceMap(material) ||
              (cockpit && material.format==5 && material.width==material.height))) ||
             (OpenGL.Blend && sky::identify(material)==sky::Nebula))) {
             sky=dome(v,count,true,&fullHeightBatch);

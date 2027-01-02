@@ -28,7 +28,7 @@ constexpr CodeSpan codeSpans[]={
     {0x004c9000,0x0198ee,"69781680094d44617dd2fbc4137b5b28388d6224250ca01c561b15dc42539ef5"},
     {0x004e3000,0x04af03,"584535c31551985c7aefe63ec981ae2181fd9861461d25abad342d64f8913752"},
 };
-enum Event { Dispatch, Scene, Single, Model, Alternate, Basis, Multipart, Queue, Flush, MfdEnter, JobEnter, JobReturn, Leave, MfdLeave };
+enum Event { Dispatch, Scene, Single, Model, Alternate, Basis, Multipart, Queue, Flush, MfdEnter, JobEnter, JobReturn, FogEnter, Leave, MfdLeave, FogLeave };
 struct Site {
     Word address, length;
     const char* digest;
@@ -47,7 +47,9 @@ Site sites[]={
     // HUD call to 42AC10. Wrap the call so all early returns leave the scope.
     {0x42c74c,5,"b87474d60677f81d06a385c35ba35e9cef5aa39a1b021c2489ace835170169a1"},
     {0x46ded0,5,"bec173e0e4d745a0dd546e85db22475d6b995ce4f8fefecd98ff41b826f63788"},
-    {0x46dff7,8,"d110603ec5fc12c86fc22155c218fee502ab1dcd6940d90efe1ac69d132e6a99"}
+    {0x46dff7,8,"d110603ec5fc12c86fc22155c218fee502ab1dcd6940d90efe1ac69d132e6a99"},
+    // Wrap 425000, including its tail jump to 4B9250.
+    {0x458574,5,"49502947d95475b1ba46d7ad34f814d5a390e231f58fb29cd664c2e865336144"}
 };
 
 bool hashHex(const void* data,Word size,char hex[65]) {
@@ -677,11 +679,7 @@ bool cloudBackground() {
     __try {
         const Word background=read<Word>(0x5b9084);
         if (!background || !read<Word>(background+0xdc)) return false;
-        // 425000 gates 4B9250 on these two switches and B+DC for every
-        // fog BDF. Keep the original Twilight-only depth fix in classic.
-        if (presentation::wideView() && read<Word>(0x564ae4) && read<Word>(0x5b8f48)) return true;
-        return read<int>(0x666ae8)==1500*65536 &&
-            !_strnicmp(reinterpret_cast<const char*>(background+0x124),"fogdblu.pcx",12);
+        return read<Word>(0x564ae4) && read<Word>(0x5b8f48);
     } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 void beginView() {
@@ -1357,6 +1355,18 @@ bool observe(const Registers& r) {
     case JobReturn:
         finishJob();
         break;
+    case FogEnter:
+        if (active() && !mfdScope() && cloudBackground()) {
+            RenderDrawTriangles();
+            lateFog()=true;
+        }
+        break;
+    case FogLeave:
+        if (lateFog()) {
+            RenderDrawTriangles();
+            lateFog()=false;
+        }
+        break;
     case MfdEnter:
         c={};
         mfdScope()=true;
@@ -1497,7 +1507,7 @@ bool observe(const Registers& r) {
 }
 
 BYTE* code=nullptr;
-Word installed=0, resume[MfdLeave+1];
+Word installed=0, resume[FogLeave+1];
 void __cdecl route(Registers* r) {
     Word next=resume[r->event];
     if (GetCurrentThreadId()==owner) {
@@ -1579,17 +1589,18 @@ bool attach() {
         enter(p,j);
         p+=7;
         resume[j]=Word(p);
-        if (j==Queue || j==MfdEnter) {
+        if (j==Queue || j==MfdEnter || j==FogEnter) {
             // Caller owns all arguments and discards the result. Only the
             // stock path should reserve queue space or count submitted faces.
             Word delta;
             memcpy(&delta,s.saved+1,4);
             branch(p,s.address+5+delta,0xe8);
             p+=5;
-            if (j==MfdEnter) {
-                enter(p,MfdLeave);
+            if (j==MfdEnter || j==FogEnter) {
+                const BYTE endEvent=j==MfdEnter ? MfdLeave : FogLeave;
+                enter(p,endEvent);
                 p+=7;
-                resume[MfdLeave]=Word(p);
+                resume[endEvent]=Word(p);
             }
         } else if (j==Dispatch) {
             memcpy(p,s.saved,3);
@@ -1662,14 +1673,15 @@ void init(LogicalView view,FogCheck check) {
 
 // Preserve the animated cloud layers on clear sky, including in 4:3.
 // Never let a late fog sheet cover nearer world depth or seed the next sheet.
-CloudDepth::CloudDepth(bool apply):enabled(apply) {
+CloudDepth::CloudDepth(bool apply,bool finiteBody):enabled(apply) {
     if (!enabled) return;
-    ++totals.cloudBatches;
-    glPushAttrib(GL_DEPTH_BUFFER_BIT|GL_VIEWPORT_BIT);
+    if (!finiteBody) ++totals.cloudBatches;
+    glPushAttrib(GL_DEPTH_BUFFER_BIT|GL_VIEWPORT_BIT|GL_POLYGON_BIT);
+    glDisable(GL_POLYGON_OFFSET_FILL);
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
-    glDepthMask(GL_FALSE);
-    glDepthRange(1,1);
+    glDepthMask(finiteBody ? GL_TRUE : GL_FALSE);
+    glDepthRange(finiteBody ? 31.0/32.0 : 1.0,1.0);
 }
 CloudDepth::~CloudDepth() {
     if (enabled) glPopAttrib();
