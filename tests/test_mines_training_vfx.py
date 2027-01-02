@@ -21,6 +21,56 @@ MODELS = (*world.DEPLOYED, "merc_piranha", "bora_miner", "nav_buoy")
 # planes over stdin only. No game data is needed by the shipped shaders.
 FIXTURE = r"""
 
+// Keep the real packed hull's W buffer. Replay its child at the joint
+// depth, with the 21.017-unit billboard at the same focal length.
+void beaconOverHull(float distance) {
+    const float q=1/distance, r=10.5085f*686.21f*q;
+    float x=320-r,X=320+r,y=240-r,Y=240+r;
+    TVertexStruct v[]={{x,y,q,1,X,y,q,1,x,Y,q,1},{x,Y,q,1,X,y,q,1,X,Y,q,1}};
+    TTextureStruct uv[]={{0,0,0,q,q,0,0,q,0,q,0,q},{0,q,0,q,q,0,0,q,q,q,0,q}};
+    TColorStruct white{1,1,1,1,1,1,1,1,1,1,1,1}, colors[]={white,white};
+    materials::Key key{0xa3ad233b0d78ba2fULL,0x822e6927,64,64,5};
+    int radius=int(r*4.5f), n=2*radius+2;
+    std::vector<unsigned> before(n*n),after(n*n);
+    std::vector<float> depth(n*n);
+    auto read=[&](unsigned* p) {
+        glReadPixels(1440-radius,1080-radius,n,n,GL_RGBA,GL_UNSIGNED_BYTE,p);
+    };
+    read(before.data());
+    glReadPixels(1440-radius,1080-radius,n,n,GL_DEPTH_COMPONENT,GL_FLOAT,depth.data());
+    glPushAttrib(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT|GL_CURRENT_BIT);
+    glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(GL_FALSE);
+    glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA,GL_ONE);
+    assert(driver_effects::begin(key,v,colors,uv,2));
+    glColor4f(1,1,1,1);
+    glBegin(GL_TRIANGLES);
+    for (int i=0;i<2;i++) {
+        auto& t=uv[i];
+        glTexCoord4f(t.as,t.at,0,q); glVertex3fv(&v[i].ax);
+        glTexCoord4f(t.bs,t.bt,0,q); glVertex3fv(&v[i].bx);
+        glTexCoord4f(t.cs,t.ct,0,q); glVertex3fv(&v[i].cx);
+    }
+    glEnd();
+    driver_effects::end();
+    glPopAttrib();
+    read(after.data());
+    int bright[2]={},protectedPixels=0,rim=0;
+    for (int i=0;i<n*n;++i) {
+        if (depth[i]<.5f-.5f*q-1e-6f) {
+            assert(before[i]==after[i]);
+            ++protectedPixels;
+        }
+        if (before[i]&0xffffff) continue;
+        const auto* p=(const BYTE*)&after[i];
+        if (p[0]>=230 && p[1]>=240 && p[2]>=250) ++bright[i/n>=radius];
+        if (p[0]>20 && p[1]<10 && p[2]<5) ++rim;
+    }
+    printf("Buoy distance %.1f white=%d/%d rim=%d protected=%d\n",
+           distance,bright[0],bright[1],rim,protectedPixels);
+    fflush(stdout);
+    assert(bright[0]>100 && bright[1]>100 && rim>100 && protectedPixels>100);
+    assert(glGetError()==GL_NO_ERROR);
+}
 
 void sample(FILE* out) {
     int count;
@@ -183,6 +233,11 @@ int main() {
     while (fread(&index,4,1,stdin)==1 && index!=~0u) {
         assert(fread(&n,4,1,stdin)==1 && n);
         world(index,n,false);
+        if (!strcmp(world_hulls::profiles[index].label,"nav_buoy")) {
+            float distance;
+            assert(fread(&distance,4,1,stdin)==1);
+            beaconOverHull(distance);
+        }
     }
     placement::release();
     FILE* out=fopen("readback.rgb","wb");
@@ -380,7 +435,14 @@ class TrainingTests(unittest.TestCase):
             records = []
             for name in MODELS:
                 (work / world.HULL_FILES[name]).write_bytes(registry.pack_study(name))
-                records.append(replay(entries, name))
+                if name == "nav_buoy":
+                    import numpy as np
+                    for distance in (50, 115):
+                        view = (np.eye(3), np.array([0, 0, -distance]))
+                        records.append(replay(entries, name, view=view))
+                        records.append(struct.pack("<f", distance))
+                else:
+                    records.append(replay(entries, name))
             records.append(struct.pack("<I", 0xFFFFFFFF))
             records.extend(samples(entries))
             subprocess.run(

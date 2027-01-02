@@ -313,7 +313,7 @@ def integrate(directory):
             source = (
                 '#include "orbit.h"\n#include "sky_keys.h"\nnamespace terminal_screens { bool textScreen(); bool debriefReject(const materials::Key&,const char*); }\n'
                 'struct TColorStruct; namespace presentation { bool worldBatch(const materials::Key&, const TVertexStruct*, long, '
-                'bool, bool, bool&, const TColorStruct*, unsigned); }\n'
+                'bool, bool, bool&, const TColorStruct*, unsigned, bool*); }\n'
                 '#include "rooms.h"\n#include "map_ui.h"\n#include "job_board.h"\n'
                 '#include "terminal_screens.h"\n#include "driver_effects.h"\n'
                 'namespace comm_portraits { bool draw(const materials::Key&,const TVertexStruct*,long,'
@@ -381,16 +381,15 @@ def integrate(directory):
         OGLRender.NumberOfTriangles = 0;
         return;
     }
-    bool backdrop = false;
+    bool backdrop = false, sheet = false;
     // Classify the original W-buffer vertices before placement can defer
     // a hull. The camera projection also applies to the eventual flush.
     const bool spatial = cabin == canopy::Original &&
         presentation::worldBatch(material, OGLRender.TVertex, OGLRender.NumberOfTriangles,
-                                 use_two_tex, canopy::wideCockpit(), backdrop, OGLRender.TColor, batchSprite);
+                                 use_two_tex, canopy::wideCockpit(), backdrop, OGLRender.TColor, batchSprite, &sheet);
     presentation::WorldView world(backdrop, spatial, true);
     // Scope depth outside any nested plate/effect state saves.
-    engine_bridge::CloudDepth clouds(remaster && OpenGL.Texture &&
-        engine_bridge::twilightFan(OGLRender.TVertex,OGLRender.NumberOfTriangles));
+    engine_bridge::CloudDepth clouds(sheet);
     // A benign intervening batch draws normally, but placement can flush
     // the shared scene target. Explicit state and swap boundaries still flush.
     const bool place = remaster && cabin == canopy::Original && !canopy::stagingActive();

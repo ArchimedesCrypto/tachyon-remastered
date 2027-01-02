@@ -206,15 +206,44 @@ static bool hangarMaterial(const materials::Key& k) {
     }
 }
 
+// 4B9250 submits an already clipped screen fan, sometimes with two TMUs.
+// It needs the dome projection even when Glide reports constant W.
+static bool fogSheet(const materials::Key& material,const TVertexStruct* v,long count,unsigned sprite) {
+    if (!remastered() || !OpenGL.Texture ||
+        !engine_bridge::twilightView() || engine_bridge::mfdScope()) return false;
+    if (!wideView()) return engine_bridge::twilightFan(v,count);
+    if (sprite==0x5b0100 || roomSubmitted() || hangarFrame) return false;
+    if (engine_bridge::twilightFan(v,count)) return true;
+    if (count!=2 || !v) return false;
+    const auto role=sky::identify(material);
+    if (role!=sky::FogField && role!=sky::FogFrame) return false;
+    unsigned corners=0;
+    auto corner=[&](float x,float y,float z) {
+        if (z!=v->az || (std::abs(x)>1 && std::abs(x-639)>1) ||
+            (std::abs(y)>1 && std::abs(y-479)>1)) return false;
+        corners|=1u<<((x>320)+2*(y>240));
+        return true;
+    };
+    for (int i=0;i<2;++i) {
+        const auto& t=v[i];
+        if (!corner(t.ax,t.ay,t.az) || !corner(t.bx,t.by,t.bz) || !corner(t.cx,t.cy,t.cz)) return false;
+    }
+    return corners==15;
+}
+
 // Recognized space textures can arrive in fragments wholly inside the
 // cinematic bars. A cockpit or a screen-edge vertex is unnecessary there.
 bool worldBatch(const materials::Key& material,const TVertexStruct* v,long count,
-                bool multi,bool cockpit,bool& sky,const TColorStruct* colors=nullptr,unsigned sprite=0) {
+                bool multi,bool cockpit,bool& sky,const TColorStruct* colors=nullptr,unsigned sprite=0,
+                bool* sheet=nullptr) {
     fadeBatch={};
     sky=false;
     hangarBatch=interfaceBatch=cameraBatch=openingBatch=fullHeightBatch=false;
     shadowBatch=false;
+    const bool clouds=fogSheet(material,v,count,sprite);
+    if (sheet) *sheet=clouds;
     if (!wideView() || !v || count<1 || Glide.WindowWidth!=640 || Glide.WindowHeight!=480) return false;
+    if (clouds) { sky=true; return false; }
     if (roomSubmitted() && OpenGL.Texture && OpenGL.Blend && !multi && yard::shadow(material,count)) {
         shadowBatch=true;
         return true;

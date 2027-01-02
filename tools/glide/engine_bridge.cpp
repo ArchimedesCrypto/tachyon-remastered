@@ -673,11 +673,14 @@ void finishView() {
 }
 // A cockpit looking away from the base may dispatch no station parts.
 // 4682B8 passes background+DC and its PCX name at +124 to 424EE0.
-bool twilightBackground() {
+bool cloudBackground() {
     __try {
-        if (read<int>(0x666ae8)!=1500*65536) return false;
         const Word background=read<Word>(0x5b9084);
-        return background && read<Word>(background+0xdc) &&
+        if (!background || !read<Word>(background+0xdc)) return false;
+        // 425000 gates 4B9250 on these two switches and B+DC for every
+        // fog BDF. Keep the original Twilight-only depth fix in classic.
+        if (presentation::wideView() && read<Word>(0x564ae4) && read<Word>(0x5b8f48)) return true;
+        return read<int>(0x666ae8)==1500*65536 &&
             !_strnicmp(reinterpret_cast<const char*>(background+0x124),"fogdblu.pcx",12);
     } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
@@ -1091,8 +1094,11 @@ bool buoyCard(const Capture& c,Word material) {
     if (!e || strcmp(e->pak,"BOUY.PAK") || strcmp(e->study,"nav_buoy")) return false;
     __try {
         const char* name=reinterpret_cast<const char*>(material);
-        return read<uint16_t>(material+0x16)==0x4048 && read<BYTE>(material+15)==255 &&
-            (!memcmp(name,"BCNWHT_H.PCX",12) || !memcmp(name,"BCNWHT_H",9));
+        // 4AFD93..9B maps the file's FF to FE. 4B0339 translates flags
+        // on the texture (+34), not on this 28-byte queue material.
+        const BYTE intensity=read<BYTE>(material+15);
+        return read<uint16_t>(material+0x16)==0x4048 && (intensity==0xfe || intensity==0xff) &&
+            (!_strnicmp(name,"BCNWHT_H.PCX",12) || !_strnicmp(name,"BCNWHT_H",9));
     } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 
@@ -1369,7 +1375,7 @@ bool observe(const Registers& r) {
         ++generation;
         flightLight()={};
         tracked=0;
-        twilightView()=active() && twilightBackground();
+        twilightView()=active() && cloudBackground();
         world=true;
         if (cutsceneBudget) beginView();
         c={};

@@ -16,6 +16,20 @@ HOST = FIXTURE.split("    SetEnvironmentVariableA")[0] + r"""
     CHECK(api.load());
     verifiedWorld=claims().enabled=true;
     auto put=[](Word addr,int value) { *(int*)addr=value; };
+    static BYTE skyRecord[512];
+    put(0x5b9084,Word(skyRecord));
+    put(0x564ae4,1); put(0x5b8f48,1);
+    presentation::active.wide=true;
+    CHECK(!cloudBackground());
+    put(Word(skyRecord)+0xdc,1);
+    for (auto pcx:{"fogdblu.pcx","fogblue.pcx","foglorng.pcx","fogltgrn.pcx",
+                   "fogcyan.pcx","fogred.pcx","foggreen.pcx"}) {
+        strcpy_s((char*)skyRecord+0x124,32,pcx);
+        CHECK(cloudBackground());
+    }
+    presentation::active.wide=false;
+    CHECK(!cloudBackground());
+    put(0x5b9084,0);
     put(0x55ecb4,-32768);
     put(0x55ed18,0x4b4d70);
     put(0x668f8c,12800);
@@ -179,6 +193,95 @@ void main() {
 
 @unittest.skipUnless(os.name == "nt", "x86 WGL")
 class SectorParity(unittest.TestCase):
+    def test_wide_fog(self):
+        from tests.test_presentation import compile_presentation
+
+        # Link the actual depth guard with the presentation host's driver stubs.
+        guard = (INCLUDE / "engine_bridge.cpp").read_text().split("CloudDepth::CloudDepth", 1)[1]
+        fixture = ("namespace engine_bridge { struct { unsigned cloudBatches; } totals;\n"
+                   "CloudDepth::CloudDepth" + guard.split("void onFlush()", 1)[0] + "}\n") + r"""
+static void inspectSwap(HDC) {}
+int main() {
+    using namespace presentation;
+    desktopWidth=3840; desktopHeight=2160;
+    Glide.WindowWidth=640; Glide.WindowHeight=480;
+    Glide.State.OriginInformation=GR_ORIGIN_UPPER_LEFT;
+    Glide.State.DepthBufferMode=GR_DEPTHBUFFER_WBUFFER;
+    OpenGL.WindowWidth=2880; OpenGL.WindowHeight=2160;
+    HWND child{}; HGLRC rc{}; HDC dc{};
+    assert(tryContext(nullptr,3840,child,dc,rc));
+    assert(strstr((const char*)glGetString(GL_RENDERER),"RTX 3090"));
+    OpenGL.Texture=true; OpenGL.ZNear=-1; OpenGL.ZFar=1;
+    TVertexStruct v[]={{0,0,1,1,639,0,1,1,320,240,1,1},
+                       {639,0,1,1,639,479,1,1,320,240,1,1},
+                       {639,479,1,1,0,479,1,1,320,240,1,1},
+                       {0,479,1,1,0,0,1,1,320,240,1,1}};
+    materials::Key key{0xae08e44f2717326eULL,0,256,256,11};
+    engine_bridge::twilightView()=true;
+    assert(!fogSheet(key,v,4,0x5b0100));
+    engine_bridge::mfdScope()=true;
+    assert(!fogSheet(key,v,4,0));
+    engine_bridge::mfdScope()=false;
+    remastered()=false;
+    assert(!fogSheet(key,v,4,0));
+    remastered()=true;
+    TVertexStruct quad[]={{0,0,1,1,639,0,1,1,0,479,1,1},{639,0,1,1,639,479,1,1,0,479,1,1}};
+    assert(fogSheet(key,quad,2,0) && !fogSheet({},quad,2,0));
+    glDisable(GL_DITHER);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+    BYTE fog[]={0,0,32,255,0,0,128,255};
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,1,2,0,GL_RGBA,GL_UNSIGNED_BYTE,fog);
+    for (int h:{2160,1215}) {
+        active.height=h;
+        const auto box=active.safe();
+        int w=active.wideWidth();
+        flight=true;
+        glDisable(GL_SCISSOR_TEST);
+        glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(0,h/2,w,1);
+        glClearColor(1,0,0,1); glClearDepth(.5);
+        glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        glClearDepth(1); glClearColor(0,0,0,0);
+        glViewport(box.x,0,box.width,h);
+        glScissor(box.x,0,box.width,h);
+        glEnable(GL_TEXTURE_2D);
+        bool sky=false,sheet=false;
+        bool spatial=worldBatch(key,v,4,true,false,sky,nullptr,0,&sheet);
+        assert(sky && sheet && !spatial);
+        {
+            WorldView view(sky,spatial,true);
+            engine_bridge::CloudDepth depth(sheet);
+            auto point=[](float x,float y) { glTexCoord2f(x/639,y/479); glVertex3f(x,y,1); };
+            glBegin(GL_TRIANGLES);
+            for (auto& t:v) { point(t.ax,t.ay); point(t.bx,t.by); point(t.cx,t.cy); }
+            glEnd();
+        }
+        GLint state[4];
+        glGetIntegerv(GL_VIEWPORT,state); assert(state[0]==box.x && state[2]==box.width);
+        glGetIntegerv(GL_SCISSOR_BOX,state); assert(state[0]==box.x && state[2]==box.width);
+        std::vector<unsigned> pixels(w*h);
+        glReadPixels(0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+        for (int y=0;y<h;++y) {
+            const auto* row=pixels.data()+y*w;
+            if (y==h/2) assert((row[0]&0xffffff)==255);
+            else assert(((row[0]>>16)&255)>=32);
+            for (int x=1;x<w;++x) assert(row[x]==row[0]);
+        }
+        assert(pixels[0]!=pixels[(h-1)*w] && glGetError()==GL_NO_ERROR);
+        printf("Fog %dx%d boundaries %d/%d: zero mismatches, foreground preserved\n",w,h,box.x,w-box.x);
+    }
+    target.release();
+    assert(wglMakeCurrent(nullptr,nullptr) && wglDeleteContext(rc));
+    ReleaseDC(child,dc); presentation::close();
+}
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run([compile_presentation(root, fixture)], cwd=root, check=True, timeout=90)
+
     def test_sector_and_cobalt(self):
         from PIL import Image
         import numpy as np

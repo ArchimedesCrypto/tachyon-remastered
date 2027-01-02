@@ -60,14 +60,26 @@ LIVE = FIXTURE.split("    SetEnvironmentVariableA")[0] + r"""
             strcpy_s((char*)material,22,face);
             CHECK(observe(q));
         }
-        memcpy(material,"BCNWHT_H.PCX",12);
-        material[12]=42;
-        material[15]=255;
-        put(q.ebx+0x16,0x4048);
+        // Embedded 64x64 plane after 4AFD9B and 4AF741..61. The texture
+        // pointer is relocated by the loader, independent of the flags.
+        static BYTE texture[96];
+        const BYTE loaded[28]={'B','C','N','W','H','T','_','H','.','P','C','X',0,6,6,0xfe,
+                               0,0,0,0,0,0,0x48,0x40,0,0,0,0};
+        memcpy(material,loaded,sizeof loaded);
+        put(q.ebx+0x10,Word(texture));
+        put(Word(texture)+0x34,0x10102048);
         CHECK(!observe(q) && current.accepted && current.decided && count==1);
         CHECK(totals.suppressed==hull+3 && totals.npcPreserved==drive && totals.buoyPreserved==glow+1);
-        material[8]=0;
+        CHECK(!totals.npcPreserved);
+        material[15]=253; CHECK(!buoyCard(current,q.ebx)); material[15]=254;
+        material[23]=0; CHECK(!buoyCard(current,q.ebx)); material[23]=0x40;
+        memcpy(material,"bcnwht_h.pcx",12);
         CHECK(buoyCard(current,q.ebx) && !buoyCard(current,1));
+        material[8]='X'; CHECK(!buoyCard(current,q.ebx));
+        material[8]=0; material[15]=255;
+        CHECK(buoyCard(current,q.ebx));
+        memcpy(material,loaded,sizeof loaded);
+        put(q.ebx+0x10,Word(texture));
         for (auto kind:{TargetMfd,JobPreview,Shipyard,SingleObject,HangarRoom}) {
             current.context=kind;
             CHECK(!buoyCard(current,q.ebx));
@@ -78,6 +90,7 @@ LIVE = FIXTURE.split("    SetEnvironmentVariableA")[0] + r"""
             CHECK(!buoyCard(current,q.ebx));
         }
     }
+    printf("buoyPreserved=%u npcPreserved=%u\n",totals.buoyPreserved,totals.npcPreserved);
     memset(material,0,sizeof material);
     strcpy_s((char*)material,22,"OGLOWM");
     put(obj+0x70,0);
