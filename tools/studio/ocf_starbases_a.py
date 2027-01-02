@@ -951,6 +951,7 @@ def create(name, parts):
     import bpy
     from tools.studio import author
     from tools.studio.finishes import FINISHES
+    from tools.studio.ocf_starbases_b import station_glass
 
     paint, alloy, trim, light, beacon = PALETTE[name]
     FINISHES.update(
@@ -1000,6 +1001,7 @@ def create(name, parts):
     from tools.studio.starbase_docks import register
 
     register(name, parts)
+    station_glass(name)
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(folder / "source.blend"), compress=True)
     export(design, folder)

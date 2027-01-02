@@ -552,6 +552,7 @@ def worker(name, action):
         lambda mats: dress(mats, name),
     )
     paint_decks(parts, ref, amber=name == "orbital_shipyard")
+    base.station_glass(name)
     scene = base.stage(ref / scale, (0.87, 0.55, 0.48), 3840, 128)
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(out / "source.blend"), compress=True)

@@ -422,6 +422,7 @@ def worker(name, action):
     from tools.studio.starbase_docks import register
 
     register(name, parts)
+    base.station_glass(name)
     scale, offset = paint_decks(parts)
     ref = probe.triangles(parts) / SCALE
     scene = base.stage(ref, probe.VIEWS["hero"], 3840, 128)

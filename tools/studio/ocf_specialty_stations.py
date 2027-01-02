@@ -480,6 +480,7 @@ def worker(name, action):
         {m: 0.63 for m in spec["required_materials"]},
         lambda mats: dress(mats, name),
     )
+    base.station_glass(name)
     if name == "atlantic_casino":
         from tools.studio.starbase_docks import register
 

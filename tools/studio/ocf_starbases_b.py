@@ -839,6 +839,108 @@ def build(parts, fine):
     return kit
 
 
+# Only glazed living areas and observation galleries. In particular CFDOME
+# is the wreck, and the ICOM equipment shares Glass with the habitat kit.
+PANE_GROUPS = {
+    "sol_starbase": {"AGTAHUBC2"},
+    "bora_station": {"BMB-BORATWR"},
+    "galspan_station": {"GALSTA1"},
+    "frontier_starbase": {"IHABMAIN", "IVGBAY", "VBLDG"},
+    "mystery_starbase": {"IDOME", "IHABMAIN", "XHABMAIN", "IBDBAY"},
+    "colony_station": {"IDOME", "IHABMAIN", "IHABPENT", "IHABTOP"},
+    "medical_facility": {"MEDIHABMAIN"},
+    "cassitor_station": {"CASS_IDOME"},
+    "atlantic_casino": {"IHABMAIN", "IHABTOP", "VDOME", "VBLDG", "ILANDBAY"},
+    "ganymede_station": {"IHABMAIN", "IHABTOP", "ILANDBAY"},
+    "baron_hajod_station": {"DOMEB_H", "IDOME", "IHABMAIN", "IHABPENT", "IHABTOP", "ILANDBAY"},
+    "halley_research": {"IDOME", "IHABMAIN", "IHABTOP"},
+}
+
+
+def station_glass(name):
+    """Study 55-3. Keep both LODs in the contract's single blended batch."""
+    if name not in PANE_GROUPS:
+        return
+    import bpy
+    from tools.studio.finishes import linear, rgb, texture
+
+    glass = bpy.data.materials["Glass"]
+    tree = glass.node_tree
+    inputs = tree.nodes["Principled BSDF"].inputs
+    panes = {
+        obj: obj.name.split(" |")[0] in PANE_GROUPS[name]
+        for level in ("near", "far")
+        for obj in bpy.data.collections[level].objects
+        if obj.active_material == glass
+    }
+    if not any(panes.values()):
+        raise ValueError(f"{name}: missing habitat glazing")
+
+    tint, metal, rough, alpha = "80acda", 0.04, 0.22, 0.92
+    light = (0.028, 0.050, 0.109)
+    if name == "halley_research":
+        # Static low-light endpoint, independent of lightning and beacon power.
+        light = (0.017, 0.035, 0.074)
+    elif name == "sol_starbase":
+        tint, metal, rough, alpha = "bcc4c0", 0.03, 0.24, 0.90
+        light = (0.025, 0.028, 0.030)
+    color = linear(rgb(tint))
+    glass.diffuse_color = (*color, alpha)
+    inputs["Alpha"].default_value = alpha
+    inputs["Emission Strength"].default_value = 1
+    if not all(panes.values()):
+        # Two wide swatches in UV0 separate the pane and equipment finishes.
+        # Keep the original UV seams and leave all non-glass maps untouched.
+        for obj, pane in panes.items():
+            uvs = obj.data.uv_layers.active.data
+            low, high = min(p.uv.x for p in uvs), max(p.uv.x for p in uvs)
+            for p in uvs:
+                p.uv.x = (0.2 if pane else 0.7) + 0.1 * (p.uv.x - low) / max(high - low, 1)
+
+        def swatches(label, pane, other, y, *, srgb=True):
+            node = tree.nodes.new("ShaderNodeTexImage")
+            node.location = (-850, y)
+            values = np.repeat([[pane, other]], 8, axis=1)
+            node.image = texture("Glass " + label, values, color=srgb)
+            return node.outputs["Color"]
+
+        # Mystery already uses 15 of SHP1's 16 maps. A single blackout
+        # mask keeps the wreck's OBLKGLSH dark in both colour and emission.
+        blackout = None
+        if name == "mystery_starbase":
+            blackout = swatches("blackout", (1, 1, 1), (0, 0, 0), 0)
+
+        for slot, factor, y in (("Base Color", color, 420), ("Emission", light, -420)):
+            # glTF multiplies the linear factor by a decoded sRGB texture.
+            image = blackout
+            if image is None:
+                ratio = np.array(inputs[slot].default_value[:3]) / factor
+                mask = np.where(
+                    ratio <= 0.0031308, 12.92 * ratio, 1.055 * ratio ** (1 / 2.4) - 0.055
+                )
+                image = swatches(slot, (1, 1, 1), mask, y)
+            mix = tree.nodes.new("ShaderNodeMixRGB")
+            mix.location = (-420, y)
+            mix.blend_type = "MULTIPLY"
+            mix.inputs[0].default_value = 1
+            mix.inputs[1].default_value = (*factor, 1)
+            tree.links.new(image, mix.inputs[2])
+            tree.links.new(mix.outputs[0], inputs[slot])
+
+        if blackout is None:
+            original = (1, inputs["Roughness"].default_value, inputs["Metallic"].default_value)
+            split = tree.nodes.new("ShaderNodeSeparateColor")
+            split.location = (-420, 0)
+            mr = swatches("MR", (1, rough, metal), original, 0, srgb=False)
+            tree.links.new(mr, split.inputs[0])
+            tree.links.new(split.outputs[1], inputs["Roughness"])
+            tree.links.new(split.outputs[2], inputs["Metallic"])
+    inputs["Base Color"].default_value = (*color, 1)
+    inputs["Metallic"].default_value = metal
+    inputs["Roughness"].default_value = rough
+    inputs["Emission"].default_value = (*light, 1)
+
+
 def twilight_pads():
     """Separate just the three existing cap faces for planar guidance UVs."""
     import bmesh
@@ -1192,6 +1294,7 @@ def worker(name, action):
         {m: SCALE / 32 if m == "Deck" else 0.63 for m in spec["required_materials"]},
         lambda mats: dress(mats, name),
     )
+    station_glass(name)
     if name == "mystery_starbase":
         twilight_pads()
     if name == "frontier_starbase":
