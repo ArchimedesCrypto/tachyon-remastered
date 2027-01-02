@@ -64,8 +64,7 @@ def budget(sizes, mapped, width, *, scaled=False):
     # the next draw. Texture and mesh objects live on the GPU.
     peak = 2*max(additional) if world else max(additional)
     total += max(0, peak - pinned)
-    from . import worlds
-    skies = [sizes[f"LabWorld{i}.pack"] for i in worlds.SLOTS if f"LabWorld{i}.pack" in sizes]
+    skies = [sz for name, sz in sizes.items() if name.startswith("LabWorld") and name.endswith(".pack")]
     if skies:
         # rgb.h uploads one SKY1 map into a transient CPU buffer, then frees it.
         total -= sum(skies) - max(skies)
