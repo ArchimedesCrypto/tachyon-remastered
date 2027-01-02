@@ -16,6 +16,12 @@ if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
 from tools.studio import ocf_probe as probe, ocf_starbases_b as base  # noqa: E402
+from tools.studio.ocf_industrial_stations import (  # noqa: E402
+    finish_plates,
+    paint_decks,
+    pavement,
+    render_plates,
+)
 from tools.studio.ocf_starbases_b import (  # noqa: E402
     SCALE,
     PRIVATE,
@@ -43,8 +49,14 @@ class Specialty(base.Station):
     colony = False
     array = False
 
+    guidance = False  # Sol subclasses and Atlantic have their own deck recipes.
+
     def pad(self):
-        self.square(STEEL, [(0, 175), (32, 166)])
+        with pavement(self, self.guidance and not self.fine):
+            self.square(
+                DARK if self.guidance and not self.fine else STEEL,
+                [(0, 175), (32, 166)],
+            )
         for x in (-1, 1):
             for z in (-1, 1):
                 self.loft(
@@ -79,17 +91,23 @@ class Specialty(base.Station):
                         ]
                     ],
                 )
-        self.box("Drive", (0, 34, 0), (14, 5, 159))
+        if self.guidance:
+            self.box("Drive", (0, 34, 108), (14, 5, 48))
+        else:
+            self.box("Drive", (0, 34, 0), (14, 5, 159))
         self.box("Signal", (0, 34, -99), (38, 5, 8))
         if self.fine:
-            self.turn(DARK, [(31, 178), (35, 175)], 8, angle=tau / 16)
+            with pavement(self, self.guidance):
+                self.turn(DARK, [(31, 178), (35, 175)], 8, angle=tau / 16)
             self.turn(TRIM, [(34, 160), (36, 160), (36, 155), (34, 155)], 24, loop=True)
             for i in range(8):
                 a = i * tau / 8
                 self.box("Drive", (164 * cos(a), 36, 164 * sin(a)), (11, 4, 11))
-            for x in (-50, 50):
+            rail = 88 if self.guidance else 50
+            for x in (-rail, rail):
                 self.box(PAINT, (x, 36, 0), (16, 3, 142))
-            self.box(PAINT, (0, 36, 0), (92, 3, 16))
+            if not self.guidance:
+                self.box(PAINT, (0, 36, 0), (92, 3, 16))
 
     def tower(self):
         self.turn(
@@ -255,18 +273,34 @@ class Specialty(base.Station):
         elif key == "ILANDBAY":
             # Split the glazed terminal into two galleries around the runway.
             self.box(STEEL, (0, -4, -38), (360, 61, 632))
-            self.box(DARK, (0, 26, -38), (207, 5, 632))
+            # The near fit places the 35.318 landing plane at 36.72 in CAD.
+            # Extend its structural slab underneath the cantilevered galleries.
+            if self.guidance:
+                with pavement(self, bay=True):
+                    self.box(DARK, (0, 31.36, -38), (320, 10.72, 632))
+                wall = [
+                    (158, 24),
+                    (178, 24),
+                    (115, 150),
+                    (99, 150),
+                    (99, 92),
+                    (135, 92),
+                ]
+            else:
+                self.box(DARK, (0, 26, -38), (207, 5, 632))
+                wall = [(99, 24), (178, 24), (115, 150), (99, 150)]
             self.box(FACIA, (0, 138, 0), (239, 24, 420))
             for side in (-1, 1):
                 self.loft(
                     FACIA,
-                    [[(side * w, h, z) for w, h in
-                      [(99, 24), (178, 24), (115, 150), (99, 150)]]
-                     for z in (-211, 210)],
+                    [[(side * w, h, z) for w, h in wall] for z in (-211, 210)],
                 )
                 self.box("Glass", (side * 121, 86, 211), (43, 75, 8))
                 self.box(DARK, (side * 121, 86, 216), (5, 78, 5))
-                self.box("Drive", (side * 95, 35, 15), (5, 7, 405))
+                if self.guidance:
+                    self.box("Drive", (side * 148, 38, 15), (4, 4, 405))
+                else:
+                    self.box("Drive", (side * 95, 35, 15), (5, 7, 405))
             for x in (-205, 205):
                 self.box(PAINT, (x, 7, -21), (86, 46, 270))
                 if self.fine:
@@ -371,9 +405,10 @@ class Specialty(base.Station):
             )
 
 
-def build(parts, fine):
+def build(parts, fine, guidance=False):
     """Reduce each module to dimensions before dispatching its CAD recipe."""
     kit = Specialty(fine)
+    kit.guidance = guidance
     for part in parts.values():
         key = part["key"].split("-")[-1]
         if key.startswith(("HAL", "GAN", "MPR", "ALC")):
@@ -427,7 +462,7 @@ def worker(name, action):
         return
     author.make_source(
         spec,
-        lambda fine: build(parts, fine),
+        lambda fine: build(parts, fine, name != "atlantic_casino"),
         {m: 0.63 for m in spec["required_materials"]},
         lambda mats: dress(mats, name),
     )
@@ -435,6 +470,8 @@ def worker(name, action):
         from tools.studio.starbase_docks import register
 
         register(name, parts)
+    else:
+        paint_decks(parts, ref)
     view = (1, 0.52, 0.43) if name == "mad_pirate_station" else probe.VIEWS["hero"]
     scene = stage(ref / SCALE, view, 3840, 128)
     if action == "draft":
@@ -442,7 +479,10 @@ def worker(name, action):
         return
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(out / "source.blend"), compress=True)
-    render(scene, out / "review.png")
+    if name == "atlantic_casino":
+        render(scene, out / "review.png")
+    else:
+        render_plates(scene, ref / SCALE, out)
     base.prepare_export()
     for level in ("near", "far"):
         author.export_level(spec, level, out / (level + ".glb"))
@@ -507,7 +547,10 @@ def main(action, *names):
         if action == "build":
             out, _ = library.audited(spec, library.BUNDLED)
             scrub.clean(out / "source.blend")
-            clean_review(out / "review.png")
+            if name == "atlantic_casino":
+                clean_review(out / "review.png")
+            else:
+                finish_plates(out)
     if action == "compare":
         compare(names or STATIONS)
 

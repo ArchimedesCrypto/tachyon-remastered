@@ -4,6 +4,7 @@ Only local bounds and placement transforms cross into the CAD builder.
 Decoded imagery stays in the private review directory.
 """
 
+from contextlib import contextmanager
 from pathlib import Path
 import sys
 from math import tau
@@ -24,6 +25,134 @@ STATIONS = {
     "starbase_tower": "SPSTATN",
     "minelayer_vessel": "GENMINEL",
 }
+
+
+@contextmanager
+def pavement(kit, active=True, bay=False):
+    """Keep the existing closed loft and isolate its UV chart from other Ink."""
+    group = kit.group
+    if active:
+        kit.group = "Bay pavement" if bay else "Platform pavement"
+    try:
+        yield
+    finally:
+        kit.group = group
+
+
+def deck_mask(bay):
+    """Integrate the union of measured L strokes over each pixel in linear light."""
+    # Chart centre, then left/right X, aft/forward Z, widths and arm spans.
+    if bay:
+        cx, cz = -0.011, -42.1133
+        xs, zs = (82.134,), (130.156,)
+        side_x, side_z = (135.578,), (2.546,)
+        width, depth, length, reach = 16.445, 13.155, 60.297, 42.097
+        bw, bd, bl, br = 13.704, 5.262, 43.852, 31.489
+    else:
+        cx = cz = 0
+        xs, zs = (23.30145, 23.21289), (48.07741, 47.73254)
+        side_x, side_z = (48.3249, 48.1412), (1.2418, 1.2329)
+    # Ink has a black gutter around each chart. Supersample the thin joined
+    # strokes before sRGB encoding, so partial pixels retain their light.
+    span = 768 if bay else 384
+    axis = ((np.arange(2048) + 0.5) / 2048 - 0.5) * span
+    x = axis[None, :] - cx
+    z = -axis[:, None] - cz
+    if not bay:
+        width = bw = np.where(x < 0, 6.67291, 6.64756)
+        depth = np.where(z < 0, 6.41583, 6.36981)
+        reach, bd, bl, br = depth * 3.2, depth * 0.4, bw * 3, depth * 2.4
+    ax = np.where(x < 0, xs[0], xs[-1]) + width / 2
+    az = np.where(z < 0, zs[0], zs[-1]) + depth / 2
+    bx = np.where(x < 0, side_x[0], side_x[-1]) + bw / 2
+    bz = np.where(z < 0, side_z[0], side_z[-1]) + bd / 2
+    x, z = abs(x), abs(z)
+    outer = (x <= ax) & (z <= az) & (z >= az - reach)
+    if bay:
+        outer &= x >= ax - length
+    outer &= (x >= ax - width) | (z >= az - depth)
+    side = (x <= bx) & (x >= bx - bl) & (z <= br)
+    side &= (x >= bx - bw) | (z <= bz)
+    return (outer | side).reshape(512, 4, 512, 4).mean(axis=(1, 3))
+
+
+def paint_decks(parts, reference, *, amber=False):
+    """Project both LODs through the same near calibration as the bridge."""
+    import bpy
+    from tools.studio.finishes import texture
+
+    platforms = [
+        p for p in parts.values() if "ILPLTFRM" in p["key"] or "BPLTFRM1" in p["key"]
+    ]
+    bays = [p for p in parts.values() if "ILANDBAY" in p["key"]]
+    if not platforms:
+        return
+    ref = reference.reshape(-1, 3)
+    points = np.array(
+        [
+            v.co[:]
+            for obj in bpy.data.collections["near"].objects
+            for v in obj.data.vertices
+        ]
+    )[:, [0, 2, 1]] * [1, 1, -1]
+    scale = np.ptp(ref, axis=0) / np.ptp(points, axis=0)
+    offset = ref.min(0) - points.min(0) * scale
+    masks = [deck_mask(False)]
+    if bays:
+        masks.append(deck_mask(True))
+    tint = (0.95, 0.46, 0.008) if amber else (0.018, 0.95, 0.012)
+    light = np.vstack(masks)[:, :, None] * tint
+    srgb = np.where(
+        light <= 0.0031308, light * 12.92, 1.055 * light ** (1 / 2.4) - 0.055
+    )
+    tree = bpy.data.materials[DARK].node_tree
+    shader = tree.nodes["Principled BSDF"]
+    lamp = tree.nodes.new("ShaderNodeTexImage")
+    lamp.location = (-600, -360)
+    lamp.image = texture("Landing guidance", srgb)
+    tree.links.new(lamp.outputs[0], shader.inputs["Emission"])
+    shader.inputs["Emission Strength"].default_value = 1
+    # Preserve the existing metal finish in the corner reserved for non-deck UVs.
+    wear = np.full((64 * len(masks), 64, 3), [1.0, 0.7, 0.0])
+    wear[:8, :8, 1] = shader.inputs["Roughness"].default_value
+    wear[:8, :8, 2] = shader.inputs["Metallic"].default_value
+    mr = tree.nodes.new("ShaderNodeTexImage")
+    mr.location = (-850, -50)
+    mr.image = texture("Pavement MR", wear, color=False)
+    split = tree.nodes.new("ShaderNodeSeparateColor")
+    split.location = (-430, -50)
+    tree.links.new(mr.outputs[0], split.inputs[0])
+    tree.links.new(split.outputs[1], shader.inputs["Roughness"])
+    tree.links.new(split.outputs[2], shader.inputs["Metallic"])
+
+    for level in ("near", "far"):
+        for obj in bpy.data.collections[level].objects:
+            if obj.active_material.name != DARK:
+                continue
+            mesh = obj.data
+            uv = mesh.uv_layers.active.data
+            for loop in uv:
+                loop.uv = (0.0625, 0.0625 / len(masks))
+            bay = obj.name.startswith("Bay pavement")
+            if not bay and not obj.name.startswith("Platform pavement"):
+                continue
+            frames = bays if bay else platforms
+            count = 0
+            for face in mesh.polygons:
+                center = np.array(face.center[:])[[0, 2, 1]] * [160, 160, -160]
+                part = min(frames, key=lambda p: np.linalg.norm(p["origin"] - center))
+                normal = np.array(face.normal[:])[[0, 2, 1]] * [1, 1, -1]
+                if normal @ part["matrix"][:, 1] < 0.999:
+                    continue
+                count += 1
+                for j in face.loop_indices:
+                    v = mesh.vertices[mesh.loops[j].vertex_index].co
+                    point = np.array([v.x, v.z, -v.y]) * scale + offset
+                    x, _, z = np.linalg.solve(part["matrix"], point - part["origin"])
+                    span = 768 if bay else 384
+                    uv[j].uv = (0.5 + x / span, (bay + 0.5 - z / span) / len(masks))
+            if count != len(frames):
+                raise ValueError((obj.name, count, len(frames)))
 
 
 def measure(parts):
@@ -79,12 +208,14 @@ class Industrial(base.Station):
 
     def works(self, key, lo, hi):
         if key in ("ILPLTFRM", "IPLTFRM1"):
-            self.square(STEEL, [(0, 176), (32, 148)])
+            with pavement(self, not self.fine):
+                self.square(STEEL if self.fine else DARK, [(0, 176), (32, 148)])
             for x in (-1, 1):
                 for z in (-1, 1):
                     self.box(self.enamel, (x * 173, 9, z * 173), (65, 18, 65))
             if self.fine:
-                self.turn(DARK, [(31, 142), (33, 142)], 16)
+                with pavement(self):
+                    self.turn(DARK, [(31, 142), (33, 142)], 16)
                 self.turn(
                     TRIM, [(33, 111), (34, 111), (34, 106), (33, 106)], 16, loop=True
                 )
@@ -310,7 +441,68 @@ def dress(materials, name):
         "starbase_tower": "colony_station",
         "minelayer_vessel": "frontier_starbase",
     }
-    base.dress(dict(materials, Lagoon=materials["Brass"]), palettes[name])
+    # Medical shares the red beacon palette, with just one lamp circuit.
+    base.dress(
+        dict(materials, Lagoon=materials["Brass"], Amber=materials["Signal"]),
+        palettes[name],
+    )
+
+    # Blender 3.3's glTF writer loses the packed freight_paint channels
+    # through SeparateRGB. Use the same Separate Color path as the panels.
+    enamel = "Vermilion" if name == "medical_facility" else "Ochre"
+    tree = materials[enamel].node_tree
+    shader = tree.nodes["Principled BSDF"]
+    old = shader.inputs["Metallic"].links[0].from_node
+    split = tree.nodes.new("ShaderNodeSeparateColor")
+    split.location = old.location
+    tree.links.new(old.inputs[0].links[0].from_socket, split.inputs[0])
+    tree.links.new(split.outputs[1], shader.inputs["Roughness"])
+    tree.links.new(split.outputs[2], shader.inputs["Metallic"])
+    tree.nodes.remove(old)
+
+
+def render_plates(scene, reference, out):
+    base.render(scene, out / "review.png")
+    for label, direction in [
+        ("plan", (0, 1, 0)),
+        ("front", (0, 0, 1)),
+        ("side", (1, 0, 0)),
+        ("aft", (0, 0, -1)),
+        ("port", (-1, 0, 0)),
+    ]:
+        path = (
+            out / "plan.png"
+            if label == "plan"
+            else PRIVATE / f"{out.parent.name}_{label}.png"
+        )
+        base.render(
+            base.stage(reference, direction, 3840 if label == "plan" else 1920, 24),
+            path,
+        )
+
+
+def finish_plates(out):
+    from PIL import Image
+
+    for stem in ("review", "plan"):
+        base.clean_review(out / (stem + ".png"))
+    for name, views in [
+        ("sheet", ("review", "plan", "front", "side")),
+        ("turnaround", ("front", "side", "aft", "port")),
+    ]:
+        plate = Image.new("RGB", (3840, 2160))
+        for i, view in enumerate(views):
+            path = (
+                out / (view + ".png")
+                if view in ("review", "plan")
+                else PRIVATE / f"{out.parent.name}_{view}.png"
+            )
+            with Image.open(path) as image:
+                plate.paste(
+                    image.resize((1920, 1080), Image.Resampling.LANCZOS),
+                    (1920 * (i % 2), 1080 * (i // 2)),
+                )
+        plate.save(out / (name + ".png"))
 
 
 def hull(name, parts, fine, scale):
@@ -359,12 +551,13 @@ def worker(name, action):
         {m: 0.63 for m in spec["required_materials"]},
         lambda mats: dress(mats, name),
     )
+    paint_decks(parts, ref, amber=name == "orbital_shipyard")
     scene = base.stage(ref / scale, (0.87, 0.55, 0.48), 3840, 128)
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(out / "source.blend"), compress=True)
     for level in ("near", "far"):
         author.export_level(spec, level, out / (level + ".glb"))
-    base.render(scene, out / "review.png")
+    render_plates(scene, ref / scale, out)
 
 
 def sheet():
@@ -428,7 +621,7 @@ def main(action, *names):
         if action == "build":
             out, _ = library.audited(library.specification(name), library.BUNDLED)
             scrub.clean(out / "source.blend")
-            base.clean_review(out / "review.png")
+            finish_plates(out)
 
 
 if __name__ == "__main__":
