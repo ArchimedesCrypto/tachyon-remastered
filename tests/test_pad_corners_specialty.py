@@ -143,6 +143,41 @@ def elbows(bay):
 
 
 class PadCorners(unittest.TestCase):
+    def test_halley_lights(self):
+        path = library.location(
+            library.specification("halley_research"), library.BUNDLED
+        )
+        for level, budget in (("near", 4.2), ("far", 0.025)):
+            doc, blob = unpack_glb((path / (level + ".glb")).read_bytes())
+            triangles, _, materials = surfaces(doc, blob)
+            lamp_area = 0
+            for i, mat in enumerate(doc["materials"]):
+                name = mat["name"]
+                if name not in ("Drive", "Signal", "Ceramic"):
+                    continue
+                with self.subTest(level=level, material=name):
+                    # Ceramic has sparse windows. Only the two lamp maps cover
+                    # entire faces, so count their surface area in square metres.
+                    if name != "Ceramic":
+                        a, b, c = triangles[materials == i].transpose(1, 0, 2)
+                        lamp_area += (
+                            np.linalg.norm(np.cross(b - a, c - a), axis=1).sum() / 2
+                        )
+                    rgb = bitmap(doc, blob, mat["emissiveTexture"]) / 255
+                    linear = np.where(
+                        rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4
+                    )
+                    ext = mat.get("extensions", {}).get(
+                        "KHR_materials_emissive_strength", {}
+                    )
+                    light = (
+                        linear * mat["emissiveFactor"] * ext.get("emissiveStrength", 1)
+                    )
+                    peak = (light @ [0.2126, 0.7152, 0.0722]).max()
+                    self.assertGreater(peak, 0)
+                    self.assertLess(peak, 0.35 if name == "Ceramic" else 0.1)
+            self.assertLess(lamp_area, budget, level)
+
     def test_guidance(self):
         for level in ("near", "far"):
             green = approaches = 0

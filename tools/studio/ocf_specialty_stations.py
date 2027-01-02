@@ -50,6 +50,7 @@ class Specialty(base.Station):
     array = False
 
     guidance = False  # Sol subclasses and Atlantic have their own deck recipes.
+    halley = False
 
     def pad(self):
         with pavement(self, self.guidance and not self.fine):
@@ -92,17 +93,21 @@ class Specialty(base.Station):
                     ],
                 )
         if self.guidance:
-            self.box("Drive", (0, 34, 108), (14, 5, 48))
+            self.box(STEEL if self.halley else "Drive", (0, 34, 108), (14, 5, 48))
         else:
             self.box("Drive", (0, 34, 0), (14, 5, 159))
-        self.box("Signal", (0, 34, -99), (38, 5, 8))
+        self.box(STEEL if self.halley else "Signal", (0, 34, -99), (38, 5, 8))
         if self.fine:
             with pavement(self, self.guidance):
                 self.turn(DARK, [(31, 178), (35, 175)], 8, angle=tau / 16)
             self.turn(TRIM, [(34, 160), (36, 160), (36, 155), (34, 155)], 24, loop=True)
             for i in range(8):
                 a = i * tau / 8
-                self.box("Drive", (164 * cos(a), 36, 164 * sin(a)), (11, 4, 11))
+                self.box(
+                    STEEL if self.halley else "Drive",
+                    (164 * cos(a), 36, 164 * sin(a)),
+                    (11, 4, 11),
+                )
             rail = 88 if self.guidance else 50
             for x in (-rail, rail):
                 self.box(PAINT, (x, 36, 0), (16, 3, 142))
@@ -159,7 +164,8 @@ class Specialty(base.Station):
             if self.fine:
                 for h in range(-125, 36, 30):
                     self.box(PAINT, (0, h, 0), (273, 8, 260))
-                self.drum("Drive", (0, 183, 0), 38, 162, "x")
+                # HALIGENTOP has a solid axle, including the exposed circular ends.
+                self.drum(STEEL if self.halley else "Drive", (0, 183, 0), 38, 162, "x")
 
     def laboratory(self):
         self.box(FACIA, (0, 27, 0), (410, 449, 408))
@@ -405,10 +411,11 @@ class Specialty(base.Station):
             )
 
 
-def build(parts, fine, guidance=False):
+def build(parts, fine, guidance=False, *, halley=False):
     """Reduce each module to dimensions before dispatching its CAD recipe."""
     kit = Specialty(fine)
     kit.guidance = guidance
+    kit.halley = halley
     for part in parts.values():
         key = part["key"].split("-")[-1]
         if key.startswith(("HAL", "GAN", "MPR", "ALC")):
@@ -434,6 +441,11 @@ def dress(materials, name):
             "mad_pirate_station": ("464b46", "64634e", "774934", "91735a"),
         }[name],
     )
+    if name == "halley_research":
+        # Leave the Ink guidance map independent of cabin and beacon intensity.
+        for key, strength in (("Drive", 0.2), ("Signal", 0.25), (FACIA, 0.5)):
+            shader = materials[key].node_tree.nodes["Principled BSDF"]
+            shader.inputs["Emission Strength"].default_value = strength
 
 
 def worker(name, action):
@@ -462,7 +474,9 @@ def worker(name, action):
         return
     author.make_source(
         spec,
-        lambda fine: build(parts, fine, name != "atlantic_casino"),
+        lambda fine: build(
+            parts, fine, name != "atlantic_casino", halley=name == "halley_research"
+        ),
         {m: 0.63 for m in spec["required_materials"]},
         lambda mats: dress(mats, name),
     )
