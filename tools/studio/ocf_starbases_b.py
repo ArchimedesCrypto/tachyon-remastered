@@ -839,6 +839,53 @@ def build(parts, fine):
     return kit
 
 
+def twilight_pads():
+    """Separate just the three existing cap faces for planar guidance UVs."""
+    import bmesh
+    import bpy
+    from tools.studio import alpha_starbase_maps as maps, alpha_starbase_pads as pads
+    from tools.studio.finishes import texture
+
+    # Study 54-B, calibrated GLB X/Z, yaw. IL and XL share the octagon
+    # geometry but the latter carries cyan paint. Leave IBDBAY alone.
+    frames = {
+        "ILPLTFRM": [(-7.179919877, 10.382871901, 135), (7.209875568, 10.382585436, 225)],
+        "XLPLTFRM": [(-12.771636856, 10.211288780, 117)],
+    }
+    deck = maps.pad()
+    for group, placements in frames.items():
+        cyan = group == "XLPLTFRM"
+        mat = bpy.data.materials.new("Cyan Pad" if cyan else "Pad")
+        mat.use_nodes = mat.use_backface_culling = True
+        shader = mat.node_tree.nodes["Principled BSDF"]
+        base = mat.node_tree.nodes.new("ShaderNodeTexImage")
+        base.location = (-560, 300)
+        base.image = texture(mat.name, maps.half(pads.paint(deck, cyan))[::-1] / 255)
+        mat.node_tree.links.new(base.outputs["Color"], shader.inputs["Base Color"])
+        pads.illuminate(mat, cyan)
+        for level in ("near", "far"):
+            collection = bpy.data.collections[level]
+            body = collection.objects[f"{group} | Titanium | {level}"]
+            bm = bmesh.new()
+            bm.from_mesh(body.data)
+            caps = sorted((f for f in bm.faces if f.normal.z > 0.99),
+                          key=lambda f: f.calc_center_median().x)
+            if len(caps) != len(placements):
+                raise ValueError(f"Unexpected platform count for {group}")
+            for index, (face, frame) in enumerate(zip(caps, placements)):
+                obj = body.copy()
+                obj.name = f"{group} | {mat.name} | {level} {index}"
+                obj.data = bpy.data.meshes.new(obj.name)
+                obj.data.from_pydata([v.co[:] for v in face.verts], [], [list(range(len(face.verts)))])
+                obj.data.materials.append(mat)
+                obj.data.uv_layers.new(name=body.data.uv_layers.active.name)
+                collection.objects.link(obj)
+                pads.project(obj.data, body.matrix_world, frame, (159.983541, 160))
+            bmesh.ops.delete(bm, geom=caps, context="FACES_ONLY")
+            bm.to_mesh(body.data)
+            bm.free()
+
+
 def asteroid(materials):
     """Periodic fractured strata and impact bowls, shared by both LODs."""
     import bpy
@@ -1145,6 +1192,8 @@ def worker(name, action):
         {m: SCALE / 32 if m == "Deck" else 0.63 for m in spec["required_materials"]},
         lambda mats: dress(mats, name),
     )
+    if name == "mystery_starbase":
+        twilight_pads()
     if name == "frontier_starbase":
         from tools.studio.starbase_docks import register
 

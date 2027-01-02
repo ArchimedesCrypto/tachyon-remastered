@@ -36,7 +36,7 @@ FINISHES = {
     "Hull": ("Hull", 0.2, 0.6, {"wear": "Hull MR"}),
     "Works": ("Works", 0.6, 0.6, {"wear": "Works MR"}),
     "Truss": ("Truss", 0.6, 0.55, {"wear": "Truss MR"}),
-    "Pad": ("Pad", 0.3, 0.52, {}),
+    "Pad": ("Pad", 0.0, 0.7, {}),
     "Steel": ("Steel", 0.80, 0.42, {}),
     "Ink": ("08090b", 0.10, 0.80, {}),
     "Glass": ("8a7a58", 0.0, 0.06, {"alpha": 0.16}),
@@ -133,6 +133,7 @@ def author(maps, folder):
     import bpy
     from mathutils import Matrix
     from tools.studio.alpha_starbase_modules import build as module, place
+    from tools.studio import alpha_starbase_pads as pads
     from tools.studio.author import export_level, item, normals
     from tools.studio.special_mission_props import finish, skin_mesh
 
@@ -143,6 +144,7 @@ def author(maps, folder):
     scene.unit_settings.system = "METRIC"
     images = {}
     materials = {key: finish(key, row, maps, images) for key, row in FINISHES.items()}
+    pads.illuminate(materials["Pad"])
     root = item(spec["id"], None, scene.collection)
     root["contract"], root["revision"] = spec["schema"], spec["revision"]
     anchors = bpy.data.collections.new("Anchors")
@@ -160,13 +162,18 @@ def author(maps, folder):
                 label = f"{name} | {paint_name} | {level['id']}"
                 corners = np.asarray(points) @ AXES.T * scale
                 data = skin_mesh(label, corners.tolist(), faces, uvs, materials[paint_name])
-                # Every placement is an instance of one mesh, so an edit reaches them all.
+                # Share each mesh except the individually registered pad charts.
                 for number, at in enumerate(row["at"], 1):
                     matrix, origin = place(at)
                     world = np.eye(4)
                     world[:3, :3], world[:3, 3] = AXES @ matrix @ AXES.T, AXES @ origin * scale
                     obj = item(f"{label} {number:02}", data, group, root)
-                    obj.matrix_local = Matrix(world.tolist())
+                    transform = Matrix(world.tolist())
+                    obj.matrix_local = transform
+                    if paint_name == "Pad":
+                        if number > 1:
+                            obj.data = data.copy()
+                        pads.project(obj.data, transform, pads.ALPHA[number - 1], pads.ALPHA_SCALE)
                     normals(obj)
         group.hide_render = group.hide_viewport = index > 0
     bpy.context.view_layer.update()

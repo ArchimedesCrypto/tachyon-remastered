@@ -8,6 +8,7 @@ or occlusion maps. Every tiling sheet wraps in both directions.
 import numpy as np
 
 from tools.studio.alpha_starbase_kit import BANDS, SHEET
+from tools.studio.alpha_starbase_pads import SPAN, paint as paint_pad
 
 HULL = (150, 143, 125)
 IRON = (92, 91, 95)
@@ -300,7 +301,7 @@ def pad():
     n = 1024
     s = Relief(n, (112, 111, 112), 0.6, 0.35)
     rng = np.random.default_rng(53)
-    unit = n / 352
+    unit = n / SPAN
     yy, xx = (np.mgrid[0:n, 0:n] + 0.5 - n / 2) / unit
     for i in range(16):
         for j in range(16):
@@ -395,5 +396,5 @@ def paint():
         out[name], orm = painter()
         out[name + " MR"] = half(orm)
     out["Steel"] = steel()[0]
-    out["Pad"], out["Signal"], out["Drive"] = pad(), signal(), drive()
+    out["Pad"], out["Signal"], out["Drive"] = paint_pad(pad()), signal(), drive()
     return {name: np.clip(image, 0, 255).round().astype(np.uint8) for name, image in out.items()}

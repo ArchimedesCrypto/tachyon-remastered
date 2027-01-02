@@ -471,13 +471,13 @@ def flank(s, low, high):
 
 
 # Landing pads ----------------------------------------------------------------------
-DECK = 352
 
 
 def pad(s):
     """Landing deck with eight claws. The painted octagon spans the deck once."""
     top = [(175, 32, -72), (175, 32, 72), (72, 32, 175), (-72, 32, 175), (-175, 32, 72), (-175, 32, -72), (-72, 32, -175), (72, 32, -175)][::-1]
-    s.put("Pad", top, [(0.5 + x / DECK, 0.5 - z / DECK) for x, _, z in top])
+    # Each instance receives its calibrated chart in author().
+    s.put("Pad", top, [(0, 0)] * len(top))
     outline = []
     for q in range(4):
         with s.at((0, 0, 0), (round(cos(q * pi / 2)), 0, round(sin(q * pi / 2)))):
@@ -487,20 +487,12 @@ def pad(s):
         corner = corner if s.fine else [corner[i] for i in (0, 1, 2, 7)]
         outline += [(c * x - d * z, 0, d * x + c * z) for x, z in corner]
     s.put("Works", outline)
-    with s.at((0, 32, 0), (1, 0, 0), (0, 0, -1)):
-        # Touchdown brackets, lit from below the deck.
-        bracket = [(-22, 32), (22, 32), (22, 50), (16, 50), (16, 38), (-16, 38), (-16, 50), (-22, 50)]
-        stop = [(30, -16), (36, -16), (36, -3), (46, -3), (46, 3), (36, 3), (36, 16), (30, 16)]
-        for k in (-1, 1):
-            if s.fine:
-                s.glow("green", [(x * k, -y * k) for x, y in bracket], 0.5)
-                s.glow("green", [(x * k, y * k) for x, y in stop], 0.5)
+    if s.fine:
+        with s.at((0, 32, 0), (1, 0, 0), (0, 0, -1)):
+            for k in (-1, 1):
                 for j in (-1, 1):
                     s.pipe("Steel", [(k * 82, j * 88, 1.5), (k * 113, j * 88, 1.5), (k * 113, j * 62, 1.5)], 3, 4)
                 s.slab("Steel", quad4(k * 132 - 6, -34, k * 132 + 6, 34), 1.5)
-            else:
-                s.glow("green", quad4(-22, k * 41 - 9, 22, k * 41 + 9), 1)
-    if s.fine:
         with s.at((0, 0, 0), (1, 0, 0), (0, 0, 1)):
             for y in (-36, 36):
                 s.block("Steel", 0, y, 150, 12, 5, 0, 1.5)
