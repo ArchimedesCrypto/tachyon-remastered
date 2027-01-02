@@ -32,6 +32,16 @@ NAMES = tuple(name for loop in LOOPS.values() for name in loop)
 LOCAL = portraits.LOCAL
 
 
+def pose(rig, key, phase):
+    dx, dy, yaw, nod = POSES[key][phase]
+    if key == "dorspk":
+        rig.pose(dx - 18, dy + 4, yaw + .23, nod - .155, -.095)
+    elif key == "noltspk":
+        rig.pose(dx - 23, dy, yaw - .145, nod, .084)
+    else:
+        rig.pose(dx, dy, yaw, nod)
+
+
 def draw(names, draft):
     import bpy
 
@@ -50,7 +60,7 @@ def draw(names, draft):
                 for obj in rig.expression:
                     bpy.data.objects.remove(obj, do_unlink=True)
                 expression(rig, key, phase)
-            rig.pose(*POSES[key][phase])
+            pose(rig, key, phase)
         devices = bpy.context.preferences.addons["cycles"].preferences.devices
         if not any(d.use and d.type == "OPTIX" for d in devices):
             raise RuntimeError("No OptiX device")
@@ -156,6 +166,13 @@ def face(rig, seed, cx, cy, width, skin, iris, opening, gaze, *, tilt=0, lashes=
         bag = [(bx-42, cy+25), (bx, cy+32), (bx+42, cy+21)]
         s.h -= 1.8 * np.exp(-(s.path(bag, True)/5)**2)
         blush.append((bx+side*32, cy+64, 45, 30, .5))
+    if seed in (420, 470, 480):
+        for side in (-1, 1):
+            bx = cx + side * width * .225
+            s.h += 14 * bump(x, y, bx, cy-26, 67, 18)
+            for offset in (26, 36):
+                fold = [(bx-38*side, cy+offset), (bx, cy+offset+9), (bx+54*side, cy+offset-8)]
+                s.h -= 3.6 * np.exp(-(s.path(fold, True)/3.6)**2)
     flesh(s, seed, skin, stubble, blush)
     eyes = []
     closed = []
@@ -356,16 +373,16 @@ def expression(rig, key, phase):
     if key in ("randspk", "samspk"):
         flight_expression(rig, phase, key == "samspk")
     elif key == "kcspek":
-        face(rig, 420, 462, 405, 392, (.51, .295, .185), (.13, .175, .19),
-                 (11, 13, 10, 9)[phase], ((-3, -3), (0, -3), (1, -2), (-2, -2))[phase], tilt=4, wide_jaw=True)
+        face(rig, 420, 462, 405, 392, (.28, .12, .058), (.056, .032, .015),
+                 (8, 10, 8, 7)[phase], ((-3, -3), (0, -3), (1, -2), (-2, -2))[phase], tilt=4, wide_jaw=True)
     elif key == "dorspk":
-        face(rig, 470, 455, 411, 394, (.5, .20, .115), (.135, .075, .036),
+        face(rig, 470, 455, 411, 394, (.206, .071, .033), (.06, .032, .017),
              (12, 11, 14, 0)[phase], ((3, -4), (2, -4), (0, -2), (0, 0))[phase], tilt=-9)
     elif key == "ryanspk":
         face(rig, 475, 436, 409, 366, (.38, .152, .088), (.125, .075, .041),
              (12, 11, 9, 8)[phase], ((-2, -3), (0, -3), (2, -2), (-1, -2))[phase], single=True)
     else:
-        face(rig, 480, 491, 413, 348, (.57, .285, .148), (.111, .137, .076),
+        face(rig, 480, 491, 413, 348, (.26, .107, .053), (.052, .039, .012),
              (10, 11, 10, 7)[phase], ((-1, -2), (1, -3), (-2, -3), (-3, -2))[phase], single=True)
     rig.expression = set(rig.head.children) - existing
 
@@ -386,9 +403,13 @@ def scout(rig, ryan):
                       ((767, 306), (953, 335), 54, (.06, .1, .073)),
                       ((928, 196), (851, 986), 37, green), ((-10, 654), (253, 656), 149, BLACK)], 510)
         pilot_lights(rig, [(21, 557), (33, 557)], RED, -189, 3, .8)
-        collar(rig, (.044, .042, .039), 520, 745)
+        collar(rig, (.044, .042, .039), 520, 776)
+        for j in range(4):
+            y = 315 + j * 68
+            beam(rig, stripe((-18, y), (176, y-44), 55), GUNMETAL, -122, seed=516+j)
+            pilot_lights(rig, [(30, y-7), (57, y-13), (88, y-19)], green if j%2 else RED, -90, 6, 1)
     cx = 448 if ryan else 516
-    tint = (.44, .314, .207) if ryan else (.119, .108, .07)
+    tint = (.44, .314, .207) if ryan else (.105, .118, .047)
     paint = (.97, .127, .018) if ryan else (.016, .235, .009)
     seal(rig, cx-10, 347, 338, 244)
     shell = ellipsoid(cx, 351, 307, 315, 269, 0, 2.35, 402)
@@ -464,13 +485,18 @@ def scout(rig, ryan):
         s.bolt(cx+side*245, 418, 8)
         s.age(536+side)
         rig.add(s, "Jaw guard", 56)
-    s = Sheet(local([(-26, 471), (11, 474), (63, 546), (76, 616), (45, 681), (6, 710),
-                     (-53, 691), (-94, 616), (-92, 555)]), ellipsoid(cx-10, 590, 124, 152, 93, 203, 2.6), 13, smooth=True)
+    def filter_points(points):
+        if ryan:
+            return local(points)
+        return [(cx + 1.29*x - .19*(y-470), 470 + 1.09*(y-470)) for x, y in points]
+
+    s = Sheet(filter_points([(-26, 471), (11, 474), (63, 546), (76, 616), (45, 681), (6, 710),
+                     (-53, 691), (-94, 616), (-92, 555)]), ellipsoid(cx-10 if ryan else cx-40, 590, 124 if ryan else 165, 152, 93, 203, 2.6), 13, smooth=True)
     s.coat((.163, .129, .084), .48, .44)
-    panel(s, local([(-66, 528), (-20, 488), (20, 518), (53, 571), (28, 672), (-42, 668)]), 10, GUNMETAL)
-    louvres(s, local([(-36, 530), (11, 530), (35, 603), (-53, 603)]), 5, 9, (.112, .12, .11))
-    panel(s, local([(-49, 613), (30, 613), (17, 651), (-40, 651)]), -8, BLACK)
-    panel(s, local([(-35, 622), (16, 622), (12, 643), (-28, 643)]), 9, GUNMETAL)
+    panel(s, filter_points([(-66, 528), (-20, 488), (20, 518), (53, 571), (28, 672), (-42, 668)]), 10, GUNMETAL)
+    louvres(s, filter_points([(-36, 530), (11, 530), (35, 603), (-53, 603)]), 5, 9, (.112, .12, .11))
+    panel(s, filter_points([(-49, 613), (30, 613), (17, 651), (-40, 651)]), -8, BLACK)
+    panel(s, filter_points([(-35, 622), (16, 622), (12, 643), (-28, 643)]), 9, GUNMETAL)
     s.age(538)
     rig.add(s, "Filter", 62)
     rig.lamp((1150, -330, 1180), (560, 380, 130), (1, .9, .71), 2350 if ryan else 1240, 340)
@@ -541,13 +567,18 @@ def dor(rig):
     s.age(555)
     s.inlay([(372, 565), (491, 555), (490, 567), (373, 576)], (1, .56, .47), 0, .28, 1)
     rig.add(s, "Wraparound breather", 69, glow=1.45)
-    for x, y in ((270, 688), (678, 641)):
-        s = Sheet([(x-42, y), (x, y-45), (x+42, y), (x, y+45)], plane(218), 9, smooth=True)
-        s.coat(GUNMETAL, .75, .35)
-        for r, h, color in ((32, 12, STEEL), (24, -13, BLACK), (14, 9, STEEL)):
-            panel(s, s.oval(x, y, r), h, color)
-        s.age(557)
-        rig.add(s, "Intake valve", 66)
+    intake = Sheet([(247, 550), (440, 513), (469, 700), (304, 745), (232, 670)],
+                   ellipsoid(344, 622, 163, 154, 78, 304), 12)
+    intake.coat(slate, .57, .41)
+    louvres(intake, [(267, 566), (421, 539), (440, 677), (289, 709)], 6, 12, GUNMETAL)
+    rig.add(intake, "Port intake", 73)
+    x, y = 678, 641
+    s = Sheet([(x-42, y), (x, y-45), (x+42, y), (x, y+45)], plane(218), 9, smooth=True)
+    s.coat(GUNMETAL, .75, .35)
+    for r, h, color in ((32, 12, STEEL), (24, -13, BLACK), (14, 9, STEEL)):
+        panel(s, s.oval(x, y, r), h, color)
+    s.age(557)
+    rig.add(s, "Intake valve", 66)
     rig.lamp((1420, 520, 521), (632, 461, 150), (1, .37, .205), 2480, 302)
     rig.lamp((750, -240, 1370), (464, 244, 155), (.78, .79, 1), 1540, 390)
     rig.lamp((-790, 432, 674), (256, 474, 120), (.67, .8, 1), 1200, 371)
@@ -599,7 +630,7 @@ def build(rig, key, phase):
         scout(rig, key == "ryanspk")
     if key != "solman":
         expression(rig, key, phase)
-    rig.pose(*POSES[key][phase])
+    pose(rig, key, phase)
 
 
 if __name__ == "__main__":

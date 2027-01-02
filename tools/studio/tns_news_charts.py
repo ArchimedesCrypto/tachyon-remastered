@@ -277,7 +277,7 @@ def render(name):
     elif gate:
         from tools.studio.tns_news_stations_refresh import installation
 
-        installation(scene, "mega_gate", 121, 81, 0.74, (0.55, 1, 0.43), 20, opened=True)
+        installation(scene, "mega_gate", 121, 81, 0.73, (0.29, 1, 0.33), -6, opened=True)
     elif ship:
         module(56, 76, 1, 9, 88, 13, 32, 24, 15, 3, 3)
         module(75, 47, 0, 4, 15, 4, -8, 21, 10, 5, 2)
@@ -456,8 +456,8 @@ def backdrop(name):
         arc = radius - 35 + 1.2 * dust
         add(np.exp(-((arc / 5.6) ** 2)) * gas**0.31, (278, 86, 340))
         add(np.exp(-(((arc - 2 * np.sin(5 * a + radius)) / 1.4) ** 2)), (232, 173, 218))
-        add(bell(u, v, 23) * gas**0.55, (209, 126, 253))
-        add(bell(u, v, 12), (630, 550, 610))
+        add(bell(u, v, 23) * gas**0.55, (94, 48, 144))
+        add(bell(u, v, 10) * (.65 + .35*np.cos(radius*.89 + dust)), (108, 94, 112))
         add(bell(u, v, 43, 0.48), (74, 39, 90))
     elif name == "012":
         add(bell(x - 171, y - 132, 33, 33) * gas, (10, 1, 16))

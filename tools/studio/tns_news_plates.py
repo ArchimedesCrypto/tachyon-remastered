@@ -124,7 +124,7 @@ def sky(name, size):
     gas = np.exp(np.clip(0.72 * dust, -4, 3))
     if name in ("SOL", "HUB"):
         systems = (
-            [(0, 0, 87, 0.64, 0.54)]
+            [(0, 0, 92, 0.61, -0.44)]
             if name == "SOL"
             else [(36, -10, 58, 0.88, 0.6), (-43, 29, 58, 0.56, -1.15)]
         )
@@ -136,7 +136,7 @@ def sky(name, size):
             phase = np.arctan2(b, a) + 3.7 * np.log(radius + 0.21) + dust * 0.17
             arms = (0.5 + 0.5 * np.cos(phase * 3)) ** 3
             disk = np.exp(-2 * radius**2 - radius**8 * 0.41)
-            glow = disk * (0.34 + 0.72 * arms) * gas
+            glow = disk * ((.18 + .94*arms) if name == "SOL" else (.34 + .72*arms)) * gas
             add(glow, (0.16, 0.21, 0.66))
             add(glow**2 * 0.14, (0.45, 0.54, 1))
             add(
@@ -160,9 +160,9 @@ def sky(name, size):
         u, v = x + 6 * dust, y + 4 * dust
         if name == "TWI":
             cloud = bell((u + v * 0.47) * 1.13, v * 0.84, 43)
-            lace = np.exp(-abs(dust - 0.34) * 4)
-            add(cloud * (0.26 + lace * 2.1) * gas**0.6, (0.19, 0.3, 0.16))
-            add(cloud**3 * gas**0.42, (0.55, 0.34, 0.2))
+            lace = np.exp(-abs(dust - 0.34) * 9)
+            add(cloud * (0.13 + lace * 4.6) * gas**0.6, (0.19, 0.3, 0.16))
+            add(cloud**3 * gas**0.42, (0.34, 0.21, 0.12))
         elif name == "FRON":
             cloud = bell(u * 0.66, v, 45) * gas
             add(cloud, (0.009, 0.014, 0.094))
@@ -476,7 +476,7 @@ def compose(scene, name):
         planet(scene, 87, 66, 108)
         planet(scene, 152, 122, 26, True)
     elif name == "SHUT":
-        installation(scene, "mega_gate", 130, 81, 0.9, (0.05, 1, -1.07), 12)
+        installation(scene, "mega_gate", 128, 82, 0.81, (0.18, 1, -.57), -4)
     elif name == "TRAD":
         briefing.ship(
             scene, "star_patrol_capital", (-0.93, -1, 1.04), 3, (0.525, 0.69), 0.81

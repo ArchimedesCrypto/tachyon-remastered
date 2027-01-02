@@ -115,7 +115,7 @@ def arena(s, event):
         ],
     )
     g.wire(g.node("OutputMaterial").inputs[0], g.glow(steel))
-    arc(s, metal, (132, 80), 86, 6, 2, squeeze=0.697, tilt=32)
+    arc(s, metal, (132, 80), 86, 8, 2, squeeze=0.697, tilt=32)
     overlay(
         s,
         [
@@ -136,7 +136,7 @@ def arena(s, event):
         flare(s, x / 256, 1 - 65 / 161, 0.45, 0.164, 0, (0.001, 0.012, 0.32), -12)
     flare(s, 0.51, 1 - 65 / 161, 0.69, 0.2, 0, (0.06, 0.55, 0.76), -15)
     caption(s, "THE FENRIS", 131, 46, 118, 7, (0.82, 0.82, 0.77), 1.82)
-    caption(s, "ARENA", 127, 65, 227, 16, WHITE, 1.4, 0.021)
+    caption(s, "ARENA", 127, 65, 227, 16, WHITE, 1.26, 0.027)
     for x in (14, 42, 64, 86, 110, 128, 148, 180, 201, 229):
         for y in [57, 71] if x in (64, 110, 128, 148, 180) else [71]:
             overlay(
@@ -152,8 +152,8 @@ def arena(s, event):
         arc(s, ink(red), (127, 119), 13, 1.7, -32)
         caption(s, "5", 127, 119, 6, 14, red)
     elif event == "champion":
-        caption(s, "GRAND ARENA", 127, 95, 210, 19, gold, 1.77)
-        caption(s, "CHAMPION", 129, 120, 131, 19, gold, 1.63)
+        caption(s, "GRAND ARENA", 127, 95, 210, 19, gold, 1.53, .011)
+        caption(s, "CHAMPION", 129, 120, 131, 19, gold, 1.46, .011)
     else:
         caption(s, "BONUS ROUND", 127, 94, 142, 15, red, 1.53)
 
@@ -182,9 +182,9 @@ FEEDS = {
         "H/B-003-003",
         (1, 0.74, 0.4),
         (
-            (0.27, 0.42, 0.48, 0.41, (0.78, 0.31, 0.088)),
-            (0.52, 0.98, 0.46, 0.58, (0.59, 0.19, 0.049)),
-            (0.72, 0.39, 0.32, 0.43, (0.32, 0.092, 0.027)),
+            (0.27, 0.42, 0.48, 0.41, (0.12, 0.36, 0.55)),
+            (0.52, 0.98, 0.46, 0.58, (0.12, 0.13, 0.42)),
+            (0.72, 0.39, 0.32, 0.43, (0.08, 0.23, 0.31)),
         ),
     ),
     "JOBNEU25": (
@@ -220,6 +220,7 @@ def recorder(s, stem):
     if stem == "JOBMYS09":
         flare(s, 0.73, 0.34, 2.2, 1.8, 0, (0.27, 0.006, 0.001), 1)
     if stem == "JOBMYS08":
+        flare(s, .48, .51, 1.73, .074, -32, (.32, .45, 1.27), 2)
         for r, color in [(108, (0.042, 0.095, 0.31)), (84, (0.074, 0.011, 0.15))]:
             for i in range(7):
                 arc(
@@ -235,8 +236,8 @@ def recorder(s, stem):
                     28,
                 )
     if stem == "JOBNEU25":
-        flare(s, 0.863, 0.57, 0.41, 0.46, 0, (0.73, 0.48, 0.47), 0)
-    for i, (spread, power) in enumerate(((16, 0.019), (9, 0.046), (5, 0.084), (1.45, 0.72))):
+        flare(s, 0.56, 0.51, 0.94, 0.89, 0, (0.03, 0.29, 1.3), 0)
+    for i, (spread, power) in enumerate(((21, 0.026), (12, 0.053), (6, 0.095), (2.3, 0.39))):
         mat = ink(tuple(c * power for c in tone), True)
         arc(s, mat, (128, 93), 51, spread, -10 - i)
         for start in (-112, -4, 136):
@@ -270,7 +271,7 @@ def hiring(s):
     for i in range(24):
         for y in [147, 152]:
             bar(35 + i * 8.6, y, 0.8, 3, dim, 8)
-    arc(s, ink((0.26, 0.014, 0)), (128, 76), 108, 23, 2, squeeze=0.34)
+    arc(s, ink((0.26, 0.014, 0)), (128, 76), 103, 19, 2, squeeze=0.34)
     for x in [16, 43, 73, 101, 155, 183, 213, 240]:
         flare(s, x / 256, 0.53, 0.115, 0.86, 0, (0.78, 0.08, 0.001), -12)
     for x in [48, 208, 128]:
@@ -278,17 +279,18 @@ def hiring(s):
     caption(s, "DISPLAY MODE", 51, 7, 92, 8, (0.054,) * 3, 1.58, slant=0.12)
     gold = (1.5, 1.13, 0.002)
     caption(s, "NEW", 133, 59, 43, 11, gold, weight=0.012)
-    caption(s, "WINGMAN NOW AVAILABLE", 129, 77, 214, 8, gold)
+    caption(s, "WINGMAN NOW AVAILABLE", 129, 77, 210, 9, gold, weight=.009)
     caption(s, "FOR HIRE.", 130, 93, 80, 8, gold, weight=0.003)
-    caption(s, "Subject to availability.", 131, 132, 73, 6, (0.04, 0.44, 0.004))
+    caption(s, "Subject to availability.", 131, 132, 84, 7, (.16, 1.23, .029), weight=.012)
     caption(
         s,
         "Consult regional job boards for terms of agreement.",
         129,
         141,
-        173,
-        6,
-        (0.04, 0.44, 0.004),
+        193,
+        7,
+        (.16, 1.23, .029),
+        weight=.012,
     )
 
 
@@ -379,8 +381,8 @@ def transport(s, upper):
                     "Aluminium",
                     (side * 1.49, y, z * 1.01),
                     (side * 3.14, y + 0.15, z * 2.82),
-                    1.31,
-                    0.53,
+                    .83 if upper else 1.31,
+                    .34 if upper else .53,
                     0.05,
                 )
                 k.beam(
@@ -388,7 +390,7 @@ def transport(s, upper):
                     (side * 1.66, y - 0.22, z * 1.01),
                     (side * 3.02, y - 0.08, z * 2.87),
                     0.37,
-                    0.61,
+                    .38 if upper else .61,
                     0.024,
                 )
                 for j in range(4):

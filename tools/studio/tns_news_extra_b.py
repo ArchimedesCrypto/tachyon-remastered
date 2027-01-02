@@ -722,7 +722,30 @@ def installation(scene, n):
 
     corners = [(0, 0), (1, 0), (1, 1), (0, 1)]
     panels(scene, [(*wall(*p), 0) for p in corners], steel, 42, 16)
-    for i in range(6):
+    if close:
+        # Inlaid triptych. Mining, a torch bearer and a departing vessel.
+        shape(dark, -6, [wall(*q) for q in corners])
+        for u in (.334, .667):
+            rail(brass, (u, 0), (u, 1), 3, -10)
+        for i in range(3):
+            x = 43 + 80*i
+            disk(brass, -11, x, 74, 29)
+            disk(iron, -13, x, 74, 27)
+            for j in range(11):
+                a = j*pi/10
+                bar(brass, -14, (x+15*cos(a),74-15*sin(a)), (x+26*cos(a),74-26*sin(a)), .9)
+            shape(grey, -15, [(x-36,114), (x-18,92), (x,104), (x+24,90), (x+36,115)])
+        for x,y,lean,arm in ((35,71,8,(55,74)), (124,64,0,(143,52)), (185,85,-5,(201,80))):
+            disk(light, -20, x+lean, y, 5)
+            shape(brass, -21, [(x+lean-6,y+6),(x+lean+6,y+6),(x+10,112),(x-12,112)])
+            bar(light, -22, (x+lean,y+10), arm, 4)
+            bar(light, -22, (x+lean-5,y+9), (x-14,y+22), 4)
+        bar(silver, -23, (51,89), (63,56), 2)
+        bar(silver, -24, (53,52), (72,61), 3)
+        bar(brass, -23, (143,61), (143,48), 3)
+        shape(glow, -24, [(140,48),(144,39),(147,48)])
+        shape(light, -19, [(196,72),(232,54),(218,75),(210,72),(195,84),(205,70)])
+    for i in range(0 if close else 6):
         for j in range(2):
             u, v = i / 6, j / 2
             for sign in (1, -1):
@@ -776,7 +799,7 @@ def sculpt(rig, n):
     skin = (0.47, 0.21, 0.092) if not old else (0.32, 0.183, 0.132)
     if n == "JWIN":
         skin = (0.44, 0.35, 0.28)
-    jaw = 126 if female else (149 if old else 174)
+    jaw = 156 if n == "ONRL" else 126 if female else (149 if old else 174)
     contour = [
         (235, 320),
         (267, 189),
@@ -904,6 +927,13 @@ def sculpt(rig, n):
         ramp(lip - abs(v), -1, 3) * ramp(full, 0, 0.24),
     )
     s.coat((0.043, 0.006, 0.003), 0, 0.7, ramp(abs(v), 4, 1) * ramp(full, 0, 0.18))
+    if n == "RRY1":
+        beard = np.maximum(ramp(y + .003*(x-448)**2, 561, 594),
+                           bump(x, y, 448, 544, 74, 13))
+        beard *= 1 - bump(x, y, 448, 569, 64, 11)
+        fibers = s.noise(321, 6, 2)
+        s.color *= (1 - beard * (.81 + .17*fibers))[..., None]
+        s.h += beard * (9 + 7*fibers)
     rig.add(s, "Face", 18, skin=0.12)
     for eye in eyes:
         eye.build(rig)
@@ -916,10 +946,10 @@ def sculpt(rig, n):
         else ((0.15, 0.034, 0.015) if female else (0.014, 0.01, 0.009))
     )
     for d in (-1, 1):
-        end = 558 if female else (439 if old else 383)
+        end = 558 + 36*d if female else (439 if old else 383)
 
         def lock(t):
-            wide = 126 if female else (36 if old else 50)
+            wide = 94 if female else (36 if old else 50)
             if old:
                 return [
                     (352 + 111 * t, 221 - 101 * t, 184),
@@ -941,9 +971,9 @@ def sculpt(rig, n):
                 (401 + 47 * t, 246 - 144 * t, 209 - 34 * t),
                 (448 + d * (108 + 50 * t), 184 - 103 * t, 196),
                 (448 + d * (181 + wide * t), 233 - 78 * t, 167),
-                (448 + d * (202 + wide * t), 373 - 60 * t, 111),
-                (448 + d * (201 + wide * t), end - 41 - 33 * t, 75),
-                (448 + d * (163), end, 53),
+                (448 + d * (202 + wide * t + 24*sin(t*6+d)), 373 - 60 * t, 111),
+                (448 + d * (184 + wide * t + 18*sin(t*9)), end - 41 - 33 * t, 75),
+                (448 + d * (151 + 54*t), end + d*21 - 72*t + 17*sin(t*17), 53),
             ]
 
         for i in range(5):
@@ -1001,6 +1031,29 @@ def cushion(mat, z, x, y, w, h, r, angle=0):
         p.use_smooth = True
 
 
+def shoulder_panel(material, cx, side, top, outer, drop):
+    """Drape the shoulder from neck seam over the deltoid, in aperture units."""
+    verts, faces = [], []
+    for j in range(17):
+        v = j/16
+        for i in range(33):
+            u = i/32
+            x = 17 + 22*v + u*(outer-17)
+            y = top + 69*v + drop*u**2 - 4*sin(pi*u)
+            depth = -9 - 16*sin(pi*u)*sin(pi*(.18+.72*v)) + 16*u**5
+            verts.append(point(cx+side*x, y, depth))
+            if i and j:
+                k = len(verts)-1
+                face = (k-34, k-33, k, k-1)
+                faces.append(face if side < 0 else face[::-1])
+    mesh = bpy.data.meshes.new("Shoulder")
+    mesh.from_pydata(verts, [], faces)
+    mesh.materials.append(material)
+    for polygon in mesh.polygons:
+        polygon.use_smooth = True
+    stage.item("Shoulder", mesh, bpy.context.scene.collection)
+
+
 def helmet(n, cx, cy):
     sus = n == "SUSN"
     rng = Random(32)
@@ -1052,6 +1105,14 @@ def helmet(n, cx, cy):
             bar(edge, -93, p(d * (35 + j * 3), -3), p(d * (39 + j * 3), 5), 1.6)
         for j in range(4):
             disk(dark, -99, *p(d * rng.uniform(32, 43), 15 + j * 3), 0.68)
+        if not sus:
+            shoulder_panel(armor, cx, d, cy+44, 91, 29)
+            bar(edge, -34, p(d*22,51), p(d*64,57), 1.4)
+            bar(edge, -34, p(d*64,57), p(d*85,70), 1.4)
+            for j in range(4):
+                bar(dark, -35, p(d*(55+j*4),65+j*2), p(d*(62+j*4),82+j*2), 2)
+            bar(trim, -36, p(d*17,51), p(d*44,96), 10)
+            continue
         cushion(armor, 41, *p(d * 69, 78), 52 * k, 25 * k, 28, d * 0.62)
         cushion(trim, 10, *p(d * 68, 87), 51 * k, 23 * k, 26, d * 0.62)
         bar(edge, -34, p(d * 54, 55), p(d * 83, 72), 3)
@@ -1148,7 +1209,7 @@ def people(scene, n):
                         5,
                     )
         cushion(black, 65, x, 166, 100, 43, 26)
-        head(scene, n, x, y, 0.155 if sus else 0.127)
+        head(scene, n, x, y, 0.155 if sus else 0.153)
         helmet(n, x, y)
         return
     x, y, k = {
@@ -1236,8 +1297,9 @@ def people(scene, n):
         plum = paint("Brocade", (0.089, 0.004, 0.037), 0.17)
         cushion(black, 24, 134, 173, 87, 65, 33)
         for d in (-1, 1):
-            cushion(plum, 1, x + 61 * d, 131, 14, 21, 13, -d * 0.51)
-            bar(trim, -14, (x + 35 * d, 115), (117, 154), 2)
+            shoulder_panel(plum, x+6, d, 107, 78, 35)
+            bar(trim, -31, (x+6+24*d,110), (x+6+57*d,120), 1.4)
+            bar(trim, -32, (x + 35 * d, 115), (117, 154), 2)
         cushion(black, -2, x + 6, 105, 25, 11, 9)
         for i in range(19):
             a = pi * i / 18

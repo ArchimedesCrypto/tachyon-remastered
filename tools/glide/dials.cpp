@@ -255,7 +255,8 @@ GLuint hullTextures[Mako+1]={};
 
 void illustrate(HullIcon icon,Rect box,int stride,Enamel* image) {
     const int w=box.width*density,h=box.height*density;
-    const auto outline=[&](std::initializer_list<Point> path) {
+    std::vector<double> tone(w*h);
+    const auto fill=[&](std::initializer_list<Point> path,double value) {
         Point a=*(path.end()-1);
         for (Point b:path) {
             for (int y=0;y<h;++y) {
@@ -263,11 +264,13 @@ void illustrate(HullIcon icon,Rect box,int stride,Enamel* image) {
                 if ((v<a.y)==(v<b.y)) continue;
                 const double cross=a.x+(b.x-a.x)*(v-a.y)/(b.y-a.y);
                 for (int x=0;x<w && x+.5<density*cross;++x)
-                    image[y*stride+x].coverage^=255;
+                    if (value) tone[y*w+x]+=b.y>a.y ? value : -value;
+                    else image[y*stride+x].coverage^=255;
             }
             a=b;
         }
     };
+    const auto outline=[&](std::initializer_list<Point> path) { fill(path,0); };
     switch (icon) {
     case Orion:
         outline({
@@ -524,201 +527,128 @@ void illustrate(HullIcon icon,Rect box,int stride,Enamel* image) {
         break;
     }
 
-    // Light the bevel from upper left. The edge stays inside the stencil.
-    const bool heavy=icon>=Cutlass && icon<=Warhammer;
-    for (int y=0;y<h;++y) for (int x=0;x<w;++x) {
-        const int i=y*stride+x;
-        const bool lip=x<3 || y<3 || !image[i-3*stride-3].coverage;
-        const bool shadow=x+3>=w || y+3>=h || !image[i+3*stride+3].coverage;
-        image[i].light=lip ? (heavy ? 125 : 212) : shadow ? 34 : heavy ? 49 : 86;
-    }
-    // Tapered ribs with a narrow polished ridge, recessed seam and a
-    // shaded flank. Widths are full widths perpendicular to the spine.
-    const auto rib=[&](double x,double y,double u,double v,double start,double end,double light) {
-        const double dx=u-x,dy=v-y,len=std::sqrt(dx*dx+dy*dy);
-        const double pad=(std::max)(start,end)*.5;
-        const int l=(std::max)(0,int(((std::min)(x,u)-pad)*density));
-        const int t=(std::max)(0,int(((std::min)(y,v)-pad)*density));
-        const int r=(std::min)(w,int(((std::max)(x,u)+pad)*density+1));
-        const int b=(std::min)(h,int(((std::max)(y,v)+pad)*density+1));
-        for (int row=t;row<b;++row) for (int col=l;col<r;++col) {
-            const double a=(col+.5)/density-x,c=(row+.5)/density-y;
-            const double s=(dx*a+dy*c)/(len*len);
-            if (s<0 || s>1) continue;
-            const double width=start+(end-start)*s;
-            const double dist=(dx*c-dy*a)/len;
-            if (width<=0 || 2*std::fabs(dist)>width) continue;
-            const double q=dist/width+.5;
-            const double crest=(std::max)(0.,1-std::fabs(q-.33)*8);
-            const double value=q>.94 ? .18 : .27+.50*(1-q)+.38*crest;
-            image[row*stride+col].light=(unsigned char)(std::min)(255.,value*light);
-        }
-    };
-    const auto jet=[&](double x,double y,double radius) {
-        for (int row=0;row<h;++row) for (int col=0;col<w;++col) {
-            const double dx=((col+.5)/density-x)/radius,dy=((row+.5)/density-y)/radius;
-            const double d=dx*dx+1.6*dy*dy+.55*dx*dy;
-            if (d<=1) image[row*stride+col].light=d<.48 ? 19 : dy<0 ? 224 : 103;
-        }
-    };
+    // Broad decks, foreshortened wing planes and dark undersides. A deck
+    // boundary changes only the reflected light, never the hull coverage.
+    const auto deck=[&](double value,std::initializer_list<Point> path) { fill(path,value); };
+    double mean=0;
     switch (icon) {
-    case Orion: // Scythe around a deep port opening, straight starboard boom.
-        rib(3,14,17,3,6,1,223);
-        rib(4,14,17,19,10,5,195);
-        rib(5,20,23,18,3,5,255);
-        rib(23,12,48,13,7,3,176);
-        rib(46,8,55,16,4,1,242);
-        rib(22,7,43,17,4,5,212);
-        rib(16,13,35,26,7,3,246);
-        rib(22,6,34,23,3,10,221);
-        rib(24,19,39,22,4,2,255);
-        rib(24,21,33,30,2,1,208);
-        for (int j=0;j<3;++j) {
-            rib(6+j*3,15,8+j*3,18,1,1.8,252);
-            rib(29+j*4,23,32+j*4,28,2,1,234);
+    case Orion:
+        mean=135;
+        deck(37,{{0,14},{17,1},{24,7},{35,22},{29,22},{17,15},{7,18}});
+        deck(28,{{21,7},{48,8},{56,15},{34,14}});
+        deck(-33,{{27,18},{42,17},{42,27},{33,29}});
+        break;
+    case Poseidon:
+        mean=134;
+        deck(41,{{3,19},{21,0},{52,12},{55,21},{23,13},{12,21}});
+        deck(28,{{17,7},{23,4},{39,17},{31,19},{22,15}});
+        deck(-32,{{8,19},{30,21},{49,17},{46,31},{13,30}});
+        break;
+    case Pegasus:
+        mean=171;
+        deck(43,{{0,12},{6,2},{16,10},{13,18},{5,18}});
+        deck(29,{{12,12},{28,1},{54,9},{51,14},{31,10},{19,15}});
+        deck(-38,{{18,6},{30,10},{41,23},{29,21}});
+        break;
+    case Phoenix:
+        mean=128;
+        deck(43,{{0,29},{5,15},{18,8},{31,6},{44,11},{56,23},{40,16},{28,12},{17,13},{9,18}});
+        deck(36,{{16,4},{22,1},{37,21},{35,26},{26,16}});
+        deck(-24,{{8,16},{19,12},{29,13},{25,20},{12,25}});
+        break;
+    case Archangel:
+        mean=140;
+        deck(43,{{0,16},{25,5},{38,11},{29,17},{16,14},{6,19},{14,28},{0,24}});
+        deck(38,{{18,5},{23,0},{35,14},{29,19}});
+        deck(35,{{34,0},{55,16},{54,19},{40,10}});
+        break;
+    case Cutlass:
+        mean=89;
+        deck(35,{{0,17},{23,1},{51,4},{62,15},{35,10},{22,11}});
+        deck(30,{{21,9},{32,5},{59,27},{53,28},{31,16}});
+        deck(34,{{25,15},{32,15},{48,30},{41,30}});
+        break;
+    case Battleaxe:
+        mean=81;
+        deck(46,{{6,25},{28,0},{36,8},{31,14},{18,22}});
+        deck(33,{{21,9},{28,6},{46,31},{41,34}});
+        deck(24,{{3,34},{28,19},{50,25},{30,25},{9,37}});
+        break;
+    case Mace:
+        mean=82;
+        deck(38,{{0,24},{24,4},{34,6},{17,20}});
+        deck(31,{{25,3},{53,12},{66,27},{33,13}});
+        deck(33,{{26,20},{60,16},{63,21},{31,26}});
+        break;
+    case Claymore:
+        mean=99;
+        deck(34,{{0,22},{26,4},{39,8},{19,18},{10,31}});
+        deck(35,{{11,0},{21,0},{45,30},{36,29}});
+        deck(31,{{27,1},{39,5},{63,35},{54,31}});
+        deck(-24,{{25,25},{58,24},{58,32},{33,38}});
+        break;
+    case Warhammer:
+        mean=87;
+        deck(37,{{4,21},{16,6},{23,0},{36,2},{43,9},{31,7},{21,11},{12,22}});
+        deck(29,{{17,6},{25,4},{39,13},{54,28},{43,29},{31,16}});
+        deck(33,{{13,30},{30,24},{65,17},{57,25},{29,29}});
+        break;
+    case Mako:
+        mean=95;
+        deck(39,{{5,8},{9,0},{32,1},{38,13},{19,6}});
+        deck(36,{{0,22},{27,9},{47,15},{34,17},{21,15},{8,25}});
+        deck(-28,{{5,22},{14,19},{26,33},{21,36}});
+        break;
+    }
+
+    // Integrate coverage and deck light once. Averaging across the width
+    // of each sample avoids projecting hard horizontal/vertical shadows
+    // from a notch. A narrow lip sits over the broad diffuse shading.
+    struct Sum { int area; double light; };
+    const int pitch=w+1;
+    std::vector<Sum> table(pitch*(h+1));
+    for (int y=0;y<h;++y) {
+        Sum row{};
+        for (int x=0;x<w;++x) {
+            if (image[y*stride+x].coverage) {
+                ++row.area;
+                row.light+=tone[y*w+x];
+            }
+            const int i=(y+1)*pitch+x+1;
+            table[i]={table[i-pitch].area+row.area,table[i-pitch].light+row.light};
         }
-        break;
-    case Poseidon: // Split delta, upturned outer fins, four aft drives.
-        rib(4,21,21,9,8,7,193);
-        rib(3,7,6,27,1,5,255);
-        rib(9,22,18,11,2,6,246);
-        rib(19,9,20,22,4,5,192);
-        rib(34,5,54,19,1,4,214);
-        rib(24,7,50,19,6,4,181);
-        rib(20,2,38,21,8,16,229);
-        rib(17,3,31,18,3,2,255);
-        rib(28,5,40,18,1,3,255);
-        rib(24,17,30,24,5,8,234);
-        rib(30,20,41,20,4,5,255);
-        for (int j=0;j<4;++j) {
-            rib(29+j*5,21,25+j*5,26,3.5,4,216);
-            jet(25+j*5,26,1.9);
+    }
+    const auto sample=[&](int left,int top,int right,int bottom) {
+        left=(std::max)(0,left); top=(std::max)(0,top);
+        right=(std::min)(w,right); bottom=(std::min)(h,bottom);
+        const auto& a=table[top*pitch+left];
+        const auto& b=table[top*pitch+right];
+        const auto& c=table[bottom*pitch+left];
+        const auto& d=table[bottom*pitch+right];
+        return Sum{a.area+d.area-b.area-c.area,a.light+d.light-b.light-c.light};
+    };
+    double total=0;
+    for (int y=0;y<h;++y) for (int x=0;x<w;++x) {
+        if (!image[y*stride+x].coverage) continue;
+        const Sum nearDeck=sample(x-2,y-2,x+3,y+3),farDeck=sample(x-9,y-9,x+10,y+10);
+        double value=mean+26*(.5-double(y)/h)+.32*nearDeck.light/nearDeck.area
+                                             +.54*farDeck.light/farDeck.area;
+        for (int r:{4,12,28}) {
+            const int lit=sample(x,y,x+r,y+r).area;
+            const int dark=sample(x-r+1,y-r+1,x+1,y+1).area;
+            value+=(r==4 ? 32. : 19.)*(lit-dark)/(r*r);
         }
-        break;
-    case Pegasus: // Broad swept port pod, stepped bridge, forked tips.
-        rib(2,15,8,4,5,3,218);
-        rib(7,5,14,17,6,13,255);
-        rib(2,16,14,17,2,5,255);
-        rib(12,11,12,31,4,0,240);
-        rib(15,16,23,4,5,1,216);
-        rib(18,13,30,8,8,4,255);
-        rib(22,8,38,18,7,4,213);
-        rib(28,7,40,22,3,1,255);
-        rib(29,2,47,14,1,9,255);
-        rib(32,9,47,14,2,2,228);
-        rib(52,5,49,24,1,4,232);
-        rib(46,12,55,19,3,4,255);
-        break;
-    case Phoenix: // Two open crescents and narrow swept-back vanes.
-        rib(1,31,11,15,0,4,251);
-        rib(9,10,17,4,1,3,245);
-        rib(10,14,22,10,5,6,221);
-        rib(9,11,15,25,1,4,233);
-        rib(18,3,36,25,7,3,199);
-        rib(14,5,28,16,2,7,178);
-        rib(18,12,35,26,2,1,255);
-        rib(18,2,27,7,3,2,254);
-        rib(29,9,42,20,3,5,207);
-        rib(34,10,55,22,3,.4,213);
-        break;
-    case Archangel: // Cup-shaped port wing, long diagonal starboard blade.
-        rib(3,9,15,25,2,12,193);
-        rib(2,17,17,24,7,5,201);
-        rib(2,21,15,27,1,3,255);
-        rib(16,13,18,27,1,2,255);
-        rib(10,19,23,7,4,8,217);
-        rib(21,3,38,14,3,8,223);
-        rib(16,14,36,13,3,6,174);
-        rib(24,16,37,15,3,2,255);
-        for (int j=0;j<4;++j) jet(26+j*3,18-j*.35,1.4);
-        rib(35,2,54,18,.4,2,231);
-        rib(39,9,52,21,5,6,211);
-        rib(39,11,49,21,2,1,255);
-        break;
-    case Cutlass: // Slender crossbar over two long hollow nacelles.
-        rib(0,19,28,5,2,7,158);
-        rib(2,16,4,23,3,5,153);
-        rib(29,5,62,15,6,2,151);
-        rib(42,9,57,18,3,2,123);
-        rib(25,4,40,22,8,14,156);
-        rib(20,12,30,5,6,6,155);
-        rib(30,9,43,18,3,6,171);
-        rib(34,22,41,15,6,5,206);
-        rib(35,22,45,31,6,6,155);
-        rib(44,18,57,29,6,5,148);
-        for (int j=0;j<3;++j) rib(9+j*3,11-j,10+j*3,15-j,2,2,151);
-        jet(45,31.5,3.2); jet(57,29.5,3);
-        break;
-    case Battleaxe: // Raised cab, triangular outriggers, single central lance.
-        rib(6,27,27,7,1,6,145);
-        rib(6,23,9,34,3,4,167);
-        rib(9,33,29,24,2,6,184);
-        rib(29,5,56,25,5,2,138);
-        rib(47,19,49,28,4,5,167);
-        rib(17,19,29,3,6,10,138);
-        rib(28,1,31,13,5,9,154);
-        rib(22,15,42,35,3,6,192);
-        rib(30,12,40,30,3,5,118);
-        jet(9,33,2.1); jet(43,36,2.5); jet(55,26,2);
-        break;
-    case Mace: // Canted outriggers and transverse tail over a nozzle cluster.
-        rib(0,25,29,9,1,7,156);
-        rib(9,18,15,33,2,4,178);
-        rib(13,24,29,19,3,5,192);
-        rib(27,8,61,20,5,1,120);
-        rib(35,8,62,27,4,3,171);
-        rib(20,10,30,21,4,9,150);
-        rib(28,7,39,21,8,6,151);
-        rib(30,31,37,24,2,9,169);
-        rib(35,17,47,30,4,9,166);
-        rib(36,22,51,21,4,2,195);
-        jet(38,32,2); jet(47,32,4); jet(54,30,2.3);
-        break;
-    case Claymore: // Box wing and paired, staggered, double-boom tail.
-        rib(6,23,18,14,2,5,156);
-        rib(7,23,16,29,3,6,133);
-        rib(9,10,24,15,3,6,197);
-        rib(16,15,24,26,2,5,221);
-        rib(17,1,24,16,4,9,168);
-        rib(18,1,37,13,3,12,223);
-        rib(27,4,37,12,4,4,255);
-        rib(37,7,52,15,2,4,157);
-        rib(40,13,56,31,7,3,184);
-        rib(28,14,41,31,12,5,189);
-        rib(27,30,41,41,1,6,159);
-        rib(48,18,59,35,3,7,183);
-        rib(53,26,64,24,2,1,182);
-        rib(35,34,46,31,3,2,245);
-        jet(36,30,2.6); jet(50,29,2.5);
-        jet(41,41,3.7); jet(59,36,3.6);
-        break;
-    case Warhammer: // Bulky stepped spine, curled left fin and swept tailplane.
-        rib(3,21,23,17,6,9,132);
-        rib(5,6,14,26,2,4,162);
-        rib(16,8,31,18,6,12,138);
-        rib(9,30,38,28,1,7,153);
-        rib(37,28,62,20,7,3,155);
-        rib(33,3,52,16,1,4,164);
-        rib(34,8,50,32,10,6,134);
-        rib(20,2,36,20,4,13,168);
-        rib(30,8,41,33,4,10,143);
-        rib(29,27,42,35,3,4,171);
-        for (int j=0;j<3;++j) rib(40+j*4,24,46+j*3,33-j,2,2,190);
-        rib(37,37,52,34,1,2,140);
-        break;
-    case Mako: // Open cheek, swept lower wing, three cooling louvers.
-        rib(7,4,15,14,3,2,187);
-        rib(8,3,28,12,5,8,183);
-        rib(16,2,34,8,2,4,217);
-        rib(20,2,34,12,2,2,255);
-        rib(10,20,27,17,6,4,167);
-        rib(4,21,24,33,5,1,152);
-        rib(7,19,17,28,4,8,181);
-        rib(21,24,31,12,.5,2,167);
-        for (int j=0;j<3;++j) rib(29+j*4,18+j,36+j*5,12+j*2,2,1,195);
-        rib(29,20,40,21,1,2,254);
-        rib(38,20,44,28,2,1,191);
-        break;
+        tone[y*w+x]=value;
+        total+=value;
+    }
+    const int count=table.back().area;
+    const double bias=count ? mean-total/count : 0;
+    for (int y=0;y<h;++y) for (int x=0;x<w;++x) {
+        auto& pixel=image[y*stride+x];
+        if (pixel.coverage) {
+            const double light=tone[y*w+x]+bias+.5;
+            pixel.light=static_cast<unsigned char>((std::max)(1.,(std::min)(255.,light)));
+        }
     }
 }
 
@@ -781,7 +711,8 @@ void shieldArc(const Panel& panel,HullIcon icon,bool front) {
                 const double t=j/64.;
                 const Point a=outer.at(t),b=inner.at(t);
                 if (polished) {
-                    const double k=.14+.36*std::sin(t*degree*180);
+                    const double gain=icon==Orion || icon==Archangel ? 1. : icon==Phoenix ? .831 : .824;
+                    const double k=gain*(.14+.36*std::sin(t*degree*180));
                     const Point m{a.x*.62+b.x*.38,a.y*.62+b.y*.38};
                     if (!layer) { vertex(a,.48*k); vertex(m,.56*k); }
                     else { vertex(m,.86*k); vertex(b,k); }

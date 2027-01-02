@@ -138,7 +138,7 @@ def drydock(s):
         0.535,
         0.508,
         0.764,
-        (-19, -5, 3),
+        (-21, -3, 6),
         1,
         BRONZE,
         18,
@@ -178,6 +178,7 @@ def drydock(s):
                 yard.trim,
             )
     yard.finish()
+    hull.sun(s, "Dock rim", (-1, 2, 3), 3.6, (.74, .86, 1))
 
 
 def rift(s):
@@ -640,8 +641,8 @@ def screen(s, name):
         return np.exp(-((np.maximum(d, 0) / width) ** 2))
 
     ring = np.abs(radius - 51)
-    light = 0.67 * glow(ring, 1.75) + 0.29 * glow(ring, 4.1) + 0.107 * glow(ring, 9)
-    light += 0.84 * glow(edge, 1.3) + 0.32 * glow(edge, 3.5) + 0.22 * glow(edge, 8)
+    light = 0.54 * glow(ring, 2.1) + 0.29 * glow(ring, 4.1) + 0.107 * glow(ring, 9)
+    light += 0.49 * glow(edge, 1.9) + 0.33 * glow(edge, 4.5) + 0.26 * glow(edge, 12)
     light += 0.36 * glow(np.maximum(np.abs(radius - 56) - 0.38, angle * 56 - 22), 0.77)
     rgb += light[:, :, None] * hull.linear(tint) * (0.49 if seed == 65 else 0.62)
     rgb[:110, :615] += label(x[:110, :615], y[:110, :615], text)[:, :, None]
@@ -657,7 +658,7 @@ def arena(s):
     center, span = celestial.plane(s, 0.505, 0.505, 4)
     bpy.ops.mesh.primitive_torus_add(
         major_radius=span * 0.326,
-        minor_radius=span * 0.014,
+        minor_radius=span * 0.018,
         major_segments=160,
         minor_segments=12,
         location=center,
@@ -712,7 +713,8 @@ def arena(s):
         bpy.ops.object.text_add(rotation=(pi / 2, 0, 0))
         obj = bpy.context.object
         obj.data.body = line
-        obj.data.space_character = 2.58
+        obj.data.space_character = 2.18
+        obj.data.offset = .009
         obj.data.materials.append(mat)
         bpy.context.view_layer.update()
         bounds = np.array(obj.bound_box)

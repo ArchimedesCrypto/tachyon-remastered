@@ -80,6 +80,21 @@ def flare(s, x, y, width, height, angle, color, depth=-35):
     g.wire(g.node("OutputMaterial").inputs[0], add.outputs[0])
 
 
+def cargo_ship(s, view, roll, box, color, brightness, shoulder):
+    """Taper the saddle containers and narrow the ram in this shot only."""
+    root = hull.freighter(s, view, roll, box, color, brightness)
+    for part in root.children:
+        if part.type != "MESH":
+            continue
+        for vertex in part.data.vertices:
+            v = vertex.co
+            bow = min(1, max(0, (-v.y - 8) / 8))
+            saddle = max(0, 1 - abs(v.y - .7) / 8)
+            v.x *= 1 - .22*bow - .13*max(0, v.z/3.5)*saddle
+            v.z *= 1 - .19*bow - shoulder*saddle
+        part.data.update()
+
+
 def escort(s):
     sky(
         s,
@@ -90,13 +105,13 @@ def escort(s):
         (0.94, 0.46, 0.22, 0.32, (5, 3, 1.3)),
         stars=0.18,
     )
-    hull.freighter(s, (16, -10, 5), -13, (0.046, 0.21, 0.92, 0.83), (1, 0.75, 0.65), 1.4)
+    cargo_ship(s, (20, -7, 6), -10, (0.046, 0.21, 0.92, 0.83), (1, 0.75, 0.65), 1.4, .16)
     briefing.light(s, (0.91, 0.61, 0.57), (1, 0.45, 0.18))
 
 
 def hub(s):
     sky(s, 101, stars=0.52)
-    hull.freighter(s, (-15, -12, 6), 17, (0.13, 0.12, 0.88, 0.83), BRONZE, 0.89)
+    cargo_ship(s, (-19, -9, 5), 15, (0.13, 0.12, 0.88, 0.83), BRONZE, 0.89, .26)
     briefing.light(s, (1, 0.84, 0.66), (0.69, 0.61, 0.53))
 
 
@@ -128,7 +143,7 @@ def flight(s):
         (0.22, 0.24, 0.25, 20, -4),
         (0.86, 0.16, 0.155, 34, 14),
     ):
-        instance(s, group, (x, y), size, depth, (-13, 12, -10), roll)
+        instance(s, group, (x, y), size, depth, (-15, 11, -7), roll)
     briefing.light(s, (1, 0.69, 0.61), (0.62, 0.45, 1))
 
 
@@ -207,11 +222,12 @@ def patrol(s):
     group = fleet("claymore")
     engines(group[0], 1.5, 0.29, (0.26, 1, 0.27))
     for x, y, scale, view, roll, depth in (
-        (0.327, 0.31, 0.516, (12, 11, 10), -24, 0),
+        (0.327, 0.31, 0.56, (14, 11, 8), -24, 0),
         (0.342, 0.766, 0.35, (18, 9, 6), 11, 17),
         (0.774, 0.627, 0.31, (-13, 9, 8), -9, 35),
     ):
         instance(s, group, (x, y), scale, depth, view, roll)
+    hull.sun(s, "Patrol fill", (1, -3, 3), 3.2, (.86, .89, 1))
     briefing.light(s, (1, 0.75, 0.49), (0.64, 0.6, 0.56))
 
 
@@ -270,7 +286,7 @@ def destroyer(s):
 
 def frigate(s):
     sky(s, 89, (0.57, 0.57, 0.628, 0.76, PURPLE), (0.8, 0.715, 0.46, 0.44, INDIGO), stars=0.08)
-    ship(s, "ibis", 0.526, 0.507, 0.786, (-15, -11, 7), 4, ICE)
+    ship(s, "ibis", 0.526, 0.507, 0.823, (-17, -9, 6), 4, ICE)
     briefing.light(s, (0.94, 0.99, 1), (0.68, 0.61, 1))
 
 

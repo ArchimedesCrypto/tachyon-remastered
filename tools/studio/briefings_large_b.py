@@ -64,6 +64,7 @@ def lettering(s, label, font, box, mat, spacing=1, depth=-30):
     )
     text.shear = 0.12 if font == "cour.ttf" else 0
     text.space_character = spacing
+    text.offset = .012 if font == "AGENCYR.TTF" else 0
     text.extrude = 0.009
     text.bevel_depth = 0.002
     text.bevel_resolution = 3
@@ -113,7 +114,7 @@ def arena(s, lines=(), number=None):
         (132 + 78 * cos(t) - 31 * sin(t), 80 + 44 * cos(t) + 51 * sin(t))
         for t in np.arange(0, tau, 0.02)
     ]
-    path(s, ring, 5, alloy, 0, True)
+    path(s, ring, 7, alloy, 0, True)
     for a, b, c in [
         ((102, 19), (149, 68), (126, 65)),
         ((77, 121), (132, 72), (149, 80)),
@@ -129,7 +130,7 @@ def arena(s, lines=(), number=None):
         mesh.polygons[1].material_index = 1
         stage.item("Fin", mesh, s.collection)
     white = paint("Pearl", (1, 0.98, 0.85), 0.15, 5)
-    lettering(s, "THE FENRIS", "times.ttf", (72, 42, 117, 7), white, 2.2)
+    lettering(s, "THE FENRIS", "times.ttf", (72, 42, 117, 7), white, 1.85)
     for width, height, rgb, z in [
         (1.65, 0.17, (0.016, 0.042, 1.06), -17),
         (1.05, 0.129, (0.11, 0.32, 1.2), -19),
@@ -137,9 +138,9 @@ def arena(s, lines=(), number=None):
     ]:
         flare(s, 0.5, 1 - 64 / 161, width, height, 0, rgb, z)
     lettering(s, "ARENA", "BOD_BLAR.TTF", (13, 56, 229, 17), white, 1.09)
-    red = paint("Vermilion", (1, 0.001, 0.009), 0.1, 2.8)
+    red = paint("Vermilion", (1, 0.001, 0.009), 0.1, 4.3)
     for label, box in lines:
-        lettering(s, label, "AGENCYR.TTF", box, red, 1.44)
+        lettering(s, label, "AGENCYR.TTF", box, red, 1.27)
     if number:
         path(
             s,
@@ -199,14 +200,14 @@ def passport(s, code):
     tint, clouds = ROUTES[code]
     sky(s, 17 + list(ROUTES).index(code), *clouds, base=BLACK, stars=0)
     if code == "G/H-001-008":
-        flare(s, 0.45, 0.495, 0.74, 0.66, 0, (1.06, 0.3, 0.018), 51)
-        flare(s, 0.51, 0.38, 0.46, 0.28, 15, (1.1, 1, 0.69), 48)
+        flare(s, 0.49, 0.43, 0.69, 0.68, 0, (2.5, 0.45, 0.006), 51)
+        flare(s, 0.51, 0.38, 0.46, 0.28, 15, (.83, .23, .012), 48)
         flare(s, 0.12, 0.37, 0.39, 0.3, 0, (0.62, 0.53, 0.45), 46)
     elif code == "G/F-002-001":
-        flare(s, 0.68, 0.72, 0.74, 0.69, 0, (0.06, 0.118, 0.19), 49)
+        flare(s, 0.51, 0.44, 0.93, 1.01, 0, (0.025, 0.29, 1.18), 49)
     elif code == "F/B-001-003":
         flare(s, 0.38, 0.26, 0.43, 0.46, 0, (0.3, 0.09, 0.02), 46)
-    hot = paint("Portal", tint, 0, 4.7)
+    hot = paint("Portal", tint, 0, 2.2)
     for radius, width in [(52, 1.54), (50, 0.37), (54, 0.32)]:
         path(
             s,
@@ -263,7 +264,8 @@ def passport(s, code):
     )
     bpy.context.object.data.materials.append(mat)
     glare = s.node_tree.nodes.get("Glare")
-    glare.mix = -0.12
+    glare.threshold = .28
+    glare.mix = -.23
     glare.size = 8
 
 
@@ -339,13 +341,15 @@ def yard(s):
     )
     ship(s, "comms_satellite", 0.536, 0.838, 0.25, (6, -14, 4), 0, STEEL, 7)
     ship(s, "repair_platform", 0.725, 0.777, 0.24, (9, -12, 6), -21, STEEL, 4, bank=70)
-    ship(s, "bora_cruiser", 0.57, 0.401, 0.35, (-16, -7, 5), 9, STEEL, -5)
+    ship(s, "bora_cruiser", 0.53, 0.45, 0.395, (-16, -7, 7), 9, STEEL, -5)
     ship(s, "gun_platform", 0.533, 0.55, 0.153, (3, -15, 5), 0, STEEL, 4)
     for y in (0.87, 0.96):
         girder(s, (0.41, y), (0.64, y), 0.007, 16, girder_mat)
     for x in (0.44, 0.535, 0.61):
         ship(s, "nav_buoy", x, 0.87, 0.044, (5, -16, 3), 0, STEEL, 10)
-    briefing.light(s, (0.72, 0.66, 0.74), (0.47, 0.37, 0.52))
+    briefing.light(s, (.92, .82, .74), (.67, .77, .92))
+    hull.sun(s, "Gantry rim", (-2, 3, 4), 6.4, (.55, .75, 1))
+    hull.sun(s, "Dock work lights", (2, -4, -1), 3.4, (1, .78, .54))
 
 
 def schematic(s):

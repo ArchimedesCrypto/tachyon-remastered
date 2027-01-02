@@ -46,7 +46,7 @@ POSE = [
     (47, 44, 1.08, 0, 0),
     (46, 34, 0.92, 0, -2),
     (48, 41, 0.91, -2, 0),
-    (49, 38, 0.79, 7, 4),
+    (46, 38, 0.84, 8, -4),
     (46, 39, 1.04, -2, -6),
     (47, 40, 1.15, 0, -1),
     (47, 43, 1.07, -3, 1),
@@ -101,17 +101,22 @@ class Pilot:
 
     def face(self):
         i, k, t = self.i, self.k, self.turn
-        female = i in (1, 2, 4, 9, 11, 14, 15, 21)
+        female = i in (1, 4, 9, 11, 13, 14, 15, 21)
         tone = (0.57, 0.263, 0.134) if female else (0.42, 0.183, 0.084)
-        if i in (3, 8, 14, 18):
+        if i in (3, 14, 18):
             tone = (0.27, 0.099, 0.044)
-        if i in (11, 15):
-            tone = (0.355, 0.143, 0.056) if i == 11 else (0.43, 0.194, 0.092)
-        if i in (5, 10, 12, 13):
+        if i == 15:
+            tone = (0.43, 0.194, 0.092)
+        if i in (5, 10):
             tone = (0.55, 0.301, 0.178)
-        jaw = 10 if female else 13
+        if i in (6, 8, 11):
+            tone = (0.185, 0.064, 0.027)
+        if i == 13:
+            tone = (0.53, 0.214, 0.089)
+        jaw = 10 if female else 15 if i in (8, 18) else 13
+        chin = 6 if i == 13 else 0
         s = self.plate(
-            [(-21, -13), (21, -13), (20, 10), (jaw, 24), (6, 30), (-6, 30), (-jaw, 24), (-20, 10)],
+            [(-21, -13), (21, -13), (20, 10), (jaw + chin, 24), (6 + chin, 30), (chin - 6, 30), (chin - jaw, 24), (-20, 10)],
             15,
             tone,
             2,
@@ -144,20 +149,25 @@ class Pilot:
             c = t * 0.67
             width = 9.35 + (i % 4 - 1.5) * 0.38 - side * t * 0.26
             inner = c + side * 4
-            iris = (0.07, 0.126, 0.14) if i in (1, 5, 10, 13, 16) else (0.124, 0.058, 0.017)
+            iris = (0.07, 0.126, 0.14) if i in (1, 5, 10, 16) else (0.124, 0.058, 0.017)
             eye = Eye(
                 self.p((inner, 0.35)),
                 self.p((inner + side * width, -0.45)),
-                (1.47 if female else 1.08) * k,
+                (1.85 if i == 15 else 1.47 if female else 1.08) * k,
                 0.87 * k,
                 None,
                 iris,
-                (-t * 0.2 * k, -0.32 * k),
+                ((0.45 if i == 13 else -t * 0.2) * k, -0.32 * k),
                 0.217,
                 1.23 if female else 0.62,
             )
             eyes.append(eye)
             crease = s.path(self.p([(inner, 2.1), (inner + side * 4, 3), (inner + side * 9, 2)]), True)
+            if i in (2, 6, 8, 12, 16, 18):
+                fold = s.path(self.p([(t + side * 4, nose), (t + side * 8, mouth - 3),
+                                      (t + side * 10, mouth + 2)]), True)
+                h -= .68 * np.exp(-(fold / (.68 * k)) ** 2)
+                s.color *= (1 - .38 * np.exp(-(crease / (.52 * k)) ** 2))[..., None]
             h -= 0.27 * np.exp(-((crease / (0.37 * k)) ** 2))
         # Cupid's bow, lip seam and lower lip.
         v = x - t
@@ -171,6 +181,9 @@ class Pilot:
         s.color *= 1 - tint[..., None] * np.array((0.09, 0.76, 0.52) if female else (0.2, 0.48, 0.45))
         s.rough -= tint * 0.095
         s.color *= 1 - 0.945 * (np.exp(-((seam / 0.32) ** 2)) * ramp(abs(v), w, w - 2))[..., None]
+        if i in (6, 8):
+            gap = (1.55 if i == 6 else .86) * taper
+            s.color *= (1 - .98 * ramp(gap - abs(seam), -.2, .2))[..., None]
         s.h += k * h
         for eye, side in zip(eyes, (-1, 1)):
             eye.sink(s)
@@ -465,7 +478,7 @@ class Pilot:
             self.seal(s, "Split ridge")
         else:
             dark = i in (7, 16)
-            w = 13 if dark else 8
+            w = 13 if dark else 11 if i == 13 else 8
             s = self.plate(
                 [
                     (t - w, -35),
@@ -483,7 +496,7 @@ class Pilot:
             self.panel(
                 s,
                 [(t - w + 2, -32), (t + w - 2, -32), (t + w - 4, -9), (t - w + 4, -9)],
-                BLACK if i == 7 else STEEL,
+                BLACK if i == 7 else (.83, .83, .79) if i == 13 else STEEL,
                 -0.8,
             )
             if i == 16:
@@ -718,7 +731,15 @@ class Pilot:
             s.inlay(
                 (np.array([(15, y), (77, y), (57, y + 21), (46, y + 26), (35, y + 21)]) * U).tolist(), OCHRE
             )
-        if self.i in (9, 12, 13):
+        if self.i == 13:
+            shoulder = self.plate([(-66, 49), (-45, 32), (-22, 31), (-7, 49), (-16, 72), (-64, 76)],
+                                  10, STEEL, 2, 12)
+            self.panel(shoulder, [(-41, 33), (-32, 32), (-10, 57), (-16, 63)], GUNMETAL)
+            self.seal(shoulder, "Port pauldron")
+            for height, radius, metal in ((41, 5, GUNMETAL), (37, 2.4, STEEL)):
+                self.tube([(-28, 24, 3), (-20, height-4, 12), (3, height, 15),
+                           (23, height-5, 11), (27, 25, 4)], radius, metal)
+        if self.i in (9, 12):
             # Stack the webbing, edge binding and the three layers of each buckle.
             layers = (
                 (2, 40, 8, 13, RUBBER),
@@ -746,6 +767,10 @@ class Pilot:
         i = self.i
         color = SEA if i in (3, 4, 5, 6, 9, 10, 11) else GUNMETAL
         self.cabin(color)
+        if i == 13:
+            self.rig.pose(-18, 0, .22, 0)
+        elif i == 8:
+            self.rig.pose(-14, -8, .12, -.13)
         if i in (17, 19, 20):
             self.robot()
         else:
@@ -761,7 +786,7 @@ class Pilot:
             else:
                 self.guard()
         target = (450, 405, 135)
-        key = (1, 0.78, 0.58) if i in (1, 2, 9, 14, 18, 21) else (1, 0.91, 0.81)
+        key = (1, 0.78, 0.58) if i in (1, 2, 9, 13, 14, 18, 21) else (1, 0.91, 0.81)
         rim = {
             6: (1, 0.13, 0.35),
             11: (0.91, 0.1, 0.82),
@@ -813,7 +838,7 @@ def finish(name):
         a = 1 - (1 - a) * (1 - gain * np.asarray(soft, float) / 255)
     # Pull down the brighter cabin midtones without losing metal glints.
     i = NAMES[name]
-    gamma = {1: 0.99, 2: 1.23, 3: 1.15, 5: 1.13, 6: 1.13, 9: 1.2, 11: 1.13, 12: 1.0, 14: 1.13, 19: 1.23}.get(
+    gamma = {1: 0.99, 2: 1.23, 3: 1.15, 5: 1.13, 6: 1.26, 8: 1.2, 9: 1.29, 11: 1.23, 12: 1.18, 16: 1.19, 18: 1.15, 14: 1.13, 19: 1.23}.get(
         i, 1.055
     )
     yy, xx = np.mgrid[-1:1:512j, -1:1:512j]

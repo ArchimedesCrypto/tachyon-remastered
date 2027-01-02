@@ -22,7 +22,7 @@ from tools.studio.comm_kit import (
     BLACK, GUNMETAL, RED, STEEL, Eye, beam, eyebrow, flesh, louvres, pilot_lights,
     stripe, suit, void,
 )
-from tools.studio.relief import Sheet, bump, dome, ellipsoid, plane, ramp
+from tools.studio.relief import Sheet, bump, dome, ellipsoid, ramp
 
 LOOPS = {
     key: tuple(key + suffix for suffix in ("abcd" if key == "wing2sp" else "1234"))
@@ -31,12 +31,21 @@ LOOPS = {
 LOCAL = portraits.LOCAL
 # Shell enamel, trim, face, iris, eye opening, eye spacing and rim light.
 PALETTES = {
-    "pixispk": ((.16, .092, .092), (.63, .46, .29), (.36, .156, .073), (.16, .08, .024), 15, 94, (.85, .68, 1)),
-    "suspk": ((.35, .272, .155), (.86, .094, .018), (.55, .231, .116), (.05, .13, .12), 18, 97, (.54, 1, .51)),
+    "pixispk": ((.105, .027, .035), (.63, .46, .29), (.36, .156, .073), (.16, .08, .024), 15, 94, (.85, .68, 1)),
+    "suspk": ((.35, .272, .155), (.42, .32, .18), (.55, .231, .116), (.05, .13, .12), 18, 97, (.54, 1, .51)),
     "taraspk": ((.19, .205, .15), (.87, .054, .012), (.262, .096, .048), (.22, .12, .04), 16, 103, (.45, .9, .72)),
-    "toraspk": ((.12, .21, .27), (.67, .72, .63), (.59, .314, .202), (.04, .095, .17), 14, 90, (.38, .75, 1)),
-    "wing1sp": ((.205, .222, .284), (.055, .078, .12), (.41, .163, .077), (.118, .064, .02), 13, 106, (1, .44, .21)),
-    "wing2sp": ((.18, .203, .26), (.042, .063, .105), (.255, .109, .07), (.09, .133, .094), 17, 101, (.96, .38, .24)),
+    "toraspk": ((.12, .21, .27), (.67, .72, .63), (.29, .112, .046), (.045, .021, .01), 14, 90, (.38, .75, 1)),
+    "wing1sp": ((.35, .35, .34), (.055, .078, .12), (.41, .163, .077), (.118, .064, .02), 13, 106, (1, .44, .21)),
+    "wing2sp": ((.33, .34, .35), (.042, .063, .105), (.255, .109, .07), (.09, .133, .094), 17, 101, (.96, .38, .24)),
+}
+# Camera magnification, neck translation, yaw, pitch and roll.
+FRAMING = {
+    "pixispk": (.96, -13, 18, .055, .015, .035),
+    "suspk": (1.03, 24, 10, -.105, .035, -.045),
+    "taraspk": (1.06, 4, 8, -.18, .01, .145),
+    "toraspk": (1.00, -29, -9, .34, -.05, -.075),
+    "wing1sp": (1.22, 15, 29, -.215, .025, .11),
+    "wing2sp": (1.37, -25, 58, .155, -.165, -.06),
 }
 BLINK = {"pixispk": 3, "suspk": 3, "toraspk": 3, "wing1sp": 2, "wing2sp": 1}
 POSES = ((0, 0, 0, 0), (-2, 3, -.012, .008), (2, -4, .014, -.012), (1, 2, .005, .011))
@@ -66,7 +75,14 @@ def cabin(rig, shell, rim, seed, key):
          ellipsoid(448, 790, 380, 268, 146, -20), GUNMETAL, seed + 12)
     collar = Sheet([(167, 665), (330, 729), (543, 735), (724, 665), (695, 763),
                     (533, 837), (355, 837), (205, 772)], ellipsoid(448, 730, 334, 217, 160, 28), 14)
-    collar.coat(shell, .64, .39)
+    collar.coat((.61, .132, .018) if key == "toraspk" else shell, .38, .45)
+    if key == "pixispk":
+        for x in (108, 783):
+            pad = Sheet([(x-72, 799), (x-57, 606), (x+13, 571), (x+76, 656), (x+72, 784)],
+                        ellipsoid(x, 692, 103, 159, 116, 53), 15)
+            pad.coat(shell, .51, .39)
+            louvres(pad, [(x-42, 654), (x+35, 644), (x+41, 729), (x-43, 739)], 4)
+            rig.add(pad, "Shoulder vent", 49, head=False)
     collar.groove([(187, 713), (327, 775), (534, 784), (710, 718)], 6, 9)
     for x in (285, 558):
         collar.lift([(x, 732), (x + 50, 732), (x + 42, 829), (x + 12, 829)], 11)
@@ -82,7 +98,7 @@ def face(rig, key, tone, iris, opening, spacing, seed, blink):
               ellipsoid(448, 405, 263, 312, 178, 48), 10)
     x, y = s.x, s.y
     s.h += 42 * bump(x, y, 448, 460, 25, 74)
-    flesh(s, seed, tone, .34, [(340, 452, 47, 28, .44), (556, 451, 47, 28, .45)])
+    flesh(s, seed, np.asarray(tone) * (.54, .45, .38), .34, [(340, 452, 47, 28, .44), (556, 451, 47, 28, .45)])
     eyes = []
     for side in (-1, 1):
         cx = 448 + side * spacing
@@ -101,8 +117,8 @@ def face(rig, key, tone, iris, opening, spacing, seed, blink):
             s.coat((.035, .013, .009), 0, .52, ramp(lid, 4 * lash + 1, 1))
             s.color *= (1 - .19 * bump(x, y, cx, 389, 51, 18))[..., None]
         else:
-            eye = Eye((cx - 49 * side, 399), (cx + 52 * side, 390), opening, 10,
-                      48, iris, (-4 * side, -3), .208, lash)
+            eye = Eye((cx - 49 * side, 399), (cx + 52 * side, 390), opening * .64, 7,
+                      48, iris, (-4 * side, -8 if key == "wing2sp" else -3), .208, lash)
             eye.sink(s)
             eyes.append(eye)
         eyebrow(rig, s, [(cx - 58 * side, 365), (cx - 12 * side, 351),
@@ -124,6 +140,10 @@ def crown(rig, key, paint, trim, seed):
                (448 - width, 439), (448 - width + 16, 241), (291, top + 34)]
     aperture = [(221, 327), (332, 303), (569, 303), (681, 333), (649, 484),
                 (535, 570), (361, 570), (245, 488)]
+    if key == "pixispk":
+        aperture = [(291, 354), (596, 354), (625, 436), (535, 495), (354, 495), (270, 432)]
+    elif heavy:
+        aperture = [(228, 357), (648, 352), (654, 426), (560, 460), (324, 462), (237, 441)]
     s = Sheet(outline, shell, 14, smooth=True, holes=[aperture])
     s.coat(paint, .46, .414)
     seal = s.path(aperture + [aperture[0]])
@@ -180,12 +200,12 @@ def optics(rig):
     s = Sheet([(240, 324), (385, 318), (436, 361), (432, 444), (370, 489), (246, 470)],
               ellipsoid(342, 395, 157, 151, 89, 199), 8)
     s.coat(SLATE, .52, .37)
-    for radius, color in ((77, STEEL), (68, BLACK), (51, GUNMETAL), (44, (.06, .003, .002))):
+    for radius, color in ((45, STEEL), (38, BLACK), (31, GUNMETAL), (24, (.06, .003, .002))):
         d = s.oval(342, 395, radius)
         s.h += 6 * dome(d / 4)
         s.coat(color, .66, .25, d / 2)
     s.age(820)
-    s.coat(RED, .24, .21, ramp(s.oval(342, 395, 28), 0, 12), 1)
+    s.coat(RED, .24, .21, ramp(s.oval(342, 395, 15), 0, 12), 1)
     lens = rig.add(s, "Rangefinder", 60, gloss=.32, glow=6)
     lamp = rig.lamp((358, 401, 343), (428, 427, 252), RED, 8, 37)
     return lens.active_material.node_tree.nodes["Glow"], lamp.data
@@ -197,7 +217,7 @@ def respirator(rig, key, paint, trim, seed):
     light = not heavy and not rescue
     for side in (-1, 1):
         def pair(points):
-            return [(448 + side * x, y) for x, y in points]
+            return [(448 + side * x * (.81 if rescue else 1), y) for x, y in points]
 
         if light:
             hose = rig.finish(SLATE, .44, .34, .2)
@@ -216,12 +236,12 @@ def respirator(rig, key, paint, trim, seed):
                 s.bolt(448 + side * x, y, 7)
             s.age(seed + side)
             rig.add(s, "Mandible", 49)
-    w = 172 if heavy else 126 if rescue else 94
-    bottom = 761 if heavy else 704
+    w = 185 if heavy else {"suspk": 151, "pixispk": 113, "taraspk": 77, "toraspk": 94}[key]
+    bottom = 761 if heavy or key == "taraspk" else 664 if key == "pixispk" else 704
     s = Sheet([(408, 438), (486, 438), (448 + w, 535), (448 + w - 11, 655),
                (503, bottom), (393, bottom), (459 - w, 655), (448 - w, 535)],
-              ellipsoid(448, 576, w + 25, 244, 119, 233, 2.5), 13, smooth=light)
-    s.coat(IVORY if light else GUNMETAL if rescue else paint, .55, .37)
+              ellipsoid(448, 576, w + 25, 244, 119, 233, 2.5), 13, smooth=key in ("suspk", "toraspk"))
+    s.coat(IVORY if light else STEEL if rescue else paint, .55, .37)
     s.groove([(402, 465), (448, 460), (493, 466)], 3, 5)
     v = w * .67
     louvres(s, [(448 - .72 * v, 505), (448 + .72 * v, 505), (448 + v, 602),
@@ -269,6 +289,7 @@ def draw(key, draft, indices):
     first = LOOPS[key][0]
     comm_pilots.PEOPLE[first] = partial(pilot, key=key, indices=indices)
     rig = portraits.studio(first, draft)
+    rig.camera.data.lens *= FRAMING[key][0]
     prefs = bpy.context.preferences.addons["cycles"].preferences
     if not any(d.type == "OPTIX" and d.use for d in prefs.devices):
         raise RuntimeError("An active OptiX device is required")
@@ -278,11 +299,13 @@ def draw(key, draft, indices):
             for obj in objects:
                 obj.hide_render = closed != (i == BLINK.get(key))
         if key == "taraspk":
-            power = (.52, 1.35, .17, .82)[i]
+            power = .2 * (.52, 1.35, .17, .82)[i]
             glow, lamp = rig.signal
             glow.inputs[1].default_value = 6 * power
             lamp.energy = 8 * power
-        rig.pose(*POSES[i])
+        dx, dy, yaw, pitch = POSES[i]
+        _, x, y, turn, lift, roll = FRAMING[key]
+        rig.pose(x+dx, y+dy, turn+yaw, lift+pitch, roll)
         rig.scene.render.filepath = str(LOCAL / "raw" / f"{name}.png")
         if "FINISHED" not in bpy.ops.render.render(write_still=True):
             raise RuntimeError(name)

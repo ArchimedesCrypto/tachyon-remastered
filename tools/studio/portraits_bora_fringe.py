@@ -339,10 +339,10 @@ def expression(rig, center, eye_y, tone, blink, seed, gaze, feminine):
         eye = Eye(
             (cx + 49 * dx, cy + 4),
             (cx + 139 * dx, cy - 3),
-            15 if feminine else 12,
+            9 if feminine else 12,
             9,
             None,
-            (0.085, 0.061, 0.03) if not feminine else (0.08, 0.13, 0.155),
+            (0.085, 0.061, 0.03) if not feminine else (0.028, 0.014, 0.009),
             (gaze, -4),
             0.198,
             1.15 if feminine else 0.69,
@@ -423,7 +423,7 @@ def gal(rig, cel):
         rig,
         66 if cel else 64,
         52 if cel else 53,
-        (0.50, 0.216, 0.104) if cel else (0.42, 0.158, 0.084),
+        (0.168, 0.057, 0.023) if cel else (0.42, 0.158, 0.084),
         381,
         feminine=cel,
     )
@@ -444,9 +444,17 @@ def gal(rig, cel):
             (31, 12),
             (45, 4),
         )
-        aperture = ((30, 45), (100, 45), (98, 60), (86, 77), (73, 85), (54, 85), (38, 72), (31, 59))
+        aperture = ((30, 49), (100, 49), (98, 60), (86, 77), (73, 85), (54, 85), (38, 72), (31, 59))
         center, top, eye = 66, 11, 48
-        alloy = (0.149, 0.177, 0.17)
+        alloy = (0.079, 0.105, 0.124)
+        for side in (-1, 1):
+            x = 66 + side * 29
+            fitting = Sheet(path((x-9, 67), (x+9, 65), (x+7, 86), (x, 91), (x-8, 84)),
+                            ellipsoid(x*7, 540, 89, 118, 55, 221), 8)
+            fitting.coat((.015, .08, .24), .48, .37)
+            fitting.bolt(x*7, 510, 13)
+            fitting.groove(path((x-6, 79), (x+6, 78)), 6, 7)
+            plate(rig, fitting, "Blue cheek latch", 381 + side)
     else:
         outline = (
             (57, 7),
@@ -566,9 +574,17 @@ def profile(rig, mish):
             413,
             lines=[path((0, 80), (39, 67)), path((4, 95), (30, 83))],
         )
-        beam(rig, path((-2, 91), (13, 83), (29, 102), (12, 122)), BLACK, -132, seed=414)
-        beam(rig, path((6, 92), (12, 88), (23, 101), (17, 106)), (0.18, 0.31, 0.012), -112, seed=415)
-        pilot_lights(rig, [(36, 709), (67, 742), (89, 767)], (0.51, 0.76, 0.1), -100, 5, 0.45)
+        bank = Sheet(path((-9, 78), (21, 60), (44, 104), (2, 129)), plane(-110), 8)
+        bank.coat(GUNMETAL, .37, .48)
+        for row in range(7):
+            for col in range(4):
+                x, y = -6 + col*6 + row*3, 81 - col*3 + row*6
+                key = path((x,y), (x+5,y-2.5), (x+7,y+1.5), (x+2,y+4))
+                bank.inlay(bank.lift(key, 5), BLACK, .34, .45)
+                if (row + col) % 3:
+                    bank.coat((.24, .63, .17) if row % 3 else (.82, .33, .05), .2, .35,
+                              bank.oval(7*x+24, 7*y+5, 5)/2, .35)
+        plate(rig, bank, "Navigation keypad", 414, head=False)
     else:
         brace(rig, (135, -2), (87, 42), 17, GUNMETAL, 416)
         brace(rig, (-5, 51), (32, 54), 9, pewter, 417)
@@ -577,23 +593,40 @@ def profile(rig, mish):
         for i in range(3):
             brace(rig, (113 + i * 5, 80), (102 + i * 5, 102), 3, BLACK, 420 + i, -210)
 
-    uniform(rig, 91 if mish else 98, (0.105, 0.096, 0.089), pewter, 425)
-    for sign in (-1, 1):
-        x = 64 + sign * 34
-        strap = path((x, 89), (x + 12, 90), (x + 12 - sign * 14, 135), (x - sign * 14, 135))
-        s = Sheet(strap, plane(79, 0.015, 0.075), 9)
-        s.coat((0.069, 0.086, 0.088), 0.18, 0.52)
-        s.h += 0.52 * np.sin(s.y * 1.65) + 3 * s.noise(430, 40)
-        s.coat(STEEL, 0.62, 0.38, s.lift(path((x - 11, 108), (x + 21, 111), (x + 21, 118), (x - 11, 115)), 9) / 2)
-        plate(rig, s, "Flight webbing", 431 + sign, head=False)
-    collar = Sheet(
-        path((30, 90), (65, 98), (96, 84), (89, 101), (66, 112), (43, 109), (33, 104)),
-        ellipsoid(446, 678, 290, 250, 111, 10),
-        10,
-    )
-    collar.coat((0.15, 0.139, 0.133), 0.6, 0.4)
-    collar.groove(path((28, 97), (54, 106), (68, 107), (92, 96)), 5, 9, True)
-    plate(rig, collar, "Collar", 434, head=False)
+    if mish:
+        suit_shell = Sheet(path((15, 136), (33, 97), (54, 85), (99, 80), (129, 104), (139, 138)),
+                           ellipsoid(632, 835, 475, 294, 171, -91), 18, smooth=True)
+        suit_shell.coat((.134, .143, .153), .15, .61)
+        plate(rig, suit_shell, "Grey flight suit", 425, head=False)
+        harness = Sheet(path((98, 85), (109, 90), (67, 134), (52, 134)), plane(112), 7)
+        harness.coat(RUBBER, .2, .55)
+        harness.groove(path((105, 87), (61, 134)), 4, 5)
+        plate(rig, harness, "Diagonal webbing", 426, head=False)
+        for z, r, color in ((126, 42, RUBBER), (161, 14, STEEL)):
+            rig.tube([(230, 587, z), (288, 691, z), (446, 733, z), (621, 678, z), (700, 555, z)],
+                     r, rig.finish(color, .43, .42), head=False)
+        clasp = Sheet(path((49, 99), (62, 100), (61, 111), (48, 110)), plane(186), 9)
+        clasp.coat(STEEL, .63, .38)
+        clasp.bolt(387, 734, 16)
+        plate(rig, clasp, "Neck clasp", 427, head=False)
+    else:
+        uniform(rig, 98, (0.105, 0.096, 0.089), pewter, 425)
+        for sign in (-1, 1):
+            x = 64 + sign * 34
+            strap = path((x, 89), (x + 12, 90), (x + 12 - sign * 14, 135), (x - sign * 14, 135))
+            s = Sheet(strap, plane(79, 0.015, 0.075), 9)
+            s.coat((0.069, 0.086, 0.088), 0.18, 0.52)
+            s.h += 0.52 * np.sin(s.y * 1.65) + 3 * s.noise(430, 40)
+            s.coat(STEEL, 0.62, 0.38, s.lift(path((x - 11, 108), (x + 21, 111), (x + 21, 118), (x - 11, 115)), 9) / 2)
+            plate(rig, s, "Flight webbing", 431 + sign, head=False)
+        collar = Sheet(
+            path((30, 90), (65, 98), (96, 84), (89, 101), (66, 112), (43, 109), (33, 104)),
+            ellipsoid(446, 678, 290, 250, 111, 10),
+            10,
+        )
+        collar.coat((0.15, 0.139, 0.133), 0.6, 0.4)
+        collar.groove(path((28, 97), (54, 106), (68, 107), (92, 96)), 5, 9, True)
+        plate(rig, collar, "Collar", 434, head=False)
 
     if mish:
         outline = (
@@ -601,8 +634,8 @@ def profile(rig, mish):
             (41, 17),
             (59, 12),
             (83, 12),
-            (100, 19),
-            (106, 41),
+            (114, 15),
+            (112, 41),
             (105, 65),
             (98, 79),
             (77, 86),
@@ -610,10 +643,10 @@ def profile(rig, mish):
             (38, 79),
             (30, 61),
         )
-        gap = ((38, 46), (81, 45), (81, 60), (62, 69), (40, 65))
-        window = ((46, 47), (78, 47), (78, 58), (62, 66), (46, 62))
-        center, eye, turn = 52, 52, -10
-        alloy = (0.062, 0.089, 0.099)
+        gap = ((39, 51), (82, 49), (75, 57), (61, 66), (42, 61))
+        window = ((46, 52), (77, 50), (72, 57), (62, 64), (46, 59))
+        center, eye, turn = 52, 55, -10
+        alloy = (0.029, 0.038, 0.047)
         radio = ((33, 26), (47, 26), (43, 49), (29, 49))
         shell = ellipsoid(476, 355, 296, 294, 267, 10, 2.35)
     else:
@@ -637,7 +670,7 @@ def profile(rig, mish):
         alloy = (0.129, 0.116, 0.099)
         radio = ((70, 22), (82, 24), (87, 41), (74, 40))
         shell = ellipsoid(414, 372, 300, 298, 266, 11, 2.35)
-    face(rig, center, eye, (0.46, 0.208, 0.105) if mish else (0.45, 0.23, 0.129), 436, turn, mish)
+    face(rig, center, eye, (0.37, 0.136, 0.054) if mish else (0.45, 0.23, 0.129), 436, turn, mish)
     s = Sheet(pts(*outline), shell, 12, smooth=True, holes=[pts(*gap)])
     s.coat(alloy, 0.46, 0.395)
     s.coat((0.048, 0.063, 0.074), 0.47, 0.42, ramp(s.x, 570, 720) if mish else ramp(s.x, 346, 204))
@@ -680,7 +713,10 @@ def profile(rig, mish):
     if mish:
         jaw = ((39, 70), (57, 68), (82, 61), (104, 58), (97, 70), (69, 81), (49, 81))
         hose = [(357, 535, 254), (445, 542, 245), (562, 509, 221), (659, 474, 171)]
-        filter_x, filter_y = 49, 70
+        filter_x, filter_y = 36, 70
+        for dy in (0, 32):
+            rig.tube([(245, 487+dy, 307), (367, 512+dy, 319), (531, 484+dy, 297),
+                      (687, 420+dy, 202)], (12, 14, 12, 9), rig.finish(STEEL, .64, .4))
     else:
         jaw = ((21, 59), (52, 60), (77, 67), (96, 64), (90, 79), (62, 89), (32, 78))
         hose = [(239, 474, 181), (327, 509, 238), (420, 532, 251), (509, 541, 253)]
@@ -702,13 +738,13 @@ def profile(rig, mish):
         )
 
     def mask(*points):
-        return path(*[(filter_x + x, filter_y + y) for x, y in points])
+        return path(*[(filter_x + (1.43*x + .32*y if mish else x), filter_y + y) for x, y in points])
 
     s = Sheet(
         mask((-9, -4), (-5, -10), (2, -12), (9, -7), (12, 3), (10, 10), (4, 13), (-7, 12), (-10, 5)),
-        ellipsoid(filter_x * 7, filter_y * 7, 89, 104, 76, 234),
+        ellipsoid(filter_x * 7, filter_y * 7, 131 if mish else 89, 104, 76, 234),
         11,
-        smooth=True,
+        smooth=not mish,
     )
     s.coat((0.174, 0.147, 0.129), 0.49, 0.42)
     s.lift(mask((-8, -5), (5, -5), (7, 8), (-7, 10)), 7)
@@ -720,7 +756,7 @@ def profile(rig, mish):
     if mish:
         pilot_lights(rig, [(452, 517)], (1, 0.25, 0.03), 274, 6, 2)
         rig.glint(s, 399, 470, (1, 0.75, 0.54), 103, (95, 270))
-    rig.lamp((178 if mish else 1170, 130, 1300), (436, 385, 176), (1, 0.854, 0.704), 2110 if mish else 1590, 365)
+    rig.lamp((178 if mish else 1170, 130, 1300), (436, 385, 176), (1, 0.854, 0.704), 1260 if mish else 1590, 365)
     rig.lamp((410, 670, 1800), (460, 445, 159), (1, 0.9, 0.8), 870, 365, gloss=False)
     rig.lamp((-650, 510, 505), (290, 440, 116), (0.62, 0.77, 1), 1130, 300)
     rig.lamp((1390, 410, 205), (650, 420, 143), (0.91, 0.71, 1) if mish else (1, 0.83, 0.64), 1540, 339)
