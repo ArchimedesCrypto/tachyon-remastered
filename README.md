@@ -6,6 +6,8 @@
 
 This complete, reversible visual remaster runs on your Steam copy of *Tachyon: The Fringe*. The original game still handles **100% of the gameplay**. Flight physics, missions, saves, music, sound effects and Bruce Campbell’s voice acting stay untouched.
 
+**[Join our development Discord](https://discord.gg/ZZjtRbU9t)** for dev updates, playtesting, multiplayer coordination and contributing.
+
 ## A closer look at the Fringe
 
 ### Side-by-side visual upgrades
@@ -83,4 +85,4 @@ python -m tools.release.installer --game-dir "$game" uninstall
 
 ## Want to build, mod or contribute?
 
-**[Read the developer and AI agent guide](README_DEV.md)** · [Roadmap — 18 epics and 75 tasks](plan/epics.md)
+**[Join the development Discord](https://discord.gg/ZZjtRbU9t)** · **[Read the developer and AI agent guide](README_DEV.md)** · [Roadmap — 18 epics and 75 tasks](plan/epics.md)

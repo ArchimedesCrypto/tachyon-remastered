@@ -1,6 +1,6 @@
 # Tachyon: The Fringe — contributor handbook
 
-[Player guide](README.md) · [AI agent workflow](#ai-agent-workflow) · [Project map](#project-map) · [Release acceptance](docs/acceptance-guide.md)
+[Player guide](README.md) · [Development Discord](https://discord.gg/ZZjtRbU9t) · [AI agent workflow](#ai-agent-workflow) · [Project map](#project-map) · [Release acceptance](docs/acceptance-guide.md)
 
 A pilot must be able to load the same save, fly the same mission and go back to stock. The project supplies original artwork and a removable renderer for Windows Steam build 19321. The game owns simulation, input, mission logic, pilot data and audio. A study render demonstrates an asset. A GPU test demonstrates a draw path. Only a live flight establishes that the right asset appears at the right moment.
 
