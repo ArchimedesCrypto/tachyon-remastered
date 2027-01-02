@@ -15,31 +15,52 @@ inline Vec normalized(Vec v) {
 }
 
 enum Kind { Other, Jovian, Ember, Ash, Rust, Ochre, Ocean, Luna, Earth, Night, Violet, Belt, Cobalt,
-            Spire, Coronet, Furnace, Shoal, Cinder, Count };
+            Spire, Coronet, Furnace, Shoal, Cinder, Industrial, Hera, Olympus,
+            Emerald, GasGiant, Moon11, Moon08, Nereus, Ophelia, Count };
+
+constexpr bool isVault(unsigned slot) {
+    return (slot>=Night && slot<=Olympus) || slot==Nereus;
+}
+
 inline Kind identify(const materials::Key& k) {
     if (k.format != 5 || k.width != k.height) return Other;
-    struct Body { uint64_t tag; unsigned palette, size; Kind kind; };
+    // Normally the upload path supplies neutral PALs. Keep the measured
+    // slider-67 signatures scoped to these exact format, tag and size tuples.
+    struct Body { uint64_t tag; unsigned palette, size; Kind kind; unsigned pal67; };
     constexpr Body list[] = {
-        {0xd3aa842298348d4eULL,0x4a5c7aa0,256,Jovian},
-        {0x55d06311fc488db7ULL,0x74ae5bff,64,Ember},
-        {0x63a858ef74553856ULL,0x311e1ddf,64,Ash},
-        {0xe8d4f920a24839e4ULL,0x1a54b832,128,Rust},
-        {0x1c6fa18ebcee03b2ULL,0x03fc2741,64,Ochre},
-        {0xc0d8a728722ac6e1ULL,0x450e315c,256,Ocean},
-        {0x0091ea5965a819e1ULL,0x20c37f23,256,Luna},
-        {0x506dcb8b89cc83e5ULL,0xaddb58f5,256,Earth},
-        {0xf3d629e48f19fe88ULL,0x0273f3c2,128,Night},
-        {0x92beb27d37de2d84ULL,0x233c8d19,128,Violet},
-        {0xdf42efd291f4bee7ULL,0x07ce7046,128,Belt},
-        {0x8fad4fb62ad6388bULL,0x854a299a,128,Cobalt},
-        {0x098ec6eff2b2e77aULL,0x68c69c46,128,Spire},
-        {0x3050d3a0a0fecc28ULL,0xcdf93361,128,Coronet},
-        {0xaff21b097f73b9c7ULL,0x8bcca761,128,Furnace},
-        {0x82779dcfd1814ba7ULL,0xa995ffba,128,Shoal},
-        {0x48ef3fb899e5846bULL,0x8a2c506f,128,Cinder}
+        {0xd3aa842298348d4eULL,0x4a5c7aa0,256,Jovian,0x1ba6603f},
+        {0x55d06311fc488db7ULL,0x74ae5bff,64,Ember,0x64e02e47},
+        {0x63a858ef74553856ULL,0x311e1ddf,64,Ash,0xf9fc2912},
+        {0xe8d4f920a24839e4ULL,0x1a54b832,128,Rust,0xb7787a8d},
+        {0x1c6fa18ebcee03b2ULL,0x03fc2741,64,Ochre,0x080ce0ef},
+        {0xc0d8a728722ac6e1ULL,0x450e315c,256,Ocean,0x5388f691},
+        {0x0091ea5965a819e1ULL,0x20c37f23,256,Luna,0x04fa55f6},
+        {0x506dcb8b89cc83e5ULL,0xaddb58f5,256,Earth,0xc26cf35e},
+        {0xf3d629e48f19fe88ULL,0x0273f3c2,128,Night,0xe487026b},
+        {0x92beb27d37de2d84ULL,0x233c8d19,128,Violet,0x333ed9b7},
+        {0xdf42efd291f4bee7ULL,0x07ce7046,128,Belt,0xebaee0d1},
+        {0x8fad4fb62ad6388bULL,0x854a299a,128,Cobalt,0x7494e44e},
+        {0x098ec6eff2b2e77aULL,0x68c69c46,128,Spire,0xbd764de1},
+        {0x3050d3a0a0fecc28ULL,0xcdf93361,128,Coronet,0x01dae2a6},
+        {0xaff21b097f73b9c7ULL,0x8bcca761,128,Furnace,0x29a25b1e},
+        {0x82779dcfd1814ba7ULL,0xa995ffba,128,Shoal,0xfdd93abb},
+        {0x48ef3fb899e5846bULL,0x8a2c506f,128,Cinder,0x24c86fbe},
+        {0x68358ea4dbd0b67dULL,0x3ac1a3ee,128,Industrial,0xebf1ec20},
+        {0x5bb56b2f59fc19cfULL,0xcee73720,128,Hera,0x372d60a7},
+        {0xbdf74052859d187eULL,0xdd758f5a,128,Olympus,0xc5e1e13c},
+        {0x3f93766f7e9b202aULL,0x03c59aad,128,Emerald,0x811a4634},
+        {0x31f724663b5a829dULL,0xcbe85a3d,128,GasGiant,0x7828532b},
+        // Translated indices and raw P8 uploads use the same external PAL.
+        {0x7d2073d2e27e55cdULL,0x28cbdc41,64,Moon11,0xb1339951},
+        {0x1c22ea99ce27a149ULL,0x28cbdc41,64,Moon11,0xb1339951},
+        {0x34d5e9733aad0b13ULL,0x94b94811,64,Moon08,0xd68da72f},
+        {0x649989e7f30d03cdULL,0x94b94811,64,Moon08,0xd68da72f},
+        {0x043a1d3d54957a98ULL,0x06711777,128,Nereus,0x175951cd},
+        {0xf491c6d7704f777aULL,0x81f599f1,128,Ophelia,0xe28e8834}
     };
     for (const Body& p : list)
-        if (p.tag == k.tag && p.palette == k.palette && p.size == k.width) return p.kind;
+        if (p.tag == k.tag && p.size == k.width &&
+            (p.palette == k.palette || p.pal67 == k.palette)) return p.kind;
     return Other;
 }
 

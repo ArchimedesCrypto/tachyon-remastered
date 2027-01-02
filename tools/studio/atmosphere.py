@@ -149,6 +149,8 @@ ROCKS = {
     "slate": (704, (23, 31, 54), (78, 103, 132), (223, 231, 246)),
     "pearl": (812, (23, 72, 92), (128, 178, 183), (239, 239, 226)),
     "luna": (704, (32, 33, 38), (132, 131, 132), (230, 226, 215)),
+    "moon11": (1551, (30, 29, 37), (113, 108, 111), (213, 198, 177)),
+    "moon08": (808, (28, 32, 46), (97, 110, 130), (202, 213, 217)),
 }
 
 
@@ -166,10 +168,13 @@ def cratered(u, v, name):
     regolith = np.zeros_like(v)
     height, width = v.shape
     # Work in local tangent discs to keep small crater rims round at high latitude.
-    for i in range(620):
+    detailed = name in ("moon11", "moon08")
+    for i in range(4200 if detailed else 620):
         x, y = data.uniform(0, 1), data.uniform(0.08, 0.92)
         r = height * (0.004 + 0.074 * data.random() ** 9)
-        if i == 0:
+        if detailed:
+            r = height * (.0012 + .052 * data.random() ** 15)
+        elif i == 0:
             x, y, r = 0.54, 0.425, height * 0.095
         scale = max(0.18, np.sin(np.pi * y))
         radius = int(np.ceil(r * 1.55 / scale))
@@ -345,8 +350,9 @@ def coordinates(n, square=False):
     return np.meshgrid(u, v)
 
 
-FRINGE = ("spire", "coronet", "furnace", "shoal", "cinder")
-SKIES = ("night", "violet", "veil", "cobalt", *FRINGE)
+FRINGE = ("spire", "coronet", "furnace", "cinder")
+SECTORS = ("shoal", "industrial", "hera", "olympus", "nereus")
+SKIES = ("night", "violet", "veil", "cobalt", *FRINGE, *SECTORS)
 
 
 def build(name, n):
@@ -357,6 +363,10 @@ def build(name, n):
         makers["earth"] = earth
     if n not in (256, 512, 1024, 2048, 4096):
         raise ValueError("Select a power-of-two map size between 256 and 4096")
+    if name in SECTORS:
+        from tools.studio.wave55_skies import build as sector_map
+
+        return sector_map(name, n)
     sky = name in SKIES
     u, v = coordinates(n, sky)
     if name in FRINGE:
