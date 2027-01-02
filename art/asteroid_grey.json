@@ -14,5 +14,11 @@
   "bounds_m": [55, 42, 46],
   "max_texture": 1024,
   "required_materials": ["Titanium", "Ceramic", "Ink"],
-  "anchors": {"center": [0, 0, 0]}
+  "anchors": {"center": [0, 0, 0]},
+  "reference": "ROIDC.PAK",
+  "geology": {"seed": 5235, "stone": "ash"},
+  "study_bounds_m": [
+    [-25.578088760375977, -16.005186080932617, -17.338415145874023],
+    [26.286518096923828, 17.55396270751953, 18.520751953125]
+  ]
 }

@@ -14,5 +14,11 @@
   "bounds_m": [48, 39, 39],
   "max_texture": 1024,
   "required_materials": ["Titanium", "Ceramic", "Ink", "Glass", "Lagoon"],
-  "anchors": {"center": [0, 0, 0]}
+  "anchors": {"center": [0, 0, 0]},
+  "reference": "ICEROID1.PAK",
+  "geology": {"seed": 5426, "stone": "ice"},
+  "study_bounds_m": [
+    [-20.426380157470703, -14.34803295135498, -16.11587142944336],
+    [23.757856369018555, 15.028292655944824, 17.012060165405273]
+  ]
 }

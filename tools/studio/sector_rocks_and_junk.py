@@ -39,23 +39,10 @@ def reference(entries, name, textured=False):
     return assembly(entries, filename, textured)
 
 
-def prepare(name):
-    """Carve a noisy volume with projected outlines. No source topology or UV
-    information enters the field. Cache only the two new isosurfaces locally.
-    """
-    if name == BELT or (name.startswith("space") and name != "space_junk_09"):
-        return
+def outline_field(ref, size):
+    """Intersect signed distances to projected silhouettes on a cubic grid."""
     import cv2
-    import fast_simplification
-    from scipy.ndimage import gaussian_filter, zoom
-    from skimage.measure import marching_cubes
 
-    with probe.retail() as entries:
-        parts = reference(entries, name)
-    if name == CITY:
-        parts = {k: v for k, v in parts.items() if "BUILDING" not in k}
-    ref = probe.triangles(parts)
-    size = 112
     step = np.ptp(ref, axis=(0, 1)).max() / (size - 10)
     origin = (ref.min((0, 1)) + ref.max((0, 1))) / 2
     coordinates = np.linspace(-0.5, 0.5, size) * (size - 1)
@@ -92,6 +79,26 @@ def prepare(name):
             borderValue=-100,
         )
         np.minimum(field, sample.reshape(field.shape) / px, out=field)
+    return field, grid, step, origin
+
+
+def prepare(name):
+    """Carve a noisy volume with projected outlines. No source topology or UV
+    information enters the field. Cache only the two new isosurfaces locally.
+    """
+    if name == BELT or (name.startswith("space") and name != "space_junk_09"):
+        return
+    import fast_simplification
+    from scipy.ndimage import gaussian_filter, zoom
+    from skimage.measure import marching_cubes
+
+    with probe.retail() as entries:
+        parts = reference(entries, name)
+    if name == CITY:
+        parts = {k: v for k, v in parts.items() if "BUILDING" not in k}
+    ref = probe.triangles(parts)
+    size = 112
+    field, grid, step, origin = outline_field(ref, size)
     rng = np.random.default_rng(280 + list(TARGETS).index(name))
     wreck = name == "space_junk_09"
     field = gaussian_filter(field, 0.63 if wreck else 1.15)
@@ -882,6 +889,12 @@ def main(action, *names):
             raise ValueError((action, name))
         print(action, name, flush=True)
         if action == "build":
+            if name.startswith(("asteroid_gravity_", "asteroid_crystal_")):
+                from tools.studio import asteroid_fields
+
+                spec = library.specification(name)
+                asteroid_fields.build(spec, library.location(spec, library.BUNDLED), 32, True)
+                continue
             prepare(name)
         with (PRIVATE / f"{name}_{action}.log").open("w") as log:
             subprocess.run(

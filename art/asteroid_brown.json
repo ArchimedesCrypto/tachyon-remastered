@@ -8,11 +8,17 @@
   "units": "m",
   "axes": {"up": "+Y", "forward": "+Z"},
   "levels": [
-    {"id": "near", "min_height_px": 140, "triangles": 120000},
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
     {"id": "far", "min_height_px": 0, "triangles": 9000}
   ],
   "bounds_m": [38, 32, 36],
   "max_texture": 1024,
   "required_materials": ["Stone"],
-  "anchors": {"center": [0, 0, 0]}
+  "anchors": {"center": [0, 0, 0]},
+  "reference": "ROIDD.PAK",
+  "geology": {"seed": 5236, "stone": "rust"},
+  "study_bounds_m": [
+    [-15.326654434204102, -10.556580543518066, -11.532735824584961],
+    [15.489079475402832, 10.581948280334473, 11.569376945495605]
+  ]
 }

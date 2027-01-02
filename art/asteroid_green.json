@@ -8,11 +8,17 @@
   "units": "m",
   "axes": {"up": "+Y", "forward": "+Z"},
   "levels": [
-    {"id": "near", "min_height_px": 140, "triangles": 120000},
+    {"id": "near", "min_height_px": 165, "triangles": 120000},
     {"id": "far", "min_height_px": 0, "triangles": 9000}
   ],
   "bounds_m": [56, 43, 47],
   "max_texture": 1024,
   "required_materials": ["Stone"],
-  "anchors": {"center": [0, 0, 0]}
+  "anchors": {"center": [0, 0, 0]},
+  "reference": "ROIDJ.PAK",
+  "geology": {"seed": 5242, "stone": "olive"},
+  "study_bounds_m": [
+    [-24.752548217773438, -14.737284660339355, -19.316329956054688],
+    [24.695730209350586, 15.812458038330078, 17.58739471435547]
+  ]
 }
