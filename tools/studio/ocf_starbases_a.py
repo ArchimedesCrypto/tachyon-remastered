@@ -995,6 +995,8 @@ def create(name, parts):
         metal_maps(design)
         export_channels(paints)
     station_finishes(name)
+    if name != "sol_starbase":
+        station_wear(design)
     from tools.studio.starbase_docks import register
 
     register(name, parts)
@@ -1003,12 +1005,23 @@ def create(name, parts):
     export(design, folder)
 
 
+def station_wear(design):
+    import bpy
+    from tools.studio.capital import export_channels
+
+    paints = {role: bpy.data.materials[role] for role in design["required_materials"]}
+    # The trim variants inherit alloy defaults from their shared base paint.
+    for role in ("Ceramic", "Lagoon", "Ochre", "Pearl"):
+        if role in paints:
+            paints[role].node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = 0.14
+    metal_maps(design)
+    export_channels(paints)
+
+
 def export(design, folder):
     import bpy
     from tools.studio import author
 
-    if design["id"] != "sol_starbase":
-        metal_maps(design)
     # The 74 repeated habitat castings use a single chamfer in the flight mesh.
     # Retain the rounded second segment in the source and Cycles review.
     for obj in bpy.data.collections["near"].objects:
@@ -1018,7 +1031,7 @@ def export(design, folder):
                     modifier.segments = 1
     for level in ("far", "near"):
         author.export_level(design, level, folder / (level + ".glb"))
-    # Render the editable source, without flight-only texture packing.
+    # Render the editable source, without the flight-only bevel simplification.
     bpy.ops.wm.open_mainfile(filepath=str(folder / "source.blend"), use_scripts=False)
 
 

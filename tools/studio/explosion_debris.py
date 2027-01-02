@@ -433,7 +433,7 @@ def dress(materials, name, span):
             color=False,
         )
         wear.location = (-850, -55)
-        channels = nodes.new("ShaderNodeSeparateRGB")
+        channels = nodes.new("ShaderNodeSeparateColor")
         channels.location = (-450, -100)
         links.new(wear.outputs[0], channels.inputs[0])
         links.new(channels.outputs[1], shader.inputs["Roughness"])

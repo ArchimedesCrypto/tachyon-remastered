@@ -3,7 +3,7 @@
   "models": {
     "far": {
       "batches": 9,
-      "bytes": 3841204,
+      "bytes": 5190796,
       "materials": [
         "Ceramic",
         "Copper",
@@ -25,7 +25,7 @@
         -1.0,
         -6.75
       ],
-      "sha256": "1a498547c15151527759d8a87d82bf2ce2bd3bd9b14adee6acca6bce73448fa6",
+      "sha256": "57ccc15476964e4cc8f8c2718578855529ee6886bba195705641259f648afb6b",
       "textures": {
         "Ceramic base": {
           "height": 512,
@@ -44,7 +44,7 @@
         },
         "Rolled alloy MR": {
           "height": 1024,
-          "sha256": "4351110c89ab781aa0c72d45f1afa655e8db5ae2ac316ce83004b761380522bb",
+          "sha256": "3abfdf126bd199081c5935b484ea3118aa9dab7d4f4e26c74ee3bbe697f90efc",
           "width": 1024
         },
         "Signal phosphor": {
@@ -63,7 +63,7 @@
     },
     "near": {
       "batches": 9,
-      "bytes": 8903824,
+      "bytes": 10253416,
       "materials": [
         "Ceramic",
         "Copper",
@@ -85,7 +85,7 @@
         -1.0,
         -6.75
       ],
-      "sha256": "80280a604c0e66faf37ed0dfdfe34eb2f62d79a301bd46c65c66ac6e66c24ded",
+      "sha256": "828ef0ba690fac9055e7a62c4ce319a977ffdc2003e65812545feb07df9de850",
       "textures": {
         "Ceramic base": {
           "height": 512,
@@ -104,7 +104,7 @@
         },
         "Rolled alloy MR": {
           "height": 1024,
-          "sha256": "4351110c89ab781aa0c72d45f1afa655e8db5ae2ac316ce83004b761380522bb",
+          "sha256": "3abfdf126bd199081c5935b484ea3118aa9dab7d4f4e26c74ee3bbe697f90efc",
           "width": 1024
         },
         "Signal phosphor": {

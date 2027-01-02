@@ -136,6 +136,38 @@ def normals(obj):
     modifier.weight = 75
 
 
+FLIGHT_WEAR = {
+    "archangel", "battleaxe", "claymore", "kite", "pegasus", "phoenix",
+    "poseidon", "warhammer", "relay", "comms_satellite", "spy_probe", "tns_inquirer",
+}
+
+
+def flight_wear(paints):
+    """Keep the authored scratches, with a dielectric base under intact paint."""
+    import numpy as np
+    from tools.studio.capital import export_channels
+
+    for role in ("Ceramic", "Lagoon", "Ochre", "Vermilion"):
+        if role not in paints:
+            continue
+        shader = paints[role].node_tree.nodes["Principled BSDF"]
+        metal = shader.inputs["Metallic"]
+        if not metal.is_linked or metal.links[0].from_node.type != "SEPRGB":
+            continue
+        # Legacy finishes used different alloy baselines for each livery.
+        # Shift intact paint toward 0.14 while retaining exposed-metal peaks.
+        image = metal.links[0].from_node.inputs[0].links[0].from_node.image
+        pixels = np.empty(len(image.pixels), dtype=np.float32)
+        image.pixels.foreach_get(pixels)
+        blue = pixels[2::4]
+        base = np.median(blue)
+        blue[:] = np.interp(blue, [0, base, 1], [0.05, 0.14, 0.9])
+        image.pixels.foreach_set(pixels)
+        image.update()
+        image.pack()
+    export_channels(paints)
+
+
 def make_source(design, assemble, repeats, dress=None, project=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
@@ -145,6 +177,8 @@ def make_source(design, assemble, repeats, dress=None, project=None):
     materials = finishes(finish_set(kits, repeats))
     if dress:
         dress(materials)
+    if design["id"] in FLIGHT_WEAR:
+        flight_wear(materials)
     root = item(design["id"], None, scene.collection)
     root["contract"] = design["schema"]
     root["revision"] = design["revision"]
@@ -343,7 +377,10 @@ def main(design_path, directory, mode="create", tiling="{}"):
             design, recipe.build, {**defaults, **json.loads(tiling)},
             getattr(recipe, "dress", None), getattr(recipe, "project", None),
         )
-    elif mode != "export":
+    elif mode == "export":
+        if design["id"] in FLIGHT_WEAR:
+            flight_wear({key: bpy.data.materials[key] for key in design["required_materials"]})
+    else:
         raise ValueError("Unknown author action")
     if bpy.data.libraries or bpy.data.texts or any(img.packed_file is None for img in bpy.data.images):
         raise RuntimeError(
