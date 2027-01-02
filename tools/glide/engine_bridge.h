@@ -97,7 +97,7 @@ inline bool& mfdScope() {
 }
 struct CloudDepth {
     bool enabled;
-    explicit CloudDepth(bool apply,bool finiteBody=false);
+    explicit CloudDepth(bool apply,bool finiteBody=false,bool translucent=false);
     ~CloudDepth();
     CloudDepth(const CloudDepth&)=delete;
     CloudDepth& operator=(const CloudDepth&)=delete;

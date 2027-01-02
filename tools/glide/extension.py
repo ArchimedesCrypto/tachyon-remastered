@@ -446,14 +446,14 @@ def integrate(directory):
         OGLRender.NumberOfTriangles = 0;
         return;
     }
-    // A split planet batch may have too few samples to fit a sphere.
-    // Guard its stock triangles only for a known body and verified far q.
-    const auto fallbackBody = [&]() {
-        if (!remaster || !opaqueWorld || sheet || engine_bridge::mfdScope() ||
-            presentation::camera().hangar || Glide.WindowWidth!=640 || Glide.WindowHeight!=480)
-            return false;
-        const auto kind=orbit::identify(material);
-        if (kind<orbit::Jovian || atmosphere::vault(kind)) return false;
+    // A split sphere can fall back to stock. Its blended limb is a separate
+    // draw even when the sphere fit succeeded. Keep both behind hulls.
+    const bool planetPass=remaster && cabin==canopy::Original && OpenGL.Texture && !use_two_tex &&
+        Glide.State.DepthBufferMode==GR_DEPTHBUFFER_WBUFFER && !sheet && !engine_bridge::mfdScope() &&
+        !presentation::camera().hangar && Glide.WindowWidth==640 && Glide.WindowHeight==480;
+    const bool limb=planetPass && orbit::limb(material);
+    const auto body=planetPass && opaqueWorld ? orbit::identify(material) : orbit::Other;
+    const auto farSamples = [&]() {
         for (long j=0;j<OGLRender.NumberOfTriangles;++j) {
             const auto& v=OGLRender.TVertex[j];
             if (!(v.az>0 && v.az<=.0005 && v.bz>0 && v.bz<=.0005 && v.cz>0 && v.cz<=.0005))
@@ -461,7 +461,9 @@ def integrate(directory):
         }
         return true;
     };
-    engine_bridge::CloudDepth planetDepth(fallbackBody(),true);
+    // Constant-W sprites outside the verified q interval belong at infinity.
+    const bool finite=(limb || (body!=orbit::Other && !atmosphere::vault(body))) && farSamples();
+    engine_bridge::CloudDepth planetDepth(limb || finite,finite,limb);
     if (art && cabin == canopy::Original && OpenGL.Texture && !use_two_tex && OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER && !Glide.State.DepthBufferWritting &&
         bolts::draw(material, OGLRender.TVertex, OGLRender.TColor, OGLRender.TTexture,

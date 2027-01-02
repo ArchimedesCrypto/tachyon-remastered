@@ -1673,14 +1673,14 @@ void init(LogicalView view,FogCheck check) {
 
 // Preserve the animated cloud layers on clear sky, including in 4:3.
 // Never let a late fog sheet cover nearer world depth or seed the next sheet.
-CloudDepth::CloudDepth(bool apply,bool finiteBody):enabled(apply) {
+CloudDepth::CloudDepth(bool apply,bool finiteBody,bool translucent):enabled(apply) {
     if (!enabled) return;
-    if (!finiteBody) ++totals.cloudBatches;
+    if (!finiteBody && !translucent) ++totals.cloudBatches;
     glPushAttrib(GL_DEPTH_BUFFER_BIT|GL_VIEWPORT_BIT|GL_POLYGON_BIT);
     glDisable(GL_POLYGON_OFFSET_FILL);
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
-    glDepthMask(finiteBody ? GL_TRUE : GL_FALSE);
+    glDepthMask(finiteBody && !translucent ? GL_TRUE : GL_FALSE);
     glDepthRange(finiteBody ? 31.0/32.0 : 1.0,1.0);
 }
 CloudDepth::~CloudDepth() {

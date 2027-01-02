@@ -64,6 +64,31 @@ inline Kind identify(const materials::Key& k) {
     return Other;
 }
 
+// Retail P8 limb cards. Include raw, reserved-colour remapped and
+// transparent-index translated uploads under each planet's own palette.
+inline bool limb(const materials::Key& k) {
+    if (k.format!=5 || !k.tag || k.width!=k.height || (k.width!=64 && k.width!=128)) return false;
+    struct Card { unsigned side,pal,pal67; uint64_t tags[3]; };
+    static constexpr Card cards[]={
+        {128,0x028faf97,0xba2a642c,{0x27c771a41e55393eULL,0x6fff77477e1fd366ULL}}, // LAVARK1
+        {64,0x3e0c672f,0x03095fc6,{0x1a5465f4c5c9c4b6ULL,0x815da14bf8be48c8ULL,0xc5d2e0fbf0d5bca3ULL}}, // GAMILON
+        {64,0xdd77710d,0x408d2825,{0x4b316881f1bb83fbULL,0xeee4b30c3e175275ULL}}, // TITAN
+        {64,0x75146483,0xed74f2e3,{0x1c55f64ce40db10bULL}}, // VULCAN
+        {64,0x01a329c8,0xa341a164,{0x0643f03bc14c76c7ULL,0x5d839bd862559839ULL,0xe93a1792ccb03787ULL}}, // MALKAR5
+        {64,0x81f599f1,0xe28e8834,{0x6e2ad61a0dd7168bULL,0xa2cf361b8164ddbaULL,0xa6ada186824ce5b9ULL}}, // OPHELIA
+        {64,0x908c5925,0x1422b911,{0xb2025ce395697e29ULL,0xe699f8b94061f71cULL}}, // SKAV3
+        {64,0x03c59aad,0x811a4634,{0x6b25d0b075942b2dULL,0xd8255ee58d2deb65ULL}}, // EMERALD
+        {64,0xff1535e5,0x1afdc4c5,{0x69f29968ad59f864ULL,0x7e365e83bb4c31e8ULL}}, // SAPPHIRE
+        {128,0x888e90e3,0x66630d68,{0x4e05061ffcb462dbULL}}, // MARS
+        {128,0x450e315c,0x5388f691,{0x2ba9779f6b1f201eULL,0x59de0879f81fe990ULL,0xcadefe92ff6c60bcULL}}, // VENUS
+        {128,0xaddb58f5,0xc26cf35e,{0x10e33bb74a635b17ULL}}, // EARTH
+    };
+    for (const auto& c:cards)
+        if (k.width==c.side && (k.palette==c.pal || k.palette==c.pal67))
+            for (auto tag:c.tags) if (k.tag==tag) return true;
+    return false;
+}
+
 struct Symmetric {
     Vec x{}, y{}, z{};
     void add(Vec a) {

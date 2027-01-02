@@ -485,6 +485,11 @@ inline bool BatchScope::submit(const Instance& i,bool forceNear,bool worldMesh,D
     glDepthMask(GL_TRUE);
     glLoadIdentity();
     GLdouble front[]={0,0,1,-i.nearZ}, back[]={0,0,-1,i.farZ};
+    // Retail admits INDPNDCE by module. Once any module admits the whole
+    // station, the module far plane can bisect even its near-detail mesh.
+    // Keep the bridge's depth ceiling and the normal near/side clipping.
+    if (worldMesh && i.asset.study && !strcmp(i.asset.study,"independence_base"))
+        back[3]=32768;
     if (!i.asset.mesh) { front[2]=-i.nearZ; front[3]=1; back[2]=i.farZ; back[3]=-1; }
     glClipPlane(GL_CLIP_PLANE0,front);
     glClipPlane(GL_CLIP_PLANE1,back);

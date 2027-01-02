@@ -262,6 +262,17 @@ bool worldBatch(const materials::Key& material,const TVertexStruct* v,long count
     if (Glide.State.DepthBufferMode!=GR_DEPTHBUFFER_WBUFFER ||
         (widePlate && !flight && !cockpit)) return false;
     if (!Glide.State.DepthBufferWritting && !multi) {
+        // The painted patch and its untextured black surround share edges
+        // (e.g. BLUGRN1 faces 21 and 56). Projecting the surround at world
+        // pitch cuts diagonally into the stretched patch on a wide display.
+        if (!OpenGL.Texture && !OpenGL.Blend && colors && !room && (flight || cockpit)) {
+            sky=dome(v,count,cockpit,&fullHeightBatch);
+            for (long j=0;sky && j<count;++j) {
+                const auto& c=colors[j];
+                sky=c.ar==0 && c.ag==0 && c.ab==0 && c.br==0 && c.bg==0 && c.bb==0 &&
+                    c.cr==0 && c.cg==0 && c.cb==0;
+            }
+        }
         if (OpenGL.Texture && ((!OpenGL.Blend &&
             (atmosphere::vault(orbit::identify(material)) || spaceMap(material) ||
              (cockpit && material.format==5 && material.width==material.height))) ||
