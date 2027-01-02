@@ -587,7 +587,7 @@ void batch(const TVertexStruct* triangles, const TColorStruct* colors, const TTe
     if (const auto body = orbit::identify(key)) {
         orbit::Body state;
         orbit::Samples samples;
-        const bool sky = body >= orbit::Night;
+        const bool sky = orbit::isVault(body);
         const bool read = samples.read(triangles,uv,count,sky);
         const bool known = read && !sky && samples.sphere(state);
         const bool aligned = known && samples.planar(state);

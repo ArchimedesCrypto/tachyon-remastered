@@ -127,10 +127,14 @@ bool submit(Kind kind, const orbit::Body& b) {
     api.setColor(globe,float(b.center.x),float(b.center.y),float(b.center.z),float(b.radius));
     set(axisX,b.east); set(axisY,b.north); set(axisZ,b.prime);
     set(lens,{registration::centerX,registration::centerY,registration::focal});
-    const bool envelope=kind==orbit::Jovian || kind==orbit::Ocean || kind==orbit::Earth;
+    const bool envelope=kind==orbit::Jovian || kind==orbit::Ocean || kind==orbit::Earth ||
+        kind==orbit::Emerald || kind==orbit::GasGiant || kind==orbit::Ophelia;
     if (kind==orbit::Earth) api.setColor(air,.20f,.53f,1.f,.86f);
     else if (kind==orbit::Ocean) api.setColor(air,.21f,.64f,1.f,.94f);
     else if (kind==orbit::Jovian) api.setColor(air,.54f,.79f,1.f,.56f);
+    else if (kind==orbit::Emerald) api.setColor(air,.18f,.84f,.46f,.72f);
+    else if (kind==orbit::GasGiant) api.setColor(air,.82f,.52f,.36f,.52f);
+    else if (kind==orbit::Ophelia) api.setColor(air,.34f,.74f,.88f,.64f);
     else api.setColor(air,.85f,.68f,.56f,.08f);
     // The translucent shell is below the opaque surface in painter order and
     // leaves no depth outside the planet's silhouette.
@@ -185,9 +189,11 @@ bool sky(Kind kind, const TVertexStruct* v, const TColorStruct* colors, const TT
     api.use(vaultProgram);
     api.setInt(vaultMap,0);
     // Encoded Y medians, in orbit::Night ... Cinder order (study 54-A).
-    constexpr float median[]={7.152f,6.437f,12.521f,10.155f,4.646f,4.148f,4.858f,8.158f,4.148f};
+    // Shoal and Wave 55 vaults (Industrial, Hera, Olympus, Nereus) are calibrated
+    // directly to zero median, so use a minimal 1/255 toe threshold.
+    constexpr float median[]={7.152f,6.437f,12.521f,10.155f,4.646f,4.148f,4.858f,1.0f,4.148f};
     const unsigned slot=unsigned(kind-orbit::Night);
-    api.setFloat(vaultBlack,slot<_countof(median) ? median[slot]/255.f : 0.f);
+    api.setFloat(vaultBlack,slot<_countof(median) ? median[slot]/255.f : 1.0f/255.f);
     api.setFloat(vaultRepeat,kind==orbit::Belt || kind>=orbit::Spire ? 1.f : 2.f);
     glBegin(GL_TRIANGLES);
     for (long i=0;i<count;++i) {

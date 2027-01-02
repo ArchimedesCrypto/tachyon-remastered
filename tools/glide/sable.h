@@ -101,7 +101,7 @@ struct Bars {
     bool transition(const materials::Key& k) const {
         return left<=1.125 && right>=638.875 && top>=2 && top<60 &&
                std::fabs(top-std::round(top))<.125 && std::fabs(top+bottom-480)<.25 &&
-               (orbit::identify(k)>=orbit::Night || presentation::spaceMap(k));
+               (orbit::isVault(orbit::identify(k)) || presentation::spaceMap(k));
     }
 };
 
