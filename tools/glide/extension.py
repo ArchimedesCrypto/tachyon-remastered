@@ -321,6 +321,8 @@ def integrate(directory):
                 '#include "comm_portraits.h"\n#include "ui_icons.h"\n'
                 '#include "encyclopedia_plates.h"\n#include "media_plates.h"\n'
                 '#include "plates.h"\n#include "dials.h"\n#include "canopy.h"\n#include "worlds.h"\n'
+                'namespace worlds { bool draw(const materials::Key&,const TVertexStruct*,'
+                'const TTextureStruct*,long,const TColorStruct*); }\n'
                 '#include "bolts.h"\n#include "aperture.h"\n#include "architecture.h"\n'
                 'static unsigned batchSprite = 0;\n' + source
             )
@@ -440,7 +442,7 @@ def integrate(directory):
     if (art && cabin == canopy::Original && OpenGL.Texture && !use_two_tex && !OpenGL.Blend &&
         Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER &&
         worlds::draw(material, OGLRender.TVertex, OGLRender.TTexture,
-            OGLRender.NumberOfTriangles))
+            OGLRender.NumberOfTriangles, OGLRender.TColor))
     {
         OGLRender.NumberOfTriangles = 0;
         return;
@@ -562,7 +564,15 @@ def integrate(directory):
         elif name == "grguSstGlide.cpp":
             source = '#include "plates.h"\nnamespace ui_icons { void warm(); }\n' + source
             anchor = "        InternalConfig.NoSplash = true;\n    }"
-            source = substitute(source, anchor, anchor + "\n    plates::present();\n    ui_icons::warm();\n    engine_bridge::init([] { return Glide.WindowWidth==640 && Glide.WindowHeight==480 && Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT; });")
+            source = substitute(source, anchor, anchor + "\n    plates::present();\n    ui_icons::warm();\n    engine_bridge::init([] { return Glide.WindowWidth==640 && Glide.WindowHeight==480 && Glide.State.OriginInformation==GR_ORIGIN_UPPER_LEFT; }, "
+                "[](const engine_bridge::FogState& f) {\n"
+                "        if (!InternalConfig.FogEnable || !OpenGL.Fog || !Glide.State.FogMode) return false;\n"
+                "        for (int j=0;j<3;++j) {\n"
+                "            const float delta=OpenGL.FogColor[j]-f.rgb[j];\n"
+                "            if (delta<-.005f || delta>.005f) return false;\n"
+                "        }\n"
+                "        return true;\n"
+                "    });")
             anchor = "    Glide.State.OriginInformation = origin;"
             source = substitute(source, anchor, "    placement::flush();\n" + anchor)
             anchor = "    FinaliseOpenGLWindow( );"

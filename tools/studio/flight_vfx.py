@@ -20,6 +20,8 @@ def signatures(entries):
                     # in light.h. Reuse it instead of duplicating the key.
                     continue
                 color = (b"WHT", b"BLU", b"RED", b"YEL").index(name[3:6])
+                if tag in (0x19ED3AA9F15CB5F6, 0x21151B8EEA9A9FE2):
+                    color = 4
                 row = w, h, 8, color, 0.0
             else:
                 continue

@@ -54,6 +54,7 @@ struct Asset {
     Level levels[2];
     GLuint program, maps[17], footprint;
     GLint transform, lens, tint, emission, attributes, enabled, position, normal, texcoord;
+    shading::SectorUniforms lighting;
     uint32_t threshold;
     float minimum[3], maximum[3];
     Slices slices;
@@ -174,6 +175,7 @@ bool compile(Asset& asset) {
     if (!p) return false;
     asset.program = p;
     api.use(p);
+    asset.lighting.locate(p);
     asset.transform = api.uniform(p, "objectToCamera");
     asset.lens = api.uniform(p, "lens");
     asset.tint = api.uniform(p, "tint");
@@ -477,18 +479,24 @@ static bool submit(const registration::Frame& measured, const registration::Dept
     glFrontFace(world && at.reflected() ? GL_CW : GL_CCW);
     glCullFace(GL_BACK);
     api.use(asset.program);
+    const auto& sector=engine_bridge::flightLight();
+    const bool flight=sector.enabled && sector.owner==uintptr_t(wglGetCurrentContext()) &&
+        !miniature && presentation::remastered() && !engine_bridge::mfdScope() &&
+        !(at.support & (registration::Opening|registration::Corridor));
+    asset.lighting.apply(flight ? sector : engine_bridge::SectorLight{});
     api.setVector(asset.lens, float(x), float(y), float(lens));
     api.setMatrix(asset.transform, 1, GL_FALSE, matrix);
     const Level& level = asset.levels[index];
     PartMaps maps;
     for (unsigned i = 0; i < level.count; ++i)
         if (!level.parts[i].material.blend) render(asset, level.parts[i], maps);
-    if (survey) return true;
+    if (survey) { asset.lighting.apply({}); return true; }
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
     for (unsigned i = 0; i < level.count; ++i)
         if (level.parts[i].material.blend) render(asset, level.parts[i], maps);
+    asset.lighting.apply({});
     return true;
 }
 

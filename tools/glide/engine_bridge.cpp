@@ -5,6 +5,7 @@
 #include "drive.h"
 #include "target_mfd_bridge.h"
 #include "engine_catalog.h"
+#include <algorithm>
 #include <bcrypt.h>
 #include <cstdio>
 #include <cerrno>
@@ -128,7 +129,7 @@ struct Slot {
 Slot cache[32]{},miniatures[8]{};
 static_assert(_countof(cache)==_countof(claims().paths),"claim capacity");
 uint64_t tick=0;
-struct Totals { Word singles,assemblies,shipyard,hangar,hangarRooms,jobs,suppressed,fallback,hulls,emitters,boost,npcPreserved,culledOffscreen,subsystems,cloudBatches; };
+struct Totals { Word singles,assemblies,shipyard,hangar,hangarRooms,jobs,suppressed,fallback,hulls,emitters,boost,npcPreserved,buoyPreserved,culledOffscreen,subsystems,cloudBatches; };
 Totals totals{};
 struct NpcTotals { Word eligible,authoritative,retailFallback,emitters,boost,capitalRoots; };
 NpcTotals npcTotals{};
@@ -378,6 +379,9 @@ struct Capture {
     DriveOwner owner;
     bool resolved,attempted;
     gate_rig::GatePose gatePose;
+    Word backgroundPtr;
+    float rotation[6];
+    bool hasCamera;
 };
 Capture current{};
 Word jobGeneration=0;
@@ -586,7 +590,16 @@ bool resolveModule(const Capture& c,Module& m) {
     return reject(reasons.noAssembly);
 }
 bool derive(Word root,Instance& i) {
-    __try { rootPose(root,i); return true; }
+    __try {
+        rootPose(root,i);
+        if (i.sector.enabled) {
+            const Word desc=root+0x18;
+            const int target=(read<Word>(desc)&0x40) ? read<int>(desc+0x10) : i.sector.ambientLevel;
+            if (unsigned(target)>256) return false;
+            i.sector.bias=(std::max)(-255,target-i.sector.ambientLevel);
+        }
+        return true;
+    }
     __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 
@@ -753,25 +766,128 @@ void capitalDrive(Capture& c,AssemblyTrack& t,const catalog::Entry& entry) {
     c.owner=t.owner;
 }
 
-SectorLight sectorLight() {
+// Hold every distinct RGB version until its view drains. Flash scale,
+// direction and descriptor bias are uniforms and never cause an upload.
+struct LightTable {
+    Word view, texture;
+    BYTE rgb[1024*3];
+};
+LightTable lightTables[32]{};
+FogCheck fogCheck=nullptr;
+bool verifiedWorld=false;
+
+Word shareTable(const BYTE* rgb) {
+    LightTable* freeSlot=nullptr;
+    for (auto& t:lightTables) {
+        if (t.texture && !memcmp(t.rgb,rgb,767*3)) {
+            t.view=generation;
+            return t.texture;
+        }
+        if (!t.texture || (t.view!=generation && !freeSlot)) freeSlot=&t;
+    }
+    if (!freeSlot) return 0;
+    auto& t=*freeSlot;
+    if (t.texture) glDeleteTextures(1,&t.texture);
+    glGenTextures(1,&t.texture);
+    if (!t.texture) return 0;
+    memcpy(t.rgb,rgb,767*3);
+    glPushAttrib(GL_TEXTURE_BIT);
+    glPushClientAttrib(GL_CLIENT_PIXEL_STORE_BIT);
+    glPixelStorei(GL_UNPACK_ALIGNMENT,1);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH,0);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS,0);
+    glPixelStorei(GL_UNPACK_SKIP_ROWS,0);
+    glBindTexture(GL_TEXTURE_2D,t.texture);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGB8,1024,1,0,GL_RGB,GL_UNSIGNED_BYTE,t.rgb);
+    GLint width=0;
+    glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&width);
+    glPopClientAttrib();
+    glPopAttrib();
+    if (width!=1024) {
+        glDeleteTextures(1,&t.texture);
+        t.texture=0;
+    }
+    t.view=generation;
+    return t.texture;
+}
+
+Word background() { return *reinterpret_cast<const volatile Word*>(0x5b9084); }
+SectorLight sectorLight(const Capture* capture=nullptr) {
     SectorLight s{};
+    BYTE rgb[767*3];
     __try {
+        s.background=capture ? background() : 0;
+        if (capture && capture->backgroundPtr!=s.background) return {};
+        s.mode=read<Word>(0x55ed18);
+        if (s.mode!=0x4b4d70 && s.mode!=0x4b4df0 && (capture || s.mode)) return {};
+        s.scaleQ16=s.mode==0x4b4df0 ? read<int>(0x668f8c) : 65536;
+        s.bias=read<int>(0x666afc);
+        s.gain=1.f;
+        if (capture) {
+            for (int j=0;j<3;++j) s.grade[j]=read<int>(0x6691f4+4*j);
+            // 5B2C9C is a separate driver ramp. Apply its approximation
+            // only when the CPU light table still has a neutral transfer.
+            const int slider=read<int>(0x5b2c9c);
+            if (unsigned(slider)<=255 && s.grade[0]==128 && read<int>(0x5b2ca0)==128)
+                s.gain=1.f+(slider*.5f-64.f)*53.f/16384.f;
+        }
+        s.ambientLevel=read<int>(0x666b00);
+        if (s.scaleQ16<0 || s.scaleQ16>65536 || s.bias< -256 || s.bias>256 ||
+            s.ambientLevel<0 || s.ambientLevel>255) return {};
         camera({double(read<int>(0x55ecac)),double(read<int>(0x55ecb0)),double(read<int>(0x55ecb4))},
-               reinterpret_cast<const float*>(0x666ac8),s.sun);
+               capture ? capture->rotation : reinterpret_cast<const float*>(0x666ac8),s.sun);
         s.sun[2]=-s.sun[2];
         const float length=std::sqrt(s.sun[0]*s.sun[0]+s.sun[1]*s.sun[1]+s.sun[2]*s.sun[2]);
-        const Word ambient=read<Word>(0x666b00);
-        if (!(length>0 && std::isfinite(length)) || ambient>255) return {};
+        if (!(length>.25f && length<.75f)) return {};
         for (int j=0;j<3;++j) {
-            const Word channel=read<Word>(0x6691e8+4*j);
-            if (channel>255) return {};
-            s.rgb[j]=.01f*channel;
+            s.directional[j]=read<int>(0x6691e8+4*j);
+            s.ambientRGB[j]=read<int>(0x669200+4*j);
+            if (unsigned(s.directional[j])>1024 || unsigned(s.ambientRGB[j])>1024) return {};
+            s.rgb[j]=.01f*s.directional[j];
             s.sun[j]/=length;
         }
-        s.ambient=ambient/37.f;
-        s.enabled=true;
+        s.ambient=s.ambientLevel/37.f;
+        if (!capture) {
+            s.enabled=true;
+            return s;
+        }
+        auto& f=s.fog;
+        if (read<int>(0x668fc8)) {
+            f.nearEye=read<int>(0x668fb8)/65536.f;
+            f.farEye=read<int>(0x668fb4)/65536.f;
+            if (!(f.nearEye>=0 && f.farEye>f.nearEye)) return {};
+            const int shift=read<int>(0x60f874) ? 1 : 0;
+            for (int j=0;j<3;++j) {
+                const int channel=read<int>(0x60f864+4*j);
+                if (unsigned(channel)>255) return {};
+                f.rgb[j]=(channel>>shift)/255.f;
+            }
+            f.enabled=!fogCheck || fogCheck(f);
+        }
+        for (int j=0;j<767;++j)
+            for (int k=0;k<3;++k) rgb[3*j+k]=read<BYTE>(0x610480+4*j+2-k);
+        if (background()!=s.background) return {};
     } __except(EXCEPTION_EXECUTE_HANDLER) { return {}; }
+    if (!context || context!=wglGetCurrentContext()) return {};
+    s.owner=uintptr_t(context);
+    s.table=shareTable(rgb);
+    s.enabled=s.table!=0;
     return s;
+}
+
+bool prepareLight(Capture& c) {
+    if (c.context!=MainWorld || !verifiedWorld) return true;
+    if (!c.hasCamera || c.instance.viewGen!=generation) return false;
+    auto& s=c.instance.sector;
+    s=sectorLight(&c);
+    if (!s.enabled) { flightLight()={}; return false; }
+    flightLight()=s;
+    flightLight().bias=0;
+    return true;
 }
 
 // A targetable child has its own queue and lifetime. Validate the live OCF
@@ -868,7 +984,6 @@ bool assembly(Capture& c,const catalog::Entry& entry) {
     auto slot=load(m.study->packFile,false,gpuBudget,m.study->ocf);
     if (!slot) return reject(reasons.loadFail);
     i.asset=assemblyAsset(*m.study,&slot->mesh);
-    if (!strcmp(m.study->ocf,"SBASE_E.OCF")) i.sector=sectorLight();
     t.accepted=admit(i,Assembly);
     if (!t.accepted) ++reasons.admitFail;
     else if (i.farZ==1500 && !strcmp(m.study->ocf,"SBASE_M.OCF")) twilightView()=true;
@@ -968,6 +1083,17 @@ Propulsion snapshot(Word obj,Word desc,unsigned hull,bool npcOnly=false) {
         if (cb==0x4634e0) return npcDrive(obj,hull,flicker);
         return npcOnly ? Propulsion{} : playerDrive(obj,cb,hull,flicker);
     } __except(EXCEPTION_EXECUTE_HANDLER) { return {}; }
+}
+
+bool buoyCard(const Capture& c,Word material) {
+    if (c.context!=MainWorld || !material) return false;
+    const auto* e=catalog::find(c.name);
+    if (!e || strcmp(e->pak,"BOUY.PAK") || strcmp(e->study,"nav_buoy")) return false;
+    __try {
+        const char* name=reinterpret_cast<const char*>(material);
+        return read<uint16_t>(material+0x16)==0x4048 && read<BYTE>(material+15)==255 &&
+            (!memcmp(name,"BCNWHT_H.PCX",12) || !memcmp(name,"BCNWHT_H",9));
+    } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 
 bool propulsionMaterial(Word material,bool termite,bool jetModule=false) {
@@ -1088,6 +1214,7 @@ bool replace(Capture& c) {
     c.attempted=true;
     c.resolved=resolveModel(c.name,e,i.asset);
     if (!c.resolved) return reject(e ? reasons.loadFail : reasons.noAssembly);
+    if (i.sector.enabled && !i.asset.mesh) return false;
     const bool worldNpc=c.context==MainWorld && e && (e->flags&catalog::RetailDrive);
     if (c.context!=Shipyard && e && (worldNpc || e->kind==catalog::SingleFlyable)) {
         for (Word j=0;j<count;++j) {
@@ -1118,11 +1245,17 @@ void capture(Word desc,Word part,Word ebp=0) {
     auto& c=current;
     c.ready=false;
     c.gatePose={};
+    c.hasCamera=false;
     if (!desc || desc!=c.descriptor) return;
     __try {
         auto& i=c.instance;
         i.objectPtr=c.object;
         i.viewGen=generation;
+        if (verifiedWorld && c.context==MainWorld) {
+            c.backgroundPtr=background();
+            memcpy(c.rotation,(const void*)0x666ac8,sizeof c.rotation);
+            c.hasCamera=true;
+        }
         i.modelPtr=read<Word>(desc+0x40);
         if (!i.modelPtr) return;
         for (Word j=0;j<sizeof c.name;j++) {
@@ -1234,6 +1367,7 @@ bool observe(const Registers& r) {
         memset(lookups,0,sizeof lookups);
         count=drawn=0;
         ++generation;
+        flightLight()={};
         tracked=0;
         twilightView()=active() && twilightBackground();
         world=true;
@@ -1258,6 +1392,7 @@ bool observe(const Registers& r) {
         if (cutsceneBudget) finishView();
         count=drawn=0;
         ++generation;
+        flightLight()={};
         c={};
         tracked=0;
         c.context=SingleObject;
@@ -1267,6 +1402,7 @@ bool observe(const Registers& r) {
         if (r.stack[0]==0x46dff7 || r.stack[0]==0x46dcf4 || r.stack[1]==0x587880) {
             c={};
             if (mfdScope() || !jobCaller(r)) return false;
+            flightLight()={};
             c.context=JobPreview;
             c.object=r.stack[1];
         } else if (mfdScope()) {
@@ -1276,9 +1412,11 @@ bool observe(const Registers& r) {
             c.object=mfd.target;
         } else if (r.event==Model && r.stack[0]==0x4860d5 && r.stack[1]==roomDescriptor) {
             c={};
+            flightLight()={};
             c.context=HangarRoom;
             c.object=roomDescriptor;
         } else if (r.event==Alternate && r.stack[0]==0x486119 && shipyardDescriptor(r.stack[1])) {
+            flightLight()={};
             c.context=Shipyard;
             c.object=r.stack[1]-0x118;
         } else if (!c.object || c.context==JobPreview || c.context==Shipyard || c.context==HangarRoom || r.stack[0]==0x4860d5 ||
@@ -1311,8 +1449,8 @@ bool observe(const Registers& r) {
                 trace(c);
                 return c.accepted;
             }
-            c.accepted=active() && c.ready && readyContext(c) &&
-                replace(c);
+            const bool ready=c.ready && readyContext(c) && prepareLight(c);
+            c.accepted=active() && ready && replace(c);
             if (cutsceneBudget && c.context==MainWorld && c.object==playerView.player) {
                 if (*c.name) strcpy_s(playerView.pak,c.name);
                 if (c.ready) playerView.pose=c.instance;
@@ -1321,6 +1459,10 @@ bool observe(const Registers& r) {
             if (c.context==Shipyard) recordYard(c);
             if (!c.accepted) ++totals.fallback;
             trace(c);
+        }
+        if (c.accepted && (c.name[0]=='B' || c.name[0]=='b') && buoyCard(c,r.ebx)) {
+            ++totals.buoyPreserved;
+            return false;
         }
         if (c.accepted && c.context!=TargetMfd && c.owner==DriveOwner::RetailFallback &&
             propulsionMaterial(r.ebx,c.termite,c.jetModule)) {
@@ -1477,7 +1619,7 @@ bool resolveModel(const char* name,Asset& result) {
     return name && *name && resolveModel(name,catalog::find(name),result);
 }
 
-void init(LogicalView view) {
+void init(LogicalView view,FogCheck check) {
     if (code) return;
     try {
         if (env("TACHYON_ENGINE_BRIDGE","0")) return;
@@ -1492,6 +1634,8 @@ void init(LogicalView view) {
         }
         cutsceneBudget=env("TACHYON_TRACE_CUTSCENE","1") ? 8192 : 0;
         logicalView=view;
+        fogCheck=check;
+        verifiedWorld=true;
         configureDocks();
         owner=GetCurrentThreadId();
         context=wglGetCurrentContext();
@@ -1643,6 +1787,7 @@ void summary(bool detailed=true,bool performance=true) {
         reasons.cbReject,reasons.partInvalid,reasons.noAssembly,reasons.dockProtected,reasons.loadFail,reasons.admitFail);
     if (f) fprintf(f.get(),"Bridge NPC drives: eligible=%u authoritative=%u retailFallback=%u emitters=%u boost=%u capitalRoots=%u\n",
         npcTotals.eligible,npcTotals.authoritative,npcTotals.retailFallback,npcTotals.emitters,npcTotals.boost,npcTotals.capitalRoots);
+    if (f) fprintf(f.get(),"Bridge buoy cards: preserved=%u\n",totals.buoyPreserved);
     if (f) fprintf(f.get(),"Bridge thrusters: hulls=%u emitters=%u boost=%u npcPreserved=%u\n",
         totals.hulls,totals.emitters,totals.boost,totals.npcPreserved);
 }
@@ -1665,6 +1810,7 @@ const char* playerShipPak() {
     return nullptr;
 }
 void onSwap() {
+    flightLight()={};
     if (!code) return;
     onFlush();
     if (cutsceneBudget) finishView();
@@ -1687,6 +1833,8 @@ void shutdown() {
     claims()={};
     tracing=false;
     logicalView=nullptr;
+    fogCheck=nullptr;
+    verifiedWorld=false;
     forceDockProtect=true;
     cutsceneBudget=0;
     playerView={};
@@ -1714,6 +1862,10 @@ void shutdown() {
         if (slot.path && currentContext) slot.mesh.release();
         slot={};
     };
+    for (auto& t:lightTables) {
+        if (currentContext && t.texture) glDeleteTextures(1,&t.texture);
+        t={};
+    }
     for (auto& slot:cache) clear(slot);
     for (auto& slot:miniatures) clear(slot);
     meshProgram.release();

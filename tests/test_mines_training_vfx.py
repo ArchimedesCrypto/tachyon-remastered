@@ -84,10 +84,73 @@ void sample(FILE* out) {
         if (save) assert(fwrite(pixels.data(),1,pixels.size(),out)==pixels.size());
         return energy;
     };
-    assert(draw(false,1,true));
+    const auto retail=draw(false,1,true);
+    assert(retail);
     const auto full=draw(true,1,true);
     const auto half=draw(true,.5f,false);
     assert(full && half>.45*full && half<.58*full);
+    if (count==1) {
+        auto& l=layers[0];
+        assert(strstr((const char*)glGetString(GL_RENDERER),"RTX 3090"));
+        glViewport(0,0,288,288);
+        glMatrixMode(GL_PROJECTION); glPushMatrix(); glLoadIdentity();
+        glOrtho(0,288,0,288,-1,1);
+        glMatrixMode(GL_MODELVIEW);
+        TColorStruct white{1,1,1,1,1,1,1,1,1,1,1,1};
+        std::vector<TColorStruct> colors(l.v.size(),white);
+        glColor4f(1,1,1,1);
+        for (int size:{256,128,64,32,16,8,4,2}) {
+            double energy[2]={}, peak=0, lowest=255;
+            int n=size+4;
+            std::vector<BYTE> pixels(n*n*4);
+            for (int phase=0;phase<16;++phase) for (int modern=0;modern<=1;++modern) {
+                glClear(GL_COLOR_BUFFER_BIT);
+                float x=2+.25f*(phase%4),y=2+.25f*(phase/4);
+                const auto raw=l.key.tag;
+                if (modern) {
+                    if (phase%3==1) l.key.tag=0x19ed3aa9f15cb5f6ULL;
+                    if (phase%3==2) l.key.tag=0x21151b8eea9a9fe2ULL;
+                    assert(driver_effects::begin(l.key,l.v.data(),colors.data(),l.uv.data(),long(l.v.size())));
+                    l.key.tag=raw;
+                }
+                glBegin(GL_QUADS);
+                glTexCoord2f(0,0); glVertex2f(x,y);
+                glTexCoord2f(1,0); glVertex2f(x+size,y);
+                glTexCoord2f(1,1); glVertex2f(x+size,y+size);
+                glTexCoord2f(0,1); glVertex2f(x,y+size);
+                glEnd();
+                if (modern) driver_effects::end();
+                glReadPixels(0,0,n,n,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+                double high=0;
+                for (int k=0;k<n*n*4;k+=4) {
+                    double Y=.2126*pixels[k]+.7152*pixels[k+1]+.0722*pixels[k+2];
+                    high=(std::max)(high,Y);
+                    energy[modern]+=Y;
+                }
+                if (modern) {
+                    peak=(std::max)(peak,high);
+                    lowest=(std::min)(lowest,high);
+                    assert(high>0 && (size<16 || high>=235));
+                }
+                assert(glGetError()==GL_NO_ERROR);
+            }
+            printf("Buoy %d px Y %.2f..%.2f energy %.4f\n",size,lowest,peak,energy[1]/energy[0]);
+            assert(size<4 || (peak>=235 && fabs(energy[1]/energy[0]-1)<.15));
+        }
+        glMatrixMode(GL_PROJECTION); glPopMatrix(); glMatrixMode(GL_MODELVIEW);
+        glViewport(0,0,W,H);
+        driver_effects::release();
+        auto bypass=[&]() {
+            return !driver_effects::begin(l.key,l.v.data(),colors.data(),l.uv.data(),long(l.v.size()));
+        };
+        presentation::remastered()=false;
+        assert(bypass());
+        presentation::remastered()=true;
+        SetEnvironmentVariableA("TACHYON_VFX","0");
+        assert(bypass() && draw(false,1,false)==retail);
+        driver_effects::release();
+        SetEnvironmentVariableA("TACHYON_VFX",nullptr);
+    }
     for (auto& l:layers) glDeleteTextures(1,&l.texture);
 }
 

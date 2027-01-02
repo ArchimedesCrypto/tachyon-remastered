@@ -52,6 +52,33 @@ LIVE = FIXTURE.split("    SetEnvironmentVariableA")[0] + r"""
         current.instance={generation,obj,1,{0,0,40},{0,0,1,0,1,0,-1,0,0},309,232,480,1,2000};
         strcpy_s(current.name,name);
     };
+    for (auto name:{"BOUY","bouy.pak"}) {
+        begin(name,MainWorld);
+        const Word hull=totals.suppressed,drive=totals.npcPreserved,glow=totals.buoyPreserved;
+        put(q.ebx+0x16,8);
+        for (auto face:{"BOUYSIDE.PCX","BOUYMTL.PCX","PIECE.PCX"}) {
+            strcpy_s((char*)material,22,face);
+            CHECK(observe(q));
+        }
+        memcpy(material,"BCNWHT_H.PCX",12);
+        material[12]=42;
+        material[15]=255;
+        put(q.ebx+0x16,0x4048);
+        CHECK(!observe(q) && current.accepted && current.decided && count==1);
+        CHECK(totals.suppressed==hull+3 && totals.npcPreserved==drive && totals.buoyPreserved==glow+1);
+        material[8]=0;
+        CHECK(buoyCard(current,q.ebx) && !buoyCard(current,1));
+        for (auto kind:{TargetMfd,JobPreview,Shipyard,SingleObject,HangarRoom}) {
+            current.context=kind;
+            CHECK(!buoyCard(current,q.ebx));
+        }
+        current.context=MainWorld;
+        for (auto other:{"WALLBOUY","EBEACON","PIRATE"}) {
+            strcpy_s(current.name,other);
+            CHECK(!buoyCard(current,q.ebx));
+        }
+    }
+    memset(material,0,sizeof material);
     strcpy_s((char*)material,22,"OGLOWM");
     put(obj+0x70,0);
     for (auto name:{"PIRATE","PIR2","SHUTTLE","BARSHUT","SOLSHUT","GCRYSTAL"}) {

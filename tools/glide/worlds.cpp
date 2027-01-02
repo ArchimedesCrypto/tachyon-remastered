@@ -23,7 +23,7 @@ Map maps[] = {{0,0}, {4096,2048}, {512,256}, {1024,512}, {1024,512}, {1024,512},
 static_assert(sizeof(maps)/sizeof(*maps)==orbit::Count,"surface index mismatch");
 GLuint globeProgram = 0, grids[3] = {};
 GLuint vaultProgram = 0;
-GLint vaultMap = -1, vaultRepeat = -1;
+GLint vaultMap = -1, vaultRepeat = -1, vaultBlack = -1;
 bool vaultTried = false;
 bool tried = false;
 GLint globe, axisX, axisY, axisZ, lens, shell, albedo, air;
@@ -145,7 +145,9 @@ bool submit(Kind kind, const orbit::Body& b) {
     return true;
 }
 
-bool sky(Kind kind, const TVertexStruct* v, const TTextureStruct* uv, long count) {
+bool sky(Kind kind, const TVertexStruct* v, const TColorStruct* colors, const TTextureStruct* uv, long count) {
+    char flag[2];
+    if (GetEnvironmentVariableA("TACHYON_SKY",flag,sizeof flag)==1 && flag[0]=='0') return false;
     orbit::Samples input;
     if (!input.read(v,uv,count,true) || !(input.u1>input.u0 && input.v1>input.v0)) return false;
     if (!vaultTried) {
@@ -155,9 +157,10 @@ bool sky(Kind kind, const TVertexStruct* v, const TTextureStruct* uv, long count
         if (vaultProgram) {
             vaultMap=api.uniform(vaultProgram,"vault");
             vaultRepeat=api.uniform(vaultProgram,"repeats");
+            vaultBlack=api.uniform(vaultProgram,"blackPoint");
         }
     }
-    if (!vaultProgram || vaultMap<0 || vaultRepeat<0) return false;
+    if (!vaultProgram || vaultMap<0 || vaultRepeat<0 || vaultBlack<0) return false;
     const GLuint map=texture(unsigned(kind));
     if (!map) return false;
     glPushAttrib(GL_ALL_ATTRIB_BITS);
@@ -172,13 +175,23 @@ bool sky(Kind kind, const TVertexStruct* v, const TTextureStruct* uv, long count
     glBindTexture(GL_TEXTURE_2D,map);
     api.use(vaultProgram);
     api.setInt(vaultMap,0);
+    // Encoded Y medians, in orbit::Night ... Cinder order (study 54-A).
+    constexpr float median[]={7.152f,6.437f,12.521f,10.155f,4.646f,4.148f,4.858f,8.158f,4.148f};
+    static_assert(_countof(median)==orbit::Count-orbit::Night,"vault calibration");
+    api.setFloat(vaultBlack,median[kind-orbit::Night]/255.f);
     api.setFloat(vaultRepeat,kind==orbit::Belt || kind>=orbit::Spire ? 1.f : 2.f);
     glBegin(GL_TRIANGLES);
     for (long i=0;i<count;++i) {
         const auto& t=uv[i];
         const auto& p=v[i];
+        if (colors) glColor3f(colors[i].ar,colors[i].ag,colors[i].ab);
+        else glColor3f(1,1,1);
         glTexCoord4f(t.as,t.at,0,t.aoow); glVertex3f(p.ax,p.ay,p.az);
+        if (colors) glColor3f(colors[i].br,colors[i].bg,colors[i].bb);
+        else glColor3f(1,1,1);
         glTexCoord4f(t.bs,t.bt,0,t.boow); glVertex3f(p.bx,p.by,p.bz);
+        if (colors) glColor3f(colors[i].cr,colors[i].cg,colors[i].cb);
+        else glColor3f(1,1,1);
         glTexCoord4f(t.cs,t.ct,0,t.coow); glVertex3f(p.cx,p.cy,p.cz);
     }
     glEnd();
@@ -188,7 +201,7 @@ bool sky(Kind kind, const TVertexStruct* v, const TTextureStruct* uv, long count
 }
 } // namespace
 
-bool draw(const materials::Key& k, const TVertexStruct* v, const TTextureStruct* t, long count) {
+bool draw(const materials::Key& k, const TVertexStruct* v, const TTextureStruct* t, long count, const TColorStruct* colors) {
     if (!presentation::remastered()) return false;
     const auto kind = orbit::identify(k);
     const bool backdrop=kind>=orbit::Night;
@@ -201,7 +214,7 @@ bool draw(const materials::Key& k, const TVertexStruct* v, const TTextureStruct*
     if ((!api.setMatrix && !api.load()) || !scene::backBuffer()) return false;
     orbit::Body b;
     orbit::Samples samples;
-    const bool ok = backdrop ? sky(kind,v,t,count) :
+    const bool ok = backdrop ? sky(kind,v,colors,t,count) :
         samples.read(v,t,count) && samples.sphere(b) && samples.planar(b) &&
         b.residual < .007 && b.orientation < .014 && b.radius < .36*(-b.center.z) &&
         orbit::dot(b.prime,orbit::normalized(b.center)) < -.996 && submit(kind,b);
@@ -214,6 +227,10 @@ bool draw(const materials::Key& k, const TVertexStruct* v, const TTextureStruct*
     return ok;
 }
 
+bool draw(const materials::Key& k, const TVertexStruct* v, const TTextureStruct* t, long count) {
+    return draw(k,v,t,count,nullptr);
+}
+
 void release() {
     for (auto& m : maps) surface::release(m);
     for (auto& id : grids) {
@@ -223,7 +240,7 @@ void release() {
     if (globeProgram) api.deleteProgram(globeProgram);
     if (vaultProgram) api.deleteProgram(vaultProgram);
     vaultProgram=0;
-    vaultMap=vaultRepeat=-1;
+    vaultMap=vaultRepeat=vaultBlack=-1;
     vaultTried=false;
     globeProgram=0;
     tried=false;

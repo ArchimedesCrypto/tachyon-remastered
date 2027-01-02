@@ -27,10 +27,27 @@ struct DrawTrace {
     unsigned left=0,right=0,bottom=0,top=0,nearMask=0,farMask=0,triangles=0;
     int level=-2; // -2 no submission, -1 culled
 };
-struct SectorLight {
-    float sun[3], rgb[3], ambient;
+struct FogState {
+    float nearEye, farEye, rgb[3];
     bool enabled;
 };
+using FogCheck = bool (*)(const FogState&);
+struct SectorLight {
+    float sun[3], rgb[3], ambient;
+    unsigned background, mode, table;
+    uintptr_t owner;
+    int grade[3];
+    float gain;
+    int ambientLevel, ambientRGB[3], directional[3], bias, scaleQ16;
+    FogState fog;
+    bool enabled;
+};
+// The placement renderer links independently of the CPU bridge. Only
+// publish a bias-free view snapshot, never a pointer into engine scratch.
+inline SectorLight& flightLight() {
+    static SectorLight light{};
+    return light;
+}
 struct Instance {
     unsigned viewGen, objectPtr, modelPtr;
     float pos[3], mat[9];
@@ -44,7 +61,7 @@ using Resolver = bool (*)(const char*, Asset&);
 void setResolver(Resolver);
 bool resolveModel(const char* pakName, Asset&);
 using LogicalView = bool (*)();
-void init(LogicalView logicalView=nullptr);
+void init(LogicalView logicalView=nullptr,FogCheck check=nullptr);
 void shutdown();
 void onFlush();
 void onSwap();

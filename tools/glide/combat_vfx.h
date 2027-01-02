@@ -110,6 +110,27 @@ vec3 arc(float x,float y,float px) {
 
     return vec3(.24,.41,1.0)*bell(d,.124)+vec3(1.3,1.6,2.1)*bell(d,w)*(.017/w);
 }
+// Integrate the steady card across the fragment footprint when its rim
+// is narrower than a pixel. Fold coverage into energy before averaging.
+vec3 buoy(vec2 p) {
+    float r=length(p);
+    vec3 core=1.35*bell(r,.315)*vec3(.93,1.0,1.14);
+    vec3 rim=bell(r-.95,.046)*vec3(.14,.028,.009);
+    return min(vec3(1.0),core+rim)*(1.0-smoothstep(.97,1.0,r));
+}
+vec3 filteredBuoy(vec2 p,vec2 dx,vec2 dy) {
+    float span=max(length(dx),length(dy));
+    if (span<.04) return buoy(p);
+    // A slightly narrower reconstruction preserves the resolved core.
+    // Integrate the full pixel once the diameter drops below four pixels.
+    float stride=.25*mix(.8,1.0,smoothstep(.5,1.0,span));
+    vec3 sum=vec3(0.0);
+    for (int j=0;j<4;++j)
+        for (int i=0;i<4;++i)
+            sum+=buoy(p+stride*((float(i)-1.5)*dx+(float(j)-1.5)*dy));
+    return sum/16.0;
+}
+
 vec3 beacon(float r,float px) {
     vec3 hue=vec3(.54,.81,1.0);
     if (layer==1) hue=vec3(.12,.43,1.0);
@@ -152,10 +173,12 @@ void main() {
     vec2 chart=(effect==6 || effect==3) ? projective.xy/projective.z : uv;
     vec2 p=chart*2.0-1.0;
     float r=length(p), x=chart.x, y=p.y, smoke=0.0;
+    vec2 dx=dFdx(p), dy=dFdy(p);
     float px=fwidth(y);
     if (max(abs(p.x),abs(p.y))>=1.0 || tint.a<=0.0) discard;
     vec3 light;
-    if (effect==8) light=beacon(r,max(fwidth(p.x),px));
+    if (effect==8 && layer==4) light=filteredBuoy(p,dx,dy);
+    else if (effect==8) light=beacon(r,max(fwidth(p.x),px));
     else if (effect==4 && layer==1) {
         smoke=(1.0-smoothstep(.28,.98,r))*(.24+.54*cloud(p*4.0));
         light=vec3(.61,.67,.74)*smoke;
@@ -181,7 +204,7 @@ void main() {
     else discard;
     bool ribbon=(effect==7 && layer==1) || (layer==0 && (effect==0 || effect==2 || effect==3 || effect==7));
     float edge=ribbon ? max(abs(p.x),abs(p.y)) : r;
-    float mask=1.0-smoothstep(.9,1.0,edge);
+    float mask=(effect==8 && layer==4) ? 1.0 : 1.0-smoothstep(.9,1.0,edge);
     float a=clamp(max(smoke,max(light.r,max(light.g,light.b))),0.0,1.0);
     if (a*mask<=0.0) discard;
     gl_FragColor=vec4(light*tint.rgb/a,a*mask*tint.a);

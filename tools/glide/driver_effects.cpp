@@ -161,7 +161,7 @@ bool begin(const materials::Key& key,const TVertexStruct* v,const TColorStruct* 
         Glide.WindowHeight!=480 || Glide.State.OriginInformation!=GR_ORIGIN_UPPER_LEFT) return false;
     if (!ctx.initialized) ctx.init();
     if (!ctx.disabled) {
-        static constexpr combat_vfx::Key buoy={0,64,64,combat_vfx::Beacon,0,0};
+        static constexpr combat_vfx::Key buoy={0,64,64,combat_vfx::Beacon,4,0};
         const auto* s=light::berthLight(key,count) ? &buoy : combatKey(key);
         if (s) {
             const bool ok=combatGeometry(s->effect,v,c,uv,count) && !glIsEnabled(GL_FOG) &&

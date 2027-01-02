@@ -1,7 +1,35 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Compatibility GLSL for a glTF static study. Keep the driver's original projection and depth.
 #pragma once
+#include "engine_bridge.h"
+#include <windows.h>
+#include <GL/gl.h>
+#include "scene.h"
 namespace shading {
+// Programs are shared with previews. Always write both enable masks.
+struct SectorUniforms {
+    GLint sun, response, fog, range;
+    void locate(GLuint program) {
+        auto& api=scene::api;
+        sun=api.uniform(program,"sectorSun");
+        response=api.uniform(program,"response");
+        fog=api.uniform(program,"sectorFog");
+        range=api.uniform(program,"fogRange");
+        api.setInt(api.uniform(program,"lightTable"),3);
+    }
+    void apply(const engine_bridge::SectorLight& s) const {
+        auto& api=scene::api;
+        const bool live=s.enabled && s.table;
+        const auto& f=s.fog;
+        api.setColor(sun,s.sun[0],s.sun[1],s.sun[2],live ? 1.f : 0.f);
+        api.setColor(fog,f.rgb[0],f.rgb[1],f.rgb[2],live && f.enabled ? 1.f : 0.f);
+        api.setVector(response,s.scaleQ16/65536.f,float(s.bias),live ? 1.f : 0.f);
+        if (!live) return;
+        api.setVector(range,f.nearEye,f.farEye,s.gain);
+        api.activeTexture(GL_TEXTURE0+3);
+        glBindTexture(GL_TEXTURE_2D,s.table);
+    }
+};
 const char* const vertex = R"glsl(#version 120
 attribute vec3 position;
 attribute vec3 normal;
@@ -23,7 +51,9 @@ void main() {
 
 const char* const fragment = R"glsl(#version 120
 uniform vec4 tint;
-uniform vec4 sectorSun, sectorColor;
+uniform vec4 sectorSun, sectorColor, sectorFog;
+uniform vec3 response, fogRange;
+uniform sampler2D lightTable;
 uniform vec3 emission;
 uniform vec3 attributes;
 uniform vec3 enabledMaps;
@@ -56,6 +86,12 @@ vec3 illuminate(vec3 n, vec3 v, vec3 l, vec3 diffuse, vec3 f0, float rough, floa
     return nl * ((1.0-fresnel)*diffuse/3.14159265 + fresnel*distribution*visibility);
 }
 
+vec3 encode(vec3 c) {
+    return mix(c*12.92,1.055*pow(c,vec3(1.0/2.4))-0.055,step(vec3(.0031308),c));
+}
+vec3 retail(float j) {
+    return texture2D(lightTable,vec2((clamp(j,-256.0,510.0)+256.5)/1024.0,.5)).rgb;
+}
 void main() {
     vec3 base = tint.rgb;
     if (enabledMaps.x > 0.5) base *= decode(texture2D(paint,uv).rgb);
@@ -70,6 +106,27 @@ void main() {
     vec3 r = reflect(-v,n);
     vec3 diffuse = (1.0-metal)*base;
     vec3 f0 = mix(vec3(0.04), base, metal);
+    if (response.z > .5) {
+        // 4B4D70 / 4B4DF0 truncate twice, before and after storm scaling.
+        float q = floor(128.0*max(dot(n,sectorSun.xyz),0.0));
+        float j = 2.0*clamp(floor(q*response.x),0.0,127.0)+response.y;
+        vec3 table = retail(j);
+        vec3 shade = retail(response.y);
+        vec3 key = max(table-shade,vec3(0.0));
+        // Modulate encoded paint like Glide. Recover some shadow detail
+        // on the remeshed surfaces using only the sector's own ambient.
+        vec3 paintCode = encode(max(base,vec3(0.0)));
+        vec3 bounce = .86*shade*(1.0-smoothstep(vec3(.06),vec3(.16),table));
+        vec3 spec = illuminate(n,v,sectorSun.xyz,vec3(0.0),f0,rough,.03);
+        vec3 hull = paintCode*(table+bounce)+key*metal*min(spec,vec3(.085));
+        if (sectorFog.a > .5) {
+            float fade = clamp((-eyePosition.z-fogRange.x)/(fogRange.y-fogRange.x),0.0,1.0);
+            hull = mix(hull,sectorFog.rgb,fade);
+        }
+        vec3 lamp = (light*(2.51*light+.03))/(light*(2.43*light+.59)+.14);
+        gl_FragColor = vec4(clamp(fogRange.z*hull+encode(lamp),0.0,1.0),tint.a);
+        return;
+    }
     float edge = fifth(1.0-clamp(dot(n,v),0.0,1.0));
     // Low neutral skylight. Blur out the environment as the microsurface
     // gets rougher, retaining a grazing reflection on polished edges.

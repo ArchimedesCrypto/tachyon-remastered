@@ -92,7 +92,8 @@ struct Level {
 // Non-owning binding snapshot. Keep gate_rig's direct member access.
 struct MeshBindings {
     GLuint program;
-    GLint lens, tint, emission, attributes, enabled, position, normal, texcoord, sun, sector;
+    GLint lens, tint, emission, attributes, enabled, position, normal, texcoord;
+    shading::SectorUniforms lighting;
 };
 struct MeshProgram {
     HGLRC owner=nullptr;
@@ -209,8 +210,7 @@ bool compile(MeshBindings& asset) {
     if (!p) return false;
     asset.program = p;
     api.use(p);
-    asset.sun = api.uniform(p, "sectorSun");
-    asset.sector = api.uniform(p, "sectorColor");
+    asset.lighting.locate(p);
     asset.lens = api.uniform(p, "lens");
     asset.tint = api.uniform(p, "tint");
     asset.emission = api.uniform(p, "emission");
@@ -431,11 +431,13 @@ class BatchScope {
     GLfloat projection[16]{};
     const GLboolean srgb;
     const bool meshes;
+    const shading::SectorUniforms* lighting;
 public:
     BatchScope(const BatchScope&)=delete;
     BatchScope& operator=(const BatchScope&)=delete;
     explicit BatchScope(const Instance& first)
-        : srgb(glIsEnabled(framebufferSRGB)),meshes(first.asset.mesh!=nullptr) {
+        : srgb(glIsEnabled(framebufferSRGB)),meshes(first.asset.mesh!=nullptr),
+          lighting(meshes ? &first.asset.mesh->lighting : nullptr) {
         if (meshes) {
             glGetIntegerv(GL_VERTEX_ARRAY_BINDING,&vao);
             glGetIntegerv(GL_CURRENT_PROGRAM,&previous);
@@ -463,6 +465,7 @@ public:
     }
     ~BatchScope() {
         if (meshes) {
+            lighting->apply({});
             gpu.activate(vao);
             api.use(previous);
         }
@@ -500,13 +503,11 @@ inline bool BatchScope::submit(const Instance& i,bool forceNear,bool worldMesh,D
         if (trace) trace->level=index;
         if (index<0) return false;
         // A shared program may draw a ship immediately after a station.
-        const auto& s=i.sector;
-        api.setColor(mesh.sun,s.sun[0],s.sun[1],s.sun[2],s.enabled ? 1.f : 0.f);
-        if (s.enabled) api.setColor(mesh.sector,s.rgb[0],s.rgb[1],s.rgb[2],s.ambient);
+        mesh.lighting.apply(worldMesh ? i.sector : SectorLight{});
         api.setVector(mesh.lens,i.cx,i.cy,i.focal);
         const Level& level=mesh.levels[index];
         PartMaps maps;
-        const float gain=brightness();
+        const float gain=worldMesh && i.sector.enabled ? 1.f : brightness();
         for (unsigned pass=0;pass<2;++pass) {
             if (pass) {
                 if (!level.blended) break;

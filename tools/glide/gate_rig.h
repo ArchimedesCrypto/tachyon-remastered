@@ -219,9 +219,10 @@ inline bool draw(const GatePose& pose,const engine_bridge::Instance& i) {
     const int lod=mesh.lod(i.focal,i.nearZ);
     const auto& level=mesh.levels[lod];
     api.use(mesh.program);
+    mesh.lighting.apply(i.sector);
     api.setVector(mesh.lens,i.cx,i.cy,i.focal);
     PartMaps maps;
-    const float gain=brightness();
+    const float gain=i.sector.enabled ? 1.f : brightness();
     for (unsigned pass=0;pass<2;++pass) {
         if (pass) {
             glEnable(GL_BLEND);
@@ -251,6 +252,7 @@ inline bool draw(const GatePose& pose,const engine_bridge::Instance& i) {
             }
         }
     }
+    mesh.lighting.apply({});
     gpu.activate(vao);
     api.use(program);
     glPopMatrix();
